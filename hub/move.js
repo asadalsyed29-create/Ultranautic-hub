@@ -120,6 +120,12 @@
     let moved = null; try { moved = localStorage.getItem('ultranautic.moved'); } catch (e) { }
     if (moved) { done(); return; }
     const s = screen('<h2 style="margin:0 0 8px">UltraNautic Hub has moved</h2><p>The hub has a new home at <b>' + NEW_HUB.replace('https://', '').replace(/\/$/, '') + '</b>. Tap below to take all your games, saves and settings with you.</p><button class="pri" id="mvGo">Move my stuff</button><button id="mvFile">Save my stuff as a file instead</button><p id="mvSt" style="margin-top:12px"></p>');
+    let pass = ''; try { pass = JSON.parse(localStorage.getItem('funz.pass') || '""') || ''; } catch (e) { pass = localStorage.getItem('funz.pass') || ''; }
+    if (typeof pass === 'string' && pass.startsWith('funz-admin-')) { // only on the owner's phone: their Nautic Online admin link for the new hub
+      const a = document.createElement('button'); a.textContent = 'Copy my Nautic Online admin link'; s.querySelector('#mvFile').after(a);
+      a.style.cssText = 'display:block;width:100%;margin-top:10px;padding:12px;font:inherit;border:1px solid #2a4a70;background:#0f2a4a;color:#e8f1ff';
+      a.onclick = async () => { const l = NEW_HUB + 'online/?unlock=' + pass; try { await navigator.clipboard.writeText(l); st('Copied. Open it on the new hub to get your admin back.'); } catch (e) { st(l); } };
+    }
     const st = t => { const e = $('mvSt'); if (e) e.textContent = t; };
     const mark = () => { try { localStorage.setItem('ultranautic.moved', String(Date.now())); } catch (er) { } };
     s.querySelector('#mvGo').onclick = async () => {
@@ -128,7 +134,9 @@
       let link = null;
       try { const t = b64u(await zip(JSON.stringify(await pack(data)))); if (t.length < LINK_MAX) link = t; } catch (e) { }
       if (link) { mark(); location.href = NEW_HUB + '?move=1#d=' + link; return; } // fits in a link: go straight there with it
-      // too big for a link (lots of music or editor projects): go to the new hub, which asks this old one for it
+      // too big: send the saves (games, Nautic Online, sign-in) in the link, and get music and editor projects after
+      try { const small = { t: 'ultranautic-move', part: true, ls: data.ls, dbs: data.dbs.filter(x => x.name === 'firebaseLocalStorageDb') }; const t = b64u(await zip(JSON.stringify(await pack(small)))); if (t.length < LINK_MAX) { location.href = NEW_HUB + '?move=1&pull=1#d=' + t; return; } } catch (e) { }
+      // still too big for a link (lots of music or editor projects): go to the new hub, which asks this old one for it
       // (a phone app can't keep a link to a page it opens, so the new hub does the asking)
       location.href = NEW_HUB + '?move=1&pull=1';
     };
@@ -151,17 +159,20 @@
       if (busy) return; busy = true; st('Saving your stuff here…');
       await apply(data);
       if (back) try { back.postMessage({ t: 'ultranautic-move-done' }, OLD); } catch (e) { }
+      if (data.part) { busy = false; st('Your games and saves are here. Music and Nautic Editor projects were too big for the link: tap Get my stuff to bring them too, or open the hub.'); showPull(); const o = document.createElement('button'); o.textContent = 'Open the hub'; o.style.cssText = 'display:block;width:100%;margin-top:10px;padding:12px;font:inherit;border:1px solid #2a4a70;background:#0f2a4a;color:#e8f1ff'; o.onclick = () => location.replace(location.pathname); s.querySelector('#mvFile').after(o); return; }
       st('All done! Opening the hub…'); setTimeout(() => location.replace(location.pathname), 900);
     };
     const m = hash.match(/^#d=([A-Za-z0-9_-]+)$/);
     if (m) { unzip(unb64u(m[1])).then(t => { const d = unpack(JSON.parse(t)); if (!d || d.t !== 'ultranautic-move') throw 0; return take(d, null); }).catch(() => st('Something went wrong. Go back to the old hub and use "Save my stuff as a file".')); }
     addEventListener('message', e => { if (e.origin === OLD && e.data && e.data.t === 'ultranautic-move') take(e.data, e.source); });
-    if (!m) {
-      st('Tap below to get your games, saves and settings from the old hub.');
+    let pulled = false;
+    function showPull() {
+      if (pulled) return; pulled = true;
       const g = document.createElement('button'); g.className = 'pri'; g.textContent = 'Get my stuff'; s.querySelector('#mvFile').before(g);
       g.style.cssText = 'display:block;width:100%;margin-top:10px;padding:12px;font:inherit;border:1px solid #3fd6c0;background:#3fd6c0;color:#04201c';
       g.onclick = () => { const w = window.open(OLD_HUB + '?send=1', '_blank'); if (!w) st('Your browser blocked it. Use "Load a file" instead.'); else st('Getting your stuff…'); };
     }
+    if (!m) { st('Tap below to get your games, saves and settings from the old hub.'); showPull(); }
     s.querySelector('#mvFile').onclick = () => $('mvIn').click();
     $('mvIn').onchange = async () => { const f = $('mvIn').files[0]; if (!f) return; try { const data = unpack(JSON.parse(await f.text())); if (!data || data.t !== 'ultranautic-move') throw 0; take(data, null); } catch (e) { st('That file is not an UltraNautic Hub file.'); } };
   }
