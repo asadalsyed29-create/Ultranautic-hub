@@ -1,9 +1,11 @@
 // Nautic Editor offline support: the app opens from the saved copy right away (works with no internet or a slow hotspot).
 // Each new version has a new CACHE name, so the browser downloads it in the background and the app reloads once it is ready.
-const CACHE = 'nautic-v38';
+const CACHE = 'nautic-v39';
+// Cloudflare answers /x/index.html with a redirect to /x/; a saved redirect can't open a page, so keep a plain copy
+const clean = r => r && r.redirected ? r.blob().then(b => new Response(b, { status: r.status, statusText: r.statusText, headers: r.headers })) : Promise.resolve(r);
 const FILES = ['./', './index.html', './manifest.webmanifest', './icons/nautic10-192.png', './icons/nautic10-512.png', './icons/nautic10-touch.png', './icons/nautic10-64.png'];
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(u => fetch(new Request(u, { cache: 'reload' })).then(r => { if (!r.ok) throw new Error(u); return c.put(u, r); })))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(u => fetch(new Request(u, { cache: 'reload' })).then(r => { if (!r.ok) throw new Error(u); return clean(r).then(x => c.put(u, x)); })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => /^nautic-v\d+$/.test(k) && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
@@ -13,8 +15,8 @@ self.addEventListener('fetch', e => {
   const nav = req.mode === 'navigate';
   e.respondWith(caches.open(CACHE).then(async c => {
     const hit = await c.match(nav ? './index.html' : req, { ignoreSearch: true });
-    if (hit) return hit;
-    try { const res = await fetch(req); if (res.ok) c.put(req, res.clone()); return res; }
-    catch (err) { return (await caches.match(req, { ignoreSearch: true })) || (await caches.match('./index.html')) || Response.error(); }
+    if (hit) return clean(hit);
+    try { const res = await fetch(req); if (res.ok) clean(res.clone()).then(x => c.put(req, x)); return clean(res); }
+    catch (err) { return (await clean((await caches.match(req, { ignoreSearch: true })) || (await caches.match('./index.html')))) || Response.error(); }
   }));
 });
