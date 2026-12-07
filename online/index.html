@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Nautic Online</title>
+<meta name="description" content="Nautic Online: one big peaceful world to explore and hang out in.">
+<meta name="theme-color" content="#0f1830">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nautic Online">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css?v=7.7.27">
+<link rel="stylesheet" href="pb.css?v=7.7.27">
+</head>
+<body>
+<canvas id="game"></canvas>
+<canvas id="ov"></canvas>
+<div id="vignette"></div>
+<div id="rotate"><div class="rotIcon"></div><b>Turn your device sideways</b><span>Nautic Online plays in landscape mode</span></div>
+
+<div id="gate" class="hidden">
+  <div class="gBox">
+    <img src="icons/icon-192.png" alt="" class="gLogo">
+    <h1>Nautic Online</h1>
+    <p class="gSub">Nautic Online is played in UltraNautic Hub. It's free, opens full screen and runs smoother.</p>
+    <button id="gateInstall" class="big">Open UltraNautic Hub</button>
+    <ol id="gateIos" class="gSteps hidden"><li>Tap the <b>Share</b> button <span class="gIc">⬆</span> at the bottom of Safari</li><li>Tap <b>Add to Home Screen</b></li><li>Open <b>Nautic Online</b> from your home screen</li></ol>
+    <ol id="gateSteps" class="gSteps hidden"></ol>
+    <p id="gateMsg" class="gMsg"></p>
+    <button id="gateBrowser" class="gLink hidden">Can't install? Play in the browser</button>
+  </div>
+</div>
+
+<div id="menu" class="screen">
+  <div class="menuWrap">
+    <div class="panel">
+      <div class="brand"><img src="icons/icon-192.png" alt="" class="logo"><div><h1>Nautic Online</h1><p class="sub">A massive peaceful world to roll around, explore and hang out in.</p></div></div>
+      <div class="stage"><canvas id="avatarPreview" width="360" height="270"></canvas><div id="lookName" class="lookName"></div></div>
+      <div id="deviceBadge" class="badge"></div>
+      <label class="nameLbl">Your name
+        <input id="nameInput" maxlength="16" placeholder="Your name" autocomplete="off">
+      </label>
+      <button id="serversBtn" class="big">Servers</button>
+      <p id="menuMsg" class="msg"></p>
+      <p class="ver" id="verLabel">Version 7.4</p>
+    </div>
+    <div id="wardrobe" class="wardrobe">
+      <div class="wHead"><b>Wardrobe</b><span id="coinCount" class="coins"></span><button id="wardClose" class="iconBtn hidden">✕</button></div>
+      <div id="wTabs" class="wTabs"></div>
+      <div id="wInfo" class="wInfo"></div>
+      <div id="wGrid" class="wGrid"></div>
+    </div>
+  </div>
+</div>
+
+<div id="srvScreen" class="hidden">
+  <div class="srvBox">
+    <div class="wHead"><b>Servers</b><button id="srvClose" class="iconBtn">✕</button></div>
+    <div id="srvTabs" class="wTabs"><button data-t="public">Public servers</button><button data-t="mine">My servers</button><button data-t="make">Make a server</button></div>
+    <div id="srvBody"></div>
+    <p id="srvMsg" class="msg"></p>
+  </div>
+</div>
+
+<div id="hud" class="hidden">
+  <div id="topLeft">
+    <div id="roomBox"><span id="roomLabel"></span><button id="leaveBtn" class="mini leave">Leave</button><button id="adminBtn" class="mini hidden">Admin</button></div>
+    <div id="quick"><button id="chatToggle" title="Chat"></button><button id="emoteToggle" title="Emotes"></button><button id="peopleToggle" title="Players"></button></div>
+    <div id="people"></div>
+  </div>
+  <div id="clock"><span id="clockIc"></span><span id="clockT"></span><span id="placeT"></span></div>
+  <div id="adminPanel" class="hidden"></div>
+  <div id="toast" class="hidden"></div>
+  <div id="fishBar" class="hidden"><div class="fbTrack"><div class="fbZone"></div><div class="fbFish"></div></div><div class="fbProg"><i></i></div><div class="fbHint">Hold jump to push the green zone right. Keep the fish inside it!</div></div>
+  <div id="blind" class="hidden"><b>Counting…</b><span></span><em>No peeking! Everyone is hiding</em></div>
+  <div id="banner" class="hidden"></div>
+  <div id="effects" class="hidden"></div>
+  <div id="emotes"></div>
+  <div id="sideBtns"><button id="wardBtn" title="Wardrobe (O)"></button><button id="bagBtn" title="Inventory and quests (I)"></button><button id="respawnBtn" title="Back to spawn (R)"></button><button id="musicBtn" title="Music on or off (M)"></button><button id="shipBtn" class="hidden" title="Owner ship (V)"></button><button id="nailBtn" class="hidden" title="Nail: hold your ball down (N)"></button></div>
+  <div id="bag" class="hidden">
+    <div class="aHead"><b>Inventory</b><span id="bagCoins" class="coins"></span><button id="bagClose" class="iconBtn">✕</button></div>
+    <div id="bagItems"></div>
+    <div class="aTitle">Quests</div>
+    <div id="quests"></div>
+    <div class="aTitle">Ring race records</div>
+    <div id="board"></div>
+  </div>
+  <div id="buildBar">
+    <div id="toolName"></div>
+    <div id="tabs"></div>
+    <div id="hotbar"></div>
+  </div>
+  <button id="buildToggle" class="hidden">Build</button>
+</div>
+
+<div id="chat" class="hidden">
+  <div id="chatLog"></div>
+  <form id="chatForm" autocomplete="off">
+    <input id="chatInput" maxlength="120" placeholder="Chat… (Enter)">
+    <button type="submit" class="mini">Send</button>
+  </form>
+</div>
+
+<div id="touch" class="hidden">
+  <div id="stick"><div id="knob"></div></div>
+  <button id="jumpBtn"></button>
+  <button id="downBtn" class="hidden"></button>
+</div>
+
+<script>window.FUNZ_VERSION = '7.6';</script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="js/icons.js?v=7.7.27"></script>
+<script src="js/device.js?v=7.7.27"></script>
+<script src="js/gl.js?v=7.7.27"></script>
+<script src="js/lib/three.min.js?v=r147"></script>
+<script src="js/lib/three-post.js?v=r147"></script>
+<script src="js/textures.js?v=7.7.27"></script>
+<script src="js/gl3.js?v=7.7.27"></script>
+<script src="js/isles.js?v=7.7.27"></script>
+<script src="js/terrain.js?v=7.7.27"></script>
+<script src="js/worlds.js?v=7.7.27"></script>
+<script src="js/lands.js?v=7.7.27"></script>
+<script src="js/structures.js?v=7.7.27"></script>
+<script src="js/buildings.js?v=7.7.27"></script>
+<script src="js/sky.js?v=7.7.27"></script>
+<script src="js/realms.js?v=7.7.27"></script>
+<script src="js/parts.js?v=7.7.27"></script>
+<script src="js/custom.js?v=7.7.27"></script>
+<script src="js/models.js?v=7.7.27"></script>
+<script src="js/font5.js?v=7.7.27"></script>
+<script src="js/ships.js?v=7.7.27"></script>
+<script src="js/station.js?v=7.7.27"></script>
+<script src="js/space.js?v=7.7.27"></script>
+<script src="js/flight.js?v=7.7.27"></script>
+<script src="js/fx.js?v=7.7.27"></script>
+<script src="js/sound.js?v=7.7.27"></script>
+<script src="js/chase.js?v=7.7.27"></script>
+<script src="js/games.js?v=7.7.27"></script>
+<script src="js/games2.js?v=7.7.27"></script>
+<script src="js/regions.js?v=7.7.27"></script>
+<script src="js/game.js?v=7.7.27"></script>
+<script src="js/net.js?v=7.7.27"></script>
+<script src="js/modkit.js?v=7.7.27"></script>
+<script src="js/servers.js?v=7.7.27"></script>
+<script src="js/bigmap.js?v=7.7.27"></script>
+<script src="js/updates.js?v=7.7.27"></script>
+<script src="js/talk.js?v=7.7.27"></script>
+<script src="js/lorinix-lines.js?v=7.7.27"></script>
+<script src="js/lorinix-sil.js?v=7.7.27"></script>
+<script src="js/lorinix.js?v=7.7.27"></script>
+<script src="js/cumulus.js?v=7.7.27"></script>
+<script src="js/app.js?v=7.7.27"></script>
+</body>
+</html>
