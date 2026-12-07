@@ -103,5 +103,5 @@ const Net = (() => {
     if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
   }
 
-  return { MAIN_ID, on, connect, markBad, leave, toKeeper, toOne, toAll, drop, count: () => conns.size };
+  return { MAIN_ID, id: () => WORLD_ID, on, connect, markBad, leave, toKeeper, toOne, toAll, drop, count: () => conns.size };
 })();

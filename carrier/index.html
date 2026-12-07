@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Carrier Night</title>
+<meta name="theme-color" content="#14181c">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="view"></div>
+<div id="loading"><b>Carrier Night</b><span>Loading...</span></div>
+<div id="rotate"><b>Turn your phone sideways</b><span>Carrier Night plays in landscape</span></div>
+
+<div id="gate" class="screen hidden">
+  <div class="box">
+    <h1>Carrier Night</h1>
+    <p>Coming 26 January 2027.</p>
+  </div>
+</div>
+
+<div id="menu" class="screen">
+  <div class="box">
+    <h1>Carrier Night</h1>
+    <p class="sub">Your carrier can't fly. Grab what you can from the depot by day, build it into a home, and be inside before night. The Space Gulper hunts anyone left outside.</p>
+    <p id="betaTag" class="beta hidden">Beta: only your account can see this until 26 January 2027.</p>
+    <label>Your name <input id="nameInput" maxlength="16" autocomplete="off"></label>
+    <div class="colors"><label>Ball colour <input type="color" id="c1"></label><label>Stripes <input type="color" id="c2"></label></div>
+    <div class="row"><button id="playBtn" class="pri">Play</button><button id="srvBtn">Servers</button></div>
+    <p id="menuMsg" class="msg"></p>
+  </div>
+</div>
+
+<div id="srvPanel" class="panel hidden">
+  <div class="pHead"><b>Servers</b><button id="srvClose" class="closeX">Close</button></div>
+  <div id="srvList" class="list"></div>
+  <div class="make"><input id="srvName" maxlength="30" placeholder="Server name"><select id="srvVis"><option value="public">Public</option><option value="link">Link only</option></select><button id="srvMake">Make server</button></div>
+</div>
+
+<div id="hud" class="hidden">
+  <div class="topL">
+    <div id="clock"></div><div class="bar"><div id="clockBar"></div></div>
+    <div class="line"><span id="coins"></span><span id="status"></span><span id="online"></span></div>
+  </div>
+  <div class="topR"><button id="packBtn">Pack</button><button id="buildBtn">Build</button><button id="homeBtn">Home</button><button id="setBtn">Settings</button></div>
+  <div id="joy"><div id="joyKnob"></div></div>
+  <button id="jumpBtn">Jump</button>
+  <button id="actionBtn" class="hidden"></button>
+  <div id="placeBar" class="hidden"><b id="placeName"></b><button id="rotL">Turn left</button><button id="rotR">Turn right</button><button id="placeOk" class="pri">Place</button><button id="placeCancel">Cancel</button></div>
+  <div id="toast"></div>
+
+  <div id="packPanel" class="panel hidden">
+    <div class="pHead"><b>Pack</b><span id="packCount"></span><button class="closeP closeX">Close</button></div>
+    <p class="hint">Tap a thing to place it on your plot or in your carrier.</p>
+    <div id="packGrid" class="grid"></div>
+  </div>
+  <div id="buildPanel" class="panel hidden">
+    <div class="pHead"><b>Build</b><span id="buildCoins"></span><button class="closeP closeX">Close</button></div>
+    <p class="hint">Extensions for your carrier. Place them anywhere on your plot. Second floors go on top of a room or the carrier.</p>
+    <div id="buildGrid" class="grid wide"></div>
+    <button id="editBtn" class="full">Move things</button>
+  </div>
+  <div id="settingsPanel" class="panel hidden">
+    <div class="pHead"><b>Settings</b><button class="closeP closeX">Close</button></div>
+    <label>Graphics <select id="qSel"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+    <label>Music <input type="range" id="musicVol" min="0" max="1" step="0.05"></label>
+    <label>Sounds <input type="range" id="sfxVol" min="0" max="1" step="0.05"></label>
+    <label>Look speed <input type="range" id="lookSpd" min="0.4" max="2.2" step="0.1"></label>
+    <button id="leaveBtn" class="full">Leave the world</button>
+  </div>
+</div>
+<div id="fade"><b id="fadeText"></b></div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="js/three.min.js?v=r147"></script>
+<script src="js/three-post.js?v=r147"></script>
+<script src="js/tex.js?v=1"></script>
+<script src="js/kit.js?v=1"></script>
+<script src="js/phys.js?v=1"></script>
+<script src="js/models.js?v=1"></script>
+<script src="js/world.js?v=1"></script>
+<script src="js/sound.js?v=1"></script>
+<script src="js/net.js?v=1"></script>
+<script src="js/servers.js?v=1"></script>
+<script src="js/game.js?v=1"></script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>

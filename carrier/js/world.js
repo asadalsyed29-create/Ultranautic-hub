@@ -36,7 +36,7 @@ const World = (() => {
     float h3(vec3 p){ p = fract(p*0.3183099+0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
     void main(){
       vec3 d = normalize(vDir); float up = max(d.y, 0.0);
-      vec3 dayTop = vec3(0.20,0.27,0.38), dayHor = vec3(0.62,0.58,0.52), nightTop = vec3(0.006,0.008,0.02), nightHor = vec3(0.03,0.035,0.06);
+      vec3 dayTop = vec3(0.05,0.075,0.15), dayHor = vec3(0.40,0.36,0.32), nightTop = vec3(0.006,0.008,0.02), nightHor = vec3(0.03,0.035,0.06);
       vec3 col = mix(mix(nightHor, dayHor, uDay), mix(nightTop, dayTop, uDay), pow(up, 0.55));
       float sd = max(dot(d, uSun), 0.0);
       col += vec3(1.0,0.55,0.25) * uDusk * pow(1.0 - up, 4.0) * (0.35 + 0.65*pow(sd, 3.0));
@@ -62,7 +62,9 @@ const World = (() => {
   }
 
   let scene, sky, skyU, sun, hemi, planetLight, planet, groundMesh;
-  function build(sc, quality) {
+  let rendererRef = null, envMats = null;
+  function build(sc, quality, renderer) {
+    rendererRef = renderer;
     scene = sc;
     const M = Mats.M;
     // ground
@@ -79,7 +81,7 @@ const World = (() => {
     // rocks (instanced, three shapes)
     const rr = Tex.rng(9090);
     for (let shape = 0; shape < 3; shape++) {
-      const rg = new THREE.IcosahedronGeometry(1, 2), rp = rg.attributes.position;
+      const rg = new THREE.SphereGeometry(1, 16, 11), rp = rg.attributes.position;
       for (let i = 0; i < rp.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(rp, i), n = 0.72 + vnoise(v.x * 2.2 + shape * 9, v.z * 2.2 + v.y * 1.7) * 0.5; v.multiplyScalar(n); v.y *= 0.62; rp.setXYZ(i, v.x, v.y, v.z); }
       rg.computeVertexNormals(); const uvs = rg.attributes.uv; for (let i = 0; i < rp.count; i++) uvs.setXY(i, rp.getX(i) * 2, rp.getY(i) * 2 + rp.getZ(i));
       const n = 130, inst = new THREE.InstancedMesh(rg, M.rock, n), m = new THREE.Matrix4(), q = new THREE.Quaternion();
@@ -96,7 +98,7 @@ const World = (() => {
     }
     // sky dome
     skyU = { uSun: { value: new THREE.Vector3(0, 1, 0) }, uDay: { value: 1 }, uDusk: { value: 0 } };
-    sky = new THREE.Mesh(new THREE.SphereGeometry(4000, 32, 16), new THREE.ShaderMaterial({ uniforms: skyU, vertexShader: SKY_VS, fragmentShader: SKY_FS, side: THREE.BackSide, depthWrite: false, fog: false }));
+    sky = new THREE.Mesh(new THREE.SphereGeometry(4400, 32, 16), new THREE.ShaderMaterial({ uniforms: skyU, vertexShader: SKY_VS, fragmentShader: SKY_FS, side: THREE.BackSide, depthWrite: false, fog: false }));
     sky.renderOrder = -10; sc.add(sky);
     // the gas giant hanging low in the sky, with thin rings
     const pm = new THREE.MeshLambertMaterial({ map: Tex.gasGiant(), fog: false, emissive: new THREE.Color(0x1a1410), emissiveIntensity: 1 });
@@ -112,9 +114,10 @@ const World = (() => {
     // lights
     hemi = new THREE.HemisphereLight(0xbfc8d8, 0x4a4238, 0.55); sc.add(hemi);
     sun = new THREE.DirectionalLight(0xfff0dc, 2.4); sc.add(sun); sc.add(sun.target);
-    if (quality !== 'low') { sun.castShadow = true; const s = quality === 'high' ? 2048 : 1024; sun.shadow.mapSize.set(s, s); const c = sun.shadow.camera; c.left = c.bottom = -45; c.right = c.top = 45; c.near = 1; c.far = 400; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; }
+    if (quality !== 'low') { sun.castShadow = true; const s = quality === 'high' ? 2048 : 1024; sun.shadow.mapSize.set(s, s); const c = sun.shadow.camera; c.left = c.bottom = -45; c.right = c.top = 45; c.near = 1; c.far = 400; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.09; }
     planetLight = new THREE.DirectionalLight(0xffc9a0, 0.0); planetLight.position.copy(planet.position).normalize().multiplyScalar(100); sc.add(planetLight);
     sc.fog = new THREE.FogExp2(0x8a8478, 0.0022);
+
     // distant wrecks on the horizon, so the moon feels lived in
     const wr = Tex.rng(55);
     for (let i = 0; i < 5; i++) {
@@ -137,11 +140,11 @@ const World = (() => {
     skyU.uSun.value.copy(sd); skyU.uDay.value = dayAmt; skyU.uDusk.value = dusk;
     sky.position.copy(cam.position);
     sun.position.copy(playerPos).addScaledVector(sd, 150); sun.target.position.copy(playerPos);
-    sun.intensity = 2.6 * dayAmt; sun.color.setRGB(1, 0.86 + 0.14 * (1 - dusk), 0.72 + 0.28 * (1 - dusk));
-    hemi.intensity = 0.18 + 0.5 * dayAmt; hemi.color.setRGB(0.55 + 0.2 * dayAmt, 0.6 + 0.2 * dayAmt, 0.85);
+    sun.intensity = 2.1 * dayAmt; sun.color.setRGB(1, 0.86 + 0.14 * (1 - dusk), 0.72 + 0.28 * (1 - dusk));
+    hemi.intensity = 0.22 + 0.5 * dayAmt; hemi.color.setRGB(0.55 + 0.2 * dayAmt, 0.6 + 0.2 * dayAmt, 0.85);
     planetLight.intensity = 0.32 * (1 - dayAmt) + 0.05;
-    tmpC.setRGB(0.05 + 0.48 * dayAmt + 0.2 * dusk, 0.055 + 0.45 * dayAmt + 0.08 * dusk, 0.08 + 0.4 * dayAmt); scene.fog.color.copy(tmpC);
-    scene.fog.density = 0.0016 + 0.0016 * (1 - dayAmt);
+    tmpC.setRGB(0.04 + 0.30 * dayAmt + 0.16 * dusk, 0.045 + 0.28 * dayAmt + 0.06 * dusk, 0.07 + 0.26 * dayAmt); scene.fog.color.copy(tmpC);
+    scene.fog.density = 0.0011 + 0.0016 * (1 - dayAmt);
     return { dayAmt, dusk };
   }
 

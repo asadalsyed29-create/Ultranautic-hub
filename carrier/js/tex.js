@@ -51,20 +51,20 @@ const Tex = (() => {
       const t = clamp((v - 0.35) * 2.2, 0, 1);
       h[i] = v * 0.5 + d * 0.3 + g * 0.2;
       const k = 0.78 + d * 0.32 + (g - 0.5) * 0.22;
-      return [mix(122, 156, t) * k, mix(112, 140, t) * k, mix(102, 122, t) * k];
+      return [mix(92, 124, t) * k, mix(88, 116, t) * k, mix(82, 106, t) * k];
     });
     const x = col.getContext('2d'), r = rng(7), hc = fromFloats(S, h), hx = hc.getContext('2d');
     // pebbles and tiny craters
-    for (let k = 0; k < 900; k++) {
+    for (let k = 0; k < 600; k++) {
       const px = r() * S, py = r() * S, rad = 0.6 + r() * r() * 3.4;
-      x.fillStyle = `rgba(${60 + r() * 50|0},${56 + r() * 44|0},${52 + r() * 40|0},${0.5 + r() * 0.4})`; x.beginPath(); x.arc(px, py, rad, 0, 7); x.fill();
-      x.fillStyle = 'rgba(230,220,205,0.35)'; x.beginPath(); x.arc(px - rad * 0.3, py - rad * 0.3, rad * 0.45, 0, 7); x.fill();
+      const gv = 50 + r() * 50 | 0; x.fillStyle = `rgba(${gv},${gv - 3},${gv - 6},${0.5 + r() * 0.4})`; x.beginPath(); x.arc(px, py, rad, 0, 7); x.fill();
+      x.fillStyle = 'rgba(200,192,180,0.22)'; x.beginPath(); x.arc(px - rad * 0.3, py - rad * 0.3, rad * 0.45, 0, 7); x.fill();
       hx.fillStyle = 'rgba(255,255,255,0.6)'; hx.beginPath(); hx.arc(px, py, rad, 0, 7); hx.fill();
     }
-    for (let k = 0; k < 40; k++) {
+    for (let k = 0; k < 12; k++) {
       const px = r() * S, py = r() * S, rad = 4 + r() * 14;
       const g1 = x.createRadialGradient(px, py, rad * 0.2, px, py, rad);
-      g1.addColorStop(0, 'rgba(60,55,50,0.28)'); g1.addColorStop(0.75, 'rgba(70,64,58,0.12)'); g1.addColorStop(0.9, 'rgba(225,212,195,0.3)'); g1.addColorStop(1, 'rgba(0,0,0,0)');
+      g1.addColorStop(0, 'rgba(60,55,50,0.16)'); g1.addColorStop(0.75, 'rgba(70,64,58,0.07)'); g1.addColorStop(0.9, 'rgba(225,212,195,0.12)'); g1.addColorStop(1, 'rgba(0,0,0,0)');
       x.fillStyle = g1; x.beginPath(); x.arc(px, py, rad, 0, 7); x.fill();
       const g2 = hx.createRadialGradient(px, py, rad * 0.2, px, py, rad);
       g2.addColorStop(0, 'rgba(0,0,0,0.5)'); g2.addColorStop(0.85, 'rgba(0,0,0,0.1)'); g2.addColorStop(0.93, 'rgba(255,255,255,0.5)'); g2.addColorStop(1, 'rgba(0,0,0,0)');
@@ -79,13 +79,15 @@ const Tex = (() => {
     opts = opts || {};
     const S = 512, r = rng(seed), n = fbm(S, seed, 8, 5, 0.55), grime = fbm(S, seed + 3, 4, 4, 0.6), chips = fbm(S, seed + 9, 32, 3, 0.5);
     const h = new Float32Array(S * S).fill(0.5);
+    // a few soft grime runs down from the seams
+    const cols = new Float32Array(S); for (let k = 0; k < 14; k++) { const cx = r() * S, w = 2 + r() * 10, a = 0.2 + r() * 0.5; for (let x = Math.floor(cx - w * 2); x < cx + w * 2; x++) cols[(x + S) % S] = Math.max(cols[(x + S) % S], a * Math.exp(-Math.pow((x - cx) / w, 2))); }
     const col = paint(S, (i, x, y) => {
       const k = 0.9 + (n[i] - 0.5) * 0.25, gr = clamp((grime[i] - 0.45) * 2, 0, 1) * 0.35;
       // grime streaks running down
-      const st = Math.sin(x * 0.37 + n[i] * 6) * 0.5 + 0.5, streak = st > 0.93 ? (st - 0.93) * 4 * (1 - (y % 128) / 128) : 0;
-      const chip = chips[i] > 0.74 ? 1 : 0;
-      if (chip) { h[i] = 0.42; return [150 * k, 150 * k, 152 * k]; }
-      const d = 1 - gr - streak * 0.6;
+      const streak = cols[x] * Math.max(0, 1 - ((y % (S / (opts.rows || 4))) / (S / (opts.rows || 4))) * (1.2 - cols[x])) * (0.6 + n[i] * 0.6);
+      const chip = chips[i] > 0.83 ? 1 : 0;
+      if (chip) { h[i] = 0.42; return [tone[0] * 1.15 * k, tone[1] * 1.12 * k, tone[2] * 1.1 * k]; }
+      const d = 1 - gr - streak * 0.35;
       return [tone[0] * k * d, tone[1] * k * d, tone[2] * k * d];
     });
     const x = col.getContext('2d'), hc = fromFloats(S, h), hx = hc.getContext('2d');
@@ -96,7 +98,7 @@ const Tex = (() => {
       while (px < S) {
         const w = Math.min(S - px, (opts.minW || 70) + Math.floor(r() * (opts.varW || 120)));
         // slight tint per plate
-        x.fillStyle = `rgba(${r() < 0.5 ? 255 : 0},${r() < 0.5 ? 255 : 0},${r() < 0.5 ? 255 : 0},${0.02 + r() * 0.035})`; x.fillRect(px, y0, w, ph);
+        x.fillStyle = r() < 0.5 ? `rgba(255,255,250,${0.02 + r() * 0.05})` : `rgba(0,0,0,${0.03 + r() * 0.07})`; x.fillRect(px, y0, w, ph);
         // seams
         x.fillStyle = 'rgba(10,12,14,0.75)'; x.fillRect(px, y0, w, 2); x.fillRect(px, y0, 2, ph);
         x.fillStyle = 'rgba(255,255,255,0.10)'; x.fillRect(px + 2, y0 + 2, w - 2, 1); x.fillRect(px + 2, y0 + 2, 1, ph - 2);
@@ -140,8 +142,8 @@ const Tex = (() => {
       const du = a ? u - v : u + v - 1, dv = a ? u + v - 1 : u - v;
       const lz = Math.abs(du) < 0.09 && Math.abs(dv) < 0.42 ? 1 : 0;
       h[i] = 0.4 + lz * 0.5;
-      const w = clamp((wear[i] - 0.4) * 2.4, 0, 1), k = 0.88 + n[i] * 0.2;
-      const base = mix(78, 128, w) * k, hi = lz ? 1.28 : 1;
+      const w = clamp((wear[i] - 0.4) * 1.6, 0, 1), k = 0.9 + n[i] * 0.14;
+      const base = mix(74, 98, w) * k, hi = lz ? 1.18 : 1;
       return [base * hi, base * hi * 1.01, base * hi * 1.04];
     });
     const x = col.getContext('2d');
@@ -150,14 +152,14 @@ const Tex = (() => {
   }
   function concrete(seed, marks) {
     const S = 512, n = fbm(S, seed, 4, 6, 0.55), sp = fbm(S, seed + 5, 64, 2, 0.5), r = rng(seed), h = new Float32Array(S * S);
-    const col = paint(S, (i) => { const k = 0.82 + n[i] * 0.28 + (sp[i] - 0.5) * 0.12; h[i] = n[i] * 0.6 + sp[i] * 0.4; return [150 * k, 146 * k, 138 * k]; });
+    const col = paint(S, (i) => { const k = 0.82 + n[i] * 0.28 + (sp[i] - 0.5) * 0.12; h[i] = n[i] * 0.6 + sp[i] * 0.4; return [118 * k, 115 * k, 109 * k]; });
     const x = col.getContext('2d'), hc = fromFloats(S, h), hx = hc.getContext('2d');
     // slab joints
     x.fillStyle = 'rgba(40,38,36,0.7)'; x.fillRect(0, 0, S, 3); x.fillRect(0, 0, 3, S); x.fillRect(0, S / 2, S, 2); x.fillRect(S / 2, 0, 2, S);
     hx.fillStyle = '#000'; hx.fillRect(0, 0, S, 3); hx.fillRect(0, 0, 3, S); hx.fillRect(0, S / 2, S, 2); hx.fillRect(S / 2, 0, 2, S);
     // stains and cracks
     for (let k = 0; k < 14; k++) { const px = r() * S, py = r() * S, rr = 10 + r() * 50, g = x.createRadialGradient(px, py, 0, px, py, rr); g.addColorStop(0, 'rgba(50,44,38,0.22)'); g.addColorStop(1, 'rgba(50,44,38,0)'); x.fillStyle = g; x.fillRect(px - rr, py - rr, rr * 2, rr * 2); }
-    for (let k = 0; k < 7; k++) { let px = r() * S, py = r() * S; x.strokeStyle = 'rgba(30,28,26,0.6)'; hx.strokeStyle = '#111'; x.lineWidth = hx.lineWidth = 1.2; x.beginPath(); hx.beginPath(); x.moveTo(px, py); hx.moveTo(px, py); for (let s = 0; s < 12; s++) { px += (r() - 0.5) * 22; py += (r() - 0.5) * 22; x.lineTo(px, py); hx.lineTo(px, py); } x.stroke(); hx.stroke(); }
+    for (let k = 0; k < 4; k++) { let px = r() * S, py = r() * S, dir = r() * 6.28; x.strokeStyle = 'rgba(40,38,36,0.35)'; hx.strokeStyle = '#333'; x.lineWidth = hx.lineWidth = 0.8; x.beginPath(); hx.beginPath(); x.moveTo(px, py); hx.moveTo(px, py); for (let s = 0; s < 9; s++) { dir += (r() - 0.5) * 0.9; px += Math.cos(dir) * 7; py += Math.sin(dir) * 7; x.lineTo(px, py); hx.lineTo(px, py); } x.stroke(); hx.stroke(); }
     if (marks) { x.fillStyle = 'rgba(220,190,70,0.55)'; x.fillRect(S * 0.08, S * 0.06, 8, S * 0.38); x.fillRect(S * 0.08, S * 0.06, S * 0.3, 8); for (let k = 0; k < 200; k++) { x.fillStyle = 'rgba(140,136,128,0.8)'; x.fillRect(S * 0.08 + r() * S * 0.3, S * 0.06 + r() * 8, 2, 2); } }
     return { map: tex(col), bump: tex(hc, 0, false) };
   }

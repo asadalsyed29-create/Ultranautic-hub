@@ -132,6 +132,11 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
       <p>Explore a big world and hang out with friends.</p>
       <div class="row"><button class="pri" data-open="/Funz-online/?app=1" data-name="Nautic Online">Play</button></div>
     </section>
+    <section class="app" id="carrierApp" style="display:none">
+      <div class="top"><img src="icons/carrier.png" alt=""><div><div class="kind">Survival game</div><h2>Carrier Night</h2></div></div>
+      <p>Your carrier can't fly. Grab supplies by day, build it into a home, and be inside before the Space Gulper comes at night.</p>
+      <div class="row"><button class="pri" data-open="carrier/?app=1" data-name="Carrier Night">Play</button></div>
+    </section>
   </div>
   <p class="note">On iPhone, use Safari: tap Share, then “Add to Home Screen”.</p>
   </div>
@@ -219,6 +224,11 @@ const standalone = matchMedia('(display-mode: standalone)').matches || navigator
 const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 if (standalone) $('hubInstall').style.display = 'none';
 const APPS = [['nautic/sw.js', 'nautic/'], ['music/sw.js', 'music/'], ['nauticx/sw.js', 'nauticx/'], ['/Funz-online/sw.js', '/Funz-online/']];
+// Carrier Night: only Outernautica sees it until it opens for everyone on 26 January 2027 (midnight, Riyadh time)
+const CARRIER_OPEN = Date.UTC(2027, 0, 25, 21, 0, 0);
+function carrierShown() { let a = null; try { a = JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { } return Date.now() >= CARRIER_OPEN || (!!a && String(a.name || '').toLowerCase() === 'outernautica'); }
+function showCarrier() { const on = carrierShown(); $('carrierApp').style.display = on ? '' : 'none'; if (on && !APPS.some(a => a[1] === 'carrier/')) APPS.push(['carrier/sw.js', 'carrier/']); }
+showCarrier(); addEventListener('storage', showCarrier); setInterval(showCarrier, 60000);
 // opening an app: it runs inside the hub, full screen; the phone's back button (or the Hub tab) comes back here
 function openApp(u) { const f = document.createElement('iframe'); f.src = u; f.allow = 'fullscreen; autoplay; clipboard-read; clipboard-write; gamepad; camera; microphone; screen-wake-lock'; f.setAttribute('allowfullscreen', ''); $('run').appendChild(f); $('run').classList.add('on'); history.pushState({ app: u }, ''); }
 function closeApp() { const r = $('run'); r.querySelectorAll('iframe').forEach(f => f.remove()); r.classList.remove('on'); }
@@ -249,13 +259,13 @@ try { localStorage.removeItem('ultranautic.mods'); } catch (e) { }
 function tab(t) { if (t === 'mods') { openApp('/Funz-online/modmaker/?app=1'); return; } if (!document.getElementById('p-' + t)) t = 'apps'; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + t)); HubSocial.shown(t); }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { tab(b.dataset.tab); if (b.dataset.tab === 'mods') return; history.replaceState(null, '', b.dataset.tab === 'apps' ? location.pathname : '#' + b.dataset.tab); });
 // a Nautic Online server link (…/Ultranautic-hub/#online=abc123.xyz) opens that server
-function fromHash() { const h = location.hash.slice(1); const m = h.match(/^online=([a-z0-9]{6,16}(?:\.[A-Za-z0-9_-]+)?)$/); if (m) { history.replaceState(null, '', location.pathname); openApp('/Funz-online/?app=1&server=' + m[1]); } else tab(h); }
+function fromHash() { const h = location.hash.slice(1); const m = h.match(/^online=([a-z0-9]{6,16}(?:\.[A-Za-z0-9_-]+)?)$/), c = h.match(/^carrier=([a-z0-9]{6,16})$/); if (m) { history.replaceState(null, '', location.pathname); openApp('/Funz-online/?app=1&server=' + m[1]); } else if (c && carrierShown()) { history.replaceState(null, '', location.pathname); openApp('carrier/?app=1&server=' + c[1]); } else tab(h); }
 function goTab(t) { tab(t); history.replaceState(null, '', t === 'apps' ? location.pathname : '#' + t); }
 function confirmBox(q) { return new Promise(res => { show(q, ''); $('dlgNo').style.display = ''; const end = v => { $('dlg').classList.remove('on'); $('dlgNo').style.display = 'none'; $('dlgOk').onclick = () => $('dlg').classList.remove('on'); $('dlgNo').onclick = null; res(v); }; $('dlgOk').onclick = () => end(true); $('dlgNo').onclick = () => end(false); }); }
 HubSocial.init({ tab: goTab });
 // the Mods tab shows once the Mod Editor is online
 fetch('/Funz-online/modmaker/', { method: 'HEAD', cache: 'no-store' }).then(r => { if (r.ok) $('modsTab').style.display = ''; }).catch(() => { });
-HubAccount.init(() => { fromHash(); addEventListener('hashchange', fromHash); });
+HubAccount.init(() => { showCarrier(); fromHash(); addEventListener('hashchange', fromHash); });
 // an app asks the hub to show one of its tabs
 addEventListener('message', e => { if (e.origin !== location.origin || !e.data || e.data.t !== 'ultranautic') return; if ($('run').classList.contains('on')) history.back(); if (e.data.tab) { tab(e.data.tab); } });
 // when a new version of the hub has downloaded, reload once so new apps show right away
