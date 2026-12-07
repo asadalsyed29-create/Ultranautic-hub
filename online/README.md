@@ -32,10 +32,8 @@ Explore a big world and hang out with your friends. Open the link, install the a
 | Back to spawn | R | Flag button |
 | Chat | Enter | Chat button |
 
-## Putting it online (GitHub Pages)
-1. Open the repo **Settings → Pages**.
-2. Under "Branch", pick `main` and `/ (root)`, then click **Save**.
-3. After a minute the game is live at `https://asadalsyed29-create.github.io/Funz-online/`.
+## Putting it online
+Nautic Online is the online/ folder of the Ultranautic-hub repo, so it goes live with the hub at `https://asadalsyed29-create.github.io/Ultranautic-hub/online/`.
 
 It needs to be on `https://` to be installable.
 

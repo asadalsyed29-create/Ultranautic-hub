@@ -652,7 +652,7 @@
   }
 
   // ---------- the Mod Gallery: mods everyone can get. Requests are let through once a week ----------
-  const GALLERY = '/Ultranautic-hub/gallery/';
+  const GALLERY = new URL('../../gallery/', location.href).href;
   let modsTab = 'mine', gallery = null;
   async function showGallery() {
     const L = $('modList'); L.innerHTML = ''; L.append(el('div', 'empty', 'Loading the Mod Gallery…'));

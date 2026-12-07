@@ -1,6 +1,6 @@
 // Lets Nautic Online install and open even with a weak connection.
 const VERSION = '7.7.27';
-const CACHE = 'funz-online-' + VERSION;
+const CACHE = 'hub-online-' + VERSION; // not 'funz-online-': the old /Funz-online/ helper deletes those
 const FILES = ['./', 'index.html', 'style.css', 'pb.css', 
   'js/icons.js', 'js/device.js', 'js/gl.js', 'js/lib/three.min.js', 'js/lib/three-post.js', 'js/textures.js', 'js/gl3.js', 'js/isles.js', 'js/terrain.js', 'js/worlds.js', 'js/lands.js', 'js/structures.js', 'js/buildings.js', 'js/sky.js', 'js/realms.js', 'js/parts.js', 'js/custom.js', 'js/models.js', 'js/font5.js', 'js/ships.js', 'js/station.js', 'js/space.js', 'js/flight.js', 'js/fx.js', 'js/sound.js', 'js/chase.js', 'js/games.js', 'js/games2.js', 'js/regions.js', 'js/game.js', 'js/net.js', 'js/modkit.js', 'js/servers.js', 'js/bigmap.js', 'js/updates.js', 'js/talk.js', 'js/lorinix-lines.js', 'js/lorinix-sil.js', 'js/lorinix.js', 'js/cumulus.js', 'js/app.js',
   'modmaker/', 'modmaker/index.html', 'modmaker/editor.js', 'modmaker/editor.css',
@@ -11,7 +11,7 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(FILES.map(f => c.add(new Request(f, { cache: 'reload' }))))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('funz-online-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('hub-online-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 // Always ask the server for the newest files first (so updates show up right away),
 // and fall back to the saved copy when there's no connection.

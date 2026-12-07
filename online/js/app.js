@@ -608,7 +608,7 @@
   nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') openServers(); });
 
   // Nautic Online is played inside UltraNautic Hub (the hub opens it with ?app=1); a plain browser tab sends you to the hub
-  const HUB = 'https://asadalsyed29-create.github.io/Ultranautic-hub/', P0 = new URLSearchParams(location.search);
+  const HUB = new URL('../', location.href).href, P0 = new URLSearchParams(location.search);
   const gate = !Device.standalone && location.protocol === 'https:' && !P0.has('debug') && !P0.has('browser');
   if (gate) $('gate').classList.remove('hidden');
   $('gateInstall').onclick = () => { location.href = HUB; };
@@ -622,7 +622,7 @@
   async function applyUpdate(v) {
     try { sessionStorage.setItem('funz.updated', v); } catch (e) {}
     menuMsg('Getting the newest version…');
-    try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch (e) {}
+    try { if (window.caches) for (const k of await caches.keys()) if (k.startsWith('hub-online-')) await caches.delete(k); } catch (e) {}
     try { const reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch (e) {}
     location.replace(location.pathname + '?u=' + encodeURIComponent(v));
   }
