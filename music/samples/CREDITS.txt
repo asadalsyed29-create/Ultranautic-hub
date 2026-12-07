@@ -1,0 +1,8 @@
+Nautic Music instrument samples (recorded instruments)
+
+- Concert/studio grand piano: Salamander Grand Piano V3 by Alexander Holm, CC-BY 3.0 (see Salamander-readme.txt).
+- Upright piano: Upright Piano KW by Gonzalo and Roberto (freepats.zenvoid.org), CC0 (see UprightPianoKW-cc0.txt).
+- All other instruments and drum kits: MuseScore_General.sf2 (FluidR3 by Frank Wen, FluidR3Mono by Michael Cowgill,
+  adaptation by S. Christian Collins), MIT license (see MuseScore_General_License.md).
+
+Notes were recorded every 3 semitones and cut into one file each by music/tools/render.py.
