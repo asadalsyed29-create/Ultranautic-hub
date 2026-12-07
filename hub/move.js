@@ -120,12 +120,6 @@
     let moved = null; try { moved = localStorage.getItem('ultranautic.moved'); } catch (e) { }
     if (moved) { done(); return; }
     const s = screen('<h2 style="margin:0 0 8px">UltraNautic Hub has moved</h2><p>The hub has a new home at <b>' + NEW_HUB.replace('https://', '').replace(/\/$/, '') + '</b>. Tap below to take all your games, saves and settings with you.</p><button class="pri" id="mvGo">Move my stuff</button><button id="mvFile">Save my stuff as a file instead</button><p id="mvSt" style="margin-top:12px"></p>');
-    let pass = ''; try { pass = JSON.parse(localStorage.getItem('funz.pass') || '""') || ''; } catch (e) { pass = localStorage.getItem('funz.pass') || ''; }
-    if (typeof pass === 'string' && pass.startsWith('funz-admin-')) { // only on the owner's phone: their Nautic Online admin link for the new hub
-      const a = document.createElement('button'); a.textContent = 'Copy my Nautic Online admin link'; s.querySelector('#mvFile').after(a);
-      a.style.cssText = 'display:block;width:100%;margin-top:10px;padding:12px;font:inherit;border:1px solid #2a4a70;background:#0f2a4a;color:#e8f1ff';
-      a.onclick = async () => { const l = NEW_HUB + 'online/?unlock=' + pass; try { await navigator.clipboard.writeText(l); st('Copied. Open it on the new hub to get your admin back.'); } catch (e) { st(l); } };
-    }
     const st = t => { const e = $('mvSt'); if (e) e.textContent = t; };
     const mark = () => { try { localStorage.setItem('ultranautic.moved', String(Date.now())); } catch (er) { } };
     s.querySelector('#mvGo').onclick = async () => {
