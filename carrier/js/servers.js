@@ -2,7 +2,7 @@
 // private ones need the link and a password. A server never ends: whoever plays in it keeps a copy of the
 // world, and the next person to open it picks up where it stopped.
 const Servers = (() => {
-  const KEY = 'carrier.servers', LOBBY_ID = 'nautic-carrier-lobby-v1', HUB = 'https://asadalsyed29-create.github.io/Ultranautic-hub/';
+  const KEY = 'carrier.servers', LOBBY_ID = 'nautic-carrier-lobby-v1', HUB = new URL('../', location.href).href;
   const all = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } };
   const saveAll = o => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} };
   const get = id => all()[id] || null;
