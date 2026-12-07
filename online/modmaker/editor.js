@@ -83,16 +83,17 @@
     const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!game) return;
     // fly with the keyboard
     const c = S.cam, sp = (keys.has('shift') ? 60 : 18) * dt * Math.max(0.5, c.dist / 25), f = [-Math.sin(c.yaw), -Math.cos(c.yaw)], r = [Math.cos(c.yaw), -Math.sin(c.yaw)];
-    let mx = 0, mz = 0; if (keys.has('w')) { mx += f[0]; mz += f[1]; } if (keys.has('s')) { mx -= f[0]; mz -= f[1]; } if (keys.has('d')) { mx += r[0]; mz += r[1]; } if (keys.has('a')) { mx -= r[0]; mz -= r[1]; }
+    let mx = 0, mz = 0; if (S.run) { } else if (keys.has('w')) { mx += f[0]; mz += f[1]; } if (keys.has('s')) { mx -= f[0]; mz -= f[1]; } if (keys.has('d')) { mx += r[0]; mz += r[1]; } if (keys.has('a')) { mx -= r[0]; mz -= r[1]; }
     if (mx || mz) { c.t[0] += mx * sp; c.t[2] += mz * sp; } if (keys.has('e')) c.t[1] += sp; if (keys.has('q')) c.t[1] -= sp;
     if (hold.dir) { c.t[1] += hold.dir * 14 * dt * Math.max(0.5, c.dist / 25); }
     c.t[0] = clamp(c.t[0], -LIMIT, LIMIT); c.t[2] = clamp(c.t[2], -LIMIT, LIMIT); c.t[1] = clamp(c.t[1], ground(c.t[0], c.t[2]) - 2, 900);
-    setCam();
+    if (!S.run) setCam();
     const T = TIMES[S.time], me = { p: [...c.t] };
-    if (S.run) { S.run.update(dt); }
+    let players = [], who = me;
+    if (S.run && S.me) { playStep(dt); players = [S.me]; who = S.me; }
     try {
-      game.updateCreatures(dt, me, [], T.dark > 0.5, (now / 1000) % 100000);
-      game.render([], me, { now, dt, dark: T.dark, sunAngle: T.sun, items: [], budget: Device.type === 'phone' ? 6 : 9 });
+      game.updateCreatures(dt, who, players, T.dark > 0.5, (now / 1000) % 100000);
+      game.render(players, who, { now, dt, dark: T.dark, sunAngle: T.sun, items: [], budget: Device.type === 'phone' ? 6 : 9 });
     } catch (e) { console.error(e); }
     drawGizmo();
     if (++frames === 3) $('loading').classList.add('hidden');
@@ -442,7 +443,7 @@
     if (!gest) return;
     if (gest.kind === 'gizmo' && drag) { moveDrag(x, y); return; }
     if (gest.kind === 'tap' && Math.hypot(x - p.x0, y - p.y0) > 6) gest.kind = gest.btn === 2 || gest.btn === 1 || e.shiftKey ? 'pan' : 'orbit';
-    if (gest.kind === 'orbit') { S.cam.yaw -= dx * 0.006; S.cam.pitch = clamp(S.cam.pitch + dy * 0.005, -0.25, 1.52); }
+    if (gest.kind === 'orbit') { S.cam.yaw -= dx * 0.006; S.cam.pitch = clamp(S.cam.pitch + dy * 0.005, S.run ? -0.5 : -0.25, S.run ? 1.3 : 1.52); }
     else if (gest.kind === 'pan') pan(dx, dy);
     else if (gest.kind === 'two' && pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), m = [(a.x + b.x) / 2, (a.y + b.y) / 2];
       S.cam.dist = clamp(gest.dist0 * gest.d0 / Math.max(10, d), 2, 900); const md = [m[0] - (gest.mp || gest.m0)[0], m[1] - (gest.mp || gest.m0)[1]]; gest.mp = m; pan(md[0], md[1]); }
@@ -455,7 +456,7 @@
   };
   gz.addEventListener('pointerup', up); gz.addEventListener('pointercancel', up);
   gz.addEventListener('contextmenu', e => e.preventDefault());
-  gz.addEventListener('wheel', e => { e.preventDefault(); S.cam.dist = clamp(S.cam.dist * Math.exp(e.deltaY * 0.0012), 2, 900); }, { passive: false });
+  gz.addEventListener('wheel', e => { e.preventDefault(); if (S.run) { game.cam.dist = clamp(game.cam.dist * Math.exp(e.deltaY * 0.0012), 3, 18); return; } S.cam.dist = clamp(S.cam.dist * Math.exp(e.deltaY * 0.0012), 2, 900); }, { passive: false });
   function pan(dx, dy) { const c = S.cam, k = c.dist * 0.0022, r = [Math.cos(c.yaw), -Math.sin(c.yaw)], f = [-Math.sin(c.yaw), -Math.cos(c.yaw)]; c.t[0] += -dx * k * r[0] + dy * k * f[0] * 1.2; c.t[2] += -dx * k * r[1] + dy * k * f[1] * 1.2; }
   function tap(x, y, add) {
     const hit = pickAt(x, y);
@@ -512,20 +513,76 @@
   function startRun() {
     saveNow(); if (S.codeFor) closeCode();
     const host = {
-      myId: () => 'me', player: () => ({ p: [...S.cam.t], v: [0, 0, 0], name: account && account.name || 'You', coins: 0 }), isNight: () => S.time === 'night',
+      myId: () => 'me', player: () => S.body ? { p: S.body.p, v: S.body.v, name: S.me.name, coins: S.coins } : null, isNight: () => S.time === 'night',
+      kill: () => { respawnMe(); toast('Knocked out! Back to the start', 1500); }, respawn: () => respawnMe(),
+      teleport: q => { if (!S.body) return; S.body.p = [...q]; S.body.v = [0, 0, 0]; S.body.tpCool = 0.5; },
+      velocity: (v, how) => { const b = S.body; if (!b) return; if (how === 'up') b.v[1] = clamp(v[1], -80, 80); else if (how) { for (let i = 0; i < 3; i++) b.v[i] += clamp(v[i], -80, 80); } else b.v = v.map(x => clamp(x, -80, 80)); b.grounded = false; },
+      boost: n => { const b = S.body; if (!b) return; const hs = Math.hypot(b.v[0], b.v[2]), f = game.forward(), d = hs > 0.5 ? [b.v[0] / hs, b.v[2] / hs] : f; b.v[0] = d[0] * clamp(n, 1, 80); b.v[2] = d[1] * clamp(n, 1, 80); b.boostT = 1.2; },
+      power: o => { if (!o) S.pow = {}; else Object.assign(S.pow, o); },
+      coins: n => { n = Math.round(clamp(n || 0, 0, 100)); if (n) { S.coins += n; toast('+' + n + ' coins (' + S.coins + ')', 1500); } },
+      checkpoint: q => { S.spawn = [...q]; },
+      blast: (c, r) => { const b = S.body; if (!b) return; const d = [b.p[0] - c[0], b.p[1] - c[1], b.p[2] - c[2]], l = Math.hypot(...d); if (l < r) { const k = (1 - l / r) * 22 / (l || 1); b.v = [b.v[0] + d[0] * k, Math.max(b.v[1], 9 + d[1] * k), b.v[2] + d[2] * k]; b.grounded = false; } },
+      weather: () => {}, music: () => {},
       say: t => toast(t), banner, chat: t => toast(t), win: t => { banner(t); game.fx.burst([...S.cam.t], 60, { cols: ['#ffd23a', '#ff5a8a', '#5ff0e0', '#7be36b'], shape: 22, size: 0.25, speed: 7, life: 1.4 }); },
       sound: n => { Sound.start(); Sound.play(n); }, fx: (p, k) => burst(p, k), shake: () => {}, time: t => { if (TIMES[t]) S.time = t; else if (t === 'sunrise') S.time = 'sunset'; },
     };
     Sound.start();
+    // you play as your own character, dropped where the camera is looking
+    const at = [S.cam.t[0], Math.max(ground(S.cam.t[0], S.cam.t[2]), S.cam.t[1]) + 1.5, S.cam.t[2]];
+    S.spawn = at; S.body = game.newBody(at); S.pow = {}; S.coins = 0;
+    S.me = { id: 'me', name: account && account.name || 'You', ...myLook(), p: S.body.p, R: S.body.R, r: S.body.r };
+    S.buildCam = { yaw: S.cam.yaw, pitch: S.cam.pitch, dist: S.cam.dist }; S.cam.pitch = 0.35; game.cam.dist = 7; game.cam.target = [0, 0, 0];
+    $('app').classList.add('playing'); game.resize();
     S.run = new K.World({ items: itemsNow(), code: S.mod.code }, host, { T: game.T }); S.run.sel = new Set(); game.mods = S.run; S.run.start();
     if (S.run.errors.length) toast('The code has ' + S.run.errors.length + ' problem' + (S.run.errors.length > 1 ? 's' : '') + ': ' + S.run.errors[0].owner + ' line ' + S.run.errors[0].line + ', ' + S.run.errors[0].msg, 4500);
     btn('bRun', 'stop', 'Stop').classList.add('on'); hint();
   }
-  function stopRun() { S.run = null; game.mods = S.world; btn('bRun', 'play', 'Run').classList.remove('on'); hint(); $('banner').classList.add('hidden'); }
+  function stopRun() {
+    if (S.buildCam) { if (S.body) S.cam.t = [S.body.p[0], S.body.p[1], S.body.p[2]]; Object.assign(S.cam, S.buildCam); S.buildCam = null; }
+    S.body = S.me = null; stick.id = null; stick.x = stick.y = 0; $('knob').style.transform = ''; jumpHeld = false; $('app').classList.remove('playing');
+    S.run = null; game.mods = S.world; btn('bRun', 'play', 'Run').classList.remove('on'); hint(); $('banner').classList.add('hidden'); }
   function burst(p, k) {
     const F = game.fx, C = { sparkles: ['#fff7c0', '#ffffff', '#ffd23a'], fire: ['#ff7a1a', '#ffd23a', '#ff3a1a'], smoke: ['#8a8f99', '#c3c8d0'], confetti: ['#ffd23a', '#ff5a8a', '#5ff0e0', '#7be36b', '#b07aff'], bubbles: ['#cfeeff', '#ffffff'], stars: ['#fff2a8', '#ffffff'], hearts: ['#ff5a8a', '#ff9ac0'], snow: ['#ffffff', '#e8f4ff'], explode: ['#ffb347', '#ff5a1a', '#cfcfcf', '#ffffff'] };
     const shape = { sparkles: 26, fire: 20, smoke: 0, confetti: 22, bubbles: 5, stars: 26, hearts: 22, snow: 27, explode: 0 }[k] ?? 26;
     F.burst(p, k === 'explode' ? 50 : 26, { cols: C[k] || C.sparkles, shape, size: k === 'explode' ? 0.5 : 0.22, speed: k === 'explode' ? 9 : 4, life: k === 'smoke' ? 2 : 1, up: k === 'fire' || k === 'smoke' || k === 'bubbles' ? 1.6 : 1, drag: 1.5 });
+  }
+  // ---------- playing your mod as your character ----------
+  const stick = { id: null, x: 0, y: 0 }; let jumpHeld = false;
+  function myLook() {
+    const g = (k, d) => { try { const v = localStorage.getItem('funz.' + k); return v == null ? d : v; } catch (e) { return d; } };
+    const o = { color: g('color', '#5b6cff'), color2: g('color2', '#e8eef7'), skin: g('skin', 'plain'), hat: g('hat', 'none'), trail: g('trail', 'dust'), gadget: 'none' };
+    if (typeof SKINS !== 'undefined' && !SKINS[o.skin]) o.skin = 'plain'; if (typeof HATS !== 'undefined' && !HATS[o.hat]) o.hat = 'none'; if (typeof TRAILS !== 'undefined' && !TRAILS[o.trail]) o.trail = 'none';
+    return o;
+  }
+  function respawnMe() { if (!S.body) return; S.body.p = [...S.spawn]; S.body.v = [0, 0, 0]; S.body.tpCool = 0.5; }
+  function playStep(dt) {
+    const b = S.body, cam = game.cam;
+    let ix = 0, iy = 0;
+    if (keys.has('a') || keys.has('arrowleft')) ix--; if (keys.has('d') || keys.has('arrowright')) ix++;
+    if (keys.has('w') || keys.has('arrowup')) iy--; if (keys.has('s') || keys.has('arrowdown')) iy++;
+    if (keys.has('q')) S.cam.yaw += dt * 2; if (keys.has('e')) S.cam.yaw -= dt * 2;
+    if (stick.id !== null) { ix = stick.x; iy = stick.y; }
+    const P = S.pow; if (P.frozen) ix = iy = 0;
+    const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l; }
+    cam.yaw = S.cam.yaw; cam.pitch = clamp(S.cam.pitch, -0.5, 1.3);
+    const f = game.forward(), rt = [-f[1], f[0]], go = l > 0.12 ? 1 : 0, jump = !P.frozen && (keys.has(' ') || jumpHeld);
+    const input = { x: (rt[0] * ix - f[0] * iy) * go, z: (rt[1] * ix - f[1] * iy) * go, jump, up: jump, down: keys.has('shift') };
+    game.step(b, input, dt, { g: new Set(), big: !!P.big, fx: k => { if (k === 'jumped') { S.run && S.run.fire && S.run.fire('jump', { player: 'me' }); Sound.play('jump'); } }, mod: { speed: P.speed > 0 ? Math.min(P.speed, 6) : 1, jump: P.jump > 0 ? Math.min(P.jump, 8) : 1, gravity: P.gravity != null ? clamp(P.gravity, 0, 5) : null } });
+    if (b.p[1] < -200) respawnMe();
+    const W = S.run; if (W) { W.touchFrame(W.touchNow || new Set(), 'me'); W.touchNow = new Set(); W.update(dt); }
+    if (!S.run) return;
+    const m = S.me; m.p = b.p; m.R = b.R; m.r = b.r; m.grounded = b.grounded; m.big = !!P.big;
+    game.updateCamera(b.p, dt);
+  }
+  { const st = $('stick'), knob = $('knob');
+    const moveStick = e => { const r = st.getBoundingClientRect(), R = r.width / 2; let dx = e.clientX - r.left - R, dy = e.clientY - r.top - R; const d = Math.hypot(dx, dy); if (d > R) { dx *= R / d; dy *= R / d; } knob.style.transform = `translate(${dx}px,${dy}px)`; stick.x = dx / R; stick.y = dy / R; };
+    st.addEventListener('pointerdown', e => { e.stopPropagation(); stick.id = e.pointerId; try { st.setPointerCapture(e.pointerId); } catch (er) {} moveStick(e); });
+    st.addEventListener('pointermove', e => { if (e.pointerId === stick.id) moveStick(e); });
+    const endStick = e => { if (e.pointerId !== stick.id) return; stick.id = null; stick.x = stick.y = 0; knob.style.transform = ''; };
+    st.addEventListener('pointerup', endStick); st.addEventListener('pointercancel', endStick);
+    const jb = $('jumpBtn'); jb.innerHTML = ic('up');
+    jb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); jumpHeld = true; });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) jb.addEventListener(ev, () => { jumpHeld = false; });
   }
   function testInGame() { saveNow(); const at = S.cam.t.map(v => v.toFixed(1)).join(','); location.href = '../index.html?app=1&modtest=' + encodeURIComponent(S.mod.id) + '&at=' + at; }
 
@@ -684,6 +741,7 @@
 
   // ---------- start ----------
   function boot() {
+    document.body.classList.toggle('touchdev', !!Device.useTouch);
     buildTop(); renderAdd(); renderActs();
     makeWorld([]);
     if (!startGame()) return;
