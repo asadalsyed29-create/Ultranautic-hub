@@ -19,21 +19,9 @@
   game.editor = true; game.radius = Device.type === 'phone' ? 3 : Device.type === 'tablet' ? 4 : 5; game.near = Device.type === 'phone' ? 1.2 : 2;
   if (Device.type !== 'computer') { game.maxDpr = 1.25; game.maxClouds = 1000; game.maxLights = 6; } else game.maxDpr = 1.25;
   game.resize(); addEventListener('resize', () => game.resize());
-  NMAP.game = game; NMAP.SEA = SEA; NMAP.LIMIT = LIMIT;
   game.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); NMAP.lost = true; });
   game.canvas.addEventListener('webglcontextrestored', () => location.reload());
-  // ground height (land or sea) at x,z
-  NMAP.ground = (x, z) => Math.max(game.T.ground(x, z), SEA);
-  NMAP.land = (x, z) => game.T.ground(x, z);
-  // solid triangles near x,z (terrain + landmarks and buildings)
-  NMAP.tris = (x, z, r, out) => {
-    out = out || [];
-    const C = typeof CELL !== 'undefined' ? CELL : 4;
-    for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++) for (let j = Math.floor((z - r) / C); j <= Math.floor((z + r) / C); j++) game.T.cellTris(i, j, out);
-    game.St.grid.near(x, z, r, out);
-    return out;
-  };
-  NMAP.solids = (x, z, r, out) => { out = out || []; game.St.grid.near(x, z, r, out); return out; };
+  Object.assign(NMAP, makeNMap(game));
   // draw one frame from this camera (eye/target in map units, fov in radians)
   const TIMES = { day: { dark: 0, sun: 1.15 }, sunset: { dark: 0.36, sun: 2.95 }, night: { dark: 0.74, sun: 4.6 } };
   NMAP.time = 'day';

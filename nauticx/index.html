@@ -766,6 +766,7 @@ function respawnHumanoid(h){if(h.limbs){h.limbs.forEach(L=>L.alive=false);G.bodi
 function solidsNear(p,r){return G.solids.filter(P=>Math.abs(P.st.Position[0]-p[0])<P.brad+r&&Math.abs(P.st.Position[2]-p[2])<P.brad+r&&Math.abs(P.st.Position[1]-p[1])<P.brad+r+6);}
 function stepHumanoid(h,dt){const hs=h.size;if(h.dead){h.dead+=dt;if(h.respawn&&h.dead>(S.workspace.RespawnTime??3))respawnHumanoid(h);return;}
  ['frozen','slowT','fastT','ghost','shield','ff','emoteT','sayT','hurtT','unseatT','swing'].forEach(k=>{if(h[k]>0)h[k]-=dt;});
+ if(h.ext)return;
  const zone={};G.parts.forEach(P=>{if(!P.alive)return;const F=P.f;if(!(F.water||F.lowg||F.wind||F.hz||F.dz||F.sz||F.ladder))return;if(insideOBB(add(h.pos,[0,2*hs,0]),P.obb,F.ladder?1.2:0.2)){if(F.water)zone.water=1;if(F.lowg)zone.lowg=1;if(F.wind)zone.wind=add(zone.wind||[0,0,0],F.wind);if(F.hz)zone.hz=F.hz;if(F.dz)zone.dz=F.dz;if(F.sz)zone.sz=F.sz;if(F.ladder)zone.ladder=1;}});
  h.ladder=!!zone.ladder;h.inWater=!!zone.water;if(zone.hz)h.hp=Math.min(h.max,h.hp+zone.hz*dt);if(zone.dz)hurtHumanoid(h,zone.dz*dt);
  const inp=h.input;
@@ -1931,7 +1932,7 @@ function bind(){$('playbtn').onclick=togglePlay;document.querySelectorAll('[data
 /* ---------- main loop ---------- */
 let last=performance.now();
 function resize(){const r=view.getBoundingClientRect();const d=Math.min(2,window.devicePixelRatio||1);const W=Math.max(2,Math.round(r.width*d)),H=Math.max(2,Math.round(r.height*d));if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}}
-function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;resize();try{if(G){applyTests();gameStep(dt);hud();}else flyCam(dt);render(false);drawOverlay();}catch(e){console.error(e);out('⚠ '+e.message);}requestAnimationFrame(frame);}
+function frame(now){if(window.BX_MOD&&BX_MOD.hold){last=now;requestAnimationFrame(frame);return;}const dt=Math.min(0.05,(now-last)/1000);last=now;resize();try{if(G){applyTests();gameStep(dt);hud();}else flyCam(dt);render(false);drawOverlay();}catch(e){console.error(e);out('⚠ '+e.message);}requestAnimationFrame(frame);}
 /* ===================== NauticX v3: models, cameras & portals, new character, animations, GUI ===================== */
 (function(){
 /* ================= 1. commands ================= */
@@ -2268,6 +2269,7 @@ render=function(forPick,V){
  if(!forPick&&!V){try{renderPortals();}catch(e){console.error(e);}}
  const w=V?V.w:cv.width,h=V?V.h:cv.height;gl.viewport(0,0,w,h);const studio=window.bxStudio&&bxStudio();const Lt=lightingNow(studio?STUDIO_L:S.lighting);let eye,tgt=cam.tgt,up=[0,1,0],fov=cam.fov;
  if(V){eye=V.eye;tgt=V.tgt;up=V.up;fov=V.fov;}
+ else if(window.BX_MOD&&BX_MOD.view&&!(G&&G.viewCam)){eye=BX_MOD.view.eye;tgt=BX_MOD.view.tgt;fov=BX_MOD.view.fov;EYE=eye;}
  else{const vc=G&&G.viewCam&&camByName(G.viewCam);if(vc){const cv2=camView(vc,w/h);eye=cv2.eye;tgt=cv2.tgt;up=cv2.up;fov=cv2.fov;}
   else if(G&&G.camMode==='top'){eye=add(cam.tgt,[0.01,60,0.01]);}else if(G&&G.camMode==='side'){eye=add(cam.tgt,[0,4,40]);}else if(G&&G.camMode==='fixed'){eye=G.camPos;}else eye=camEye();
   if(G&&G.shake>0)eye=add(eye,[(Math.random()-0.5)*0.8,(Math.random()-0.5)*0.8,(Math.random()-0.5)*0.8]);EYE=eye;}

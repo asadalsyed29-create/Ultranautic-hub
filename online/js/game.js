@@ -288,6 +288,7 @@ class Game {
     }
     // parts from mods (see modkit.js)
     if (this.mods && !this.realm && !this.cave) this.mods.collide(b, (bb, q) => this.push(bb, q, null), closestOnTri);
+    if (this.nx && !this.realm && !this.cave) this.nx.collide(b, (bb, q, info) => this.push(bb, q, info));
     if (this.extras && !this.realm && !this.cave) this.extras.collide(b, (bb, q) => this.push(bb, q, null));
   }
   machines(b, opts) {

@@ -724,8 +724,15 @@ const ModKit = (() => {
 
   // ---------- saving and sharing ----------
   const KEY = 'ultranautic.mods2';
-  function loadAll() { try { const d = JSON.parse(localStorage.getItem(KEY) || '{}'); return { mods: d.mods || {}, on: d.on || {} }; } catch (e) { return { mods: {}, on: {} }; } }
-  function saveAll(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); return true; } catch (e) { return false; } }
+  // mods made in NauticX (its My Mods list) show up here too; they are kept by NauticX, not in this store
+  function nxMods() {
+    const out = {}; let by = '';
+    try { const a = JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); by = a && a.name || ''; } catch (e) {}
+    try { for (const g of JSON.parse(localStorage.getItem('nauticx-mod-library') || '[]')) if (g && g.id && typeof g.data === 'string') out[g.id] = { v: 2, id: g.id, name: g.name || 'Mod', about: 'Made in NauticX', by, code: '', items: [], nx: g.data, made: g.date, edited: g.date, nauticx: true }; } catch (e) {}
+    return out;
+  }
+  function loadAll() { let r; try { const d = JSON.parse(localStorage.getItem(KEY) || '{}'); r = { mods: d.mods || {}, on: d.on || {} }; } catch (e) { r = { mods: {}, on: {} }; } Object.assign(r.mods, nxMods()); return r; }
+  function saveAll(d) { try { const mods = {}; for (const k in d.mods) if (!d.mods[k].nauticx) mods[k] = d.mods[k]; localStorage.setItem(KEY, JSON.stringify({ ...d, mods })); return true; } catch (e) { return false; } }
   // a mod that came from someone else: keep only what a mod can have
   function clean(m) {
     if (!m || typeof m !== 'object') return null;
@@ -735,7 +742,8 @@ const ModKit = (() => {
       store: !!d.store, shape: SHAPES[d.shape] ? d.shape : 'block', p: v3(d.p, [0, 0, 0]), r: v3(d.r, [0, 0, 0]), s: v3(d.s, [1, 1, 1]).map(x => Math.max(0.02, Math.min(2000, Math.abs(x)))),
       c: hexOk(d.c) ? d.c : '#9aa3b5', mat: MATS[d.mat] ? d.mat : 'plastic', alpha: Math.max(0, Math.min(1, num(d.alpha ?? 1, 1))), glow: Math.max(0, Math.min(1, num(d.glow, 0))), light: Math.max(0, Math.min(60, num(d.light, 0))),
       solid: d.solid !== false, show: d.show !== false, label: String(d.label || '').replace(/[<>]/g, '').slice(0, 80), code: String(d.code || '').slice(0, 20000) }));
-    return { v: 2, id: String(m.id || '').slice(0, 40), name: String(m.name || 'Mod').replace(/[<>]/g, '').slice(0, 40), about: String(m.about || '').replace(/[<>]/g, '').slice(0, 200), by: String(m.by || '').replace(/[<>]/g, '').slice(0, 30), code: String(m.code || '').slice(0, 30000), items, at: v3(m.at, null) };
+    const nx = typeof m.nx === 'string' && m.nx.length < 800000 ? m.nx : undefined;
+    return { nx, v: 2, id: String(m.id || '').slice(0, 40), name: String(m.name || 'Mod').replace(/[<>]/g, '').slice(0, 40), about: String(m.about || '').replace(/[<>]/g, '').slice(0, 200), by: String(m.by || '').replace(/[<>]/g, '').slice(0, 30), code: String(m.code || '').slice(0, 30000), items, at: v3(m.at, null) };
   }
   // short text form for links and servers (deflate + base64url)
   async function pack(m) { const s = JSON.stringify(clean(m)); try { const cs = new Blob([s]).stream().pipeThrough(new CompressionStream('deflate-raw')); const buf = new Uint8Array(await new Response(cs).arrayBuffer()); let bin = ''; for (const b of buf) bin += String.fromCharCode(b); return 'z' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); } catch (e) { return 'j' + btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); } }

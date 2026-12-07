@@ -5,10 +5,12 @@
 (() => {
   'use strict';
   const K = 4; // 1 Nautic Online unit = 4 NauticX studs
-  const M = window.BX_MOD = { on: false, K, map: null, part: { f: {}, st: { Position: [0, 0, 0], Orientation: [0, 0, 0], Size: [1, 1, 1] }, isBase: 1, alive: true, map: true } };
+  const RUN = /[?&]run=1/.test(location.search); // running a mod inside a Nautic Online game (the game draws the map)
+  const M = window.BX_MOD = { run: RUN, on: false, K, map: null, part: { f: {}, st: { Position: [0, 0, 0], Orientation: [0, 0, 0], Size: [1, 1, 1] }, isBase: 1, alive: true, map: true } };
 
   // ---------- the map frame ----------
   const view = cv.parentElement;
+  if (!RUN) {
   const fr = document.createElement('iframe');
   fr.src = '../online/modmaker/map.html?v=1';
   fr.setAttribute('tabindex', '-1'); fr.setAttribute('aria-hidden', 'true');
@@ -24,25 +26,28 @@
     b.textContent = 'Try again'; b.className = 'tb'; b.style.cssText = 'pointer-events:auto;margin-top:12px'; b.onclick = () => location.reload();
     waitMsg.style.pointerEvents = 'auto'; waitMsg.append(t, b);
   }
-  window.NMAP_READY = map => {
-    M.map = map; M.on = true; waitMsg.remove();
-    // a brand new mod: stand the spawn pad on the ground
+  // a brand new mod: stand the spawn pad on the ground
+  function placeSpawn() {
+    const map = M.map; if (!map) return;
     try {
       const sp = S.items.find(o => o.cls === 'Part' && o.props && o.props.Spawn);
       if (sp && !S.modPlaced) { const g = map.ground(sp.props.Position[0] / K, sp.props.Position[2] / K) * K; sp.props.Position[1] = g + sp.props.Size[1] / 2; S.modPlaced = 1; cam.tgt = [sp.props.Position[0], g + 4, sp.props.Position[2]]; }
     } catch (e) { console.error(e); }
-  };
+  }
+  const dp = defaultPlace; defaultPlace = function () { const r = dp.apply(this, arguments); placeSpawn(); return r; };
+  window.NMAP_READY = map => { M.map = map; M.on = true; waitMsg.remove(); placeSpawn(); };
   fr.addEventListener('load', () => {
     const W = fr.contentWindow, map = W && W.NMAP;
     if (map && map.ready) window.NMAP_READY(map);
     else if (map && map.error) failed(map.error === 'webgl' ? 'The Nautic Online map couldn\'t start. Close other apps or games that are open, then press Try again.' : 'The Nautic Online map couldn\'t load. Press Try again.');
     else if (!M.on) failed('The Nautic Online map couldn\'t load. Check your connection, then press Try again.');
   });
+  }
 
   // ---------- drawing the map from NauticX's camera ----------
   const d2r = Math.PI / 180;
   M.draw = (eye, tgt, fov) => {
-    const map = M.map; if (!map) return;
+    const map = M.map; if (!map || RUN) return;
     // NauticX's clock (Lighting) sets the map's time of day
     const c = (S.lighting && S.lighting.ClockTime != null ? S.lighting.ClockTime : 14) % 24, sun = ((c - 6) / 24) * Math.PI * 2, el = Math.sin(sun);
     const dark = Math.max(0, Math.min(0.74, 0.74 * (0.35 - el) / 0.55));
@@ -50,10 +55,15 @@
   };
 
   // ---------- the map's shape in NauticX's depth ----------
-  const DV = 'attribute vec3 aP;uniform mat4 uVP;void main(){gl_Position=uVP*vec4(aP,1.0);}', DF = 'precision mediump float;void main(){gl_FragColor=vec4(0.0);}';
+  const DV = 'attribute vec3 aP;uniform mat4 uVP;uniform vec4 uS;void main(){gl_Position=uVP*vec4(aP*uS.w+uS.xyz,1.0);}', DF = 'precision mediump float;void main(){gl_FragColor=vec4(0.0);}';
   const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); return x; };
   const prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, DV)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, DF)); gl.bindAttribLocation(prog, 0, 'aP'); gl.linkProgram(prog);
-  const uVP = gl.getUniformLocation(prog, 'uVP');
+  const uVP = gl.getUniformLocation(prog, 'uVP'), uS = gl.getUniformLocation(prog, 'uS');
+  // a ball (for the game's players, so mod parts don't draw over them)
+  const ball = (() => { const v = [], N = 10, M2 = 16, P = (i, j) => { const a = i / N * Math.PI, b = j / M2 * Math.PI * 2; return [Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)]; };
+    for (let i = 0; i < N; i++) for (let j = 0; j < M2; j++) { const a = P(i, j), b = P(i + 1, j), c = P(i + 1, j + 1), d = P(i, j + 1); v.push(...a, ...b, ...c, ...a, ...c, ...d); }
+    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); return { buf, n: v.length / 3 }; })();
+  M.balls = [];
   const mesh = { buf: gl.createBuffer(), n: 0, at: null };
   function rebuild(cx, cz) {
     const map = M.map, v = [];
@@ -75,15 +85,17 @@
   }
   M.depth = (vp, eye) => {
     if (!M.map) return;
-    const cx = cam.tgt[0] / K, cz = cam.tgt[2] / K;
+    const f = M.view ? M.view.tgt : cam.tgt, cx = f[0] / K, cz = f[2] / K;
     if (!mesh.at || Math.hypot(cx - mesh.at[0], cz - mesh.at[1]) > 30) { try { rebuild(cx, cz); } catch (e) { console.error(e); mesh.n = 0; } }
     if (!mesh.n) return;
-    gl.useProgram(prog); gl.uniformMatrix4fv(uVP, false, vp);
+    gl.useProgram(prog); gl.uniformMatrix4fv(uVP, false, vp); gl.uniform4f(uS, 0, 0, 0, 1);
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
     for (let a = 1; a < 8; a++) gl.disableVertexAttribArray(a);
     gl.colorMask(false, false, false, false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 4);
     gl.drawArrays(gl.TRIANGLES, 0, mesh.n);
-    gl.disable(gl.POLYGON_OFFSET_FILL); gl.colorMask(true, true, true, true);
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    if (M.balls.length) { gl.bindBuffer(gl.ARRAY_BUFFER, ball.buf); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); for (const q of M.balls) { gl.uniform4f(uS, q[0] * K, q[1] * K, q[2] * K, q[3] * K); gl.drawArrays(gl.TRIANGLES, 0, ball.n); } }
+    gl.colorMask(true, true, true, true);
   };
 
   // ---------- standing on the map ----------
@@ -150,5 +162,86 @@
   // ---------- names: this is the Nautic Online mod maker ----------
   document.title = 'NauticX · Nautic Online mods';
   const rename = () => { for (const id of ['libtitle']) { const e = document.getElementById(id); if (e) e.textContent = 'My Mods'; } const h = document.querySelector('#libhero h1'); if (h) h.textContent = 'My Mods'; const f = document.getElementById('f_lib'); if (f) f.textContent = 'My Mods'; const s = document.getElementById('f_save'); if (s) s.textContent = 'Save to My Mods'; };
-  rename();
+  if (!RUN) {
+    rename();
+    const bg = document.querySelector('#b_games .lbl'); if (bg) bg.textContent = ' My Mods';
+    const lbl = document.querySelector('#lib_save .lbl'); if (lbl) lbl.textContent = ' Save current mod';
+    const ln = document.querySelector('#lib_new .lbl'); if (ln) ln.textContent = ' New mod';
+    const word = t => typeof t === 'string' ? t.replace(/My Games/g, 'My Mods').replace(/\bMy Game\b/g, 'My Mod').replace(/\bgames\b/g, 'mods').replace(/\bgame\b/g, 'mod').replace(/\bGame\b/g, 'Mod') : t;
+    for (const k of ['bxAlert', 'bxConfirm']) { const f = window[k]; if (f) window[k] = m => f(word(m)); }
+    const fp = window.bxPrompt; if (fp) window.bxPrompt = (m, d) => fp(word(m), word(d));
+    const te = toastEd; toastEd = m => te(word(m));
+  }
+  // File menu: play the mod in the real game (just you, nothing saved)
+  if (!RUN) {
+    const fm = document.getElementById('filemenu'), t = document.createElement('div');
+    t.id = 'f_nmtest'; t.textContent = 'Test in Nautic Online';
+    fm.insertBefore(t, fm.children[1] || null);
+    t.onclick = async () => {
+      fm.style.display = 'none'; if (G) stopPlay();
+      let L = libGet(), g = S.gameId && L.find(x => x.id === S.gameId);
+      if (!g) { await saveToLibrary(); L = libGet(); g = S.gameId && L.find(x => x.id === S.gameId); if (!g) return; }
+      else { g.data = snapState(); g.date = Date.now(); g.parts = S.items.filter(o => o.cls === 'Part').length; g.bots = S.items.filter(o => o.cls === 'Bot').length; if (!libPut(L)) return; }
+      const at = [cam.tgt[0] / K, cam.tgt[1] / K, cam.tgt[2] / K].map(v => v.toFixed(1)).join(',');
+      location.href = '../online/index.html?app=1&modtest=' + encodeURIComponent(g.id) + '&at=' + at;
+    };
+  }
+
+  // ================= running inside the game =================
+  if (!RUN) return;
+  const host = parent.NXHOST;
+  document.body.classList.add('bxrun');
+  const css = document.createElement('style');
+  css.textContent = `html,body{background:transparent!important}body.bxrun>*:not(#app){display:none!important}body.bxrun #app>*:not(#main){display:none!important}body.bxrun #app{position:fixed!important;inset:0!important;display:block!important;background:transparent!important}
+body.bxrun #main{position:fixed!important;inset:0!important;display:block!important}body.bxrun #view{position:absolute!important;inset:0!important;background:transparent!important}
+body.bxrun #left,body.bxrun #right,body.bxrun #dock,body.bxrun .edge,body.bxrun #keyshelp,body.bxrun #hpw,body.bxrun #lb,body.bxrun #joyb,body.bxrun #jumpb,body.bxrun #stopb,body.bxrun #pmbtn,body.bxrun #pmenu,body.bxrun #downb,body.bxrun #ctrlexit,body.bxrun #gmenu,body.bxrun #dead,body.bxrun #chatlog,body.bxrun #output{display:none!important}
+body.bxrun #gl,body.bxrun #ov{pointer-events:none!important}`;
+  document.head.appendChild(css);
+  M.map = host.map; M.on = true; M.hold = true;
+  save = function () {}; // never write the game's copy over the mod you are building
+  try { const d = JSON.parse(host.data); S = d.S; nextId = d.nextId || 1; } catch (e) { console.error('mod data', e); }
+  // the game's own player stands in for NauticX's player, so hide the cube
+  const r1 = render; render = function () { const P = G && G.player, sz = P && P.size; if (P) P.size = 0.0001; try { return r1.apply(this, arguments); } finally { if (P) P.size = sz; } };
+  startPlay();
+  const P = G.player; P.ext = 1; const baseJp = P.jp || 50, baseWalk = P.walk || 16;
+  window.BX_RUN = {
+    // one frame, driven by the game: view and the player's ball in map units
+    frame(dt, view, me, balls) {
+      resize(); M.balls = balls || [[me.p[0], me.p[1], me.p[2], me.r]];
+      M.view = { eye: view.eye.map(v => v * K), tgt: view.tgt.map(v => v * K), fov: view.fov / d2r };
+      const want = [me.p[0] * K, (me.p[1] - me.r) * K, me.p[2] * K], wv = me.v.map(v => v * K), out = {};
+      P.pos = want.slice(); P.vel = wv.slice(); P.ground = !!me.grounded;
+      try { gameStep(dt); hud(); } catch (e) { console.error(e); }
+      if (P.dead) { out.dead = true; respawnHumanoid(P); P.pos = want.slice(); }
+      else {
+        if (Math.hypot(P.pos[0] - want[0], P.pos[1] - want[1], P.pos[2] - want[2]) > 0.5) out.teleport = [P.pos[0] / K, P.pos[1] / K + me.r, P.pos[2] / K];
+        if (Math.hypot(P.vel[0] - wv[0], P.vel[1] - wv[1], P.vel[2] - wv[2]) > 2) out.vel = P.vel.map(v => v / K);
+      }
+      out.speed = (P.walk || baseWalk) / baseWalk; out.jump = (P.jp || baseJp) / baseJp; out.frozen = P.frozen > 0;
+      try { render(false); drawOverlay(); } catch (e) { console.error(e); }
+      return out;
+    },
+    // the game's ball bumps into the mod's parts (ball in map units)
+    collide(b, push) {
+      if (!G) return; const c = b.p.map(v => v * K), r = b.r * K;
+      for (const Q of G.parts) {
+        if (!Q.alive || !Q.collide || !Q.obb || (Q.st.Transparency >= 1 && Q.f.nocollide)) continue;
+        if (Math.abs(Q.st.Position[0] - c[0]) > Q.brad + r || Math.abs(Q.st.Position[2] - c[2]) > Q.brad + r || Math.abs(Q.st.Position[1] - c[1]) > Q.brad + r) continue;
+        const q = closestOBB(c, Q.obb); if (Math.hypot(c[0] - q[0], c[1] - q[1], c[2] - q[2]) < r) push(b, q.map(v => v / K), { bouncy: !!(Q.f && (Q.f.bouncy || Q.f.tramp)), part: { id: -1 } });
+      }
+    },
+    // a tap on the screen: the mod's buttons first, then its parts
+    tap(x, y) {
+      const el = document.elementFromPoint(x, y);
+      if (el && el !== cv && el !== document.getElementById('ov') && el.closest && !el.closest('#gl') && el.tagName !== 'BODY' && el.id !== 'view' && el.id !== 'main') {
+        for (const t of ['pointerdown', 'pointerup']) el.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: x, clientY: y, pointerId: 1 }));
+        el.click(); return true;
+      }
+      const r = cv.getBoundingClientRect(); if (!r.width) return false;
+      const px = (x - r.left) * cv.width / r.width, py = (y - r.top) * cv.height / r.height, hit = pick(px, py);
+      if (hit && hit.P && hit.P.kind === 'part') { tapQ.push([px, py]); return true; } return false;
+    },
+    stop() { try { stopPlay(); } catch (e) {} },
+  };
+  if (host.ready) host.ready(window.BX_RUN);
 })();
