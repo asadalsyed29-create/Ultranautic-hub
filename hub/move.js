@@ -1,9 +1,9 @@
-// UltraNautic Hub is moving from GitHub (asadalsyed29-create.github.io) to Cloudflare (ultranautic.pages.dev).
+// UltraNautic Hub is moving from GitHub (asadalsyed29-create.github.io) to Cloudflare (ultranautic.asadalsyed29.workers.dev).
 // Saves live in the browser per website, so the old hub hands everything (localStorage + IndexedDB: games,
 // Nautic Online saves, mods, music, editor projects, the signed-in account) to the new hub, browser to browser.
 // No server is involved: the old page opens the new one and sends the data with postMessage.
 (() => {
-  const OLD = 'https://asadalsyed29-create.github.io', NEW = 'https://ultranautic.pages.dev';
+  const OLD = 'https://asadalsyed29-create.github.io', NEW = 'https://ultranautic.asadalsyed29.workers.dev';
   const NEW_HUB = NEW + '/', OLD_HUB = OLD + '/Ultranautic-hub/';
   const KNOWN_DBS = ['nautic-music', 'framewright', 'firebaseLocalStorageDb'];
   const $ = id => document.getElementById(id);
