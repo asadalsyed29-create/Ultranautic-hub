@@ -52,14 +52,39 @@ const Render = {
   }
 };
 const RENDERED = { piano: 'piano', ep: 'ep', ks: 'ks', modal: 'modal', sus: 'sus' };
-function zoneOf(pr, m) { const zs = pr.zs || 4; return Math.max(12, Math.min(112, 21 + Math.round((m - 21) / zs) * zs)); }
+function zoneOf(pr, m) {
+  if (pr.e === 'smp') { const st = SMPSETS[pr.p.set], n = st ? st.n : [60]; return Math.max(n[0], Math.min(n[n.length - 1], 21 + Math.round((m - 21) / 3) * 3)); }
+  const zs = pr.zs || 4; return Math.max(12, Math.min(112, 21 + Math.round((m - 21) / zs) * zs));
+}
+/* ---------- recorded samples (fetched once, kept by the offline helper) ---------- */
+const Smp = {
+  ctx: null,
+  get(set, m, soft) {
+    const k = 'smp|' + set + '|' + m + (soft ? 's' : '');
+    const c = Render.cache.get(k); if (c) { c.used = performance.now(); return c; }
+    if (Render.pending.has(k)) return Render.pending.get(k);
+    const st = SMPSETS[set];
+    const pr2 = fetch(SMP_URL + set + '/' + m + (soft ? 's' : '') + '.mp3').then(r => { if (!r.ok) throw new Error('missing sample'); return r.arrayBuffer(); })
+      .then(ab => { const ctx = AC || this.ctx || (this.ctx = new OfflineAudioContext(2, 1, 48000)); return new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej)); })
+      .then(buf => {
+        const lp = st && st.l && st.l[m], ent = { buf, used: performance.now() };
+        if (lp) { ent.loopStart = lp[0]; ent.loopEnd = Math.min(lp[1], buf.duration); }
+        Render.cache.set(k, ent); Render.pending.delete(k); Render.samples += buf.length * buf.numberOfChannels; Render.trim();
+        return ent;
+      }).catch(() => { Render.pending.delete(k); return null; });
+    Render.pending.set(k, pr2); return pr2;
+  }
+};
+const softLayer = (pr, vel) => !!(SMPSETS[pr.p.set] && SMPSETS[pr.p.set].v && (pr.p.soft || (vel != null && vel < 0.55)));
 function getPreset(id) {
   if (PRESETS[id]) return PRESETS[id];
   if (id && id.startsWith('user:')) { const s = Sounds.get(id.slice(5)); return { id, e: 'user', name: s ? s.name : 'Missing sound', fam: 'user', sid: id.slice(5), rel: 0.15, vf: 0, gain: 1, root: 60 }; }
   return PRESETS['piano.0'];
 }
 // returns entry, a promise, or null (live engines)
-function soundFor(pr, m, front) {
+function soundFor(pr, m, front, vel) {
+  if (pr.e === 'smp') return Smp.get(pr.p.set, zoneOf(pr, m), softLayer(pr, vel));
+  if (pr.e === 'drum' && pr.p.set) return Smp.get(pr.p.set, DRUM_NOTES.includes(m) ? m : DRUM_NOTES[0]);
   if (pr.e === 'drum') { const row = DRUM_NOTES.indexOf(m); const r = row < 0 ? 0 : row; return Render.get(pr, 'd' + r, 'drum', pr.p.kit[r], 60, front); }
   if (pr.e === 'user') { const s = Sounds.get(pr.sid); return s && s.buf ? { buf: s.buf, user: 1 } : null; }
   const kind = RENDERED[pr.e]; if (!kind) return null;
@@ -69,6 +94,7 @@ function preload(pr, notes) {
   if (!pr) return Promise.resolve();
   const ps = [];
   if (pr.e === 'drum') for (const m of DRUM_NOTES) ps.push(soundFor(pr, m));
+  else if (pr.e === 'smp') { const zs = new Set(); for (const m of notes || [60]) zs.add(zoneOf(pr, m)); const two = SMPSETS[pr.p.set] && SMPSETS[pr.p.set].v; for (const z of zs) { if (two) ps.push(Smp.get(pr.p.set, z, true)); if (!pr.p.soft) ps.push(Smp.get(pr.p.set, z, false)); } }
   else if (RENDERED[pr.e]) { const zs = new Set(); for (const m of notes) zs.add(zoneOf(pr, m)); for (const z of zs) ps.push(soundFor(pr, z)); }
   return Promise.all(ps.map(p => p && p.then ? p : Promise.resolve(p)));
 }
@@ -112,11 +138,26 @@ function playNote(ctx, dest, pr, m, vel, when, dur, ent, opt = {}) {
   if (!ent || !ent.buf) return null;
   const src = ctx.createBufferSource(); src.buffer = ent.buf;
   let rate = 1;
+  const sp = pr.e === 'smp' || (pr.e === 'drum' && pr.p.set) ? pr.p : null;
   if (pr.e === 'user') rate = Math.pow(2, (m - (pr.root || 60)) / 12);
   else if (pr.e !== 'drum') rate = Math.pow(2, (m - zoneOf(pr, m)) / 12);
+  if (sp && sp.tune) rate *= Math.pow(2, sp.tune / 12);
   src.playbackRate.value = rate;
   if (ent.loopStart != null) { src.loop = true; src.loopStart = ent.loopStart; src.loopEnd = ent.loopEnd; }
   const g = ctx.createGain(); let node = src;
+  const srcs = [src], lfos = [];
+  if (sp) {
+    if (sp.det) { // a second copy, detuned and panned apart (chorus / double)
+      const s2 = ctx.createBufferSource(); s2.buffer = ent.buf; s2.playbackRate.value = rate; s2.loop = src.loop; s2.loopStart = src.loopStart; s2.loopEnd = src.loopEnd;
+      src.detune.value = -sp.det / 2; s2.detune.value = sp.det / 2; srcs.push(s2);
+      const mix = ctx.createGain(); mix.gain.value = 0.72;
+      if (ctx.createStereoPanner) { const p1 = ctx.createStereoPanner(), p2 = ctx.createStereoPanner(); p1.pan.value = -0.45; p2.pan.value = 0.45; src.connect(p1).connect(mix); s2.connect(p2).connect(mix); }
+      else { src.connect(mix); s2.connect(mix); }
+      node = mix;
+    }
+    if (sp.vib) { const l = ctx.createOscillator(), d = ctx.createGain(); l.frequency.value = sp.vib[0]; d.gain.value = sp.vib[1]; l.connect(d); for (const s of srcs) d.connect(s.detune); lfos.push(l); }
+    node = smpChain(ctx, sp, node);
+  }
   if (pr.vf > 0 && pr.e !== 'drum') { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.5; f.frequency.value = Math.max(mtof(m) * 2.5, Math.min(20000, 20000 * Math.pow(2, -(1 - vel) * pr.vf * 5.5))); node.connect(f); node = f; }
   node.connect(g);
   let out = g;
@@ -125,15 +166,29 @@ function playNote(ctx, dest, pr, m, vel, when, dur, ent, opt = {}) {
   const peak = velGain(vel) * (pr.gain || 1) * (pr.e === 'drum' ? 0.9 : 0.8);
   const a = pr.a || 0.002;
   g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(peak, when + a);
-  src.start(when);
+  for (const s of srcs) s.start(when);
+  for (const l of lfos) { l.start(when); src.addEventListener('ended', () => { try { l.stop(); } catch (e) { } }); }
+  if (sp && sp.dec) g.gain.setTargetAtTime(0, when + a, sp.dec);
   const rel = pr.rel || 0.2;
   const v = {
-    src, stopped: false, end: when + ent.buf.duration / rate,
-    stop(t) { if (v.stopped) return; v.stopped = true; t = Math.max(t, when + a); holdAt(g.gain, t); g.gain.setTargetAtTime(0, t, rel / 4); const e = t + rel * 1.6 + 0.05; try { src.stop(e); } catch (er) { } v.end = Math.min(v.end, e); }
+    src, stopped: false, end: src.loop ? Infinity : when + ent.buf.duration / rate,
+    stop(t) { if (v.stopped) return; v.stopped = true; t = Math.max(t, when + a); holdAt(g.gain, t); g.gain.setTargetAtTime(0, t, rel / 4); const e = t + rel * 1.6 + 0.05; for (const s of srcs) try { s.stop(e); } catch (er) { } v.end = Math.min(v.end, e); }
   };
   if (dur != null && pr.e !== 'drum') v.stop(when + dur);
   if (dur == null && !src.loop) { /* one-shot: ends by itself */ }
   return v;
+}
+// live tone shaping for recorded samples
+function smpChain(ctx, p, node) {
+  const bq = (type, f, gain, q) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; if (gain != null) b.gain.value = gain; if (q != null) b.Q.value = q; node.connect(b); node = b; };
+  if (p.hp) bq('highpass', p.hp, null, 0.7);
+  if (p.lo) bq('lowshelf', p.lo[0], p.lo[1]);
+  if (p.pk) for (const k of p.pk) bq('peaking', k[0], k[1], k[2] || 1);
+  if (p.hi) bq('highshelf', p.hi[0], p.hi[1]);
+  if (p.lp) bq('lowpass', p.lp, null, 0.7);
+  if (p.drv) { const w = ctx.createWaveShaper(); w.curve = curve('drive', p.drv); w.oversample = '2x'; node.connect(w); node = w; }
+  if (p.crush) { const w = ctx.createWaveShaper(); w.curve = curve('crush', p.crush); node.connect(w); node = w; }
+  return node;
 }
 function synVoice(ctx, dest, pr, m, vel, when, dur, opt) {
   const p = pr.p, f0 = mtof(m), nodes = [], oscs = [];

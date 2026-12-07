@@ -70,7 +70,7 @@ function schedRange(a, b) {
   }
 }
 function fire(tr, pr, m, v, when, dur, dest, live) {
-  const ent = soundFor(pr, m, true);
+  const ent = soundFor(pr, m, true, v);
   const opt = { bpm: song.bpm, lastMidi: tr._last };
   tr._last = m;
   const go = (e, w) => {
