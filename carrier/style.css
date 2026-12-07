@@ -82,7 +82,7 @@ body.phone #actionBtn { bottom: 40px; }
 #fade.on { opacity: 1; }
 #fade b { font-size: 24px; color: #d8d4c8; }
 
-.liftList { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
-.liftList button { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; text-align: left; font-size: 15px; }
+.liftList { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; overflow-y: auto; flex: 1; min-height: 0; align-content: start; }
+.liftList button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; text-align: left; font-size: 15px; border-left: 4px solid var(--c, #555); }
 .liftList button span { color: #b8b4a8; font-size: 13px; }
 .liftList button.here { border-color: #d6a028; }

@@ -106,23 +106,25 @@ const World = (() => {
 
     // asteroids and drifting rocks around the field (never on the decks or the station)
     const rr = Tex.rng(9090);
-    for (let shape = 0; shape < 3; shape++) {
-      const rg = new THREE.SphereGeometry(1, 30, 20), rp = rg.attributes.position;
+    // each shape comes in a detailed version for the big rocks and a light one for the many small ones
+    const rockGeo = (shape, ws, hs) => { const rg = new THREE.SphereGeometry(1, ws, hs), rp = rg.attributes.position;
       for (let i = 0; i < rp.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(rp, i), n = 0.7 + vnoise(v.x * 2.2 + shape * 9, v.z * 2.2 + v.y * 1.7) * 0.45 + vnoise(v.x * 6 + v.y * 3, v.z * 6 + shape) * 0.12; v.multiplyScalar(n); rp.setXYZ(i, v.x, v.y, v.z); }
-      rg.computeVertexNormals(); const uvs = rg.attributes.uv; for (let i = 0; i < rp.count; i++) uvs.setXY(i, rp.getX(i) * 2 + rp.getZ(i), rp.getY(i) * 2 + rp.getZ(i));
-      const n = 70, inst = new THREE.InstancedMesh(rg, M.rock, n), m = new THREE.Matrix4(), q = new THREE.Quaternion();
-      const list = [];
-      let k = 0;
-      while (k < n) {
+      rg.computeVertexNormals(); const uvs = rg.attributes.uv; for (let i = 0; i < rp.count; i++) uvs.setXY(i, rp.getX(i) * 2 + rp.getZ(i), rp.getY(i) * 2 + rp.getZ(i)); return rg; };
+    for (let shape = 0; shape < 3; shape++) {
+      const n = 70, big = [], small = [], m = new THREE.Matrix4(), q = new THREE.Quaternion();
+      while (big.length + small.length < n) {
         const a = rr() * PI * 2, d = 200 + rr() * 380, x = Math.cos(a) * d, z = Math.sin(a) * d, y = (rr() - 0.5) * 260 * (0.3 + d / 450);
         if ((plotAt(x, z) && Math.abs(y) < 40) || Math.hypot(x, z) < 80) continue;
         const s = rr() < 0.8 ? 0.6 + rr() * 3 : 6 + rr() * 16;
         const e = new THREE.Euler(rr() * 6.3, rr() * 6.3, rr() * 6.3), sv = new THREE.Vector3(s, s * (0.6 + rr() * 0.5), s * (0.7 + rr() * 0.5));
-        q.setFromEuler(e); m.compose(new THREE.Vector3(x, y, z), q, sv); inst.setMatrixAt(k++, m);
-        list.push({ p: new THREE.Vector3(x, y, z), e, sv, spin: (rr() - 0.5) * 0.04 });
+        q.setFromEuler(e); (s > 5 ? big : small).push(m.compose(new THREE.Vector3(x, y, z), q, sv).clone());
         if (s > 2) Phys.add({ x, y, z, hx: s * 0.7, hy: s * 0.5, hz: s * 0.7, r: 0 });
       }
-      inst.castShadow = true; inst.receiveShadow = true; sc.add(inst); rocks.push({ inst, list });
+      for (const [list, ws, hs, sh] of [[big, 30, 20, true], [small, 14, 10, false]]) {
+        if (!list.length) continue;
+        const inst = new THREE.InstancedMesh(rockGeo(shape, ws, hs), M.rock, list.length); list.forEach((mm, i) => inst.setMatrixAt(i, mm));
+        inst.castShadow = sh; inst.receiveShadow = true; sc.add(inst); rocks.push({ inst });
+      }
     }
     // dead ships drifting far out
     const wr = Tex.rng(55);
@@ -162,7 +164,7 @@ const World = (() => {
   // salvage pods for today: drifting in the open, same places for everyone
   function salvageSpots(day) {
     const r = Tex.rng(day * 7919 + 13), out = [];
-    while (out.length < 14) { const a = r() * PI * 2, d = 50 + r() * 460, x = Math.cos(a) * d, z = Math.sin(a) * d, y = -30 + r() * 90; if ((plotAt(x, z) && Math.abs(y) < 25) || (Math.hypot(x, z) < 40 && y > -35 && y < 70)) continue; out.push({ id: out.length, x, z, y, coins: 15 + Math.floor(r() * 30) }); }
+    while (out.length < 14) { const a = r() * PI * 2, d = 50 + r() * 460, x = Math.cos(a) * d, z = Math.sin(a) * d, y = -30 + r() * 90; if ((plotAt(x, z) && Math.abs(y) < 25) || (Math.hypot(x, z) < 50 && y > -40 && y < 220)) continue; out.push({ id: out.length, x, z, y, coins: 15 + Math.floor(r() * 30) }); }
     return out;
   }
 

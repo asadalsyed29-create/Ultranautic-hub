@@ -74,7 +74,23 @@ const Mats = (() => {
       const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.repeat.set(1 / 2, 1 / 2); t.anisotropy = 4;
       M.solar = new THREE.MeshStandardMaterial({ map: t, roughness: 0.25, metalness: 0.6 });
     }
-    M.ghostOk = new THREE.MeshBasicMaterial({ color: 0x66d07a, transparent: true, opacity: 0.35, depthWrite: false });
+    // more furniture materials
+    M.chrome = new THREE.MeshStandardMaterial({ color: 0xb8bcc2, roughness: 0.18, metalness: 0.9 });
+    M.marble = std(Tex.concrete(91, false), { rep: 1.5, rough: 0.25, color: 0xe8e4dc });
+    M.felt = std(Tex.fabric(93, [38, 92, 58]), { rep: 0.3, rough: 1 });
+    M.water = new THREE.MeshStandardMaterial({ color: 0x1c6a88, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.55, depthWrite: false, emissive: new THREE.Color(0x0a3a50), emissiveIntensity: 0.6 });
+    M.mirror = new THREE.MeshStandardMaterial({ color: 0xc8d4dc, roughness: 0.03, metalness: 1 });
+    M.neonPink = new THREE.MeshStandardMaterial({ color: 0xff70c0, emissive: new THREE.Color(0xff3aa8), emissiveIntensity: 2.4 });
+    M.neonBlue = new THREE.MeshStandardMaterial({ color: 0x70d0ff, emissive: new THREE.Color(0x30b0ff), emissiveIntensity: 2.4 });
+    M.flame = new THREE.MeshStandardMaterial({ color: 0xffa040, emissive: new THREE.Color(0xff6a10), emissiveIntensity: 2.6 });
+    M.black = new THREE.MeshStandardMaterial({ color: 0x0e0f10, roughness: 0.35, metalness: 0.2 });
+    M.brass = new THREE.MeshStandardMaterial({ color: 0xb08840, roughness: 0.3, metalness: 0.85 });
+    M.flowerRed = new THREE.MeshStandardMaterial({ color: 0xb02a30, roughness: 0.7, side: THREE.DoubleSide });
+    M.flowerYellow = new THREE.MeshStandardMaterial({ color: 0xd8b030, roughness: 0.7, side: THREE.DoubleSide });
+    M.flowerViolet = new THREE.MeshStandardMaterial({ color: 0x7048a8, roughness: 0.7, side: THREE.DoubleSide });
+    M.cactus = new THREE.MeshStandardMaterial({ color: 0x2e5a34, roughness: 0.8 });
+    M.paper = new THREE.MeshStandardMaterial({ color: 0xeeeae0, roughness: 0.9 });
+    M.ghostOk =new THREE.MeshBasicMaterial({ color: 0x66d07a, transparent: true, opacity: 0.35, depthWrite: false });
     M.ghostBad = new THREE.MeshBasicMaterial({ color: 0xe0544a, transparent: true, opacity: 0.35, depthWrite: false });
     return M;
   }

@@ -150,6 +150,8 @@
   for (const c of stationKit.cols) Phys.add(Object.assign({}, c));
   for (const c of stationKit.insides) { const b = Object.assign({}, c); b.c = Math.cos(b.r); b.s = Math.sin(b.r); insides.add(b); }
   stationObj.updateMatrixWorld(true); makeLocks(stationKit.locks, stationObj, 0);
+  // what's inside each deck (stands, showroom furniture, signs) is only drawn near you
+  const deckObjs = stationKit.decks.map(dk => { const g = dk.kit.build(); g.traverse(o => { o.castShadow = false; }); g.visible = false; scene.add(g); return { g, y0: dk.y0, d: dk.d }; });
   const stands = Models.DEPOT.stands.map((s, i) => ({ ...s, i, obj: null, label: null, id: null, qty: 0 }));
 
   // ---------- plots and carriers ----------
@@ -204,7 +206,7 @@
   const others = new Map(); // id -> { name, c1, c2, plot, build, mesh, tag, tp, inside }
   function nameTag(text, see) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
-    x.font = 'bold 30px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 6; x.strokeStyle = 'rgba(0,0,0,0.7)'; x.strokeText(text, 128, 32); x.fillStyle = '#fff'; x.fillText(text, 128, 32);
+    let fs = 30; x.font = `bold ${fs}px Arial, sans-serif`; while (x.measureText(text).width > 244 && fs > 14) x.font = `bold ${--fs}px Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 6; x.strokeStyle = 'rgba(0,0,0,0.7)'; x.strokeText(text, 128, 32); x.fillStyle = '#fff'; x.fillText(text, 128, 32);
     const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: !see, transparent: true })); s.scale.set(2.4, 0.6, 1); s.renderOrder = 5; return s;
   }
   function spawnAtHome() { const pl = World.plots[me.plot]; const [x, z] = World.toWorld(pl, 0, P.CARRIER_Z + 2); me.p.set(x, 2.2, z); me.v.set(0, 0, 0); camYaw = pl.a + PI; }
@@ -270,7 +272,7 @@
   // today's stock: every stand gets one kind of furniture and a few of it. Same for every player.
   let taken = { day: -1, shop: {}, salv: {} }; // shop: slot -> how many taken; salv: id -> 1
   // every stand sells something from its deck's section; the pick changes each day, the same for everyone
-  function stockFor(day) { const r = Tex.rng(day * 104729 + 77), out = []; for (const st of Models.DEPOT.stands) { const items = Models.STATION.SECTIONS[st.sec].items, id = items[Math.floor(r() * items.length)]; out.push({ id, qty: 1 + Math.floor(r() * Models.FURN[id].stock) }); } return out; }
+  function stockFor(day) { const r = Tex.rng(day * 104729 + 77), out = []; for (const st of Models.DEPOT.stands) { if (st.ext) { out.push({ id: st.ext, qty: 99, e: true }); continue; } const items = Models.STATION.SECTIONS[st.sec].items, id = items[Math.floor(r() * items.length)]; out.push({ id, qty: 1 + Math.floor(r() * Models.FURN[id].stock) }); } return out; }
   function refreshShop() {
     const clk = World.clock();
     if (taken.day !== clk.day) taken = { day: clk.day, shop: {}, salv: {} };
@@ -279,11 +281,11 @@
       const left = clk.night ? 0 : stock[i].qty - (taken.shop[i] || 0);
       if (s.id !== stock[i].id || (s.qty > 0) !== (left > 0)) {
         if (s.obj) { scene.remove(s.obj); s.obj = null; }
-        if (left > 0) { const o = cloneOf('f', stock[i].id), inf = Models.FURN[stock[i].id], sc = Math.min(1, 1.9 / Math.max(inf.w, inf.d, inf.h)); o.scale.setScalar(sc); o.position.set(s.x, s.y, s.z); scene.add(o); s.obj = o; }
+        if (left > 0) { const kind = s.ext ? 'e' : 'f', o = cloneOf(kind, stock[i].id), inf = infoOf(kind, stock[i].id), sc = Math.min(1, (s.ext ? 3.2 : 1.9) / Math.max(inf.w, inf.d, inf.h)); o.scale.setScalar(sc); o.position.set(s.x, s.y, s.z); o.visible = deckObjs[s.deck].g.visible; scene.add(o); s.obj = o; }
       }
       s.id = stock[i].id; s.qty = Math.max(0, left);
-      const txt = clk.night ? 'Closed' : left > 0 ? `${Models.FURN[s.id].name} (${left})` : 'Sold out';
-      if (s.txt !== txt) { if (s.label) scene.remove(s.label); s.label = nameTag(txt); s.label.position.set(s.x, s.y + 2.5, s.z); s.label.scale.set(2.8, 0.7, 1); scene.add(s.label); s.txt = txt; }
+      const txt = clk.night ? 'Closed' : s.ext ? `${Models.EXT[s.id].name}  ·  ${Models.EXT[s.id].cost} coins` : left > 0 ? `${Models.FURN[s.id].name} (${left})` : 'Sold out';
+      if (s.txt !== txt) { if (s.label) scene.remove(s.label); s.label = nameTag(txt); s.label.visible = deckObjs[s.deck].g.visible; s.label.position.set(s.x, s.y + (s.ext ? 3.6 : 2.5), s.z); s.label.scale.set(2.8, 0.7, 1); scene.add(s.label); s.txt = txt; }
     });
   }
   // ---------- the station elevator ----------
@@ -319,15 +321,23 @@
   }
   function openLift() {
     closePanels(); const box = $('liftList'); box.innerHTML = '';
-    ST.SECTIONS.forEach((sec, d) => { const b = document.createElement('button'); if (d === lift.deck) b.className = 'here'; b.innerHTML = `<b>Deck ${d + 1}</b><span>${sec.name}${d === lift.deck ? ' (you are here)' : ''}</span>`; b.onclick = () => { Sound.play('click', 0.6); liftGo(d); }; box.appendChild(b); });
+    ST.SECTIONS.forEach((sec, d) => { const b = document.createElement('button'); if (d === lift.deck) b.className = 'here'; b.style.setProperty('--c', '#' + sec.color.toString(16).padStart(6, '0')); b.innerHTML = `<b>Deck ${d + 1}${d === lift.deck ? '  (you are here)' : ''}</b><span>${sec.name}${sec.ext ? ', for coins' : ''}</span>`; b.onclick = () => { Sound.play('click', 0.6); liftGo(d); }; box.appendChild(b); });
+    const here = box.querySelector('.here'); if (here) setTimeout(() => here.scrollIntoView({ block: 'center' }), 0);
     $('liftPanel').classList.remove('hidden');
+  }
+  // draw the insides of only the deck you're on (or the few you can see into from outside)
+  function deckView() {
+    const v = DBG.cam ? camera.position : me.p, hr = Math.hypot(v.x, v.z), inSt = hr < ST.R && v.y > -1 && v.y < ST.TOP;
+    for (const D of deckObjs) D.g.visible = hr < ST.R + 90 && Math.abs(v.y - (D.y0 + 3.5)) < (inSt ? 4.6 : 16);
+    for (const s of stands) { const on = deckObjs[s.deck].g.visible; if (s.obj) s.obj.visible = on; if (s.label) s.label.visible = on; }
+    const c = camera.position; for (const L of locks) L.g.visible = Math.hypot(L.wx - c.x, L.wy - c.y, L.wz - c.z) < 150; // far airlock doors aren't worth drawing
   }
   function liftTick(dt) {
     for (const G of lift.gates) { const want = !lift.moving && lift.deck === G.d ? 1 : 0; if (G.f !== want) { G.f += Math.sign(want - G.f) * Math.min(Math.abs(want - G.f), dt / 0.7); gateSet(G); } }
     if (!lift.moving) return;
     if (lift.wait > 0) { lift.wait -= dt; return; } // let the gates shut first
     const ty = lift.target * ST.DH, dy = ty - lift.y, riding = inCar(me.p);
-    const step = Math.sign(dy) * Math.min(Math.abs(dy), dt * Math.min(8, 1.5 + Math.abs(dy) * 2));
+    const step = Math.sign(dy) * Math.min(Math.abs(dy), dt * Math.min(20, 1.5 + Math.abs(dy) * 1.6));
     lift.y += step; liftCol();
     if (riding) { me.p.y = lift.y + 0.5; me.v.y = 0; me.grounded = true; }
     if (Math.abs(ty - lift.y) < 0.002) { lift.y = ty; liftCol(); lift.moving = false; lift.deck = lift.target; Sound.play('door', 0.6); Sound.play('click', 0.5); }
@@ -349,10 +359,11 @@
     const clk = World.clock();
     if (Math.hypot(me.p.x, me.p.z) < 21 && me.p.y > -1 && me.p.y < ST.N * ST.DH) {
       const la = liftAction(); if (la) return la;
-      let best = null, bd = 3.4;
-      for (const s of stands) { if (Math.abs(s.y - me.p.y) > 2) continue; const d = Math.hypot(s.x - me.p.x, s.z - me.p.z); if (d < bd) { bd = d; best = s; } }
+      let best = null, bd = 99;
+      for (const s of stands) { if (Math.abs(s.y - me.p.y) > 2) continue; const d = Math.hypot(s.x - me.p.x, s.z - me.p.z) - (s.ext ? 0.6 : 0); if (d < 3.4 && d < bd) { bd = d; best = s; } }
       if (best) {
         if (clk.night) return { label: 'Closed at night', off: true };
+        if (best.ext) { const inf = Models.EXT[best.id]; if (save.pack.length >= PACK_MAX) return { label: 'Your pack is full', off: true }; if (save.coins < inf.cost) return { label: `${inf.name}: ${inf.cost} coins`, off: true }; return { label: `Buy ${inf.name} (${inf.cost} coins)`, run: () => buyExt(best.id) }; }
         if (best.qty <= 0) return { label: 'Sold out', off: true };
         if (save.pack.length >= PACK_MAX) return { label: 'Your pack is full', off: true };
         return { label: 'Take ' + Models.FURN[best.id].name, run: () => requestTake(best.i) };
@@ -368,6 +379,10 @@
   }
   actionBtn.addEventListener('click', () => { if (action && action.run) { Sound.play('click', 0.6); action.run(); } });
 
+  function buyExt(id) {
+    const inf = Models.EXT[id]; if (save.coins < inf.cost || save.pack.length >= PACK_MAX) return;
+    save.coins -= inf.cost; save.pack.push({ t: 'e', id }); store(); Sound.play('buy', 0.8); toast(inf.name + ' is in your pack. Place it on your plot.'); renderPack();
+  }
   function requestTake(slot) {
     if (Net.role === 'guest') Net.toKeeper({ t: 'take', day: taken.day, slot }); else grantTake('host', slot);
   }
@@ -475,9 +490,9 @@
     const g = $('buildGrid'); g.innerHTML = '';
     for (const id of Models.EXT_IDS) {
       const inf = Models.EXT[id], b = document.createElement('button'); b.className = 'item wide';
-      b.innerHTML = `<img src="${thumb('e', id)}" alt=""><span><b>${inf.name}</b><small>${inf.desc}</small><em>${inf.cost} coins</em></span>`;
-      b.disabled = save.coins < inf.cost;
-      b.onclick = () => { if (!onMyPlot()) { toast('Go to your own plot to build'); return; } if (save.coins < inf.cost) return; save.coins -= inf.cost; store(); Sound.play('buy', 0.8); startPlace('e', id, null, inf.cost); };
+      const dk = Models.STATION.SECTIONS.findIndex(s => s.ext && s.ext.includes(id)) + 1;
+      b.innerHTML = `<img src="${thumb('e', id)}" alt=""><span><b>${inf.name}</b><small>${inf.desc}</small><em>${inf.cost} coins  ·  station deck ${dk}</em></span>`;
+      b.onclick = () => { Sound.play('click', 0.5); toast(`Buy the ${inf.name} on deck ${dk} of the Supply Station, then place it from your pack`); };
       g.appendChild(b);
     }
     $('editBtn').textContent = editMode ? 'Stop moving things' : 'Move things';
@@ -524,7 +539,7 @@
       steer(want, 17, dt, 1.0); G.open = Math.max(0, G.open - dt);
     }
     // keep out of the station
-    const sr = Math.hypot(G.p.x, G.p.z); if (sr < 30 && G.p.y > -20 && G.p.y < 50) { const k = 30 / Math.max(1, sr); G.p.x *= k; G.p.z *= k; }
+    const sr = Math.hypot(G.p.x, G.p.z); if (sr < 45 && G.p.y > -40 && G.p.y < Models.STATION.TOP + 40) { const k = 45 / Math.max(1, sr); G.p.x *= k; G.p.z *= k; }
   }
   function steer(want, speed, dt, turn) {
     const to = tmpV.copy(want).sub(G.p); const l = to.length(); if (l < 0.01) return; to.divideScalar(l);
@@ -764,7 +779,8 @@
       const mv = o.mesh.position.clone().sub(before), l = Math.hypot(mv.x, mv.z); if (l > 0.001) { axis.set(mv.z, 0, -mv.x).normalize(); q.setFromAxisAngle(axis, l / 0.5); o.mesh.quaternion.premultiply(q); }
     }
     // stands turn slowly; salvage pods drift round
-    for (const s of stands) if (s.obj) s.obj.rotation.y += dt * 0.3;
+    if ((frame & 3) === 0) deckView();
+    for (const s of stands) if (s.obj && s.obj.visible) s.obj.rotation.y += dt * (s.ext ? 0.12 : 0.3);
     for (const s of salvage) { s.obj.rotation.y += dt * 0.25; s.obj.rotation.x += dt * 0.11; }
     // airlocks
     lockBodies.length = 0; if (me.alive) lockBodies.push(me.p); for (const o of others.values()) if (o.tp && o.alive !== false) lockBodies.push(o.mesh.position);
