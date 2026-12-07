@@ -2,7 +2,7 @@
 // one-shot effects, and looping beds (wind outside, the carrier's hum inside, the ball rolling).
 const Sound = {
   ctx: null, buf: {}, music: 0.7, sfx: 0.9, on: true,
-  FILES: ['day', 'home', 'night', 'dusk', 'dawn', 'gulped', 'roll', 'rollmetal', 'jump', 'land', 'take', 'place', 'build', 'coins', 'buy', 'roar', 'dive', 'gulp', 'wind', 'hum', 'click'],
+  FILES: ['day', 'home', 'night', 'dusk', 'dawn', 'gulped', 'roll', 'rollmetal', 'jump', 'land', 'take', 'place', 'build', 'coins', 'buy', 'roar', 'dive', 'gulp', 'suit', 'jet', 'lock', 'door', 'hum', 'click'],
   start() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;

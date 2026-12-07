@@ -250,5 +250,5 @@ const Tex = (() => {
     return tex(c);
   }
 
-  return { regolith, plating, deckPlate, concrete, wallPanel, wood, fabric, gulperSkin, gasGiant, label, fbm, rng };
+  return { regolith, plating, deckPlate, concrete, wallPanel, wood, fabric, gulperSkin, gasGiant, label, fbm, rng, makeNoise, tex };
 })();

@@ -61,12 +61,13 @@ const Mats = (() => {
     M.linen = std(Tex.fabric(49, [222, 216, 200]), { rep: 0.4, rough: 0.95, bump: 0.01 });
     M.rug = std(Tex.fabric(53, [150, 92, 60]), { rep: 0.6, rough: 1, bump: 0.02 });
     M.leather = new THREE.MeshStandardMaterial({ color: 0x5a3422, roughness: 0.5 });
-    const gs = Tex.gulperSkin();
-    M.gulper = new THREE.MeshStandardMaterial({ map: gs.map, bumpMap: gs.bump, bumpScale: 0.06, emissiveMap: gs.emissive, emissive: new THREE.Color(0xffffff), emissiveIntensity: 1.4, roughness: 0.42, metalness: 0.1 });
-    M.gulperMouth = new THREE.MeshStandardMaterial({ color: 0x1e0509, roughness: 0.3, emissive: new THREE.Color(0x501018), emissiveIntensity: 0.3, side: THREE.DoubleSide });
-    M.tooth = new THREE.MeshStandardMaterial({ color: 0xd8d0bc, roughness: 0.3 });
-    M.gulperEye = new THREE.MeshStandardMaterial({ color: 0xbff4ff, emissive: new THREE.Color(0x7fe8ff), emissiveIntensity: 3 });
-    M.fin = new THREE.MeshStandardMaterial({ color: 0x223048, roughness: 0.5, transparent: true, opacity: 0.85, side: THREE.DoubleSide, emissive: new THREE.Color(0x1a4a6a), emissiveIntensity: 0.6 });
+    M.field = new THREE.MeshBasicMaterial({ color: 0x5ab8ff, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    { // solar panels: dark blue cells in a silver grid
+      const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#c8ccd0'; x.fillRect(0, 0, 256, 256); const r = Tex.rng(61);
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const v = 22 + r() * 10; x.fillStyle = `rgb(${v * 0.5 | 0},${v * 0.7 | 0},${v * 1.9 | 0})`; x.fillRect(i * 32 + 1.5, j * 32 + 1.5, 29, 29); x.fillStyle = 'rgba(160,190,230,0.12)'; x.fillRect(i * 32 + 1.5, j * 32 + 15, 29, 1); }
+      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.repeat.set(1 / 2, 1 / 2); t.anisotropy = 4;
+      M.solar = new THREE.MeshStandardMaterial({ map: t, roughness: 0.25, metalness: 0.6 });
+    }
     M.ghostOk = new THREE.MeshBasicMaterial({ color: 0x66d07a, transparent: true, opacity: 0.35, depthWrite: false });
     M.ghostBad = new THREE.MeshBasicMaterial({ color: 0xe0544a, transparent: true, opacity: 0.35, depthWrite: false });
     return M;

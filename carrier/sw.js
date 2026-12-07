@@ -1,5 +1,5 @@
 // Carrier Night: plays offline from a saved copy; a new CACHE name downloads the new version
-const CACHE = 'carrier-night-v1';
+const CACHE = 'carrier-night-v2';
 const FILES = ['./', './index.html', './style.css?v=1', './js/three.min.js?v=r147', './js/three-post.js?v=r147', './js/tex.js?v=1', './js/kit.js?v=1', './js/phys.js?v=1', './js/models.js?v=1', './js/world.js?v=1', './js/sound.js?v=1', './js/net.js?v=1', './js/servers.js?v=1', './js/game.js?v=1', './icons/icon-192.png',
   ...['day', 'home', 'night', 'dusk', 'dawn', 'gulped', 'roll', 'rollmetal', 'jump', 'land', 'take', 'place', 'build', 'coins', 'buy', 'roar', 'dive', 'gulp', 'wind', 'hum', 'click'].map(f => './audio/' + f + '.mp3')];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(u => fetch(new Request(u, { cache: 'reload' })).then(r => r.ok && c.put(u, r)).catch(() => {})))).then(() => self.skipWaiting())); });

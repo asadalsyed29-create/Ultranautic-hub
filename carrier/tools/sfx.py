@@ -120,4 +120,37 @@ def hum():  # inside the carrier: life support hum and air vents, loop
 def click():  # menu tap: a small switch
     y = mix(hp(noise(0.03), 2500) * env(int(0.03 * SR), 0.0005, 0.02), metal(0.08, 2200, damp=60) * 0.3)
     save('click', y, 0.4)
-for f in (roll, rollmetal, jump, land, take, place, build, coins, buy, roar, dive, gulp, wind, hum, click): f()
+def loopfade(y, X):
+    f = np.linspace(0, 1, X); y2 = y.copy(); y2[:X] = y[:X] * np.sqrt(f) + y[-X:] * np.sqrt(1 - f); return y2[:-X]
+def jet():  # suit thrusters: a tight hiss of gas, loop
+    L = 3.0; x = noise(L + 1)
+    y = bp(x, 1400, 7000) + bp(noise(L + 1), 400, 1200) * 0.35
+    m = 1 + 0.12 * np.sin(2 * np.pi * 13 * T(L + 1)) + 0.08 * lp(noise(L + 1), 30) * 4
+    y = (y * m)[SR // 2: SR // 2 + int(L * SR) + int(0.3 * SR)]
+    save('jet', loopfade(y, int(0.3 * SR)), 0.5, loop=True)
+def suit():  # inside the helmet: a fan and slow breathing, loop
+    L = 8.0; t = T(L + 0.5)
+    fan = lp(noise(L + 0.5), 220) * 0.6 + sum(g * np.sin(2 * np.pi * f * t) for f, g in [(87, 0.05), (174, 0.025)])
+    br = np.zeros_like(t)
+    for c0 in (0.2, 4.2):
+        for a, d, lo, hi, g in [(c0, 1.5, 350, 1600, 0.9), (c0 + 1.8, 2.0, 250, 1100, 0.7)]:
+            n = int(d * SR); i = int(a * SR); e = np.sin(np.linspace(0, np.pi, n)) ** 2
+            br[i:i + n] += bp(noise(d), lo, hi) * e * g
+    y = (fan + br * 0.35)[: int(L * SR) + int(0.5 * SR)]
+    save('suit', loopfade(y, int(0.5 * SR)), 0.35, loop=True)
+def lock():  # airlock cycle: a latch, air rushing with a pump under it, then the seal clunks
+    s = 2.7; parts = []
+    parts.append(mix(metal(0.5, 140, damp=9) * 0.6, lp(noise(0.25), 180) * env(int(0.25 * SR), 0.002, 0.2) * 4))
+    n = int(2.1 * SR); e = np.sin(np.linspace(0, np.pi, n)) ** 1.5
+    parts.append(at(bp(noise(2.1), 600, 6000) * e * 0.9 + lp(noise(2.1), 400) * e * 1.2, 0.15))
+    t = T(2.1); parts.append(at(np.sin(2 * np.pi * 48 * t) * (0.6 + 0.4 * np.sin(2 * np.pi * 6 * t)) * e * 0.35, 0.15))
+    parts.append(at(mix(metal(0.6, 110, damp=7) * 0.7, lp(noise(0.3), 160) * env(int(0.3 * SR), 0.002, 0.25) * 5), 2.25))
+    save('lock', room(mix(*parts), 0.4, 0.3), 0.8)
+def door():  # heavy sliding door: servo whine, a rumble, a thud at the end
+    t = T(1.0); f = 260 + 140 * np.minimum(1, t / 0.3)
+    whine = (np.sin(fm(t, f)) + 0.4 * np.sin(fm(t, f * 2)) + 0.2 * np.sin(fm(t, f * 3.01))) * env(len(t), 0.05, 0.25, s=0.6) * 0.18
+    rum = bp(noise(1.0), 80, 500) * env(len(t), 0.06, 0.2, s=0.65) * 0.9
+    thud = at(mix(lp(noise(0.25), 150) * env(int(0.25 * SR), 0.002, 0.2) * 4, metal(0.4, 95, damp=10) * 0.4), 0.88)
+    save('door', room(mix(whine, rum, thud), 0.35, 0.25), 0.75)
+ALL = dict(roll=roll, rollmetal=rollmetal, jump=jump, land=land, take=take, place=place, build=build, coins=coins, buy=buy, roar=roar, dive=dive, gulp=gulp, hum=hum, click=click, jet=jet, suit=suit, lock=lock, door=door)
+for k in (sys.argv[2:] or ALL): ALL[k]()

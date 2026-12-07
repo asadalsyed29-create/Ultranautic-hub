@@ -66,7 +66,8 @@ input[type=range] { width: 100%; padding: 0; }
 .topR { position: absolute; right: 12px; top: 10px; display: flex; gap: 6px; }
 .topR button { background: rgba(32,38,44,0.85); }
 #jumpBtn { position: absolute; right: 28px; bottom: 34px; width: 86px; height: 86px; border-radius: 50%; background: rgba(40,46,52,0.7); font-weight: 600; }
-body:not(.phone) #jumpBtn { display: none; }
+body:not(.phone) #jumpBtn, body:not(.phone) #downBtn { display: none; }
+#downBtn { position: absolute; right: 128px; bottom: 30px; width: 70px; height: 70px; border-radius: 50%; background: rgba(40,46,52,0.7); font-weight: 600; }
 #joy { position: absolute; width: 120px; height: 120px; border: 2px solid rgba(255,255,255,0.25); border-radius: 50%; display: none; pointer-events: none; }
 #joy.on { display: block; }
 #joyKnob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,0.35); }

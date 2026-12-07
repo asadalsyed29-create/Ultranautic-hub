@@ -6,7 +6,7 @@
 <title>Carrier Night</title>
 <meta name="theme-color" content="#14181c">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -47,6 +47,7 @@
   <div class="topR"><button id="packBtn">Pack</button><button id="buildBtn">Build</button><button id="homeBtn">Home</button><button id="setBtn">Settings</button></div>
   <div id="joy"><div id="joyKnob"></div></div>
   <button id="jumpBtn">Jump</button>
+  <button id="downBtn" class="hidden">Down</button>
   <button id="actionBtn" class="hidden"></button>
   <div id="placeBar" class="hidden"><b id="placeName"></b><button id="rotL">Turn left</button><button id="rotR">Turn right</button><button id="placeOk" class="pri">Place</button><button id="placeCancel">Cancel</button></div>
   <div id="toast"></div>
@@ -76,15 +77,16 @@
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="js/three.min.js?v=r147"></script>
 <script src="js/three-post.js?v=r147"></script>
-<script src="js/tex.js?v=1"></script>
-<script src="js/kit.js?v=1"></script>
-<script src="js/phys.js?v=1"></script>
-<script src="js/models.js?v=1"></script>
-<script src="js/world.js?v=1"></script>
-<script src="js/sound.js?v=1"></script>
-<script src="js/net.js?v=1"></script>
-<script src="js/servers.js?v=1"></script>
-<script src="js/game.js?v=1"></script>
+<script src="js/tex.js?v=2"></script>
+<script src="js/kit.js?v=2"></script>
+<script src="js/phys.js?v=2"></script>
+<script src="js/models.js?v=2"></script>
+<script src="js/gulper.js?v=2"></script>
+<script src="js/world.js?v=2"></script>
+<script src="js/sound.js?v=2"></script>
+<script src="js/net.js?v=2"></script>
+<script src="js/servers.js?v=2"></script>
+<script src="js/game.js?v=2"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>
