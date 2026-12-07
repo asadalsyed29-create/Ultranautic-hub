@@ -6,12 +6,12 @@ const World = (() => {
   const hash = (i, j) => { let h = (i * 374761393 + j * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   function vnoise(x, z) { const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz);
     const a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1); return a + (b - a) * sx + (c - a) * sz + (a - b - c + d) * sx * sz; }
-  const EDGE = 470; // how far from the station you can drift
+  const EDGE = 600; // how far from the station you can drift
   const height = () => -1e9; // there is no ground
 
   // ---------- plots ----------
-  // six mooring decks in a ring. Local frame: +z points away from the station; the deck runs z 0..120, x -32..32, top at y = 0.
-  const PLOT = { N: 6, R0: 70, W: 64, D: 120, CARRIER_Z: 22 };
+  // six mooring decks in a ring. Local frame: +z points away from the station; the deck runs z 0..180, x -48..48, top at y = 0.
+  const PLOT = { N: 6, R0: 100, W: 96, D: 180, CARRIER_Z: 30 };
   const plots = [];
   for (let i = 0; i < PLOT.N; i++) { const a = i / PLOT.N * PI * 2; plots.push({ i, a, x: Math.sin(a) * PLOT.R0, z: Math.cos(a) * PLOT.R0, c: Math.cos(a), s: Math.sin(a) }); }
   const toWorld = (p, lx, lz) => [p.x + lx * p.c + lz * p.s, p.z - lx * p.s + lz * p.c];
@@ -114,8 +114,8 @@ const World = (() => {
       const list = [];
       let k = 0;
       while (k < n) {
-        const a = rr() * PI * 2, d = 150 + rr() * 300, x = Math.cos(a) * d, z = Math.sin(a) * d, y = (rr() - 0.5) * 260 * (0.3 + d / 450);
-        if ((plotAt(x, z) && Math.abs(y) < 40) || Math.hypot(x, z) < 60) continue;
+        const a = rr() * PI * 2, d = 200 + rr() * 380, x = Math.cos(a) * d, z = Math.sin(a) * d, y = (rr() - 0.5) * 260 * (0.3 + d / 450);
+        if ((plotAt(x, z) && Math.abs(y) < 40) || Math.hypot(x, z) < 80) continue;
         const s = rr() < 0.8 ? 0.6 + rr() * 3 : 6 + rr() * 16;
         const e = new THREE.Euler(rr() * 6.3, rr() * 6.3, rr() * 6.3), sv = new THREE.Vector3(s, s * (0.6 + rr() * 0.5), s * (0.7 + rr() * 0.5));
         q.setFromEuler(e); m.compose(new THREE.Vector3(x, y, z), q, sv); inst.setMatrixAt(k++, m);
@@ -127,7 +127,7 @@ const World = (() => {
     // dead ships drifting far out
     const wr = Tex.rng(55);
     for (let i = 0; i < 6; i++) {
-      const a = 0.4 + i * 1.05 + wr() * 0.3, d = 300 + wr() * 120, x = Math.cos(a) * d, z = Math.sin(a) * d, y = (wr() - 0.5) * 120;
+      const a = 0.4 + i * 1.05 + wr() * 0.3, d = 420 + wr() * 120, x = Math.cos(a) * d, z = Math.sin(a) * d, y = (wr() - 0.5) * 120;
       const k = new Kit(); const L = 30 + wr() * 40;
       k.geo(Mats.M.hullDark, new THREE.BoxGeometry(L, 7, 10), 0, 0, 0, 0, 0, 0.12 + wr() * 0.2); k.geo(Mats.M.hullRed, new THREE.BoxGeometry(L * 0.4, 5, 8), -L * 0.4, 4.5, 1, 0.3, 0.2, -0.2);
       k.geo(Mats.M.steelDark, new THREE.CylinderGeometry(2, 2.6, 6, 14), L * 0.5, 0.5, 0, 0, 0, PI / 2 + 0.3);
@@ -152,9 +152,9 @@ const World = (() => {
     sunHalo.material.opacity = 0.3 + 0.7 * dayAmt;
     sun.position.copy(playerPos).addScaledVector(sd, 150); sun.target.position.copy(playerPos);
     sun.intensity = 2.6 * dayAmt; sun.color.setRGB(1, 0.8 + 0.2 * (1 - dusk), 0.66 + 0.34 * (1 - dusk));
-    hemi.intensity = 0.14 + 0.2 * dayAmt; ringMat.color.setScalar(0.12 + 0.6 * dayAmt);
+    hemi.intensity = 0.2 + 0.14 * dayAmt; ringMat.color.setScalar(0.12 + 0.6 * dayAmt);
     planetLight.intensity = 0.12 + 0.28 * dayAmt;
-    fill.intensity = 0.22 * (1 - dayAmt);
+    fill.intensity = 0.38 * (1 - dayAmt);
     for (const R of rocks) { /* static */ }
     return { dayAmt, dusk, sun: sd };
   }
@@ -162,7 +162,7 @@ const World = (() => {
   // salvage pods for today: drifting in the open, same places for everyone
   function salvageSpots(day) {
     const r = Tex.rng(day * 7919 + 13), out = [];
-    while (out.length < 14) { const a = r() * PI * 2, d = 45 + r() * 330, x = Math.cos(a) * d, z = Math.sin(a) * d, y = -30 + r() * 80; if ((plotAt(x, z) && Math.abs(y) < 25) || Math.hypot(x, z) < 35) continue; out.push({ id: out.length, x, z, y, coins: 15 + Math.floor(r() * 30) }); }
+    while (out.length < 14) { const a = r() * PI * 2, d = 50 + r() * 460, x = Math.cos(a) * d, z = Math.sin(a) * d, y = -30 + r() * 90; if ((plotAt(x, z) && Math.abs(y) < 25) || (Math.hypot(x, z) < 40 && y > -35 && y < 70)) continue; out.push({ id: out.length, x, z, y, coins: 15 + Math.floor(r() * 30) }); }
     return out;
   }
 

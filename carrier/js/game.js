@@ -146,11 +146,10 @@
   const infoOf = (kind, id) => kind === 'f' ? Models.FURN[id] : Models.EXT[id];
 
   // ---------- the depot ----------
-  const stationKit = Models.station(), stationObj = stationKit.build(); scene.add(stationObj);
+  const stationKit = Models.station(P.R0), stationObj = stationKit.build(); scene.add(stationObj);
   for (const c of stationKit.cols) Phys.add(Object.assign({}, c));
   for (const c of stationKit.insides) { const b = Object.assign({}, c); b.c = Math.cos(b.r); b.s = Math.sin(b.r); insides.add(b); }
   stationObj.updateMatrixWorld(true); makeLocks(stationKit.locks, stationObj, 0);
-  for (const [x, z] of [[0, 0], [8, 0], [-4, 7], [-4, -7]]) { const l = new THREE.PointLight(0xffe6c4, x ? 0.6 : 1.0, 18, 2); l.position.set(x, 5.8, z); scene.add(l); }
   const stands = Models.DEPOT.stands.map((s, i) => ({ ...s, i, obj: null, label: null, id: null, qty: 0 }));
 
   // ---------- plots and carriers ----------
@@ -167,7 +166,7 @@
     const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
     return new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, metalness: 0.2, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false });
   }
-  const deckKit = Models.deck(), deckProto = deckKit.build();
+  const deckKit = Models.deck(P.W, P.D, P.CARRIER_Z), deckProto = deckKit.build();
   const plotObjs = World.plots.map((plot, i) => {
     const g = new THREE.Group(); scene.add(g);
     // mooring deck
@@ -270,7 +269,8 @@
   // ---------- shop (depot) ----------
   // today's stock: every stand gets one kind of furniture and a few of it. Same for every player.
   let taken = { day: -1, shop: {}, salv: {} }; // shop: slot -> how many taken; salv: id -> 1
-  function stockFor(day) { const r = Tex.rng(day * 104729 + 77), out = []; for (let i = 0; i < 12; i++) { const id = Models.FURN_IDS[Math.floor(r() * Models.FURN_IDS.length)]; out.push({ id, qty: 1 + Math.floor(r() * Models.FURN[id].stock) }); } return out; }
+  // every stand sells something from its deck's section; the pick changes each day, the same for everyone
+  function stockFor(day) { const r = Tex.rng(day * 104729 + 77), out = []; for (const st of Models.DEPOT.stands) { const items = Models.STATION.SECTIONS[st.sec].items, id = items[Math.floor(r() * items.length)]; out.push({ id, qty: 1 + Math.floor(r() * Models.FURN[id].stock) }); } return out; }
   function refreshShop() {
     const clk = World.clock();
     if (taken.day !== clk.day) taken = { day: clk.day, shop: {}, salv: {} };
@@ -283,9 +283,56 @@
       }
       s.id = stock[i].id; s.qty = Math.max(0, left);
       const txt = clk.night ? 'Closed' : left > 0 ? `${Models.FURN[s.id].name} (${left})` : 'Sold out';
-      if (s.txt !== txt) { if (s.label) scene.remove(s.label); s.label = nameTag(txt); s.label.position.set(s.x, 3.1, s.z); s.label.scale.set(2.8, 0.7, 1); scene.add(s.label); s.txt = txt; }
+      if (s.txt !== txt) { if (s.label) scene.remove(s.label); s.label = nameTag(txt); s.label.position.set(s.x, s.y + 2.5, s.z); s.label.scale.set(2.8, 0.7, 1); scene.add(s.label); s.txt = txt; }
     });
   }
+  // ---------- the station elevator ----------
+  // One car in a glass shaft. Roll in and pick a deck, or call it from any deck. Gates close the shaft
+  // wherever the car isn't. Each player runs the car on their own screen.
+  const ST = Models.STATION;
+  const lift = { y: 0, deck: 0, target: 0, moving: false, car: Models.liftCar(), col: null, gates: [] };
+  scene.add(lift.car);
+  function liftCol() { if (lift.col) Phys.remove(lift.col); lift.col = Phys.add({ x: 0, y: lift.y - 0.15, z: 0, hx: 1.7, hy: 0.15, hz: 1.7, r: 0 }); lift.car.position.y = lift.y; }
+  for (let d = 0; d < ST.N; d++) {
+    const g = new THREE.Group(); g.position.set(0, d * ST.DH, ST.SHAFT + 0.05); scene.add(g);
+    const leaves = [-1, 1].map(sx => { const lf = Models.doorLeaf(1.45, 3.0); lf.position.set(sx * 0.72, 0, 0); if (sx < 0) lf.rotation.y = PI; g.add(lf); return { lf, sx }; });
+    lift.gates.push({ g, leaves, f: d === 0 ? 1 : 0, col: null, d });
+  }
+  function gateSet(G) {
+    for (const { lf, sx } of G.leaves) lf.position.x = sx * (0.72 + G.f * 1.4);
+    const solid = G.f < 0.6;
+    if (solid && !G.col) G.col = Phys.add({ x: 0, y: G.d * ST.DH + 1.5, z: ST.SHAFT + 0.05, hx: 1.5, hy: 1.5, hz: 0.2, r: 0 });
+    else if (!solid && G.col) { Phys.remove(G.col); G.col = null; }
+  }
+  lift.gates.forEach(gateSet); liftCol();
+  const inCar = p => Math.hypot(p.x, p.z) < ST.SHAFT - 0.2 && p.y > lift.y - 0.3 && p.y < lift.y + 3;
+  function liftGo(d) {
+    if (d === lift.deck && !lift.moving) return;
+    lift.target = d; lift.moving = true; lift.wait = 0.7; Sound.play('door', 0.6); closePanels();
+  }
+  function liftAction() {
+    if (inCar(me.p)) return lift.moving ? { label: 'Going to deck ' + (lift.target + 1), off: true } : { label: 'Elevator', run: openLift };
+    const d = Math.round((me.p.y - 0.5) / ST.DH); if (d < 0 || d >= ST.N || Math.abs(me.p.y - 0.5 - d * ST.DH) > 1.2) return null;
+    if (Math.hypot(me.p.x, me.p.z - (ST.SHAFT + 1.4)) > 2.4) return null;
+    if (lift.deck === d && !lift.moving) return null;
+    return lift.moving && lift.target === d ? { label: 'Elevator coming', off: true } : { label: 'Call elevator', run: () => liftGo(d) };
+  }
+  function openLift() {
+    closePanels(); const box = $('liftList'); box.innerHTML = '';
+    ST.SECTIONS.forEach((sec, d) => { const b = document.createElement('button'); if (d === lift.deck) b.className = 'here'; b.innerHTML = `<b>Deck ${d + 1}</b><span>${sec.name}${d === lift.deck ? ' (you are here)' : ''}</span>`; b.onclick = () => { Sound.play('click', 0.6); liftGo(d); }; box.appendChild(b); });
+    $('liftPanel').classList.remove('hidden');
+  }
+  function liftTick(dt) {
+    for (const G of lift.gates) { const want = !lift.moving && lift.deck === G.d ? 1 : 0; if (G.f !== want) { G.f += Math.sign(want - G.f) * Math.min(Math.abs(want - G.f), dt / 0.7); gateSet(G); } }
+    if (!lift.moving) return;
+    if (lift.wait > 0) { lift.wait -= dt; return; } // let the gates shut first
+    const ty = lift.target * ST.DH, dy = ty - lift.y, riding = inCar(me.p);
+    const step = Math.sign(dy) * Math.min(Math.abs(dy), dt * Math.min(8, 1.5 + Math.abs(dy) * 2));
+    lift.y += step; liftCol();
+    if (riding) { me.p.y = lift.y + 0.5; me.v.y = 0; me.grounded = true; }
+    if (Math.abs(ty - lift.y) < 0.002) { lift.y = ty; liftCol(); lift.moving = false; lift.deck = lift.target; Sound.play('door', 0.6); Sound.play('click', 0.5); }
+  }
+
   // ---------- salvage crates ----------
   let salvage = [];
   const salvageProto = Models.salvage();
@@ -300,9 +347,10 @@
   function findAction() {
     if (placing || !me.alive) return null;
     const clk = World.clock();
-    if (Math.hypot(me.p.x, me.p.z) < 20 && me.p.y > -1 && me.p.y < 7) {
-      let best = null, bd = 3.2;
-      for (const s of stands) { const d = Math.hypot(s.x - me.p.x, s.z - me.p.z); if (d < bd) { bd = d; best = s; } }
+    if (Math.hypot(me.p.x, me.p.z) < 21 && me.p.y > -1 && me.p.y < ST.N * ST.DH) {
+      const la = liftAction(); if (la) return la;
+      let best = null, bd = 3.4;
+      for (const s of stands) { if (Math.abs(s.y - me.p.y) > 2) continue; const d = Math.hypot(s.x - me.p.x, s.z - me.p.z); if (d < bd) { bd = d; best = s; } }
       if (best) {
         if (clk.night) return { label: 'Closed at night', off: true };
         if (best.qty <= 0) return { label: 'Sold out', off: true };
@@ -410,7 +458,7 @@
     x.putImageData(im, 0, 0); return thumbs[key] = cv.toDataURL();
   }
   function togglePanel(which) { const el = $(which + 'Panel'), open = el.classList.contains('hidden'); closePanels(); if (open) { el.classList.remove('hidden'); if (which === 'pack') renderPack(); if (which === 'build') renderBuild(); } }
-  function closePanels() { for (const p of ['pack', 'build', 'settings']) $(p + 'Panel').classList.add('hidden'); }
+  function closePanels() { for (const p of ['pack', 'build', 'settings', 'lift']) $(p + 'Panel').classList.add('hidden'); }
   function renderPack() {
     $('packCount').textContent = `${save.pack.length} / ${PACK_MAX}`;
     const g = $('packGrid'); g.innerHTML = '';
@@ -472,11 +520,11 @@
       steer(want, 25 + Math.min(10, d * 0.05), dt, 2.6);
       G.open = Math.min(1, Math.max(0, G.open + (d < 22 ? dt * 3 : -dt * 2)));
     } else {
-      const a = G.t * 0.11; want.set(Math.cos(a) * 160, 25 + Math.sin(G.t * 0.23) * 45, Math.sin(a * 1.3) * 160);
+      const a = G.t * 0.11; want.set(Math.cos(a) * 220, 25 + Math.sin(G.t * 0.23) * 55, Math.sin(a * 1.3) * 220);
       steer(want, 17, dt, 1.0); G.open = Math.max(0, G.open - dt);
     }
     // keep out of the station
-    const sr = Math.hypot(G.p.x, G.p.z); if (sr < 26 && G.p.y > -16 && G.p.y < 24) { const k = 26 / Math.max(1, sr); G.p.x *= k; G.p.z *= k; }
+    const sr = Math.hypot(G.p.x, G.p.z); if (sr < 30 && G.p.y > -20 && G.p.y < 50) { const k = 30 / Math.max(1, sr); G.p.x *= k; G.p.z *= k; }
   }
   function steer(want, speed, dt, turn) {
     const to = tmpV.copy(want).sub(G.p); const l = to.length(); if (l < 0.01) return; to.divideScalar(l);
@@ -526,7 +574,7 @@
   }
   function cleanBuild(b) {
     if (!Array.isArray(b)) return [];
-    return b.slice(0, 400).filter(e => e && (e.t === 'f' || e.t === 'e') && infoOf(e.t, e.id) && isFinite(e.x) && isFinite(e.z) && isFinite(e.y) && isFinite(e.r)).map(e => ({ t: e.t, id: e.id, x: Math.max(-40, Math.min(40, +e.x)), z: Math.max(-5, Math.min(130, +e.z)), y: Math.max(0, Math.min(40, +e.y)), r: +e.r }));
+    return b.slice(0, 400).filter(e => e && (e.t === 'f' || e.t === 'e') && infoOf(e.t, e.id) && isFinite(e.x) && isFinite(e.z) && isFinite(e.y) && isFinite(e.r)).map(e => ({ t: e.t, id: e.id, x: Math.max(-P.W / 2 - 8, Math.min(P.W / 2 + 8, +e.x)), z: Math.max(-5, Math.min(P.D + 10, +e.z)), y: Math.max(0, Math.min(40, +e.y)), r: +e.r }));
   }
   const hello = () => ({ name: save.name, c1: save.c1, c2: save.c2, build: save.build });
   Net.on({
@@ -721,11 +769,12 @@
     // airlocks
     lockBodies.length = 0; if (me.alive) lockBodies.push(me.p); for (const o of others.values()) if (o.tp && o.alive !== false) lockBodies.push(o.mesh.position);
     for (const L of locks) lockTick(L, dt);
+    liftTick(dt);
     stepPuffs(dt);
     updatePlace(); updateCamera(dt); if (DBG.cam) { camera.position.set(DBG.cam[0], DBG.cam[1], DBG.cam[2]); camera.lookAt(DBG.cam[3], DBG.cam[4], DBG.cam[5]); }
     const sk = World.updateSky(camera, clk, me.p);
     M.window.emissiveIntensity = 1.4 * (1 - sk.dayAmt);
-    if (me.inside) { roomLight.color.setHex(0xffe2b8); roomLight.intensity = 1.3; roomLight.distance = 16; roomLight.position.set(me.p.x, me.p.y + 2.4, me.p.z); }
+    if (me.inside) { const inSt = Math.hypot(me.p.x, me.p.z) < 21; roomLight.color.setHex(0xffe2b8); roomLight.intensity = inSt ? 1.8 : 1.3; roomLight.distance = inSt ? 26 : 16; roomLight.position.set(me.p.x, me.p.y + 3.2, me.p.z); }
     else { roomLight.color.setHex(0xd6e8ff); roomLight.intensity = 0.4 + 1.6 * (1 - sk.dayAmt); roomLight.distance = 28; roomLight.position.set(me.p.x, me.p.y + 1.2, me.p.z); } // suit lamp
     // music and beds
     Sound.track(clk.night ? (me.inside ? 'home' : 'night') : (me.inside ? 'home' : 'day'));
@@ -739,7 +788,7 @@
   }
   const NODRAW = /[?&]nodraw/.test(location.search);
   function draw() { if (NODRAW) return; if (composer) composer.render(); else renderer.render(scene, camera); }
-  if (/[?&]debug/.test(location.search)) window.__cn = { locks, camera, DBG, me, G, gul, save, scene, renderer, cam: v => { if (v) { camYaw = v[0]; camPitch = v[1]; camDist = v[2]; } return [camYaw, camPitch, camDist]; }, plotObjs, startPlace, confirmPlace, World, others };
+  if (/[?&]debug/.test(location.search)) window.__cn = { lift, liftGo, locks, camera, DBG, me, G, gul, save, scene, renderer, cam: v => { if (v) { camYaw = v[0]; camPitch = v[1]; camDist = v[2]; } return [camYaw, camPitch, camDist]; }, plotObjs, startPlace, confirmPlace, World, others };
   refreshShop(); spawnSalvage();
   $('loading').classList.add('hidden');
   loop();

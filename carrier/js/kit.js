@@ -61,6 +61,12 @@ const Mats = (() => {
     M.linen = std(Tex.fabric(49, [222, 216, 200]), { rep: 0.4, rough: 0.95, bump: 0.01 });
     M.rug = std(Tex.fabric(53, [150, 92, 60]), { rep: 0.6, rough: 1, bump: 0.02 });
     M.leather = new THREE.MeshStandardMaterial({ color: 0x5a3422, roughness: 0.5 });
+    { // station floor: big pale tiles with thin dark joints
+      const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'), r = Tex.rng(71), nz = Tex.makeNoise(73, 32), im = x.createImageData(512, 512);
+      for (let y = 0; y < 512; y++) for (let xx = 0; xx < 512; xx++) { const i = (y * 512 + xx) * 4, t = ((xx >> 8) + (y >> 8)) & 1, n = nz(xx / 16, y / 16) * 14, j = (xx % 256 < 3 || y % 256 < 3) ? -60 : 0, v = 112 + t * 8 + n + j; im.data[i] = v; im.data[i + 1] = v - 2; im.data[i + 2] = v - 6; im.data[i + 3] = 255; }
+      x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.repeat.set(1 / 4, 1 / 4); t.anisotropy = 4;
+      M.floorTile = new THREE.MeshStandardMaterial({ map: t, roughness: 0.35, metalness: 0.05 });
+    }
     M.field = new THREE.MeshBasicMaterial({ color: 0x5ab8ff, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     { // solar panels: dark blue cells in a silver grid
       const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#c8ccd0'; x.fillRect(0, 0, 256, 256); const r = Tex.rng(61);

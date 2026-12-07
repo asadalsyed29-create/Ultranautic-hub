@@ -81,3 +81,8 @@ body.phone #actionBtn { bottom: 40px; }
 #fade { position: fixed; inset: 0; z-index: 40; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.6s; display: flex; align-items: center; justify-content: center; }
 #fade.on { opacity: 1; }
 #fade b { font-size: 24px; color: #d8d4c8; }
+
+.liftList { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
+.liftList button { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; text-align: left; font-size: 15px; }
+.liftList button span { color: #b8b4a8; font-size: 13px; }
+.liftList button.here { border-color: #d6a028; }
