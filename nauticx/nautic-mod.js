@@ -187,6 +187,32 @@
     };
   }
 
+  // ================= commands that reach into Nautic Online =================
+  // They act on the real game when the mod runs in Nautic Online; in the mod maker's Play they show what would happen.
+  const api = () => (RUN && parent.NXHOST && parent.NXHOST.api) || null;
+  const note = t => { try { if (G) showMsg('In Nautic Online: ' + t); else out('In Nautic Online: ' + t); } catch (e) {} };
+  const txt = a => String(a == null ? '' : a).replace(/\{([a-z_0-9]+)\}/gi, (_, v) => { if (!G) return '{' + v + '}'; const x = getVar(v); return x == null ? '' : typeof x === 'number' ? +x.toFixed(2) : x; }).trim();
+  const parts = a => String(a).split('|').map(x => x.trim()).filter(Boolean);
+  const NC = (name, help, ex, fn, sim) => reg('Nautic Online', name, help, ex, (c, a) => { const A = api(); if (A) fn(A, a, c); else note(sim ? sim(a) : name.replace(/^nautic_/, '').replace(/_/g, ' ') + (a ? ': ' + a : '')); });
+  NC('nautic_weather', 'changes the weather (clear, cloudy, rain, storm, auto)', '#nautic_weather = rain', (A, a) => A.weather(txt(a).toLowerCase()));
+  NC('nautic_time', 'changes the time of day (day, sunrise, sunset, night)', '#nautic_time = night', (A, a) => A.time(txt(a).toLowerCase()));
+  NC('nautic_music', 'plays a Nautic Online song (meadow, plaza, forest, beach, desert, snow, mountain, swamp, glow, ocean, cave, station, sky, volcano, night, off)', '#nautic_music = cave', (A, a) => { const m = txt(a).toLowerCase(); A.music(m === 'off' ? null : m); });
+  NC('nautic_coins', 'gives the player real Nautic Online coins (up to 100 per server)', '#nautic_coins = 10', (A, a) => A.coins(num(a, 1)));
+  NC('nautic_banner', 'shows a big banner across the game screen', '#nautic_banner = You found the secret cave!', (A, a) => A.banner(txt(a)));
+  NC('nautic_chat', 'writes a line in the game chat', '#nautic_chat = The gate is open', (A, a) => A.chat(txt(a)));
+  NC('nautic_gravity', 'changes how strong gravity is for the player (1 = normal)', '#nautic_gravity = 0.4', (A, a) => A.gravity(num(a, 1)));
+  NC('nautic_waypoint', 'puts a waypoint on the screen and minimap (x,y,z in studs)', '#nautic_waypoint = 400,0,-800', (A, a) => { const v = parseVec(a, [0, 0, 0]); A.waypoint(v[0] / K, v[2] / K); });
+  NC('nautic_go_to', 'sends the player to a place on the map by its name', '#nautic_go_to = Plaza', (A, a) => A.goTo(txt(a)));
+  NC('nautic_dialogue', 'someone talks: name | line | line | choice -> signal | choice -> signal', '#nautic_dialogue = Old Keeper | The tower has been dark for years. | Will you light it? | Yes -> light_tower | Not now -> bye',
+    (A, a) => { const [who, ...rest] = parts(txt(a)); const lines = rest.filter(x => !x.includes('->')), ch = rest.filter(x => x.includes('->')).map(x => { const [t, sg] = x.split('->'); return { t: t.trim(), sig: sg.trim().toLowerCase() }; });
+      A.dialogue(who || 'Someone', lines.length ? lines : ['...'], ch, sg => fireAll('on_signal', sg, null)); },
+    a => 'someone talks (' + parts(a)[0] + ')');
+  NC('nautic_quest', 'shows a quest at the top of the screen (title | goal)', '#nautic_quest = Light the tower | Find 3 crystals', (A, a) => { const [t, g] = parts(txt(a)); A.quest(t || '', g || ''); });
+  NC('nautic_quest_done', 'finishes the quest on screen', '#nautic_quest_done = Light the tower', (A, a) => A.questDone(txt(a)));
+  NC('nautic_save', 'saves a value on this player\'s device for next time (name : value)', '#nautic_save = crystals : crystals', (A, a) => { const i = a.indexOf(':'), k = (i < 0 ? a : a.slice(0, i)).trim().toLowerCase(); const v = i < 0 ? getVar(k) : evalExpr(a.slice(i + 1)); A.save(k, v); });
+  NC('nautic_load', 'loads a saved value into a variable (name : default)', '#nautic_load = crystals : 0', (A, a) => { const i = a.indexOf(':'), k = (i < 0 ? a : a.slice(0, i)).trim().toLowerCase(), d = i < 0 ? 0 : evalExpr(a.slice(i + 1)); const v = A.load(k); G.vars[k] = v == null ? d : v; });
+  NC('nautic_shake', 'shakes the camera', '#nautic_shake = 1', (A, a) => A.shake(num(a, 1)));
+
   // ================= running inside the game =================
   if (!RUN) return;
   const host = parent.NXHOST;
@@ -199,7 +225,22 @@ body.bxrun #gl,body.bxrun #ov{pointer-events:none!important}`;
   document.head.appendChild(css);
   M.map = host.map; M.on = true; M.hold = true;
   save = function () {}; // never write the game's copy over the mod you are building
-  try { const d = JSON.parse(host.data); S = d.S; nextId = d.nextId || 1; } catch (e) { console.error('mod data', e); }
+  // many mods at once: the first one's world settings, everyone's parts, bots, scripts and GUIs
+  {
+    const datas = host.datas || (host.data ? [host.data] : []); let first = true;
+    for (const raw of datas) {
+      let d; try { d = JSON.parse(raw); } catch (e) { console.error('mod data', e); continue; }
+      if (!d || !d.S || !Array.isArray(d.S.items)) continue;
+      if (first) { S = d.S; nextId = Math.max(d.nextId || 1, ...S.items.map(o => +o.id + 1 || 1)); first = false; continue; }
+      const map = new Map(), base = nextId;
+      for (const o of d.S.items) if (typeof o.id === 'number') map.set(o.id, base + o.id);
+      for (const o of d.S.items) { const c = JSON.parse(JSON.stringify(o)); if (map.has(c.id)) c.id = map.get(c.id); if (typeof c.parent === 'number') c.parent = map.has(c.parent) ? map.get(c.parent) : 'Workspace'; S.items.push(c); }
+      nextId = base + Math.max(0, ...d.S.items.map(o => +o.id || 0)) + 1;
+      for (const k of Object.keys(d.S)) if (Array.isArray(d.S[k]) && k !== 'items') S[k] = (Array.isArray(S[k]) ? S[k] : []).concat(d.S[k]);
+      if (d.S.playerCode) S.playerCode = (S.playerCode || '') + '\n' + d.S.playerCode;
+    }
+    if (first) { S = freshScene(); nextId = 1; }
+  }
   // the game's own player stands in for NauticX's player, so hide the cube
   const r1 = render; render = function () { const P = G && G.player, sz = P && P.size; if (P) P.size = 0.0001; try { return r1.apply(this, arguments); } finally { if (P) P.size = sz; } };
   startPlay();
