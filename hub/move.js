@@ -1,9 +1,9 @@
-// UltraNautic Hub is moving from GitHub (asadalsyed29-create.github.io) to Cloudflare (ultranautic.pages.dev).
+// UltraNautic Hub is moving from GitHub (asadalsyed29-create.github.io) to Cloudflare (ultranautic.asadalsyed29.workers.dev).
 // Saves live in the browser per website, so the old hub hands everything (localStorage + IndexedDB: games,
 // Nautic Online saves, mods, music, editor projects, the signed-in account) to the new hub, browser to browser.
 // No server is involved: the old page opens the new one and sends the data with postMessage.
 (() => {
-  const OLD = 'https://asadalsyed29-create.github.io', NEW = 'https://ultranautic.pages.dev';
+  const OLD = 'https://asadalsyed29-create.github.io', NEW = 'https://ultranautic.asadalsyed29.workers.dev';
   const NEW_HUB = NEW + '/', OLD_HUB = OLD + '/Ultranautic-hub/';
   const KNOWN_DBS = ['nautic-music', 'framewright', 'firebaseLocalStorageDb'];
   const $ = id => document.getElementById(id);
@@ -128,18 +128,9 @@
       let link = null;
       try { const t = b64u(await zip(JSON.stringify(await pack(data)))); if (t.length < LINK_MAX) link = t; } catch (e) { }
       if (link) { mark(); location.href = NEW_HUB + '?move=1#d=' + link; return; } // fits in a link: go straight there with it
-      // too big for a link (lots of music or editor projects): open the new hub and hand it over directly
-      const w = window.open(NEW_HUB + '?move=1', '_blank');
-      if (!w) { st('Your browser blocked the new page. Use "Save my stuff as a file" instead.'); return; }
-      st('Moving your stuff…');
-      let sent = false;
-      const on = e => {
-        if (e.origin !== NEW || !e.data) return;
-        if (e.data.t === 'ultranautic-move-ready' && !sent) { sent = true; try { w.postMessage(data, NEW); } catch (er) { st('That did not work. Use "Save my stuff as a file" instead.'); } }
-        if (e.data.t === 'ultranautic-move-done') { removeEventListener('message', on); mark(); done(); }
-      };
-      addEventListener('message', on);
-      setTimeout(() => { if (!sent) st('The new hub did not answer. Use "Save my stuff as a file", then open ' + NEW_HUB.replace('https://', '').replace(/\/$/, '') + '?move=1 and load it.'); }, 20000);
+      // too big for a link (lots of music or editor projects): go to the new hub, which asks this old one for it
+      // (a phone app can't keep a link to a page it opens, so the new hub does the asking)
+      location.href = NEW_HUB + '?move=1&pull=1';
     };
     s.querySelector('#mvFile').onclick = async () => {
       st('Packing your stuff…');
@@ -165,12 +156,26 @@
     const m = hash.match(/^#d=([A-Za-z0-9_-]+)$/);
     if (m) { unzip(unb64u(m[1])).then(t => { const d = unpack(JSON.parse(t)); if (!d || d.t !== 'ultranautic-move') throw 0; return take(d, null); }).catch(() => st('Something went wrong. Go back to the old hub and use "Save my stuff as a file".')); }
     addEventListener('message', e => { if (e.origin === OLD && e.data && e.data.t === 'ultranautic-move') take(e.data, e.source); });
-    if (!m) { if (window.opener) try { window.opener.postMessage({ t: 'ultranautic-move-ready' }, OLD); } catch (e) { } else st('Load the file you saved in the old hub.'); }
+    if (!m) {
+      st('Tap below to get your games, saves and settings from the old hub.');
+      const g = document.createElement('button'); g.className = 'pri'; g.textContent = 'Get my stuff'; s.querySelector('#mvFile').before(g);
+      g.style.cssText = 'display:block;width:100%;margin-top:10px;padding:12px;font:inherit;border:1px solid #3fd6c0;background:#3fd6c0;color:#04201c';
+      g.onclick = () => { const w = window.open(OLD_HUB + '?send=1', '_blank'); if (!w) st('Your browser blocked it. Use "Load a file" instead.'); else st('Getting your stuff…'); };
+    }
     s.querySelector('#mvFile').onclick = () => $('mvIn').click();
     $('mvIn').onchange = async () => { const f = $('mvIn').files[0]; if (!f) return; try { const data = unpack(JSON.parse(await f.text())); if (!data || data.t !== 'ultranautic-move') throw 0; take(data, null); } catch (e) { st('That file is not an UltraNautic Hub file.'); } };
   }
 
   if (location.origin === NEW && new URLSearchParams(location.search).has('move')) newSide();
+  else if (location.origin === OLD && new URLSearchParams(location.search).has('send')) {
+    // opened by the new hub's "Get my stuff": hand everything to it
+    const s = screen('<h2 style="margin:0 0 8px">Sending your stuff</h2><p id="mvSt">Sending your games, saves and settings to the new hub…</p>');
+    const st = t => { $('mvSt').textContent = t; };
+    if (!window.opener) st('This page has to be opened by the new hub. Go back to ' + NEW_HUB.replace('https://', '').replace(/\/$/, '') + ' and tap "Get my stuff", or use "Save my stuff as a file" in the old hub.');
+    else gather().then(d => { window.opener.postMessage(d, NEW); }).catch(() => st('That did not work. Use "Save my stuff as a file" in the old hub.'));
+    addEventListener('message', e => { if (e.origin === NEW && e.data && e.data.t === 'ultranautic-move-done') { try { localStorage.setItem('ultranautic.moved', String(Date.now())); } catch (er) { } st('All done! You can close this page.'); setTimeout(() => window.close(), 800); } });
+    void s;
+  }
   else if (location.origin === OLD) {
     // only once the new hub is really online (so nobody is sent to a page that isn't there yet)
     const i = new Image(); i.onload = oldSide; i.src = NEW_HUB + 'icons/hub1-64.png?t=' + Date.now();
