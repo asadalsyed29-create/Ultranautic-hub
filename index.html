@@ -261,7 +261,7 @@ $('hubInstall').onclick = async () => {
 };
 // tabs: Apps, Updates, Help (the address remembers the tab, like #help)
 try { localStorage.removeItem('ultranautic.mods'); } catch (e) { }
-function tab(t) { if (t === 'mods') { openApp('online/modmaker/?app=1'); return; } if (!document.getElementById('p-' + t)) t = 'apps'; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + t)); HubSocial.shown(t); }
+function tab(t) { if (t === 'mods') { openApp('nauticx/?app=1&mod=1'); return; } if (!document.getElementById('p-' + t)) t = 'apps'; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + t)); HubSocial.shown(t); }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { tab(b.dataset.tab); if (b.dataset.tab === 'mods') return; history.replaceState(null, '', b.dataset.tab === 'apps' ? location.pathname : '#' + b.dataset.tab); });
 // a Nautic Online server link (…/Ultranautic-hub/#online=abc123.xyz) opens that server
 function fromHash() { const h = location.hash.slice(1); const m = h.match(/^online=([a-z0-9]{6,16}(?:\.[A-Za-z0-9_-]+)?)$/), c = h.match(/^carrier=([a-z0-9]{6,16})$/); if (m) { history.replaceState(null, '', location.pathname); openApp('online/?app=1&server=' + m[1]); } else if (c && carrierShown()) { history.replaceState(null, '', location.pathname); openApp('carrier/?app=1&server=' + c[1]); } else tab(h); }
