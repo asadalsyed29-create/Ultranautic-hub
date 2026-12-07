@@ -444,7 +444,9 @@
   // puts the server's mods into the world (needs G)
   function loadMods(server) {
     if (!G || !G.game) return;
-    const mods = server && Array.isArray(server.mods) ? server.mods : [], sig = JSON.stringify(mods.map(m => [m.id, m.edited || 0, (m.items || []).length, (m.code || '').length]));
+    const all = server && Array.isArray(server.mods) ? server.mods : [], mods = all.filter(m => !m.nx), nxMod = all.find(m => m.nx);
+    if (window.NXRun) { NXRun.load(nxMod || null, G.game); G.nxPow = null; }
+    const sig = JSON.stringify(mods.map(m => [m.id, m.edited || 0, (m.items || []).length, (m.code || '').length]));
     if (sig === modSig && G.game.mods) return; modSig = sig;
     G.game.mods = null; G.modPow = {}; G.modMusic = null;
     if (!mods.length) return;
@@ -496,6 +498,7 @@
   }
   // a click or tap on a mod part
   function modClick(x, y) {
+    if (window.NXRun && NXRun.tap(x, y)) return true;
     const W = G && G.game.mods; if (!W) return false;
     const { o, d } = G.game.ray(x, y), hit = W.pick(o, d, 80, it => W.inWorld(it) && !W.hidden(it)); if (!hit) return false;
     W.fire('click', { it: hit.it, player: G.myId || 'me' }); modHost().share('click', hit.it.id); return true;
@@ -624,7 +627,7 @@
     menuMsg('Getting the newest version…');
     try { if (window.caches) for (const k of await caches.keys()) if (k.startsWith('hub-online-')) await caches.delete(k); } catch (e) {}
     try { const reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch (e) {}
-    location.replace(location.pathname + '?u=' + encodeURIComponent(v));
+    const q = new URLSearchParams(location.search); q.set('u', v); location.replace(location.pathname + '?' + q.toString() + location.hash); // keep ?app, ?modtest and the rest
   }
   async function checkUpdate() {
     if (!VERSION || !location.protocol.startsWith('http')) return;
@@ -812,7 +815,7 @@
 
   function leave(msg) {
     if (!G) return;
-    if (G.test) { const id = G.server.mods[0] ? G.server.mods[0].id : ''; G.running = false; G.game.mods = null; location.href = 'modmaker/?app=1&open=' + encodeURIComponent(id); return; }
+    if (G.test) { const id = G.server.mods[0] ? G.server.mods[0].id : ''; G.running = false; G.game.mods = null; if (window.NXRun) NXRun.stop(); location.href = G.server.mods[0] && G.server.mods[0].nx ? '../nauticx/?app=1&mod=1' : 'modmaker/?app=1&open=' + encodeURIComponent(id); return; }
     if (!G.test) saveWorld(); clearInterval(modTimer); if (G.game) G.game.mods = null; modSig = ''; G.running = false; Net.leave(); if (G.game) G.game.fpv = null; G = null;
     ['hud', 'chat', 'touch', 'buildToggle', 'bag', 'adminPanel'].forEach(id => $(id).classList.add('hidden'));
     if (window.NAUTIC_NEW) { BigMap.close(); Extra.closeAll(); Extra.setPhoto(false); }
@@ -1834,7 +1837,7 @@
     if (keys.has('q')) cam.yaw += dt * 2; if (keys.has('e')) cam.yaw -= dt * 2;
     if (stick.id !== null) { ix = stick.x; iy = stick.y; }
     const blind = arenaStep(now, dt);
-    const MP = G.modPow || {};
+    const MP = G.nxPow ? Object.assign({}, G.modPow || {}, G.nxPow) : G.modPow || {};
     if (G.frozen || blind || MP.frozen) ix = iy = 0;
     if (m.fly && !m.admin) m.fly = false;
     const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l; }
@@ -1908,6 +1911,14 @@
     $('effects').classList.toggle('hidden', !ct);
 
     G.game.updateCamera(b.p, dt);
+    if (window.NXRun && NXRun.on) { // a NauticX mod: run its frame and do what it did to the player
+      const o = NXRun.frame(dt, G.game, b, b.grounded, [{ p: b.p, r: b.r }, ...G.players.values()].filter(q => q !== G.me));
+      if (o) {
+        if (o.dead) respawn();
+        else { if (o.teleport) { b.p = o.teleport; b.v = [0, 0, 0]; b.tpCool = 0.5; } if (o.vel) { b.v = o.vel.map(v => clamp(v, -120, 120)); b.grounded = false; } }
+        G.nxPow = { speed: o.speed !== 1 ? o.speed : undefined, jump: o.jump !== 1 ? o.jump : undefined, frozen: o.frozen || undefined };
+      }
+    }
     if (window.Cumulus) Cumulus.tick(G, dt, now);
     if (window.Lorinix) Lorinix.tick(G, dt, now);
     let cursor = null;
