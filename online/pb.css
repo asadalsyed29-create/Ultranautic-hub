@@ -1,0 +1,13 @@
+/* Beta look (owner account only while in beta): pastel blue, calm and grown-up. */
+html.pb #mapScreen{background:rgba(196,216,236,.35)}
+html.pb .mapBox{background:#e9f1f8;color:#22364e;border:1px solid #b9cde0;border-radius:12px;box-shadow:0 18px 50px rgba(20,40,70,.28)}
+html.pb .mapHead b{color:#22364e;font-family:Georgia,"Times New Roman",serif;font-weight:600;letter-spacing:.4px;font-size:17px}
+html.pb .mBtn{background:#d6e5f3;color:#2a4462;border:1px solid #b4c9de;box-shadow:none;border-radius:8px;font-weight:600}
+html.pb .mBtn svg *{stroke:#2a4462}
+html.pb .mBtn:active{background:#c4d8ec}
+html.pb .mBtn.on{background:#2f5d8a;color:#fff;border-color:#2f5d8a}
+html.pb #mapClose{background:#f3dede;border-color:#e2bcbc;color:#8a3a3a}
+html.pb .mapWrap{background:#a9c7e2;border-radius:8px;border:1px solid #b9cde0}
+html.pb .mArrow{background:rgba(233,241,248,.92);color:#2a4462;border:1px solid #b4c9de;box-shadow:none}
+html.pb #mapInfo{color:#3a526e;opacity:1;font-style:italic;font-family:Georgia,"Times New Roman",serif}
+html.pb #mapMsg{color:#22364e}
