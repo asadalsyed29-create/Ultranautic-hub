@@ -7,16 +7,19 @@
 <script src="../js/tex.js"></script>
 <script src="../js/kit.js"></script>
 <script src="../js/phys.js"></script>
+<script src="../js/furniture.js"></script>
 <script src="../js/models.js"></script>
+<script src="../js/gulper.js"></script>
 <script src="../js/world.js"></script>
 <script>
-// App icon for Carrier Night, rendered from the game's own models: a grounded carrier at night,
+// App icon for Carrier Night, rendered from the game's own models: a carrier on its deck in space at night,
 // the Space Gulper diving over it, the ringed planet behind.
 const R = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
 R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, 0.5, 5000);
 Mats.init(); World.build(scene, 'high', R);
 const P = World.plots[3]; // the plot that faces the planet
+const dk = Models.deck().build(); dk.position.set(P.x, 0, P.z); dk.rotation.y = P.a; scene.add(dk);
 const car = Models.carrier('CV-1').build(); const [cx, cz] = World.toWorld(P, 0, World.PLOT.CARRIER_Z); car.position.set(cx, 0, cz); car.rotation.y = P.a; scene.add(car);
 Mats.M.window.emissiveIntensity = 1.6;
 // lights for night: planet glow, cool fill, a warm spill from the open door

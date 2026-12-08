@@ -61,12 +61,39 @@ const Mats = (() => {
     M.linen = std(Tex.fabric(49, [222, 216, 200]), { rep: 0.4, rough: 0.95, bump: 0.01 });
     M.rug = std(Tex.fabric(53, [150, 92, 60]), { rep: 0.6, rough: 1, bump: 0.02 });
     M.leather = new THREE.MeshStandardMaterial({ color: 0x5a3422, roughness: 0.5 });
-    const gs = Tex.gulperSkin();
-    M.gulper = new THREE.MeshStandardMaterial({ map: gs.map, bumpMap: gs.bump, bumpScale: 0.06, emissiveMap: gs.emissive, emissive: new THREE.Color(0xffffff), emissiveIntensity: 1.4, roughness: 0.42, metalness: 0.1 });
-    M.gulperMouth = new THREE.MeshStandardMaterial({ color: 0x1e0509, roughness: 0.3, emissive: new THREE.Color(0x501018), emissiveIntensity: 0.3, side: THREE.DoubleSide });
-    M.tooth = new THREE.MeshStandardMaterial({ color: 0xd8d0bc, roughness: 0.3 });
-    M.gulperEye = new THREE.MeshStandardMaterial({ color: 0xbff4ff, emissive: new THREE.Color(0x7fe8ff), emissiveIntensity: 3 });
-    M.fin = new THREE.MeshStandardMaterial({ color: 0x223048, roughness: 0.5, transparent: true, opacity: 0.85, side: THREE.DoubleSide, emissive: new THREE.Color(0x1a4a6a), emissiveIntensity: 0.6 });
+    { // station floor: big pale tiles with thin dark joints
+      const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'), r = Tex.rng(71), nz = Tex.makeNoise(73, 32), im = x.createImageData(512, 512);
+      for (let y = 0; y < 512; y++) for (let xx = 0; xx < 512; xx++) { const i = (y * 512 + xx) * 4, t = ((xx >> 8) + (y >> 8)) & 1, n = nz(xx / 16, y / 16) * 14, j = (xx % 256 < 3 || y % 256 < 3) ? -60 : 0, v = 112 + t * 8 + n + j; im.data[i] = v; im.data[i + 1] = v - 2; im.data[i + 2] = v - 6; im.data[i + 3] = 255; }
+      x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.repeat.set(1 / 4, 1 / 4); t.anisotropy = 4;
+      M.floorTile = new THREE.MeshStandardMaterial({ map: t, roughness: 0.35, metalness: 0.05 });
+    }
+    M.field = new THREE.MeshBasicMaterial({ color: 0x5ab8ff, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    { // solar panels: dark blue cells in a silver grid
+      const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#c8ccd0'; x.fillRect(0, 0, 256, 256); const r = Tex.rng(61);
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const v = 22 + r() * 10; x.fillStyle = `rgb(${v * 0.5 | 0},${v * 0.7 | 0},${v * 1.9 | 0})`; x.fillRect(i * 32 + 1.5, j * 32 + 1.5, 29, 29); x.fillStyle = 'rgba(160,190,230,0.12)'; x.fillRect(i * 32 + 1.5, j * 32 + 15, 29, 1); }
+      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.repeat.set(1 / 2, 1 / 2); t.anisotropy = 4;
+      M.solar = new THREE.MeshStandardMaterial({ map: t, roughness: 0.25, metalness: 0.6 });
+    }
+    // more furniture materials
+    M.chrome = new THREE.MeshStandardMaterial({ color: 0xb8bcc2, roughness: 0.18, metalness: 0.9 });
+    M.marble = std(Tex.concrete(91, false), { rep: 1.5, rough: 0.25, color: 0xe8e4dc });
+    M.felt = std(Tex.fabric(93, [38, 92, 58]), { rep: 0.3, rough: 1 });
+    M.water = new THREE.MeshStandardMaterial({ color: 0x1c6a88, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.55, depthWrite: false, emissive: new THREE.Color(0x0a3a50), emissiveIntensity: 0.6 });
+    M.mirror = new THREE.MeshStandardMaterial({ color: 0xc8d4dc, roughness: 0.03, metalness: 1 });
+    M.neonPink = new THREE.MeshStandardMaterial({ color: 0xff70c0, emissive: new THREE.Color(0xff3aa8), emissiveIntensity: 2.4 });
+    M.neonBlue = new THREE.MeshStandardMaterial({ color: 0x70d0ff, emissive: new THREE.Color(0x30b0ff), emissiveIntensity: 2.4 });
+    M.flame = new THREE.MeshStandardMaterial({ color: 0xffa040, emissive: new THREE.Color(0xff6a10), emissiveIntensity: 2.6 });
+    M.black = new THREE.MeshStandardMaterial({ color: 0x0e0f10, roughness: 0.35, metalness: 0.2 });
+    M.brass = new THREE.MeshStandardMaterial({ color: 0xb08840, roughness: 0.3, metalness: 0.85 });
+    M.flowerRed = new THREE.MeshStandardMaterial({ color: 0xb02a30, roughness: 0.7, side: THREE.DoubleSide });
+    M.flowerYellow = new THREE.MeshStandardMaterial({ color: 0xd8b030, roughness: 0.7, side: THREE.DoubleSide });
+    M.flowerViolet = new THREE.MeshStandardMaterial({ color: 0x7048a8, roughness: 0.7, side: THREE.DoubleSide });
+    M.cactus = new THREE.MeshStandardMaterial({ color: 0x2e5a34, roughness: 0.8 });
+    M.paper = new THREE.MeshStandardMaterial({ color: 0xeeeae0, roughness: 0.9 });
+    M.cardboard = std(Tex.fabric(95, [150, 112, 72]), { rep: 0.8, rough: 0.95 });
+    M.cardboardDark = std(Tex.fabric(97, [118, 86, 56]), { rep: 0.8, rough: 0.95 });
+    M.rackBlue = new THREE.MeshStandardMaterial({ color: 0x1e4a8a, roughness: 0.5, metalness: 0.3 });
+    M.rackOrange = new THREE.MeshStandardMaterial({ color: 0xd06a18, roughness: 0.5, metalness: 0.3 });
     M.ghostOk = new THREE.MeshBasicMaterial({ color: 0x66d07a, transparent: true, opacity: 0.35, depthWrite: false });
     M.ghostBad = new THREE.MeshBasicMaterial({ color: 0xe0544a, transparent: true, opacity: 0.35, depthWrite: false });
     return M;

@@ -57,10 +57,83 @@
     return { cols, ins, remove() { cols.forEach(Phys.remove); ins.forEach(b => insides.delete(b)); } };
   }
   function isInside(p) {
+    const L = inLock(p); if (L) return L.doors.outer.f < 0.05;
     for (const b of insides) { const [lx, lz] = Phys.toLocal(b, p.x, p.z); if (Math.abs(lx) <= b.hx && Math.abs(lz) <= b.hz && Math.abs(p.y - b.y) <= b.hy + 0.6) return true; }
     return false;
   }
   function setWorld(obj, plot, lx, ly, lz, lr) { const [wx, wz] = World.toWorld(plot, lx, lz); obj.position.set(wx, ly, wz); obj.rotation.set(0, plot.a + lr, 0); }
+
+  // ---------- airlocks ----------
+  // Every airlock runs itself from where the players are: roll up to a door and the lock cycles for you.
+  // Outer door opens to space, inner door to the air; only one is ever open, with a pressure cycle between.
+  const locks = [];
+  const lampOn = (L, col) => { if (L.lampCol !== col) { L.lampCol = col; L.lamp.color.setHex(col); L.lamp.emissive.setHex(col); } };
+  function makeLocks(specs, parent, yaw0) {
+    for (const o of specs || []) {
+      const g = new THREE.Group(); g.position.set(o.ox, 0, o.oz); g.rotation.y = o.ry; parent.add(g); g.updateMatrixWorld(true);
+      const wp = new THREE.Vector3(); g.getWorldPosition(wp); const yaw = yaw0 + o.ry;
+      const L = { o, g, wx: wp.x, wy: wp.y, wz: wp.z, c: Math.cos(yaw), s: Math.sin(yaw), yaw, pres: true, state: 'idle', open: null, phase: null, t: 0, doors: {} };
+      for (const [name, w, h, lz, th] of [['inner', o.iw, o.ih, -0.25, 0.4], ['outer', o.ow, o.oh, o.L + o.T / 2, 0.3]]) {
+        const leaves = [-1, 1].map(sx => { const lf = Models.doorLeaf(w / 2 + 0.04, h); lf.position.set(sx * w / 4, o.F, lz); if (sx < 0) lf.rotation.y = PI; g.add(lf); return { lf, sx }; });
+        L.doors[name] = { w, h, lz, th, leaves, f: 0, col: null };
+      }
+      L.lamp = new THREE.MeshStandardMaterial({ color: 0xff3020, emissive: new THREE.Color(0xff3020), emissiveIntensity: 2.4 }); L.lampCol = 0xff3020;
+      const lg = new THREE.BoxGeometry(0.5, 0.16, 0.08);
+      for (const [y, lz] of [[o.F + o.ih + 0.35, -0.55], [o.F + o.ih + 0.3, 0.1], [o.F + o.oh + 0.3, o.L - 0.1], [o.F + o.oh + 0.4, o.L + o.T + 0.1]]) { const m = new THREE.Mesh(lg, L.lamp); m.position.set(0, y, lz); g.add(m); }
+      locks.push(L);
+      setDoor(L, 'inner'); setDoor(L, 'outer');
+    }
+  }
+  function setDoor(L, name) {
+    const d = L.doors[name], e = d.f * d.f * (3 - 2 * d.f);
+    for (const { lf, sx } of d.leaves) lf.position.x = sx * (d.w / 4 + e * d.w / 2 * 0.96);
+    const solid = d.f < 0.55;
+    if (solid && !d.col) { const lz = d.lz; d.col = Phys.add({ x: L.wx + lz * L.s, y: L.wy + L.o.F + d.h / 2, z: L.wz + lz * L.c, hx: d.w / 2, hy: d.h / 2, hz: d.th, r: L.yaw }); }
+    else if (!solid && d.col) { Phys.remove(d.col); d.col = null; }
+  }
+  function lockLocal(L, p) { const dx = p.x - L.wx, dz = p.z - L.wz; return [dx * L.c - dz * L.s, p.y - L.wy, dx * L.s + dz * L.c]; }
+  function lockSound(L, name, vol) { const d = Math.hypot(L.wx - me.p.x, L.wz - me.p.z); if (d < 40) Sound.play(name, vol * (1 - d / 40), pan({ x: L.wx, y: L.wy + 2, z: L.wz })); }
+  function openDoor(L, name, phase) { L.open = name; L.state = 'open'; L.phase = phase; L.t = 0; lockSound(L, 'door', 0.8); }
+  function startCycle(L, toPres, then) { L.state = 'cycle'; L.cyTo = toPres; L.after = then; L.t = 0; lockSound(L, 'lock', 0.9); }
+  const lockBodies = [];
+  function lockTick(L, dt) {
+    const o = L.o; let nearOut = false, nearIn = false, inCh = false, zoneIn = false, zoneOut = false;
+    for (const p of lockBodies) {
+      const [lx, ly, lz] = lockLocal(L, p);
+      if (Math.abs(lx) > o.W / 2 + 3 || ly < o.F - 3 || ly > o.F + o.H + 2) continue;
+      if (lz > o.L + o.T && lz < o.L + o.T + 4.5 && Math.abs(lx) < o.ow / 2 + 2) nearOut = true;
+      else if (lz < -0.6 && lz > -4.5 && Math.abs(lx) < o.iw / 2 + 1.5) nearIn = true;
+      else if (lz >= -0.6 && lz <= o.L + o.T && Math.abs(lx) < o.W / 2) { inCh = true; if (lz < 1.0) zoneIn = true; if (lz > o.L - 1.0) zoneOut = true; }
+    }
+    L.t += dt;
+    for (const nm of ['inner', 'outer']) { const d = L.doors[nm], want = L.open === nm ? 1 : 0; if (d.f !== want) { d.f += Math.sign(want - d.f) * Math.min(Math.abs(want - d.f), dt / 0.85); setDoor(L, nm); } }
+    const shut = L.doors.inner.f === 0 && L.doors.outer.f === 0;
+    if (L.state === 'idle') {
+      lampOn(L, 0x30d060);
+      if (inCh) openDoor(L, L.pres ? 'inner' : 'outer', 'exit');
+      else if (nearOut) { if (L.pres) { L.enterSide = 'outer'; startCycle(L, false, 'outer'); } else openDoor(L, 'outer', 'enter'); }
+      else if (nearIn) { if (!L.pres) { L.enterSide = 'inner'; startCycle(L, true, 'inner'); } else openDoor(L, 'inner', 'enter'); }
+    } else if (L.state === 'cycle') {
+      lampOn(L, (L.t * 4 | 0) % 2 ? 0xffa020 : 0x301804);
+      if (L.t > 2.4) { L.pres = L.cyTo; openDoor(L, L.after, L.after === L.enterSide ? 'enter' : 'exit'); }
+    } else if (L.state === 'open') {
+      lampOn(L, 0x30d060);
+      const nm = L.open, busy = nm === 'outer' ? (nearOut || zoneOut) : (nearIn || zoneIn);
+      if (busy) L.t = Math.min(L.t, 0.2);
+      if (L.doors[nm].f >= 1) {
+        if (L.phase === 'enter' && inCh && !busy && L.t > 0.6) { L.open = null; L.state = 'closing'; L.next = nm === 'outer' ? 'inner' : 'outer'; L.t = 0; lockSound(L, 'door', 0.7); }
+        else if (!inCh && !busy && L.t > (L.phase === 'enter' ? 4 : 2)) { L.open = null; L.state = 'closing'; L.next = null; L.t = 0; lockSound(L, 'door', 0.7); }
+        else if (L.phase === 'exit' && inCh && L.t > 12) { L.open = null; L.state = 'closing'; L.next = nm === 'outer' ? 'inner' : 'outer'; L.t = 0; lockSound(L, 'door', 0.7); }
+      }
+    } else if (L.state === 'closing') {
+      lampOn(L, 0xff3020);
+      if (shut) { if (L.next) { L.enterSide = null; startCycle(L, L.next === 'inner', L.next); } else L.state = 'idle'; }
+    }
+  }
+  function inLock(p) {
+    for (const L of locks) { const o = L.o, [lx, ly, lz] = lockLocal(L, p); if (Math.abs(lx) < o.W / 2 && lz > -0.8 && lz < o.L + 0.1 && ly > o.F - 0.3 && ly < o.F + o.H) return L; }
+    return null;
+  }
 
   // ---------- prototypes (built once, cloned for every copy) ----------
   const protos = {};
@@ -73,8 +146,30 @@
   const infoOf = (kind, id) => kind === 'f' ? Models.FURN[id] : Models.EXT[id];
 
   // ---------- the depot ----------
-  const depotKit = Models.depot(); scene.add(depotKit.build());
-  for (const c of depotKit.cols) Phys.add(Object.assign({}, c));
+  const stationKit = Models.station(), stationObj = stationKit.build(); scene.add(stationObj);
+  // the space highway from the station out to the junction by the home decks, and the traffic on it
+  const hwKit = Models.highway(P.HZ, P.R0), hwObj = hwKit.build(); scene.add(hwObj); for (const c of hwKit.cols) Phys.add(Object.assign({}, c));
+  const HWY = Models.HW, laneTex = Models.laneMaterial().map;
+  const traffic = (() => {
+    const k = new Kit(), Mm = Mats.M;
+    k.box(Mm.hull, 2.4, 1.3, 6.4, 0, 0, 0); k.box(Mm.hullDark, 2.6, 0.5, 5.6, 0, -0.6, 0.2); k.box(Mm.hullRed, 2.42, 0.18, 6.0, 0, 0.25, 0);
+    k.geo(Mm.glass, new THREE.SphereGeometry(0.9, 16, 8, 0, PI * 2, 0, PI / 2), 0, 0.6, -2.2, 0, 0, 0, 1, 0.6, 1.4);
+    for (const sx of [-1, 1]) { k.box(Mm.hullDark, 1.6, 0.16, 2.4, sx * 1.9, -0.2, 1.2); k.cyl(Mm.steelDark, 0.4, 0.5, 1.0, sx * 0.7, 0, 3.6, 12, PI / 2); k.cyl(Mm.lightCool, 0.36, 0.36, 0.05, sx * 0.7, 0, 4.12, 12, PI / 2); }
+    k.box(Mm.lightAmber, 0.2, 0.2, 0.1, 0, 0.1, -3.25);
+    const N = 18, g = k.build(false), meshes = g.children.map(m => { const im = new THREE.InstancedMesh(m.geometry, m.material, N); im.frustumCulled = false; scene.add(im); return im; });
+    const ships = []; for (let i = 0; i < N; i++) ships.push({ dir: i % 2 ? 1 : -1, z0: -HWY.FAR + (i / N) * 2 * HWY.FAR, sp: 30 + (i * 7) % 14, y: 11 + (i % 3) * 3 });
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), pos = new THREE.Vector3();
+    const xAt = (z, side) => { const b = Math.abs(z) < 70 ? 0.5 * (1 + Math.cos(PI * z / 70)) : 0; return side * (5 + 36 * b); };
+    return { tick(t) { const span = 2 * HWY.FAR; ships.forEach((s, i) => {
+      let z = ((s.z0 + s.dir * s.sp * t) % span + span) % span - HWY.FAR; const side = s.dir > 0 ? 1 : -1, x = xAt(z, side), x2 = xAt(z + s.dir, side);
+      e.set(0, Math.atan2(x - x2, -s.dir) , 0); q.setFromEuler(e); pos.set(x, s.y, z); m4.compose(pos, q, one); for (const im of meshes) im.setMatrixAt(i, m4); });
+      for (const im of meshes) im.instanceMatrix.needsUpdate = true; } };
+  })();
+  for (const c of stationKit.cols) Phys.add(Object.assign({}, c));
+  for (const c of stationKit.insides) { const b = Object.assign({}, c); b.c = Math.cos(b.r); b.s = Math.sin(b.r); insides.add(b); }
+  stationObj.updateMatrixWorld(true); makeLocks(stationKit.locks, stationObj, 0);
+  // what's inside each deck (stands, showroom furniture, signs) is only drawn near you
+  const deckObjs = stationKit.decks.map(dk => { const g = dk.kit.build(); g.traverse(o => { o.castShadow = false; }); g.visible = false; scene.add(g); return { g, y0: dk.y0, d: dk.d }; });
   const stands = Models.DEPOT.stands.map((s, i) => ({ ...s, i, obj: null, label: null, id: null, qty: 0 }));
 
   // ---------- plots and carriers ----------
@@ -91,24 +186,18 @@
     const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
     return new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, metalness: 0.2, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false });
   }
+  const deckKit = Models.deck(P.W, P.D, P.CARRIER_Z), deckProto = deckKit.build();
   const plotObjs = World.plots.map((plot, i) => {
     const g = new THREE.Group(); scene.add(g);
-    // pad
-    const padG = new THREE.PlaneGeometry(P.W, P.D); padG.rotateX(-PI / 2);
-    const uv = padG.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * P.W, uv.getY(k) * P.D);
-    const pad = new THREE.Mesh(padG, M.pad); pad.receiveShadow = true; setWorld(pad, plot, 0, 0.03, P.D / 2, 0); g.add(pad);
-    // border posts with small lamps
-    const postG = new THREE.CylinderGeometry(0.09, 0.12, 1.2, 8), capG = new THREE.SphereGeometry(0.13, 8, 6);
-    const posts = new THREE.InstancedMesh(postG, M.steelDark, 64), caps = new THREE.InstancedMesh(capG, M.lightAmber, 64), mm = new THREE.Matrix4(); let n = 0;
-    const edge = []; for (let z = 0; z <= P.D; z += 8) { edge.push([-P.W / 2, z], [P.W / 2, z]); } for (let x = -P.W / 2 + 8; x < P.W / 2; x += 8) edge.push([x, P.D]);
-    for (const [x, z] of edge) { if (n >= 64) break; const [wx, wz] = World.toWorld(plot, x, z); mm.makeTranslation(wx, 0.6, wz); posts.setMatrixAt(n, mm); mm.makeTranslation(wx, 1.25, wz); caps.setMatrixAt(n, mm); n++; }
-    posts.count = caps.count = n; posts.castShadow = true; g.add(posts); g.add(caps);
+    // mooring deck
+    const dk = deckProto.clone(); setWorld(dk, plot, 0, 0, 0, 0); g.add(dk); placeKit(deckKit, plot, 0, 0, 0, 0);
     // carrier (shares geometry; its own hull number)
     const car = carrierProto.clone();
     const nm = hullNumberMat('CV-' + (i + 1)), ng = new THREE.PlaneGeometry(7, 2.7);
     for (const [x, z, ry] of [[-14, -8.6 - 0.27, PI], [14, -8.6 - 0.27, PI], [-14, 8.6 + 0.27, 0], [14, 8.6 + 0.27, 0]]) { const d = new THREE.Mesh(ng, nm); d.position.set(x, 4.6, z); d.rotation.y = ry; car.add(d); }
     setWorld(car, plot, 0, 0, P.CARRIER_Z, 0); g.add(car);
     placeKit(carrierKit, plot, 0, 0, P.CARRIER_Z, 0);
+    car.updateMatrixWorld(true); makeLocks(carrierKit.locks, car, plot.a);
     // sign at the front
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.1), Mats.label('EMPTY PLOT', 512, 96)); const signPost = new THREE.Mesh(new THREE.BoxGeometry(6.3, 1.4, 0.15), M.hullDark);
     setWorld(signPost, plot, 0, 2.2, 1.5, 0); setWorld(sign, plot, 0, 2.2, 1.42, 0); sign.rotation.y += PI; g.add(signPost); g.add(sign);
@@ -135,7 +224,7 @@
   const others = new Map(); // id -> { name, c1, c2, plot, build, mesh, tag, tp, inside }
   function nameTag(text, see) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
-    x.font = 'bold 30px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 6; x.strokeStyle = 'rgba(0,0,0,0.7)'; x.strokeText(text, 128, 32); x.fillStyle = '#fff'; x.fillText(text, 128, 32);
+    let fs = 30; x.font = `bold ${fs}px Arial, sans-serif`; while (x.measureText(text).width > 244 && fs > 14) x.font = `bold ${--fs}px Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 6; x.strokeStyle = 'rgba(0,0,0,0.7)'; x.strokeText(text, 128, 32); x.fillStyle = '#fff'; x.fillText(text, 128, 32);
     const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: !see, transparent: true })); s.scale.set(2.4, 0.6, 1); s.renderOrder = 5; return s;
   }
   function spawnAtHome() { const pl = World.plots[me.plot]; const [x, z] = World.toWorld(pl, 0, P.CARRIER_Z + 2); me.p.set(x, 2.2, z); me.v.set(0, 0, 0); camYaw = pl.a + PI; }
@@ -149,7 +238,6 @@
     let d = Phys.ray(camTarget, tmpD, camDist);
     d = Math.max(0.6, d - 0.35);
     camera.position.copy(camTarget).addScaledVector(tmpD, d);
-    const g = World.height(camera.position.x, camera.position.z) + 0.4; if (camera.position.y < g) camera.position.y = g;
     camera.lookAt(camTarget);
   }
 
@@ -165,12 +253,15 @@
   });
   view.addEventListener('pointermove', e => {
     if (e.pointerId === joy.id) { let dx = e.clientX - joy.cx, dy = e.clientY - joy.cy; const l = Math.hypot(dx, dy); if (l > 50) { dx *= 50 / l; dy *= 50 / l; } joy.x = dx / 50; joy.y = dy / 50; $('joyKnob').style.transform = `translate(${dx}px,${dy}px)`; return; }
-    if (drag && e.pointerId === drag.id) { const s = 0.0055 * settings.look; camYaw -= (e.clientX - drag.x) * s; camPitch = Math.max(-0.35, Math.min(1.25, camPitch + (e.clientY - drag.y) * s)); drag.x = e.clientX; drag.y = e.clientY; }
+    if (drag && e.pointerId === drag.id) { const s = 0.0055 * settings.look; camYaw -= (e.clientX - drag.x) * s; camPitch = Math.max(me.inside ? -0.35 : -1.3, Math.min(me.inside ? 1.25 : 1.35, camPitch + (e.clientY - drag.y) * s)); drag.x = e.clientX; drag.y = e.clientY; }
   });
   const endPtr = e => { if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; $('joyKnob').style.transform = ''; $('joy').classList.remove('on'); } if (drag && e.pointerId === drag.id) drag = null; };
   view.addEventListener('pointerup', endPtr); view.addEventListener('pointercancel', endPtr);
   view.addEventListener('wheel', e => { camDist = Math.max(3, Math.min(16, camDist + e.deltaY * 0.01)); }, { passive: true });
-  $('jumpBtn').addEventListener('pointerdown', e => { jumpReq = true; e.preventDefault(); });
+  const hold = { up: false, down: false };
+  $('jumpBtn').addEventListener('pointerdown', e => { jumpReq = true; hold.up = true; e.preventDefault(); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) { $('jumpBtn').addEventListener(ev, () => { hold.up = false; }); $('downBtn').addEventListener(ev, () => { hold.down = false; }); }
+  $('downBtn').addEventListener('pointerdown', e => { hold.down = true; e.preventDefault(); });
   if (isPhone) document.body.classList.add('phone');
 
   // ---------- day / night ----------
@@ -198,29 +289,105 @@
   // ---------- shop (depot) ----------
   // today's stock: every stand gets one kind of furniture and a few of it. Same for every player.
   let taken = { day: -1, shop: {}, salv: {} }; // shop: slot -> how many taken; salv: id -> 1
-  function stockFor(day) { const r = Tex.rng(day * 104729 + 77), out = []; for (let i = 0; i < 12; i++) { const id = Models.FURN_IDS[Math.floor(r() * Models.FURN_IDS.length)]; out.push({ id, qty: 1 + Math.floor(r() * Models.FURN[id].stock) }); } return out; }
+  // every stand sells something from its deck's section; the pick changes each day, the same for everyone
+  function stockFor(day) { const r = Tex.rng(day * 104729 + 77), out = []; for (const st of Models.DEPOT.stands) { if (st.ext) { out.push({ id: st.ext, qty: 99, e: true }); continue; } const items = Models.STATION.SECTIONS[st.sec].items, id = items[Math.floor(r() * items.length)]; out.push({ id, qty: 1 + Math.floor(r() * Models.FURN[id].stock) }); } return out; }
+  // Each deck's stock (the products on the bays and the signs over them) is one merged model, rebuilt only for
+  // decks you can see, when something on them changes.
+  const deckStands = deckObjs.map(() => []); stands.forEach(s => deckStands[s.deck].push(s));
+  const stockGroups = {}, deckDirty = new Set();
   function refreshShop() {
     const clk = World.clock();
     if (taken.day !== clk.day) taken = { day: clk.day, shop: {}, salv: {} };
     const stock = stockFor(clk.day);
     stands.forEach((s, i) => {
       const left = clk.night ? 0 : stock[i].qty - (taken.shop[i] || 0);
-      if (s.id !== stock[i].id || (s.qty > 0) !== (left > 0)) {
-        if (s.obj) { scene.remove(s.obj); s.obj = null; }
-        if (left > 0) { const o = cloneOf('f', stock[i].id), inf = Models.FURN[stock[i].id], sc = Math.min(1, 1.9 / Math.max(inf.w, inf.d, inf.h)); o.scale.setScalar(sc); o.position.set(s.x, s.y, s.z); scene.add(o); s.obj = o; }
-      }
       s.id = stock[i].id; s.qty = Math.max(0, left);
-      const txt = clk.night ? 'Closed' : left > 0 ? `${Models.FURN[s.id].name} (${left})` : 'Sold out';
-      if (s.txt !== txt) { if (s.label) scene.remove(s.label); s.label = nameTag(txt); s.label.position.set(s.x, 3.1, s.z); s.label.scale.set(2.8, 0.7, 1); scene.add(s.label); s.txt = txt; }
+      const txt = clk.night ? 'Closed' : s.ext ? `${Models.EXT[s.id].name}  ·  ${Models.EXT[s.id].cost} coins` : left > 0 ? `${Models.FURN[s.id].name}  ·  ${left} left` : 'Sold out';
+      const sig = s.id + '|' + (left > 0) + '|' + txt; if (s.sig !== sig) { s.sig = sig; s.txt = txt; deckDirty.add(s.deck); }
     });
+    for (const d of [...deckDirty]) if (deckObjs[d].g.visible) buildStock(d);
   }
+  function buildStock(d) {
+    deckDirty.delete(d);
+    let S = stockGroups[d];
+    if (!S) { const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+      S = stockGroups[d] = { c, x: c.getContext('2d'), t, mat: new THREE.MeshStandardMaterial({ map: t, emissive: new THREE.Color(0xffffff), emissiveMap: t, emissiveIntensity: 0.3, roughness: 0.6 }), g: null }; }
+    if (S.g) { scene.remove(S.g); S.g.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); }
+    const k = new Kit(), x = S.x, col = '#' + ST.SECTIONS[d].color.toString(16).padStart(6, '0');
+    x.fillStyle = '#20262c'; x.fillRect(0, 0, 1024, 1024);
+    deckStands[d].forEach((s, n) => {
+      const cx = (n % 4) * 256, cy = Math.floor(n / 4) * 64; if (cy >= 1024) return;
+      x.fillStyle = s.qty > 0 || s.ext ? '#f2efe6' : '#5a5f64'; x.fillRect(cx + 2, cy + 2, 252, 60); x.fillStyle = col; x.fillRect(cx + 2, cy + 2, 10, 60);
+      x.fillStyle = '#1c2024'; x.textAlign = 'center'; x.textBaseline = 'middle'; let fs = 30; x.font = `bold ${fs}px "Arial Narrow", Arial, sans-serif`; while (x.measureText(s.txt).width > 228 && fs > 12) x.font = `bold ${--fs}px "Arial Narrow", Arial, sans-serif`; x.fillText(s.txt, cx + 134, cy + 34);
+      const g = new THREE.PlaneGeometry(2.3, 0.5), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (cx + 2 + uv.getX(i) * 252) / 1024, 1 - (cy + 2 + (1 - uv.getY(i)) * 60) / 1024);
+      const b = s.bay, f = b.f; k.geo(S.mat, g, b.x, b.y + 2.62, b.z - f * 0.58, 0, f > 0 ? 0 : PI, 0);
+      if (s.qty > 0) { const kind = s.ext ? 'e' : 'f', inf = infoOf(kind, s.id), sc = Math.min(1, 2.3 / inf.w, 1.35 / inf.h, 1.2 / inf.d);
+        Models.placeKit(k, proto(kind, s.id).kit, b.x, b.y, b.z + f * (0.06 + inf.d * sc / 2 - 0.65), f > 0 ? PI : 0, sc + 1e-6); }
+    });
+    S.t.needsUpdate = true; S.g = k.build(false); S.g.visible = deckObjs[d].g.visible; scene.add(S.g);
+  }
+  // ---------- the station elevator ----------
+  // One car in a glass shaft. Roll in and pick a deck, or call it from any deck. Gates close the shaft
+  // wherever the car isn't. Each player runs the car on their own screen.
+  const ST = Models.STATION;
+  const lift = { y: 0, deck: ST.BASE, target: ST.BASE, moving: false, car: Models.liftCar(), col: null, gates: [] };
+  scene.add(lift.car);
+  function liftCol() { if (lift.col) Phys.remove(lift.col); lift.col = Phys.add({ x: 0, y: lift.y - 0.15, z: 0, hx: 1.7, hy: 0.15, hz: 1.7, r: 0 }); lift.car.position.y = lift.y; }
+  for (let d = 0; d < ST.N; d++) {
+    const g = new THREE.Group(); g.position.set(0, ST.y0(d), ST.SHAFT + 0.05); scene.add(g);
+    const leaves = [-1, 1].map(sx => { const lf = Models.doorLeaf(1.45, 3.0); lf.position.set(sx * 0.72, 0, 0); if (sx < 0) lf.rotation.y = PI; g.add(lf); return { lf, sx }; });
+    lift.gates.push({ g, leaves, f: d === ST.BASE ? 1 : 0, col: null, d });
+  }
+  function gateSet(G) {
+    for (const { lf, sx } of G.leaves) lf.position.x = sx * (0.72 + G.f * 1.4);
+    const solid = G.f < 0.6;
+    if (solid && !G.col) G.col = Phys.add({ x: 0, y: ST.y0(G.d) + 1.5, z: ST.SHAFT + 0.05, hx: 1.5, hy: 1.5, hz: 0.2, r: 0 });
+    else if (!solid && G.col) { Phys.remove(G.col); G.col = null; }
+  }
+  lift.gates.forEach(gateSet); liftCol();
+  const inCar = p => Math.hypot(p.x, p.z) < ST.SHAFT - 0.2 && p.y > lift.y - 0.3 && p.y < lift.y + 3;
+  function liftGo(d) {
+    if (d === lift.deck && !lift.moving) return;
+    lift.target = d; lift.moving = true; lift.wait = 0.7; Sound.play('door', 0.6); closePanels();
+  }
+  function liftAction() {
+    if (inCar(me.p)) return lift.moving ? { label: 'Going to ' + ST.label(lift.target).toLowerCase(), off: true } : { label: 'Elevator', run: openLift };
+    const d = Math.round((me.p.y - 0.5) / ST.DH) + ST.BASE; if (d < 0 || d >= ST.N || Math.abs(me.p.y - 0.5 - ST.y0(d)) > 1.2) return null;
+    if (Math.hypot(me.p.x, me.p.z - (ST.SHAFT + 1.4)) > 2.4) return null;
+    if (lift.deck === d && !lift.moving) return null;
+    return lift.moving && lift.target === d ? { label: 'Elevator coming', off: true } : { label: 'Call elevator', run: () => liftGo(d) };
+  }
+  function openLift() {
+    closePanels(); const box = $('liftList'); box.innerHTML = '';
+    ST.SECTIONS.map((sec, d) => [sec, d]).reverse().forEach(([sec, d]) => { const b = document.createElement('button'); if (d === lift.deck) b.className = 'here'; b.style.setProperty('--c', '#' + sec.color.toString(16).padStart(6, '0')); b.innerHTML = `<b>${ST.label(d)}${d === lift.deck ? '  (you are here)' : ''}</b><span>${sec.name}${sec.ext ? ', for coins' : ''}</span>`; b.onclick = () => { Sound.play('click', 0.6); liftGo(d); }; box.appendChild(b); });
+    const here = box.querySelector('.here'); if (here) setTimeout(() => here.scrollIntoView({ block: 'center' }), 0);
+    $('liftPanel').classList.remove('hidden');
+  }
+  // draw the insides of only the deck you're on (or the few you can see into from outside)
+  function deckView() {
+    const v = DBG.cam ? camera.position : me.p, hr = Math.hypot(v.x, v.z), inSt = hr < ST.R && v.y > ST.BOT - 1 && v.y < ST.TOP;
+    for (const D of deckObjs) D.g.visible = hr < ST.R + 90 && Math.abs(v.y - (D.y0 + 3.5)) < (inSt ? 4.6 : 16);
+    for (const D of deckObjs) { const S = stockGroups[D.d]; if (D.g.visible && (deckDirty.has(D.d) || !S)) buildStock(D.d); else if (S && S.g) S.g.visible = D.g.visible; }
+    const c = camera.position; for (const L of locks) L.g.visible = Math.hypot(L.wx - c.x, L.wy - c.y, L.wz - c.z) < 150; // far airlock doors aren't worth drawing
+  }
+  function liftTick(dt) {
+    for (const G of lift.gates) { const want = !lift.moving && lift.deck === G.d ? 1 : 0; if (G.f !== want) { G.f += Math.sign(want - G.f) * Math.min(Math.abs(want - G.f), dt / 0.7); gateSet(G); } }
+    if (!lift.moving) return;
+    if (lift.wait > 0) { lift.wait -= dt; return; } // let the gates shut first
+    const ty = ST.y0(lift.target), dy = ty - lift.y, riding = inCar(me.p);
+    const step = Math.sign(dy) * Math.min(Math.abs(dy), dt * Math.min(20, 1.5 + Math.abs(dy) * 1.6));
+    lift.y += step; liftCol();
+    if (riding) { me.p.y = lift.y + 0.5; me.v.y = 0; me.grounded = true; }
+    if (Math.abs(ty - lift.y) < 0.002) { lift.y = ty; liftCol(); lift.moving = false; lift.deck = lift.target; Sound.play('door', 0.6); Sound.play('click', 0.5); }
+  }
+
   // ---------- salvage crates ----------
   let salvage = [];
   const salvageProto = Models.salvage();
   function spawnSalvage() {
     for (const s of salvage) { scene.remove(s.obj); if (s.col) Phys.remove(s.col); }
     const clk = World.clock(); if (taken.day !== clk.day) taken = { day: clk.day, shop: {}, salv: {} };
-    salvage = World.salvageSpots(clk.day).filter(s => !taken.salv[s.id]).map(s => { const o = salvageProto.clone(); o.position.set(s.x, s.y, s.z); o.rotation.y = s.x; scene.add(o); return { ...s, obj: o, col: Phys.add({ x: s.x, y: s.y + 0.35, z: s.z, hx: 0.6, hy: 0.35, hz: 0.4, r: s.x }) }; });
+    salvage = World.salvageSpots(clk.day).filter(s => !taken.salv[s.id]).map(s => { const o = salvageProto.clone(); o.position.set(s.x, s.y, s.z); o.rotation.set(s.z * 0.1, s.x, s.y * 0.1); scene.add(o); return { ...s, obj: o, col: Phys.add({ x: s.x, y: s.y + 0.35, z: s.z, hx: 0.7, hy: 0.5, hz: 0.7, r: 0 }) }; });
   }
 
   // ---------- context action (the big button) ----------
@@ -228,17 +395,19 @@
   function findAction() {
     if (placing || !me.alive) return null;
     const clk = World.clock();
-    if (Math.hypot(me.p.x, me.p.z) < 20) {
-      let best = null, bd = 3.2;
-      for (const s of stands) { const d = Math.hypot(s.x - me.p.x, s.z - me.p.z); if (d < bd) { bd = d; best = s; } }
+    if (Math.hypot(me.p.x, me.p.z) < 21 && me.p.y > ST.BOT - 1 && me.p.y < ST.TOP) {
+      const la = liftAction(); if (la) return la;
+      let best = null, bd = 99;
+      for (const s of stands) { if (Math.abs(s.y - me.p.y) > 2) continue; const d = Math.hypot(s.x - me.p.x, s.z - me.p.z); if (d < 1.9 && d < bd) { bd = d; best = s; } }
       if (best) {
         if (clk.night) return { label: 'Closed at night', off: true };
+        if (best.ext) { const inf = Models.EXT[best.id]; if (save.pack.length >= PACK_MAX) return { label: 'Your pack is full', off: true }; if (save.coins < inf.cost) return { label: `${inf.name}: ${inf.cost} coins`, off: true }; return { label: `Buy ${inf.name} (${inf.cost} coins)`, run: () => buyExt(best.id) }; }
         if (best.qty <= 0) return { label: 'Sold out', off: true };
         if (save.pack.length >= PACK_MAX) return { label: 'Your pack is full', off: true };
         return { label: 'Take ' + Models.FURN[best.id].name, run: () => requestTake(best.i) };
       }
     }
-    for (const s of salvage) if (Math.hypot(s.x - me.p.x, s.z - me.p.z) < 2.6) return { label: 'Open salvage crate', run: () => requestSalvage(s.id) };
+    for (const s of salvage) if (Math.hypot(s.x - me.p.x, s.y + 0.35 - me.p.y, s.z - me.p.z) < 3.0) return { label: 'Open salvage crate', run: () => requestSalvage(s.id) };
     if (editMode) {
       const po = plotObjs[me.plot]; let best = null, bd = 3.5;
       for (const b of po.built) { const [wx, wz] = World.toWorld(po.plot, b.e.x, b.e.z); const d = Math.hypot(wx - me.p.x, wz - me.p.z); if (d < bd && Math.abs(b.e.y - (me.p.y - 0.5)) < 4.5) { bd = d; best = b; } }
@@ -248,6 +417,10 @@
   }
   actionBtn.addEventListener('click', () => { if (action && action.run) { Sound.play('click', 0.6); action.run(); } });
 
+  function buyExt(id) {
+    const inf = Models.EXT[id]; if (save.coins < inf.cost || save.pack.length >= PACK_MAX) return;
+    save.coins -= inf.cost; save.pack.push({ t: 'e', id }); store(); Sound.play('buy', 0.8); toast(inf.name + ' is in your pack. Place it on your plot.'); renderPack();
+  }
   function requestTake(slot) {
     if (Net.role === 'guest') Net.toKeeper({ t: 'take', day: taken.day, slot }); else grantTake('host', slot);
   }
@@ -338,11 +511,11 @@
     x.putImageData(im, 0, 0); return thumbs[key] = cv.toDataURL();
   }
   function togglePanel(which) { const el = $(which + 'Panel'), open = el.classList.contains('hidden'); closePanels(); if (open) { el.classList.remove('hidden'); if (which === 'pack') renderPack(); if (which === 'build') renderBuild(); } }
-  function closePanels() { for (const p of ['pack', 'build', 'settings']) $(p + 'Panel').classList.add('hidden'); }
+  function closePanels() { for (const p of ['pack', 'build', 'settings', 'lift']) $(p + 'Panel').classList.add('hidden'); }
   function renderPack() {
     $('packCount').textContent = `${save.pack.length} / ${PACK_MAX}`;
     const g = $('packGrid'); g.innerHTML = '';
-    if (!save.pack.length) { g.innerHTML = '<p class="empty">Your pack is empty. Take things from the Supply Depot in the middle.</p>'; return; }
+    if (!save.pack.length) { g.innerHTML = '<p class="empty">Your pack is empty. Take things from the Supply Station in the middle.</p>'; return; }
     save.pack.forEach((p, i) => {
       const inf = infoOf(p.t, p.id), b = document.createElement('button'); b.className = 'item';
       b.innerHTML = `<img src="${thumb(p.t, p.id)}" alt=""><span>${inf.name}</span>`;
@@ -355,9 +528,9 @@
     const g = $('buildGrid'); g.innerHTML = '';
     for (const id of Models.EXT_IDS) {
       const inf = Models.EXT[id], b = document.createElement('button'); b.className = 'item wide';
-      b.innerHTML = `<img src="${thumb('e', id)}" alt=""><span><b>${inf.name}</b><small>${inf.desc}</small><em>${inf.cost} coins</em></span>`;
-      b.disabled = save.coins < inf.cost;
-      b.onclick = () => { if (!onMyPlot()) { toast('Go to your own plot to build'); return; } if (save.coins < inf.cost) return; save.coins -= inf.cost; store(); Sound.play('buy', 0.8); startPlace('e', id, null, inf.cost); };
+      const dk = ST.label(Models.STATION.SECTIONS.findIndex(s => s.ext && s.ext.includes(id))).toLowerCase();
+      b.innerHTML = `<img src="${thumb('e', id)}" alt=""><span><b>${inf.name}</b><small>${inf.desc}</small><em>${inf.cost} coins  ·  station ${dk}</em></span>`;
+      b.onclick = () => { Sound.play('click', 0.5); toast(`Buy the ${inf.name} on ${dk} of the Supply Station, then place it from your pack`); };
       g.appendChild(b);
     }
     $('editBtn').textContent = editMode ? 'Stop moving things' : 'Move things';
@@ -378,15 +551,15 @@
   function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 3200); }
 
   // ---------- the Space Gulper ----------
-  const gul = Models.gulper(); scene.add(gul.group);
+  const gul = Gulper.make(); scene.add(gul.group);
   const G = { p: new THREE.Vector3(0, 600, -800), d: new THREE.Vector3(0, 0, 1), open: 0, mode: 'away', tgt: null, t: 0, hp: new THREE.Vector3(0, 600, -800), hd: new THREE.Vector3(0, 0, 1), lastRoar: 0, seenDive: 0 };
   gul.teleport(G.p);
   function gulperBrain(dt, clk) { // runs on the keeper (or alone)
     G.t += dt;
     const night = clk.night;
     const want = new THREE.Vector3();
-    if (!night) { G.mode = 'away'; G.tgt = null; want.set(G.p.x * 1.01, 700, G.p.z * 1.01); steer(want, 40, dt, 1.2); G.open = Math.max(0, G.open - dt); return; }
-    if (G.mode === 'away') { G.mode = 'patrol'; G.p.set(-300, 260, -200); gul.teleport(G.p); }
+    if (!night) { G.mode = 'away'; G.tgt = null; want.copy(World.PD).multiplyScalar(2600); steer(want, 60, dt, 0.8); G.open = Math.max(0, G.open - dt); return; }
+    if (G.mode === 'away') { G.mode = 'patrol'; G.p.set(-320, -120, -260); gul.teleport(G.p); }
     // targets: every player outside, alive, within reach
     const cands = [];
     if (me.alive && !me.inside) cands.push(['host', me.p]);
@@ -400,11 +573,11 @@
       steer(want, 25 + Math.min(10, d * 0.05), dt, 2.6);
       G.open = Math.min(1, Math.max(0, G.open + (d < 22 ? dt * 3 : -dt * 2)));
     } else {
-      const a = G.t * 0.11; want.set(Math.cos(a) * 140, 48 + Math.sin(G.t * 0.3) * 12, Math.sin(a * 1.3) * 140);
+      const a = G.t * 0.11; want.set(Math.cos(a) * 220, 25 + Math.sin(G.t * 0.23) * 55, P.HZ + Math.sin(a * 1.3) * 220);
       steer(want, 17, dt, 1.0); G.open = Math.max(0, G.open - dt);
     }
-    // never below the ground or through the tops of the carriers
-    const gh = World.height(G.p.x, G.p.z) + 3; if (G.p.y < gh) G.p.y = gh;
+    // keep out of the station
+    const sr = Math.hypot(G.p.x, G.p.z); if (sr < 45 && G.p.y > Models.STATION.BOT - 40 && G.p.y < Models.STATION.TOP + 40) { const k = 45 / Math.max(1, sr); G.p.x *= k; G.p.z *= k; }
   }
   function steer(want, speed, dt, turn) {
     const to = tmpV.copy(want).sub(G.p); const l = to.length(); if (l < 0.01) return; to.divideScalar(l);
@@ -421,8 +594,8 @@
     if (G.tgt && G.open > 0.3 && dist < 60 && now - G.seenDive > 4) { G.seenDive = now; Sound.play('dive', Math.max(0.2, 1 - dist / 60), pan(G.hp)); }
     // gulped? (each player checks for themself)
     if (me.alive && !me.inside && World.clock().night) {
-      const mouth = tmpD.copy(G.hp).addScaledVector(G.hd, 3.2);
-      if (mouth.distanceTo(me.p) < 4.2) die();
+      const mouth = tmpD.copy(G.hp).addScaledVector(G.hd, 5.5);
+      if (mouth.distanceTo(me.p) < (G.open > 0.25 ? 5 : 3.2)) die();
     }
   }
   function pan(p) { const r = tmpD.copy(p).sub(camera.position); const right = new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw)); return Math.max(-0.9, Math.min(0.9, r.normalize().dot(right))); }
@@ -454,7 +627,7 @@
   }
   function cleanBuild(b) {
     if (!Array.isArray(b)) return [];
-    return b.slice(0, 400).filter(e => e && (e.t === 'f' || e.t === 'e') && infoOf(e.t, e.id) && isFinite(e.x) && isFinite(e.z) && isFinite(e.y) && isFinite(e.r)).map(e => ({ t: e.t, id: e.id, x: Math.max(-40, Math.min(40, +e.x)), z: Math.max(-5, Math.min(130, +e.z)), y: Math.max(0, Math.min(40, +e.y)), r: +e.r }));
+    return b.slice(0, 400).filter(e => e && (e.t === 'f' || e.t === 'e') && infoOf(e.t, e.id) && isFinite(e.x) && isFinite(e.z) && isFinite(e.y) && isFinite(e.r)).map(e => ({ t: e.t, id: e.id, x: Math.max(-P.W / 2 - 8, Math.min(P.W / 2 + 8, +e.x)), z: Math.max(-5, Math.min(P.D + 10, +e.z)), y: Math.max(0, Math.min(40, +e.y)), r: +e.r }));
   }
   const hello = () => ({ name: save.name, c1: save.c1, c2: save.c2, build: save.build });
   Net.on({
@@ -572,31 +745,55 @@
   // ---------- main loop ----------
   const UP = new THREE.Vector3(0, 1, 0), axis = new THREE.Vector3(), q = new THREE.Quaternion();
   const roomLight = new THREE.PointLight(0xffe2b8, 0, 16, 2); scene.add(roomLight);
+  let lastInside = null, puffT = 0;
+  // jet puffs: a small pool of soft sprites
+  const puffMat = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(235,242,255,0.9)'); g.addColorStop(0.5, 'rgba(200,215,235,0.35)'); g.addColorStop(1, 'rgba(200,215,235,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); return t; })();
+  const puffs = []; for (let i = 0; i < 28; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffMat, transparent: true, depthWrite: false, opacity: 0 })); sp.visible = false; scene.add(sp); puffs.push({ sp, v: new THREE.Vector3(), life: 0 }); }
+  let puffI = 0;
+  function puff(p, dir) { const P = puffs[puffI++ % puffs.length]; P.life = 0.55; P.sp.visible = true; P.sp.position.copy(p).addScaledVector(dir, -0.55); P.v.copy(dir).multiplyScalar(-4).add(me.v).addScaledVector(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), 0.8); }
+  function stepPuffs(dt) { for (const P of puffs) { if (P.life <= 0) continue; P.life -= dt; P.sp.position.addScaledVector(P.v, dt); const k = Math.max(0, P.life / 0.55); P.sp.material.opacity = k * 0.5; P.sp.scale.setScalar(0.25 + (1 - k) * 0.9); if (P.life <= 0) P.sp.visible = false; } }
   let last = performance.now(), acc = 0, clkT = 0, wasGround = true, frame = 0;
+  const thrust = new THREE.Vector3(); let edgeWarn = 0;
   function step(dt) {
     // movement relative to the camera
-    let ix = 0, iz = 0;
+    let ix = 0, iz = 0, iy = 0;
     if (keys.KeyW || keys.ArrowUp) iz -= 1; if (keys.KeyS || keys.ArrowDown) iz += 1; if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1;
+    if (keys.Space || hold.up) iy += 1; if (keys.ShiftLeft || keys.ShiftRight || keys.KeyC || hold.down) iy -= 1;
     ix += joy.x; iz += joy.y; const il = Math.hypot(ix, iz); if (il > 1) { ix /= il; iz /= il; }
-    if (!me.alive) { ix = iz = 0; }
+    if (!me.alive) { ix = iz = iy = 0; }
     const s = Math.sin(camYaw), c = Math.cos(camYaw);
-    const wx = ix * c + iz * s, wz = -ix * s + iz * c;
-    const accel = me.grounded ? 34 : 12, max = 9.5;
-    me.v.x += wx * accel * dt; me.v.z += wz * accel * dt;
-    const hv = Math.hypot(me.v.x, me.v.z); if (hv > max) { me.v.x *= max / hv; me.v.z *= max / hv; }
-    if (me.grounded && il < 0.05) { const f = Math.max(0, 1 - 5 * dt); me.v.x *= f; me.v.z *= f; }
-    me.v.y -= 24 * dt;
-    if (jumpReq && me.grounded && me.alive) { me.v.y = 8.6; Sound.play('jump', 0.5); }
+    if (me.inside) { // air and gravity: roll and jump
+      const wx = ix * c + iz * s, wz = -ix * s + iz * c;
+      const accel = me.grounded ? 34 : 12, max = 9.5;
+      me.v.x += wx * accel * dt; me.v.z += wz * accel * dt;
+      const hv = Math.hypot(me.v.x, me.v.z); if (hv > max) { me.v.x *= max / hv; me.v.z *= max / hv; }
+      if (me.grounded && il < 0.05) { const f = Math.max(0, 1 - 5 * dt); me.v.x *= f; me.v.z *= f; }
+      me.v.y -= 24 * dt;
+      if (jumpReq && me.grounded && me.alive) { me.v.y = 8.6; Sound.play('jump', 0.5); }
+      thrust.set(0, 0, 0);
+    } else { // spacewalk: the suit's jets push you where the camera looks; they slow you down when you let go
+      const cp = Math.cos(camPitch);
+      thrust.set(-s * cp * -iz + c * ix, -Math.sin(camPitch) * -iz + iy, -c * cp * -iz - s * ix);
+      if (thrust.lengthSq() > 1) thrust.normalize();
+      me.v.addScaledVector(thrust, 11 * dt);
+      // the highway's fast lanes carry you along: x > 0 toward the homes, x < 0 toward the station
+      const side = me.p.x > 0 ? 1 : -1, inLane = Math.abs(Math.abs(me.p.x) - HWY.LANE) < 2.6 && me.p.y > HWY.Y - 0.5 && me.p.y < HWY.Y + 5 && me.p.z > ST.R + 6 && me.p.z < P.HZ - HWY.JR - 1;
+      const sp = me.v.length(), max = inLane ? 30 : 9; if (sp > max) me.v.multiplyScalar(max / sp);
+      if (inLane) { me.v.z += (side * 26 - me.v.z) * Math.min(1, dt * 2.2); me.v.x += (side * HWY.LANE - me.p.x) * dt * 2; me.v.y += (HWY.Y + 1.2 - me.p.y) * dt * 2; if (!me.lane) toast(side > 0 ? 'Fast lane to the home decks' : 'Fast lane to the Supply Station'); }
+      else if (thrust.lengthSq() < 0.01) me.v.multiplyScalar(Math.max(0, 1 - 1.1 * dt));
+      me.lane = inLane;
+    }
     jumpReq = false;
     me.p.addScaledVector(me.v, dt);
     const r = Phys.collide(me.p, me.v, 0.5);
     if (r.grounded && !wasGround && me.v.y > -1 && performance.now() - me.lastGround > 300) Sound.play('land', 0.35);
-    me.grounded = r.grounded; wasGround = r.grounded; if (r.grounded) me.lastGround = performance.now();
-    const rr = Math.hypot(me.p.x, me.p.z); if (rr > World.EDGE) { me.p.x *= World.EDGE / rr; me.p.z *= World.EDGE / rr; }
-    if (me.p.y < -20) spawnAtHome();
+    me.grounded = r.grounded && me.inside; wasGround = me.grounded; if (me.grounded) me.lastGround = performance.now();
+    const rr = me.p.length(); if (rr > World.EDGE) { me.p.multiplyScalar(World.EDGE / rr); const vn = me.v.dot(me.p) / rr; if (vn > 0) me.v.addScaledVector(me.p, -vn / rr); if (performance.now() - edgeWarn > 6000) { edgeWarn = performance.now(); toast('Too far out. Head back to the station.'); } }
   }
+  const DBG = { pause: false };
   function loop() {
     requestAnimationFrame(loop);
+    if (DBG.pause) return;
     const now = performance.now(); let dt = Math.min(0.1, (now - last) / 1000); last = now;
     if ($('hud').classList.contains('hidden')) { // menu: slow orbit over the field
       const t = now / 1000 * 0.04; camera.position.set(Math.cos(t) * 120, 40, Math.sin(t) * 120); camera.lookAt(0, 6, 0);
@@ -610,24 +807,37 @@
     // ball rolling look
     if (me.mesh) {
       me.mesh.position.copy(me.p);
-      const hv = Math.hypot(me.v.x, me.v.z); if (hv > 0.01) { axis.set(me.v.z, 0, -me.v.x).normalize(); q.setFromAxisAngle(axis, hv * dt / 0.5); me.mesh.quaternion.premultiply(q); }
-      const onMetal = me.p.y > 0.8 || Math.hypot(me.p.x, me.p.z) < 20;
-      Sound.loop(onMetal ? 'rollmetal' : 'roll', me.grounded ? Math.min(0.7, hv / 12) : 0, 0.7 + hv / 18); Sound.loop(onMetal ? 'roll' : 'rollmetal', 0);
+      const hv = Math.hypot(me.v.x, me.v.z);
+      if (me.grounded) { if (hv > 0.01) { axis.set(me.v.z, 0, -me.v.x).normalize(); q.setFromAxisAngle(axis, hv * dt / 0.5); me.mesh.quaternion.premultiply(q); } }
+      else if (!me.inside) { axis.set(0.3, 1, 0.2).normalize(); q.setFromAxisAngle(axis, dt * (0.15 + me.v.length() * 0.05)); me.mesh.quaternion.premultiply(q); } // a slow tumble in space
+      Sound.loop('rollmetal', me.grounded ? Math.min(0.7, hv / 12) : 0, 0.7 + hv / 18); Sound.loop('roll', 0);
+      // suit jets: a hiss and little puffs of gas
+      const th = thrust.length(); Sound.loop('jet', me.alive && !me.inside ? th * 0.5 : 0, 0.9 + th * 0.2);
+      puffT -= dt; if (th > 0.1 && puffT <= 0 && !me.inside) { puffT = 0.05; puff(me.p, thrust); }
     }
     for (const o of others.values()) {
       if (!o.tp) continue; o.mesh.visible = o.alive !== false;
       const before = o.mesh.position.clone(); o.mesh.position.lerp(o.tp, Math.min(1, dt * 10));
       const mv = o.mesh.position.clone().sub(before), l = Math.hypot(mv.x, mv.z); if (l > 0.001) { axis.set(mv.z, 0, -mv.x).normalize(); q.setFromAxisAngle(axis, l / 0.5); o.mesh.quaternion.premultiply(q); }
     }
-    // stands turn slowly
-    for (const s of stands) if (s.obj) s.obj.rotation.y += dt * 0.3;
-    updatePlace(); updateCamera(dt);
+    // stands turn slowly; salvage pods drift round
+    if ((frame & 3) === 0) deckView();
+    for (const s of salvage) { s.obj.rotation.y += dt * 0.25; s.obj.rotation.x += dt * 0.11; }
+    // airlocks
+    lockBodies.length = 0; if (me.alive) lockBodies.push(me.p); for (const o of others.values()) if (o.tp && o.alive !== false) lockBodies.push(o.mesh.position);
+    for (const L of locks) lockTick(L, dt);
+    liftTick(dt);
+    laneTex.offset.y -= dt * 1.6; traffic.tick(now / 1000);
+    stepPuffs(dt);
+    updatePlace(); updateCamera(dt); if (DBG.cam) { camera.position.set(DBG.cam[0], DBG.cam[1], DBG.cam[2]); camera.lookAt(DBG.cam[3], DBG.cam[4], DBG.cam[5]); }
     const sk = World.updateSky(camera, clk, me.p);
     M.window.emissiveIntensity = 1.4 * (1 - sk.dayAmt);
-    roomLight.intensity = me.inside ? 1.3 : 0; roomLight.position.set(me.p.x, me.p.y + 2.4, me.p.z);
+    if (me.inside) { const inSt = Math.hypot(me.p.x, me.p.z) < 21; roomLight.color.setHex(0xffe2b8); roomLight.intensity = inSt ? 1.8 : 1.3; roomLight.distance = inSt ? 26 : 16; roomLight.position.set(me.p.x, me.p.y + 3.2, me.p.z); }
+    else { roomLight.color.setHex(0xd6e8ff); roomLight.intensity = 0.4 + 1.6 * (1 - sk.dayAmt); roomLight.distance = 28; roomLight.position.set(me.p.x, me.p.y + 1.2, me.p.z); } // suit lamp
     // music and beds
     Sound.track(clk.night ? (me.inside ? 'home' : 'night') : (me.inside ? 'home' : 'day'));
-    Sound.loop('wind', me.inside ? 0.05 : 0.22 + 0.15 * (1 - sk.dayAmt)); Sound.loop('hum', me.inside ? 0.25 : 0);
+    Sound.loop('suit', me.inside ? 0 : 0.35); Sound.loop('hum', me.inside ? 0.25 : 0);
+    if (me.inside !== lastInside) { lastInside = me.inside; $('jumpBtn').textContent = me.inside ? 'Jump' : 'Up'; $('downBtn').classList.toggle('hidden', me.inside); }
     clkT -= dt; if (clkT <= 0) { clkT = 0.25; clockTick(clk); $('coins').textContent = save.coins + ' coins'; $('status').textContent = me.inside ? 'Inside, safe' : (clk.night ? 'OUTSIDE' : 'Outside'); $('status').classList.toggle('danger', !me.inside && clk.night); }
     // action button
     if ((frame++ & 7) === 0) { action = findAction(); actionBtn.classList.toggle('hidden', !action); if (action) { actionBtn.textContent = action.label; actionBtn.disabled = !!action.off; } }
@@ -636,7 +846,7 @@
   }
   const NODRAW = /[?&]nodraw/.test(location.search);
   function draw() { if (NODRAW) return; if (composer) composer.render(); else renderer.render(scene, camera); }
-  if (/[?&]debug/.test(location.search)) window.__cn = { me, G, gul, save, scene, renderer, cam: v => { if (v) { camYaw = v[0]; camPitch = v[1]; camDist = v[2]; } return [camYaw, camPitch, camDist]; }, plotObjs, startPlace, confirmPlace, World, others };
+  if (/[?&]debug/.test(location.search)) window.__cn = { lift, liftGo, locks, camera, DBG, me, G, gul, save, scene, renderer, cam: v => { if (v) { camYaw = v[0]; camPitch = v[1]; camDist = v[2]; } return [camYaw, camPitch, camDist]; }, plotObjs, startPlace, confirmPlace, World, others };
   refreshShop(); spawnSalvage();
   $('loading').classList.add('hidden');
   loop();
