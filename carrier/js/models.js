@@ -548,7 +548,7 @@ const Models = (() => {
     for (const b of src.cols) k.cols.push({ x: x + b.x * c + b.z * s, y: y + b.y, z: z - b.x * s + b.z * c, hx: b.hx, hy: b.hy, hz: b.hz, r: (b.r || 0) + ry });
   }
   const furnKits = {};
-  const furnKit = id => { if (!furnKits[id]) { const k = new Kit(); FURN[id].b(k); if (!FURN[id].flat) k.col(FURN[id].w, FURN[id].h, FURN[id].d, 0, FURN[id].h / 2, 0); furnKits[id] = k; } return furnKits[id]; };
+  const furnKit = id => { if (!furnKits[id]) { const k = new Kit(); k.soft = 0.022; FURN[id].b(k); if (!FURN[id].flat) k.col(FURN[id].w, FURN[id].h, FURN[id].d, 0, FURN[id].h / 2, 0); furnKits[id] = k; } return furnKits[id]; };
   // the lobby's directory board: every deck, in three columns
   function directoryMat() {
     const W = 2048, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
@@ -668,7 +668,7 @@ const Models = (() => {
     ik.geo(pathMaterial(), g, 0, y, 0, -PI / 2);
   }
   const wallPaints = () => wallPaints.m || (wallPaints.m = [0xb9b4a6, 0x7f9479, 0x7186a0, 0xa77260, 0xd3cfc4, 0x5b6874, 0xb79f78, 0x8c7a96].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 })));
-  const floorMats = () => [M().oak, M().pine, M().walnut, M().marble, M().floorTile, M().concrete, M().fabricGrey, M().oak];
+  const floorMats = () => [M().oak, M().pine, M().walnut, M().marble, M().floorTile, M().walnut, M().fabricGrey, M().oak];
   function sector(ik, mat, r0, r1, a0, da, y) {
     const g = new THREE.RingGeometry(r0, r1, Math.max(6, Math.round(da * 16)), 1, a0 - PI / 2, da), uv = g.attributes.uv, ps = g.attributes.position;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, ps.getX(i), ps.getY(i));
@@ -1025,6 +1025,6 @@ const Models = (() => {
   function ball(c1, c2) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.5, 32, 20), ballMaterial(c1, c2)); m.castShadow = true; return m; }
 
   return { FURN, FURN_IDS, EXT, EXT_IDS, CARRIER, DEPOT, carrier, depot, station, deck, doorLeaf, liftCar, STATION, placeKit, highway, HW, laneMaterial, salvage, ball, ballMaterial, gulper: () => Gulper.make(),
-    furn(id) { const k = new Kit(); FURN[id].b(k); if (!FURN[id].flat) k.col(FURN[id].w, FURN[id].h, FURN[id].d, 0, FURN[id].h / 2, 0); return k; },
+    furn(id) { const k = new Kit(); k.soft = 0.022; FURN[id].b(k); if (!FURN[id].flat) k.col(FURN[id].w, FURN[id].h, FURN[id].d, 0, FURN[id].h / 2, 0); return k; },
     ext(id) { const k = new Kit(); EXT[id].b(k); return k; } };
 })();

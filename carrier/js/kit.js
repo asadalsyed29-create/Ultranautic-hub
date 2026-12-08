@@ -51,19 +51,19 @@ const Mats = (() => {
     M.soil = std(Tex.fabric(77, [70, 52, 38]), { rep: 0.5, rough: 1 });
     M.leaf = new THREE.MeshStandardMaterial({ color: 0x3f6a2e, roughness: 0.75, side: THREE.DoubleSide });
     M.leafDark = new THREE.MeshStandardMaterial({ color: 0x264a22, roughness: 0.8, side: THREE.DoubleSide });
-    M.oak = std(Tex.wood(31, [168, 118, 72]), { rep: 1.2, rough: 0.6, bump: 0.01 });
-    M.walnut = std(Tex.wood(33, [104, 66, 42]), { rep: 1.2, rough: 0.55, bump: 0.01 });
-    M.pine = std(Tex.wood(35, [204, 168, 116]), { rep: 1.2, rough: 0.65, bump: 0.01 });
-    M.fabricBlue = std(Tex.fabric(41, [64, 88, 118]), { rep: 0.4, rough: 0.95, bump: 0.01 });
-    M.fabricRed = std(Tex.fabric(43, [138, 58, 48]), { rep: 0.4, rough: 0.95, bump: 0.01 });
-    M.fabricGrey = std(Tex.fabric(45, [120, 118, 112]), { rep: 0.4, rough: 0.95, bump: 0.01 });
-    M.fabricGreen = std(Tex.fabric(47, [74, 96, 70]), { rep: 0.4, rough: 0.95, bump: 0.01 });
-    M.linen = std(Tex.fabric(49, [222, 216, 200]), { rep: 0.4, rough: 0.95, bump: 0.01 });
-    M.rug = std(Tex.fabric(53, [150, 92, 60]), { rep: 0.6, rough: 1, bump: 0.02 });
+    M.oak = std(Tex.wood(31, [168, 118, 72]), { rep: 1.2, rough: 0.6, bump: 0.003 });
+    M.walnut = std(Tex.wood(33, [104, 66, 42]), { rep: 1.2, rough: 0.55, bump: 0.003 });
+    M.pine = std(Tex.wood(35, [204, 168, 116]), { rep: 1.2, rough: 0.65, bump: 0.003 });
+    M.fabricBlue = std(Tex.fabric(41, [64, 88, 118]), { rep: 0.4, rough: 0.95, bump: 0.003 });
+    M.fabricRed = std(Tex.fabric(43, [138, 58, 48]), { rep: 0.4, rough: 0.95, bump: 0.003 });
+    M.fabricGrey = std(Tex.fabric(45, [120, 118, 112]), { rep: 0.4, rough: 0.95, bump: 0.003 });
+    M.fabricGreen = std(Tex.fabric(47, [74, 96, 70]), { rep: 0.4, rough: 0.95, bump: 0.003 });
+    M.linen = std(Tex.fabric(49, [222, 216, 200]), { rep: 0.4, rough: 0.95, bump: 0.003 });
+    M.rug = std(Tex.fabric(53, [150, 92, 60]), { rep: 0.6, rough: 1, bump: 0.008 });
     M.leather = new THREE.MeshStandardMaterial({ color: 0x5a3422, roughness: 0.5 });
     { // station floor: big pale tiles with thin dark joints
       const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'), r = Tex.rng(71), nz = Tex.makeNoise(73, 32), im = x.createImageData(512, 512);
-      for (let y = 0; y < 512; y++) for (let xx = 0; xx < 512; xx++) { const i = (y * 512 + xx) * 4, t = ((xx >> 8) + (y >> 8)) & 1, n = nz(xx / 16, y / 16) * 14, j = (xx % 256 < 3 || y % 256 < 3) ? -60 : 0, v = 112 + t * 8 + n + j; im.data[i] = v; im.data[i + 1] = v - 2; im.data[i + 2] = v - 6; im.data[i + 3] = 255; }
+      for (let y = 0; y < 512; y++) for (let xx = 0; xx < 512; xx++) { const i = (y * 512 + xx) * 4, t = ((xx >> 8) + (y >> 8)) & 1, n = nz(xx / 96, y / 96) * 7 + nz(xx / 6, y / 6) * 1.5, j = (xx % 256 < 3 || y % 256 < 3) ? -60 : 0, v = 112 + t * 8 + n + j; im.data[i] = v; im.data[i + 1] = v - 2; im.data[i + 2] = v - 6; im.data[i + 3] = 255; }
       x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.repeat.set(1 / 4, 1 / 4); t.anisotropy = 4;
       M.floorTile = new THREE.MeshStandardMaterial({ map: t, roughness: 0.35, metalness: 0.05 });
     }
@@ -107,6 +107,8 @@ class Kit {
   put(mat, geo) { let a = this.parts.get(mat); if (!a) this.parts.set(mat, a = []); a.push(geo); return geo; }
   // box with metre UVs. ry = turn about y. col: also a collider
   box(mat, w, h, d, x, y, z, ry, col) {
+    const r = this.soft ? Math.min(this.soft, w * 0.3, h * 0.3, d * 0.3) : 0;
+    if (r > 0.003) { const g = Kit.softBox(w, h, d, r); g.applyMatrix4(new THREE.Matrix4().makeRotationY(ry || 0).setPosition(x, y, z)); this.put(mat, g); if (col) this.cols.push({ x, y, z, hx: w / 2, hy: h / 2, hz: d / 2, r: ry || 0 }); return g; }
     const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
     for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * dims[f][0], uv.getY(i) * dims[f][1]); }
     const m = new THREE.Matrix4().makeRotationY(ry || 0).setPosition(x, y, z); g.applyMatrix4(m);
@@ -121,8 +123,8 @@ class Kit {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x || 0, y || 0, z || 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0)), new THREE.Vector3(sx || 1, sy == null ? (sx || 1) : sy, sz == null ? (sx || 1) : sz));
     g = g.index ? g.toNonIndexed() : g.clone(); g.applyMatrix4(m); return this.put(mat, g);
   }
-  cyl(mat, rt, rb, h, x, y, z, seg, rx, rz, ry) { return this.geo(mat, new THREE.CylinderGeometry(rt, rb, h, seg || 16), x, y, z, rx, ry, rz); }
-  sphere(mat, r, x, y, z, sx, sy, sz, seg) { return this.geo(mat, new THREE.SphereGeometry(r, seg || 16, Math.max(6, (seg || 16) * 0.6 | 0)), x, y, z, 0, 0, 0, sx || 1, sy, sz); }
+  cyl(mat, rt, rb, h, x, y, z, seg, rx, rz, ry) { seg = seg || 16; if (this.soft && Math.max(rt, rb) > 0.03) seg = Math.max(seg, Math.max(rt, rb) > 0.15 ? 28 : 18); return this.geo(mat, new THREE.CylinderGeometry(rt, rb, h, seg), x, y, z, rx, ry, rz); }
+  sphere(mat, r, x, y, z, sx, sy, sz, seg) { if (this.soft) seg = Math.max(seg || 16, 22); return this.geo(mat, new THREE.SphereGeometry(r, seg || 16, Math.max(6, (seg || 16) * 0.6 | 0)), x, y, z, 0, 0, 0, sx || 1, sy, sz); }
   // merge into meshes
   build(shadows) {
     const g = new THREE.Group();
@@ -134,6 +136,31 @@ class Kit {
     }
     for (const o of this.extra) g.add(o);
     return g;
+  }
+  // A box with softly rounded edges (a narrow bevel whose normals blend from one face to the next), so
+  // furniture doesn't look cut from sharp blocks. Metre UVs like box().
+  static softBox(w, h, d, r) {
+    const H = [w / 2 - r, h / 2 - r, d / 2 - r], pos = [], nor = [], uv = [], V = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3();
+    const P = (s, n) => [s[0] * H[0] + r * n[0], s[1] * H[1] + r * n[1], s[2] * H[2] + r * n[2]];
+    const U = (p, n) => { const ax = Math.abs(n[0]) > Math.abs(n[1]) ? (Math.abs(n[0]) > Math.abs(n[2]) ? 0 : 2) : (Math.abs(n[1]) > Math.abs(n[2]) ? 1 : 2); return ax === 0 ? [p[2], p[1]] : ax === 1 ? [p[0], p[2]] : [p[0], p[1]]; };
+    const tri = (a, b, c) => { // vertices [p, n]; keep them facing out
+      A.set(b[0][0] - a[0][0], b[0][1] - a[0][1], b[0][2] - a[0][2]); B.set(c[0][0] - a[0][0], c[0][1] - a[0][1], c[0][2] - a[0][2]); V.crossVectors(A, B);
+      const m = [a[1][0] + b[1][0] + c[1][0], a[1][1] + b[1][1] + c[1][1], a[1][2] + b[1][2] + c[1][2]];
+      const vs = V.x * m[0] + V.y * m[1] + V.z * m[2] < 0 ? [a, c, b] : [a, b, c];
+      for (const [p, n] of vs) { pos.push(...p); nor.push(...n); uv.push(...U(p, n)); }
+    };
+    const quad = (a, b, c, e) => { tri(a, b, c); tri(a, c, e); };
+    const N = (ax, s) => { const n = [0, 0, 0]; n[ax] = s; return n; };
+    for (let ax = 0; ax < 3; ax++) for (const s of [-1, 1]) { // faces
+      const n = N(ax, s), b1 = (ax + 1) % 3, b2 = (ax + 2) % 3, c = (u, v) => { const q = [0, 0, 0]; q[ax] = s; q[b1] = u; q[b2] = v; return [P(q, n), n]; };
+      quad(c(-1, -1), c(1, -1), c(1, 1), c(-1, 1));
+    }
+    for (let a = 0; a < 3; a++) for (let b = a + 1; b < 3; b++) for (const sa of [-1, 1]) for (const sb of [-1, 1]) { // edges
+      const c = 3 - a - b, na = N(a, sa), nb = N(b, sb), q = t => { const v = [0, 0, 0]; v[a] = sa; v[b] = sb; v[c] = t; return v; };
+      quad([P(q(-1), na), na], [P(q(1), na), na], [P(q(1), nb), nb], [P(q(-1), nb), nb]);
+    }
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) { const q = [sx, sy, sz], n0 = N(0, sx), n1 = N(1, sy), n2 = N(2, sz); tri([P(q, n0), n0], [P(q, n1), n1], [P(q, n2), n2]); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return g;
   }
   static merge(list) {
     let n = 0; for (const g of list) { if (g.index) { const ng = g.toNonIndexed(); list[list.indexOf(g)] = ng; } }
