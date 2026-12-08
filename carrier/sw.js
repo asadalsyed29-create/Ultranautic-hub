@@ -1,5 +1,5 @@
 // Carrier Night: plays offline from a saved copy; a new CACHE name downloads the new version
-const CACHE = 'carrier-night-v5';
+const CACHE = 'carrier-night-v6';
 // Cloudflare answers /x/index.html with a redirect to /x/; a saved redirect can't open a page, so keep a plain copy
 const clean = r => r && r.redirected ? r.blob().then(b => new Response(b, { status: r.status, statusText: r.statusText, headers: r.headers })) : Promise.resolve(r);
 const FILES = ['./', './index.html', './style.css?v=5', './js/three.min.js?v=r147', './js/three-post.js?v=r147', ...['tex', 'kit', 'phys', 'furniture', 'models', 'gulper', 'world', 'sound', 'net', 'servers', 'game'].map(f => './js/' + f + '.js?v=5'), './icons/icon-192.png',

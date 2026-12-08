@@ -79,7 +79,7 @@ const Mats = (() => {
     M.marble = std(Tex.concrete(91, false), { rep: 1.5, rough: 0.25, color: 0xe8e4dc });
     M.felt = std(Tex.fabric(93, [38, 92, 58]), { rep: 0.3, rough: 1 });
     M.water = new THREE.MeshStandardMaterial({ color: 0x1c6a88, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.55, depthWrite: false, emissive: new THREE.Color(0x0a3a50), emissiveIntensity: 0.6 });
-    M.mirror = new THREE.MeshStandardMaterial({ color: 0xc8d4dc, roughness: 0.03, metalness: 1 });
+    M.mirror = new THREE.MeshStandardMaterial({ color: 0x8e9ea8, roughness: 0.08, metalness: 0.2, emissive: new THREE.Color(0x46525c), emissiveIntensity: 0.6 }); // no reflections to show, so a soft lit grey-blue
     M.neonPink = new THREE.MeshStandardMaterial({ color: 0xff70c0, emissive: new THREE.Color(0xff3aa8), emissiveIntensity: 2.4 });
     M.neonBlue = new THREE.MeshStandardMaterial({ color: 0x70d0ff, emissive: new THREE.Color(0x30b0ff), emissiveIntensity: 2.4 });
     M.flame = new THREE.MeshStandardMaterial({ color: 0xffa040, emissive: new THREE.Color(0xff6a10), emissiveIntensity: 2.6 });

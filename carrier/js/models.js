@@ -498,46 +498,46 @@ const Models = (() => {
   // The station is built as a shell (walls, floors, lights: always drawn) plus one kit per deck for what's inside
   // (stands, displays, signs), which the game only draws for the deck you are near.
   // Listed bottom to top. The lobby (floor at y = 0) is BASE decks up from the bottom; lower decks go below it.
+  // show: room name for a showroom deck (furnished rooms on a marked path); market: small things on shelves
   const STATION = { R: 20, DH: 7, SHAFT: 2.75, DOOR: 0, SECTIONS: [
     { name: 'Lower observation deck', color: 0x9ec6dc, bottom: true },
-    { name: 'Hydroponics', color: 0x50b060, items: ['planter', 'hedge', 'flowerbed', 'palm', 'tree', 'cactus', 'bonsai', 'plant', 'fountain', 'tank', 'pump', 'lantern'] },
-    { name: 'Engineering', color: 0xe07a30, items: ['reactor', 'battery', 'scrubber', 'pump', 'generator', 'serverrack', 'welder', 'robotarm', 'toolchest', 'console', 'rack', 'barrel'] },
-    { name: 'Cargo hold', color: 0x9a8a70, items: ['crate', 'pallet', 'barrel', 'rack', 'tank', 'locker', 'toolchest', 'generator', 'cabinet', 'shelf', 'filing', 'welder'] },
-    { name: 'Warehouse', color: 0xc05a40, items: null, mixed: 2 },
+    { name: 'Hydroponics', color: 0x50b060, show: 'Grow room', items: ['planter', 'hedge', 'flowerbed', 'palm', 'tree', 'cactus', 'bonsai', 'plant', 'fountain', 'tank', 'pump', 'lantern'] },
+    { name: 'Engineering', color: 0xe07a30, show: 'Engine room', items: ['reactor', 'battery', 'scrubber', 'pump', 'generator', 'serverrack', 'welder', 'robotarm', 'toolchest', 'console', 'rack', 'barrel'] },
+    { name: 'Cargo hold', color: 0x9a8a70, show: 'Cargo bay', items: ['crate', 'pallet', 'barrel', 'rack', 'tank', 'locker', 'toolchest', 'generator', 'cabinet', 'shelf', 'filing', 'welder'] },
     { name: 'Big builds', color: 0xd0d0d0, ext: ['hangar', 'obsdome', 'dome', 'greenhouse', 'longroom', 'bigplatform', 'tanktower', 'dish'] },
-    { name: 'Spa and pool', color: 0x58b8c8, items: ['bathtub', 'shower', 'fountain', 'bonsai', 'yogamat', 'plant', 'mirror', 'vase', 'basin', 'palm', 'lantern', 'beanbag'] },
-    { name: 'Home theatre', color: 0x8a50b0, items: ['sofa', 'recliner', 'tv', 'spotlight', 'jukebox', 'beanbag', 'rug', 'sideboard', 'couch', 'armchair', 'coffeetable', 'neonsign'] },
-    { name: 'Kids and teens', color: 0xe0a040, items: ['bunk', 'beanbag', 'arcade', 'lavalamp', 'globe', 'crib', 'foosball', 'neonsign', 'desk', 'chair', 'bookcase', 'rug'] },
-    { name: 'Cafe', color: 0xb07848, items: ['roundtable', 'barstool', 'booth', 'bar', 'coffee', 'counter', 'chair', 'table', 'stool', 'plant', 'lamp', 'fridge'] },
-    { name: 'Lobby', color: 0xd6a028, lobby: true, items: ['lamp', 'plant', 'rug', 'chair', 'crate', 'heater', 'lantern', 'beanbag'] },
-    { name: 'Bedrooms', color: 0x6a8cc8, items: ['bed', 'double', 'bunk', 'wardrobe', 'nightstand', 'dresser', 'vanity', 'crib', 'rug', 'lamp', 'mirror', 'locker'] },
-    { name: 'Bathrooms', color: 0x58a8b8, items: ['toilet', 'shower', 'bathtub', 'basin', 'washer', 'mirror', 'cabinet', 'plant', 'vase', 'heater', 'shelf', 'lantern'] },
-    { name: 'Living rooms', color: 0xc8785a, items: ['couch', 'sofa', 'armchair', 'recliner', 'coffeetable', 'tv', 'sideboard', 'fireplace', 'rug', 'arclamp', 'bookcase', 'plant'] },
-    { name: 'Lounge and games', color: 0xb060c0, items: ['arcade', 'pooltable', 'dartboard', 'jukebox', 'cardtable', 'foosball', 'beanbag', 'neonsign', 'barstool', 'lavalamp', 'couch', 'bar'] },
-    { name: 'Kitchens', color: 0x7ab070, items: ['counter', 'sink', 'island', 'fridge', 'stove', 'microwave', 'coffee', 'dishwasher', 'barstool', 'cabinet', 'table', 'chair'] },
-    { name: 'Dining', color: 0xc89a50, items: ['table', 'roundtable', 'chair', 'stool', 'barstool', 'booth', 'bar', 'sideboard', 'vase', 'painting', 'lamp', 'clock'] },
-    { name: 'Offices', color: 0x8090a0, items: ['desk', 'bigdesk', 'officechair', 'filing', 'whiteboard', 'console', 'bookcase', 'shelf', 'printer3d', 'plant', 'coffee', 'serverrack'] },
-    { name: 'Library and music', color: 0xa07850, items: ['bookcase', 'readchair', 'piano', 'guitar', 'drums', 'globe', 'lamp', 'rug', 'shelf', 'clock', 'arclamp', 'armchair'] },
-    { name: 'Fitness', color: 0xd06050, items: ['treadmill', 'weights', 'punchbag', 'exbike', 'yogamat', 'locker', 'mirror', 'plant', 'bench', 'tank', 'shower', 'stool'] },
-    { name: 'Lights', color: 0xe0c060, items: ['lamp', 'arclamp', 'lantern', 'neonsign', 'spotlight', 'lavalamp', 'heater', 'nightstand', 'light'].filter(i => i !== 'light') },
-    { name: 'Decor', color: 0xc07090, items: ['aquarium', 'statue', 'clock', 'vase', 'painting', 'mirror', 'rug', 'globe', 'bonsai', 'fountain', 'palm', 'sideboard'] },
-    { name: 'Workshop', color: 0xc8a050, items: ['bench', 'toolchest', 'welder', 'rack', 'crate', 'barrel', 'desk', 'printer3d', 'robotarm', 'generator', 'locker', 'stool'] },
-    { name: 'Storage', color: 0x9a8a70, items: ['crate', 'pallet', 'rack', 'locker', 'cabinet', 'barrel', 'shelf', 'tank', 'wardrobe', 'filing', 'toolchest', 'dresser'] },
-    { name: 'Power and life support', color: 0xe08a30, items: ['generator', 'battery', 'scrubber', 'reactor', 'pump', 'tank', 'heater', 'barrel', 'console', 'serverrack', 'toolchest', 'rack'] },
-    { name: 'Labs and med bay', color: 0x60b0d0, items: ['serverrack', 'printer3d', 'robotarm', 'holotable', 'cryopod', 'medbed', 'console', 'suitstand', 'desk', 'officechair', 'whiteboard', 'scrubber'] },
-    { name: 'Garden', color: 0x58a878, items: ['plant', 'tree', 'planter', 'hedge', 'flowerbed', 'cactus', 'fountain', 'bonsai', 'palm', 'vase', 'statue', 'lantern'] },
+    { name: 'Market hall: storage', color: 0x9a8a70, market: ['crate', 'barrel', 'cabinet', 'shelf', 'filing', 'locker', 'pallet', 'toolchest', 'nightstand', 'dresser', 'wardrobe', 'bookcase'] },
+    { name: 'Market hall: kitchen', color: 0x7ab070, market: ['microwave', 'coffee', 'stool', 'chair', 'barstool', 'sink', 'stove', 'fridge', 'dishwasher', 'table', 'roundtable', 'counter'] },
+    { name: 'Market hall: decor and plants', color: 0xc07090, market: ['plant', 'bonsai', 'cactus', 'vase', 'statue', 'painting', 'aquarium', 'rug', 'palm', 'mirror', 'clock', 'globe'] },
+    { name: 'Market hall: lights', color: 0xe0c060, market: ['lamp', 'arclamp', 'lantern', 'neonsign', 'spotlight', 'lavalamp', 'heater', 'clock', 'nightstand', 'jukebox', 'mirror', 'vase'] },
+    { name: 'Restaurant', color: 0xb07848, restaurant: true },
+    { name: 'Lobby', color: 0xd6a028, lobby: true },
+    { name: 'Bedrooms', color: 0x6a8cc8, show: 'Bedroom', items: ['bed', 'double', 'wardrobe', 'nightstand', 'dresser', 'vanity', 'bunk', 'crib', 'rug', 'lamp', 'mirror', 'plant'] },
+    { name: 'Kids and teens', color: 0xe0a040, show: 'Kids room', items: ['bunk', 'beanbag', 'arcade', 'lavalamp', 'globe', 'crib', 'foosball', 'neonsign', 'desk', 'chair', 'bookcase', 'rug'] },
+    { name: 'Bathrooms', color: 0x58a8b8, show: 'Bathroom', items: ['bathtub', 'shower', 'toilet', 'basin', 'washer', 'mirror', 'cabinet', 'plant', 'vase', 'heater', 'shelf', 'rug'] },
+    { name: 'Living rooms', color: 0xc8785a, show: 'Living room', items: ['couch', 'sofa', 'armchair', 'recliner', 'coffeetable', 'tv', 'sideboard', 'fireplace', 'rug', 'arclamp', 'bookcase', 'plant'] },
+    { name: 'Home theatre', color: 0x8a50b0, show: 'Media room', items: ['sofa', 'tv', 'recliner', 'spotlight', 'jukebox', 'beanbag', 'rug', 'sideboard', 'couch', 'armchair', 'coffeetable', 'neonsign'] },
+    { name: 'Lounge and games', color: 0xb060c0, show: 'Games room', items: ['pooltable', 'arcade', 'foosball', 'cardtable', 'dartboard', 'jukebox', 'beanbag', 'neonsign', 'barstool', 'lavalamp', 'couch', 'bar'] },
+    { name: 'Kitchens', color: 0x7ab070, show: 'Kitchen', items: ['island', 'counter', 'sink', 'fridge', 'stove', 'microwave', 'coffee', 'dishwasher', 'barstool', 'cabinet', 'plant', 'rug'] },
+    { name: 'Dining', color: 0xc89a50, show: 'Dining room', items: ['table', 'roundtable', 'sideboard', 'booth', 'chair', 'stool', 'barstool', 'bar', 'vase', 'painting', 'lamp', 'rug'] },
+    { name: 'Offices', color: 0x8090a0, show: 'Office', items: ['bigdesk', 'desk', 'filing', 'whiteboard', 'officechair', 'console', 'bookcase', 'shelf', 'printer3d', 'plant', 'coffee', 'serverrack'] },
+    { name: 'Library and music', color: 0xa07850, show: 'Study', items: ['piano', 'bookcase', 'readchair', 'drums', 'guitar', 'globe', 'lamp', 'rug', 'shelf', 'clock', 'arclamp', 'armchair'] },
+    { name: 'Fitness', color: 0xd06050, show: 'Home gym', items: ['treadmill', 'weights', 'exbike', 'punchbag', 'yogamat', 'locker', 'mirror', 'plant', 'bench', 'tank', 'shower', 'stool'] },
+    { name: 'Spa and pool', color: 0x58b8c8, show: 'Spa', items: ['bathtub', 'shower', 'fountain', 'bonsai', 'yogamat', 'plant', 'mirror', 'vase', 'basin', 'palm', 'lantern', 'beanbag'] },
+    { name: 'Workshop', color: 0xc8a050, show: 'Workshop', items: ['bench', 'toolchest', 'welder', 'rack', 'crate', 'barrel', 'desk', 'printer3d', 'robotarm', 'generator', 'locker', 'stool'] },
+    { name: 'Power and life support', color: 0xe08a30, show: 'Plant room', items: ['generator', 'battery', 'scrubber', 'reactor', 'pump', 'tank', 'heater', 'barrel', 'console', 'serverrack', 'toolchest', 'rack'] },
+    { name: 'Labs and med bay', color: 0x60b0d0, show: 'Lab', items: ['holotable', 'cryopod', 'medbed', 'serverrack', 'printer3d', 'robotarm', 'console', 'suitstand', 'desk', 'officechair', 'whiteboard', 'scrubber'] },
+    { name: 'Garden', color: 0x58a878, show: 'Garden room', items: ['tree', 'fountain', 'planter', 'hedge', 'flowerbed', 'cactus', 'bonsai', 'palm', 'plant', 'vase', 'statue', 'lantern'] },
     { name: 'Rooms', color: 0xd0d0d0, ext: ['room', 'bigroom', 'longroom', 'cabin', 'hall', 'upper', 'dome', 'greenhouse'] },
     { name: 'Floors and stairs', color: 0xd0d0d0, ext: ['platform', 'bigplatform', 'stairs', 'tallstairs', 'spiral', 'ramp', 'catwalk', 'balcony'] },
     { name: 'Walls and doors', color: 0xd0d0d0, ext: ['wall', 'windowwall', 'glasswall', 'doorwall', 'arch', 'pillar', 'fence', 'glassfence'] },
     { name: 'Outside modules', color: 0xd0d0d0, ext: ['light', 'beacon', 'solar', 'antenna', 'dish', 'tanktower', 'hangar', 'obsdome'] },
-    { name: 'Bargain deck', color: 0xe0503a, items: null, mixed: 1 },
     { name: 'Observation deck', color: 0x9ec6dc, top: true },
   ] };
   STATION.N = STATION.SECTIONS.length; STATION.BASE = STATION.SECTIONS.findIndex(s => s.lobby);
   STATION.BOT = -STATION.BASE * STATION.DH; STATION.TOP = (STATION.N - STATION.BASE) * STATION.DH;
   STATION.y0 = d => (d - STATION.BASE) * STATION.DH;
   STATION.label = d => d < STATION.BASE ? 'Lower deck ' + (STATION.BASE - d) : d === STATION.BASE ? 'Lobby' : 'Deck ' + (d - STATION.BASE + 1);
-  for (const s of STATION.SECTIONS) if (s.mixed) s.items = FURN_IDS.slice();
+  for (const s of STATION.SECTIONS) for (const id of [...(s.items || []), ...(s.market || [])]) if (!FURN[id]) console.warn('no furniture', id);
   const hex = c => '#' + c.toString(16).padStart(6, '0');
   // copy one model's parts into another kit, moved and turned (colliders too)
   function placeKit(k, src, x, y, z, ry, sc) {
@@ -559,13 +559,13 @@ const Models = (() => {
     list.forEach(([d, s], i) => { const col = Math.floor(i / 11), row = i % 11, px = 40 + col * 670, py = 112 + row * 36;
       const tag = d < STATION.BASE ? 'L' + (STATION.BASE - d) : String(d - STATION.BASE + 1);
       x.fillStyle = hex(s.color); x.fillRect(px, py - 11, 22, 22); x.fillStyle = '#ece6d4'; x.font = 'bold 28px "Arial Narrow", Arial, sans-serif'; x.fillText(tag, px + 34, py);
-      x.font = '28px "Arial Narrow", Arial, sans-serif'; x.fillText(s.name + (s.ext ? '  (coins)' : ''), px + 90, py); });
+      x.font = '28px "Arial Narrow", Arial, sans-serif'; x.fillText(s.name, px + 90, py); });
     const t = Tex.tex(c); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, emissive: new THREE.Color(0xffffff), emissiveMap: t, emissiveIntensity: 0.18 });
   }
   function station() {
     const k = new Kit(), { R, DH, N, SHAFT, TOP, BOT, BASE } = STATION, T = 0.6, SEG = 24, H = TOP - BOT;
     const segW = 2 * PI * R / SEG + 0.06;
-    DEPOT.stands = []; k.decks = [];
+    DEPOT.stands = []; DEPOT.tags = []; k.decks = [];
     const tileRing = (r0, r1, y, mat) => { const g = new THREE.RingGeometry(r0, r1, 64, 1), uv = g.attributes.uv, ps = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, ps.getX(i), ps.getY(i)); k.geo(mat, g, 0, y, 0, -PI / 2); };
     for (let d = 0; d < N; d++) {
       const y0 = STATION.y0(d), sec = STATION.SECTIONS[d], lobby = d === BASE, top = !!sec.top, glassy = top || !!sec.bottom, ik = new Kit(); k.decks.push({ kit: ik, y0, d });
@@ -576,7 +576,7 @@ const Models = (() => {
       k.geo(M().steelDark, new THREE.CylinderGeometry(SHAFT + 0.15, SHAFT + 0.15, 0.42, 48, 1, true), 0, y0 - 0.2, 0);
       for (let j = 0; j < SEG; j++) { const a = (j + 0.5) / SEG * PI * 2, rm = (SHAFT + 0.15 + R) / 2; k.col(5.3, d && !lobby ? 0.4 : 1.0, R - SHAFT - 0.15, Math.sin(a) * rm, y0 - (d && !lobby ? 0.2 : 0.5), Math.cos(a) * rm, a); }
       for (let i = 0; i < 6; i++) k.inside(2 * (R - 0.4), DH - 0.2, 8.2, 0, y0 + DH / 2 - 0.1, 0, i * PI / 6);
-      ik.geo(accent, new THREE.RingGeometry(R - 2.2, R - 1.7, 96), 0, y0 + 0.02, 0, -PI / 2);
+      if (!sec.show && !sec.ext) ik.geo(accent, new THREE.RingGeometry(R - 2.2, R - 1.7, 96), 0, y0 + 0.02, 0, -PI / 2);
       ik.geo(accent, new THREE.RingGeometry(SHAFT + 0.6, SHAFT + 1.0, 64), 0, y0 + 0.02, 0, -PI / 2);
       // walls: window panels (all glass on the observation deck), an airlock on every 4th on the lobby deck
       for (let j = 0; j < SEG; j++) {
@@ -607,7 +607,10 @@ const Models = (() => {
       if (!glassy) for (let i = 0; i < 4; i++) { const a = i / 4 * PI * 2 + PI / 4; ik.geo(label, new THREE.PlaneGeometry(6, 0.75), Math.sin(a) * (R - 0.33), y0 + 5.4, Math.cos(a) * (R - 0.33), 0, a + PI, 0); }
       if (top) { observation(k, ik, y0); continue; }
       if (sec.bottom) { benches(k, ik, y0); continue; }
-      if (!lobby) supermarket(k, ik, d, y0, sec, accent);
+      if (sec.show) showroom(k, ik, d, y0, sec, accent);
+      else if (sec.ext) extShowroom(k, ik, d, y0, sec, accent);
+      else if (sec.market) supermarket(k, ik, d, y0, sec, accent);
+      else if (sec.restaurant) restaurant(k, ik, y0, accent);
       if (lobby) { // checkouts between the airlock paths, trolleys, the directory board
         ik.geo(directoryMat(), new THREE.PlaneGeometry(12, 3), 0, 5.0, SHAFT + 0.25, 0, 0, 0);
         for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * PI * 2; checkout(k, ik, Math.sin(a) * 10.5, Math.cos(a) * 10.5, a, accent); }
@@ -636,6 +639,163 @@ const Models = (() => {
     k.cyl(M().hullDark, R + 0.5, 7, 7, 0, BOT - 4.4, 0, 48); k.cyl(M().hull, 7, 3, 6, 0, BOT - 10.8, 0, 32); k.cyl(M().steelDark, 0.28, 0.28, 18, 0, BOT - 21, 0, 8); k.box(M().lightRed, 0.4, 0.4, 0.4, 0, BOT - 30, 0);
     for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + PI / 6; k.sphere(M().paintWhite, 2.6, Math.sin(a) * 12, BOT - 5, Math.cos(a) * 12, 1, 1, 1, 20); }
     return k;
+  }
+
+
+  // ---------- the showroom (like a big furniture store) ----------
+  // Something you can take: where you stand to take it, and how close you must be.
+  function stand(d, t, id, x, y0, z, r) { DEPOT.stands.push({ x, y: y0 + 0.42, z, r, deck: d, t, id }); }
+  // A name tag. The game paints every tag of a deck into one texture when you're on that deck.
+  function tag(d, x, y, z, ry, w, h, a, b) { (DEPOT.tags[d] = DEPOT.tags[d] || []).push({ x, y, z, ry, w, h, a, b: b || '' }); }
+  // a piece of furniture standing in the deck (drawn with the deck, solid with the shell)
+  function deco(k, ik, id, x, y, z, ry) { const n = ik.cols.length; placeKit(ik, furnKit(id), x, y, z, ry); k.cols.push(...ik.cols.splice(n)); }
+  // polar helpers: a point at angle a, radius r, moved u along the tangent (the way a model's x points when turned a)
+  const PX = (a, r, u) => Math.sin(a) * r + Math.cos(a) * (u || 0), PZ = (a, r, u) => Math.cos(a) * r - Math.sin(a) * (u || 0);
+  // the walking path: a grey band with yellow arrows painted on it, going one way round
+  let pathMat = null;
+  function pathMaterial() {
+    if (pathMat) return pathMat;
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256; const x = c.getContext('2d'), r = Tex.rng(5);
+    x.fillStyle = '#4a4744'; x.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 2200; i++) { const v = 60 + r() * 40 | 0; x.fillStyle = `rgba(${v},${v - 3},${v - 8},0.25)`; x.fillRect(r() * 256, r() * 256, 1 + r() * 2, 1 + r() * 2); }
+    x.fillStyle = '#b9b4a8'; x.fillRect(0, 10, 256, 7); x.fillRect(0, 239, 256, 7);
+    x.fillStyle = '#c8920f'; x.beginPath(); x.moveTo(70, 82); x.lineTo(150, 82); x.lineTo(150, 52); x.lineTo(206, 128); x.lineTo(150, 204); x.lineTo(150, 174); x.lineTo(70, 174); x.closePath(); x.fill();
+    const t = Tex.tex(c); return pathMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 });
+  }
+  function pathRing(ik, r0, r1, y) {
+    const S = 160, g = new THREE.RingGeometry(r0, r1, S, 1), uv = g.attributes.uv, tiles = Math.round(PI * (r0 + r1) / 3.2);
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (i % (S + 1)) / S * tiles, Math.floor(i / (S + 1)));
+    ik.geo(pathMaterial(), g, 0, y, 0, -PI / 2);
+  }
+  const wallPaints = () => wallPaints.m || (wallPaints.m = [0xb9b4a6, 0x7f9479, 0x7186a0, 0xa77260, 0xd3cfc4, 0x5b6874, 0xb79f78, 0x8c7a96].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 })));
+  const floorMats = () => [M().oak, M().pine, M().walnut, M().marble, M().floorTile, M().concrete, M().fabricGrey, M().oak];
+  function sector(ik, mat, r0, r1, a0, da, y) {
+    const g = new THREE.RingGeometry(r0, r1, Math.max(6, Math.round(da * 16)), 1, a0 - PI / 2, da), uv = g.attributes.uv, ps = g.attributes.position;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, ps.getX(i), ps.getY(i));
+    ik.geo(mat, g, 0, y, 0, -PI / 2);
+  }
+  // a low room divider running out from the middle (angle a, from radius r0 to r1), painted on each face
+  function divider(k, ik, a, r0, r1, y0, mA, mB) {
+    const L = r1 - r0, rm = (r0 + r1) / 2, H = 2.7;
+    ik.box(mA, 0.07, H, L, PX(a, rm, -0.035), y0 + H / 2, PZ(a, rm, -0.035), a);
+    ik.box(mB, 0.07, H, L, PX(a, rm, 0.035), y0 + H / 2, PZ(a, rm, 0.035), a);
+    ik.box(M().oak, 0.2, 0.06, L, PX(a, rm), y0 + H + 0.03, PZ(a, rm), a);
+    ik.box(M().oak, 0.2, 0.12, 0.2, PX(a, r0 + 0.1), y0 + 0.06, PZ(a, r0 + 0.1), a);
+    k.col(0.16, H, L, PX(a, rm), y0 + H / 2, PZ(a, rm), a);
+  }
+  // put one thing in a room at (x, z) facing ry (models face -z), with its name tag at its front corner
+  function showItem(k, ik, d, id, x, z, ry, y0, sub) {
+    const inf = FURN[id], fx = -Math.sin(ry), fz = -Math.cos(ry), rx = Math.cos(ry), rz = -Math.sin(ry);
+    deco(k, ik, id, x, y0 + 0.03, z, ry);
+    const f = inf.d / 2 + 0.45; stand(d, 'f', id, x + fx * f, y0, z + fz * f, Math.max(1.6, inf.w / 2 + 0.4));
+    const tf = inf.d / 2 + 0.14, tu = Math.min(inf.w / 2 + 0.05, 1.1), tx = x + fx * tf + rx * tu, tz = z + fz * tf + rz * tu;
+    ik.box(M().steelDark, 0.03, 0.85, 0.03, tx - fx * 0.03, y0 + 0.43, tz - fz * 0.03);
+    ik.box(M().paintWhite, 0.66, 0.22, 0.012, tx - fx * 0.01, y0 + 0.95, tz - fz * 0.01, ry);
+    tag(d, tx + fx * 0.002, y0 + 0.95, tz + fz * 0.002, ry + PI, 0.64, 0.2, inf.name, sub);
+  }
+  // put a thing in a room by polar position (angle a, radius r, tangent offset u)
+  const showAt = (k, ik, d, id, a, r, u, ry, y0, sub) => showItem(k, ik, d, id, PX(a, r, u), PZ(a, r, u), ry, y0, sub);
+  const fits = (id, w, dd) => FURN[id] && !FURN[id].flat && FURN[id].w <= w && FURN[id].d <= dd;
+  // pick the first not-used thing from a list that fits a slot
+  function pick(list, used, w, dd) { for (const id of list) if (!used.has(id) && fits(id, w, dd)) { used.add(id); return id; } for (const id of list) if (fits(id, w, dd)) return id; return null; }
+  function pendant(ik, x, y, z) { ik.cyl(M().steelDark, 0.015, 0.015, 1.3, x, y - 0.65, z, 4); ik.cyl(M().black, 0.12, 0.42, 0.32, x, y - 1.45, z, 20); ik.cyl(M().lightWarm, 0.38, 0.38, 0.02, x, y - 1.6, z, 20); }
+  // A showroom deck: a marked path goes out from the elevator and round the deck, past fully furnished
+  // rooms on both sides: ten big rooms against the windows and five small ones round the elevator.
+  // Everything you see is free: walk up to it and take it, as many times as you like.
+  function showroom(k, ik, d, y0, sec, accent) {
+    const { R, SHAFT, DH } = STATION, items = sec.items, flat = items.find(id => FURN[id] && FURN[id].flat), paints = wallPaints(), floors = floorMats();
+    const sub = 'Free  ·  take one';
+    pathRing(ik, 9.3, 12.7, y0 + 0.025);
+    { const g = new THREE.PlaneGeometry(2.8, 9.3 - SHAFT - 0.5), uv = g.attributes.uv, ps = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, -ps.getY(i) / 3.2, (ps.getX(i) + 1.4) / 2.8);
+      ik.geo(pathMaterial(), g, 0, y0 + 0.026, (9.3 + SHAFT + 0.5) / 2, -PI / 2, 0, 0); }
+    // big rooms
+    const NO = 10, span = 2 * PI / NO, RO = 13.4, RB = R - 0.32;
+    for (let i = 0; i < NO; i++) {
+      const a = (i + 0.5) * span, aL = a - span / 2, used = new Set(), list = items.slice(i * 5 % items.length).concat(items.slice(0, i * 5 % items.length)), col = paints[(i + d) % paints.length];
+      sector(ik, floors[(i + d) % floors.length], RO, RB, aL, span, y0 + 0.03);
+      divider(k, ik, aL, RO, RB, y0, paints[(i + d - 1 + paints.length) % paints.length], col);
+      ik.box(M().oak, 0.08, 0.06, 2 * RO * Math.sin(span / 2), PX(a, RO * Math.cos(span / 2)), y0 + 0.06, PZ(a, RO * Math.cos(span / 2)), a + PI / 2);
+      // the room's name hangs over its way in
+      tag(d, PX(a, RO + 0.05), y0 + 3.35, PZ(a, RO + 0.05), a + PI, 2.2, 0.69, `${sec.show} ${i + 1}`, sec.name);
+      ik.box(M().steelDark, 2.3, 0.75, 0.04, PX(a, RO + 0.08), y0 + 3.35, PZ(a, RO + 0.08), a); ik.box(M().steelDark, 0.03, 3.0, 0.03, PX(a, RO + 0.1), y0 + 5.2, PZ(a, RO + 0.1));
+      pendant(ik, PX(a, 16.2), y0 + DH, PZ(a, 16.2));
+      if (flat) showItemFlat(ik, d, flat, a, 16.0, y0, sub);
+      // the back row against the windows: the biggest things first, out from the middle both ways
+      let left = 0, right = 0, first = true; const HW = (RB - 2.4) * Math.sin(span / 2) - 0.35;
+      for (let tries = 0; tries < 8; tries++) {
+        const side = first ? 0 : (left <= right ? -1 : 1), room = HW - (first ? 0 : side < 0 ? left : right) - 0.25;
+        const id = pick(list, used, first ? Math.min(4.4, 2 * HW) : room, 2.4); if (!id) break; const inf = FURN[id];
+        if (!first && inf.w > room) break;
+        const u = first ? 0 : side * ((side < 0 ? left : right) + 0.25 + inf.w / 2);
+        showAt(k, ik, d, id, a, RB - 0.12 - inf.d / 2, u, a, y0, sub);
+        if (first) { left = right = inf.w / 2; first = false; } else if (side < 0) left += 0.25 + inf.w; else right += 0.25 + inf.w;
+      }
+      // the middle of the room, and things standing against both side walls, turned to face the room
+      { const id = pick(list, used, 2.4, 1.4); if (id) showAt(k, ik, d, id, a, 15.3, 0, a, y0, sub); }
+      for (const [rr, mw] of [[15.0, 1.6], [16.9, 1.6]]) for (const s2 of [-1, 1]) {
+        const id = pick(list, used, mw, 1.0); if (!id) continue; const inf = FURN[id], u = s2 * (rr * Math.tan(span / 2) - 0.25 - inf.d / 2) * 0.96;
+        showAt(k, ik, d, id, a, rr, u, a + s2 * PI / 2, y0, sub);
+      }
+    }
+    // small rooms round the elevator (the path to the elevator goes between two of them)
+    const NI = 5, si = 2 * PI / 6, RI = 3.5, RF = 8.8;
+    for (let i = 0; i < NI; i++) {
+      const a = (i + 1) * si, used = new Set(), list = items.slice((i * 3 + 7) % items.length).concat(items.slice(0, (i * 3 + 7) % items.length));
+      sector(ik, floors[(i + d + 3) % floors.length], RI, RF, a - si / 2, si, y0 + 0.03);
+      divider(k, ik, a - si / 2, RI, RF, y0, paints[(i + d + 4) % paints.length], paints[(i + d + 5) % paints.length]);
+      if (i === NI - 1) divider(k, ik, a + si / 2, RI, RF, y0, paints[(i + d + 5) % paints.length], paints[(i + d + 6) % paints.length]);
+      tag(d, PX(a, RF - 0.05), y0 + 3.35, PZ(a, RF - 0.05), a, 2.2, 0.69, `${sec.show} ${NO + i + 1}`, sec.name);
+      ik.box(M().steelDark, 2.3, 0.75, 0.04, PX(a, RF - 0.08), y0 + 3.35, PZ(a, RF - 0.08), a); ik.box(M().steelDark, 0.03, 3.0, 0.03, PX(a, RF - 0.1), y0 + 5.2, PZ(a, RF - 0.1));
+      const S = [[0, 2.6, 1.7, 'b'], [-1.9, 1.3, 1.0, 7.4], [1.9, 1.3, 1.0, 7.4]];
+      for (const [u, w, dd, rr] of S) { const id = pick(list, used, w, dd); if (!id) continue; const rc = rr === 'b' ? RI + 0.6 + FURN[id].d / 2 : rr; showAt(k, ik, d, id, a, rc, u, a + PI, y0, sub); }
+    }
+    // a back wall round the elevator shaft for the small rooms
+    for (let j = 0; j < 12; j++) { const a = (j + 0.5) / 12 * PI * 2; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < PI / 6) continue; ik.box(wallPaints()[4], 1.9, 2.7, 0.1, PX(a, RI + 0.1), y0 + 1.35, PZ(a, RI + 0.1), a); }
+  }
+  // a rug (flat): lies under the room's middle, no tag post, still free to take
+  function showItemFlat(ik, d, id, a, rc, y0, sub) {
+    placeKit(ik, furnKit(id), PX(a, rc), y0 + 0.032, PZ(a, rc), a);
+    stand(d, 'f', id, PX(a, rc - 1.2), y0, PZ(a, rc - 1.2), 1.2);
+  }
+  // A building-parts showroom: eight big bays, each with one part built full size (or shrunk to fit).
+  function extShowroom(k, ik, d, y0, sec, accent) {
+    const { R, SHAFT, DH } = STATION, paints = wallPaints(), floors = floorMats(), sub = 'Free  ·  take as many as you like';
+    pathRing(ik, 9.3, 12.7, y0 + 0.025);
+    { const g = new THREE.PlaneGeometry(2.8, 9.3 - SHAFT - 0.5), uv = g.attributes.uv, ps = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, -ps.getY(i) / 3.2, (ps.getX(i) + 1.4) / 2.8);
+      ik.geo(pathMaterial(), g, 0, y0 + 0.026, (9.3 + SHAFT + 0.5) / 2, -PI / 2, 0, 0); }
+    const NO = sec.ext.length, span = 2 * PI / NO, RO = 13.0, RB = R - 0.32;
+    sec.ext.forEach((id, i) => {
+      const a = (i + 0.5) * span, aL = a - span / 2, inf = EXT[id];
+      sector(ik, M().concrete, RO, RB, aL, span, y0 + 0.03);
+      divider(k, ik, aL, RO, RB, y0, paints[(i + 5) % paints.length], paints[(i + 4) % paints.length]);
+      const sc = Math.min(1, 8.4 / inf.w, 5.8 / inf.d, 5.9 / inf.h), rc = RB - 0.3 - inf.d * sc / 2;
+      const n = ik.cols.length; placeKit(ik, Models_ext(id), PX(a, rc), y0 + 0.04, PZ(a, rc), a, sc === 1 ? undefined : sc); ik.cols.length = n;
+      if (sc === 1) { const src = Models_ext(id); const c = Math.cos(a), s2 = Math.sin(a), x = PX(a, rc), z = PZ(a, rc); for (const b of src.cols) k.cols.push({ x: x + b.x * c + b.z * s2, y: y0 + 0.04 + b.y, z: z - b.x * s2 + b.z * c, hx: b.hx, hy: b.hy, hz: b.hz, r: (b.r || 0) + a }); }
+      else if (inf.h * sc > 0.5) k.col(inf.w * sc, inf.h * sc, inf.d * sc, PX(a, rc), y0 + inf.h * sc / 2, PZ(a, rc), a);
+      const fr = RO - 0.2; stand(d, 'e', id, PX(a, fr), y0, PZ(a, fr), 2.6);
+      tag(d, PX(a, RO + 0.05), y0 + 3.35 + 0.6, PZ(a, RO + 0.05), a + PI, 2.6, 0.81, inf.name, sub);
+      ik.box(M().steelDark, 2.7, 0.87, 0.04, PX(a, RO + 0.08), y0 + 3.95, PZ(a, RO + 0.08), a); ik.box(M().steelDark, 0.03, 2.4, 0.03, PX(a, RO + 0.1), y0 + 5.6, PZ(a, RO + 0.1));
+    });
+    // plants and benches round the elevator
+    for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * PI * 2; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.6) continue; deco(k, ik, i % 2 ? 'palm' : 'planter', PX(a, 6.5), y0 + 0.02, PZ(a, 6.5), a + PI); }
+  }
+  const extKits = {};
+  const Models_ext = id => extKits[id] || (extKits[id] = (() => { const k = new Kit(); EXT[id].b(k); return k; })());
+  // The restaurant: a long food counter, tables and booths, plants
+  function restaurant(k, ik, y0, accent) {
+    const { R } = STATION;
+    for (let i = -3; i <= 3; i++) { const a = PI + i * 0.11; deco(k, ik, 'counter', PX(a, 17.6), y0 + 0.02, PZ(a, 17.6), a); if (i % 3 === 0) deco(k, ik, 'coffee', PX(a, 17.7), y0 + 0.94, PZ(a, 17.7), a); }
+    for (let i = -3; i <= 3; i++) { const a = PI + i * 0.11; ik.box(M().steel, 1.7, 0.04, 0.5, PX(a, 16.75), y0 + 0.92, PZ(a, 16.75), a); for (const u of [-0.45, 0.1, 0.55]) { ik.cyl(M().paintWhite, 0.13, 0.1, 0.04, PX(a, 16.75, u), y0 + 0.96, PZ(a, 16.75, u), 12); ik.cyl(i % 2 ? M().ceramic : M().leaf, 0.08, 0.08, 0.05, PX(a, 16.75, u), y0 + 1.0, PZ(a, 16.75, u), 10); } }
+    const menu = Mats.label('RESTAURANT', 1024, 160, { bg: '#22272b', edge: '#d6a028', fg: '#ece6d4' });
+    ik.geo(menu, new THREE.PlaneGeometry(8, 1.25), PX(PI, R - 0.4), y0 + 3.6, PZ(PI, R - 0.4), 0, 0, 0);
+    for (const [r, n, off] of [[8.0, 6, 0.5], [12.6, 9, 0.2], [15.4, 8, 0.6]]) for (let i = 0; i < n; i++) {
+      const a = (i + off) / n * PI * 2, w = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(w) < 0.35 || Math.abs(Math.abs(w) - PI) < 0.75 && r > 14) continue;
+      const x = PX(a, r), z = PZ(a, r);
+      deco(k, ik, 'roundtable', x, y0 + 0.02, z, a);
+      for (let c = 0; c < 4; c++) { const b = c / 4 * PI * 2 + 0.4; deco(k, ik, 'chair', x + Math.sin(b) * 0.95, y0 + 0.02, z + Math.cos(b) * 0.95, b); }
+    }
+    for (let i = 0; i < 10; i++) { const a = (i + 0.5) / 10 * PI * 2, w = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(Math.abs(w) - PI) < 0.8) continue; deco(k, ik, 'booth', PX(a, R - 1.4), y0 + 0.02, PZ(a, R - 1.4), a); }
+    for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + 0.3; deco(k, ik, 'plant', PX(a, 4.4), y0 + 0.02, PZ(a, 4.4), a); }
   }
 
   // ---------- supermarket fittings ----------
@@ -672,9 +832,8 @@ const Models = (() => {
     for (const e of [-1, 1]) { B(accent, 0.05, 2.5, 1.34, e * (L / 2 + 0.03), y0 + 1.25, 0); }
     const [x, z] = P(0, 0); k.col(L + 0.1, 2.5, 1.3, x, y0 + 1.25, z, ry);
   }
-  // A furniture or extension deck: rows of shelving across the floor (aisles), a wide middle aisle to the
-  // elevator, and tall pallet racking round the walls. Every bay is a shop slot: the game puts the day's
-  // product on the bay's base shelf and a sign above it.
+  // A market hall deck: rows of shelving across the floor, a wide middle aisle to the elevator and tall
+  // racking round the walls. Every bay shows one thing with its name over it; take as many as you like.
   function supermarket(k, ik, d, y0, sec, accent) {
     const r = Tex.rng(d * 31 + 7), BW = 2.6, ROWS = [4.6, 8.9, 13.1], REACH = 15.0, GAP = 2.7;
     let aisle = 0;
@@ -683,14 +842,14 @@ const Models = (() => {
       const n = Math.floor((far - GAP) / BW); if (n < 1) continue;
       const L = n * BW, cx = sx * (GAP + L / 2);
       gondola(k, ik, L, cx, y0, z, 0, accent, r);
-      // a numbered sign hanging over the aisle beside this run
-      const [am, ag] = aisleSign(++aisle); ik.geo(am, ag, cx, y0 + 4.2, z + sz * 2.3 + 0.02, 0, 0, 0); ik.geo(am, ag, cx, y0 + 4.2, z + sz * 2.3 - 0.02, 0, PI, 0); ik.box(M().steelDark, 1.16, 1.16, 0.03, cx, y0 + 4.2, z + sz * 2.3); ik.box(M().steelDark, 0.03, 1.5, 0.03, cx, y0 + 5.4, z + sz * 2.3);
       for (let i = 0; i < n; i++) for (const f of [-1, 1]) {
-        const bx = cx - L / 2 + BW * (i + 0.5), bz = z + f * 0.65;
-        const st = { x: bx, y: y0 + 0.42, z: z + f * 1.25, a: f > 0 ? 0 : PI, deck: d, sec: d, bay: { x: bx, y: y0 + 0.14, z: bz, f } };
-        if (sec.ext) st.ext = sec.ext[(DEPOT.stands.length + i) % sec.ext.length];
-        DEPOT.stands.push(st);
+        const bx = cx - L / 2 + BW * (i + 0.5), bz = z + f * 0.65, id = sec.market[(aisle * 7 + i * 2 + (f > 0)) % sec.market.length], inf = FURN[id];
+        const sc = Math.min(1, 2.3 / inf.w, 1.35 / inf.h, 1.2 / inf.d), by = y0 + 0.14;
+        placeKit(ik, furnKit(id), bx, by, bz + f * (0.06 + inf.d * sc / 2 - 0.65), f > 0 ? PI : 0, sc + 1e-6);
+        stand(d, 'f', id, bx, y0, z + f * 1.25, 1.5);
+        tag(d, bx, by + 2.78, bz - f * 0.58, f > 0 ? 0 : PI, 2.3, 0.72, inf.name);
       }
+      aisle++;
     }
     // pallet racking against the solid wall panels
     const SEG = 24;
