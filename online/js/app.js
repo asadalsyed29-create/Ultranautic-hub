@@ -444,8 +444,8 @@
   // puts the server's mods into the world (needs G)
   function loadMods(server) {
     if (!G || !G.game) return;
-    const all = server && Array.isArray(server.mods) ? server.mods : [], mods = all.filter(m => !m.nx), nxMod = all.find(m => m.nx);
-    if (window.NXRun) { NXRun.load(nxMod || null, G.game); G.nxPow = null; }
+    const all = server && Array.isArray(server.mods) ? server.mods : [], mods = all.filter(m => !m.nx), nxMods = all.filter(m => m.nx);
+    if (window.NXRun) { NXRun.load(nxMods, G.game, nxApi()); G.nxGrav = null; G.nxQuest = null; G.nxPow = null; }
     const sig = JSON.stringify(mods.map(m => [m.id, m.edited || 0, (m.items || []).length, (m.code || '').length]));
     if (sig === modSig && G.game.mods) return; modSig = sig;
     G.game.mods = null; G.modPow = {}; G.modMusic = null;
@@ -483,6 +483,28 @@
       weather: w => setWeather({ clear: 'clear', rain: 'rain', storm: 'storm', cloudy: 'cloudy' }[w] || 'auto'),
       music: m => { if (G) G.modMusic = m || null; },
       share: (ev, id) => { if (!G || !G.myId || G.test) return; const msg = { t: 'modev', ev, i: String(id).slice(0, 40) }; if (G.role === 'keeper') Net.toAll(Object.assign(msg, { p: G.myId })); else if (G.role === 'guest') Net.toKeeper(msg); },
+    };
+  }
+  // what NauticX mods (nautic_* commands) can do to the game
+  function nxApi() {
+    const H = modHost(), store2 = () => { try { return JSON.parse(localStorage.getItem('nx.save') || '{}'); } catch (e) { return {}; } };
+    return {
+      weather: w => H.weather(w), time: t => H.time(t), music: m => H.music(m), coins: n => H.coins(n), shake: k => H.shake(k),
+      banner: t => banner(cleanText(t), '', '', 3600), chat: t => sys(cleanText(t)),
+      gravity: k => { if (G) G.nxGrav = Math.max(0, Math.min(5, +k || 0)); },
+      waypoint: (x, z) => { if (G) G.game.waypoint = { x, z }; },
+      goTo: name => { if (!G) return; const n = String(name || '').toLowerCase().trim(), b = G.body; const q = G.game.places(b.p[0], b.p[2], 2500).filter(o => String(o.name || '').toLowerCase().includes(n)).sort((a, c) => Math.hypot(a.x - b.p[0], a.z - b.p[2]) - Math.hypot(c.x - b.p[0], c.z - b.p[2]))[0];
+        if (!q) { showToast('No place called ' + cleanText(name) + ' nearby', 2000); return; } H.teleport([q.x, Math.max(G.game.T.ground(q.x, q.z), SEA) + 2, q.z]); },
+      dialogue: (who, lines, choices, signal) => {
+        if (!window.Talk) return; const nm = cleanText(who) || 'Someone';
+        const W = { name: nm, title: '', draw: (g, S) => { g.fillStyle = '#151515'; g.beginPath(); g.arc(S / 2, S * 0.4, S * 0.18, 0, 7); g.fill(); g.fillRect(S * 0.26, S * 0.62, S * 0.48, S * 0.38); } };
+        const ch = (choices || []).slice(0, 4).map(c => ({ t: cleanText(c.t), f: () => { Talk.close(); signal(c.sig); } }));
+        Talk.say(W, lines.slice(0, 20).map(l => [null, String(l).slice(0, 300)]), ch.length ? ch : null, null);
+      },
+      quest: (t, goal) => { if (G) G.nxQuest = cleanText(t) + (goal ? ': ' + cleanText(goal) : ''); },
+      questDone: t => { if (!G) return; banner('Quest done', cleanText(t), '', 3600); Sound.play('quest'); G.nxQuest = null; },
+      save: (k, v) => { const d = store2(); d[String(k).slice(0, 40)] = typeof v === 'number' || typeof v === 'boolean' ? v : String(v).slice(0, 200); try { localStorage.setItem('nx.save', JSON.stringify(d)); } catch (e) {} },
+      load: k => { const v = store2()[String(k).slice(0, 40)]; return v === undefined ? null : v; },
     };
   }
   function modFx(p, k) {
@@ -1906,6 +1928,7 @@
     if (G.chase) { const C = G.chase, left = Math.max(0, C.T - (now - C.t0) / 1000); chips.unshift((C.alive > 0.05 ? EF_NAMES[C.ef] + ' tornado ' + Math.round(C.near) + ' m' : 'Storm chase · a tornado is forming…') + ' · ' + Math.floor(C.score) + ' pts · ' + Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0') + (G.nail ? ' · nailed down' : '')); if (C.msg) chips.unshift(C.msg.text); }
     { const pc = G.game.park && G.game.park.chip(); if (pc) chips.unshift(pc); }
     for (const c of [G.game.sky && G.game.sky.chip(), G.game.pier && G.game.pier.chip(), mgChip()]) if (c) chips.unshift(c);
+    if (G.nxQuest) chips.unshift('Quest · ' + G.nxQuest);
     if (G.race) chips.unshift('Race ' + ((now - G.race.start) / 1000).toFixed(1) + 's · ring ' + (G.race.next + 1) + '/12');
     const ct = chips.join('  ·  '); if ($('effects').textContent !== ct) $('effects').textContent = ct;
     $('effects').classList.toggle('hidden', !ct);
@@ -1916,7 +1939,7 @@
       if (o) {
         if (o.dead) respawn();
         else { if (o.teleport) { b.p = o.teleport; b.v = [0, 0, 0]; b.tpCool = 0.5; } if (o.vel) { b.v = o.vel.map(v => clamp(v, -120, 120)); b.grounded = false; } }
-        G.nxPow = { speed: o.speed !== 1 ? o.speed : undefined, jump: o.jump !== 1 ? o.jump : undefined, frozen: o.frozen || undefined };
+        const np = {}; if (o.speed !== 1) np.speed = o.speed; if (o.jump !== 1) np.jump = o.jump; if (o.frozen) np.frozen = true; if (G.nxGrav != null) np.gravity = G.nxGrav; G.nxPow = np;
       }
     }
     if (window.Cumulus) Cumulus.tick(G, dt, now);

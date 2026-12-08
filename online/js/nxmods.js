@@ -3,10 +3,12 @@
 window.NXRun = (() => {
   let fr = null, run = null, sig = '';
   const R = { on: false };
-  R.load = (mod, game) => {
-    const s = mod ? mod.id + ':' + (mod.edited || 0) + ':' + mod.nx.length : '';
-    if (s === sig && (fr || !mod)) return; R.stop(); sig = s; if (!mod) return;
-    window.NXHOST = { map: makeNMap(game), data: mod.nx, ready: r => { run = r; R.on = true; } };
+  // every NauticX mod of the server runs together in one frame
+  R.load = (mods, game, api) => {
+    mods = (mods || []).filter(m => m && typeof m.nx === 'string');
+    const s = mods.map(m => m.id + ':' + (m.edited || 0) + ':' + m.nx.length).join('|');
+    if (s === sig && (fr || !mods.length)) return; R.stop(); sig = s; if (!mods.length) return;
+    window.NXHOST = { api, map: makeNMap(game), datas: mods.map(m => m.nx), names: mods.map(m => m.name), ready: r => { run = r; R.on = true; } };
     fr = document.createElement('iframe');
     fr.src = '../nauticx/?app=1&mod=1&run=1&v=1';
     fr.setAttribute('tabindex', '-1'); fr.setAttribute('aria-hidden', 'true'); fr.allowTransparency = true;
