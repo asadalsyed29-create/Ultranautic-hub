@@ -6,14 +6,15 @@ const World = (() => {
   const hash = (i, j) => { let h = (i * 374761393 + j * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   function vnoise(x, z) { const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz);
     const a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1); return a + (b - a) * sx + (c - a) * sz + (a - b - c + d) * sx * sz; }
-  const EDGE = 600; // how far from the station you can drift
+  const EDGE = 800; // how far from the station you can drift
   const height = () => -1e9; // there is no ground
 
   // ---------- plots ----------
   // six mooring decks in a ring. Local frame: +z points away from the station; the deck runs z 0..180, x -48..48, top at y = 0.
-  const PLOT = { N: 6, R0: 100, W: 96, D: 180, CARRIER_Z: 30 };
+  // The ring sits at the far end of the space highway (HZ metres from the station along +z), round a junction.
+  const PLOT = { N: 6, R0: 110, W: 96, D: 180, CARRIER_Z: 30, HZ: 420 };
   const plots = [];
-  for (let i = 0; i < PLOT.N; i++) { const a = i / PLOT.N * PI * 2; plots.push({ i, a, x: Math.sin(a) * PLOT.R0, z: Math.cos(a) * PLOT.R0, c: Math.cos(a), s: Math.sin(a) }); }
+  for (let i = 0; i < PLOT.N; i++) { const a = (i + 0.5) / PLOT.N * PI * 2; plots.push({ i, a, x: Math.sin(a) * PLOT.R0, z: PLOT.HZ + Math.cos(a) * PLOT.R0, c: Math.cos(a), s: Math.sin(a) }); }
   const toWorld = (p, lx, lz) => [p.x + lx * p.c + lz * p.s, p.z - lx * p.s + lz * p.c];
   const toLocal = (p, x, z) => { const dx = x - p.x, dz = z - p.z; return [dx * p.c - dz * p.s, dx * p.s + dz * p.c]; };
   function plotAt(x, z) { for (const p of plots) { const [lx, lz] = toLocal(p, x, z); if (Math.abs(lx) <= PLOT.W / 2 && lz >= 0 && lz <= PLOT.D) return p; } return null; }
@@ -114,7 +115,7 @@ const World = (() => {
       const n = 70, big = [], small = [], m = new THREE.Matrix4(), q = new THREE.Quaternion();
       while (big.length + small.length < n) {
         const a = rr() * PI * 2, d = 200 + rr() * 380, x = Math.cos(a) * d, z = Math.sin(a) * d, y = (rr() - 0.5) * 260 * (0.3 + d / 450);
-        if ((plotAt(x, z) && Math.abs(y) < 40) || Math.hypot(x, z) < 80) continue;
+        if ((plotAt(x, z) && Math.abs(y) < 40) || Math.hypot(x, z) < 80 || (Math.abs(x) < 45 && Math.abs(y) < 40) || Math.hypot(x, z - PLOT.HZ) < 150) continue;
         const s = rr() < 0.8 ? 0.6 + rr() * 3 : 6 + rr() * 16;
         const e = new THREE.Euler(rr() * 6.3, rr() * 6.3, rr() * 6.3), sv = new THREE.Vector3(s, s * (0.6 + rr() * 0.5), s * (0.7 + rr() * 0.5));
         q.setFromEuler(e); (s > 5 ? big : small).push(m.compose(new THREE.Vector3(x, y, z), q, sv).clone());
@@ -164,7 +165,7 @@ const World = (() => {
   // salvage pods for today: drifting in the open, same places for everyone
   function salvageSpots(day) {
     const r = Tex.rng(day * 7919 + 13), out = [];
-    while (out.length < 14) { const a = r() * PI * 2, d = 50 + r() * 460, x = Math.cos(a) * d, z = Math.sin(a) * d, y = -30 + r() * 90; if ((plotAt(x, z) && Math.abs(y) < 25) || (Math.hypot(x, z) < 50 && y > -40 && y < 220)) continue; out.push({ id: out.length, x, z, y, coins: 15 + Math.floor(r() * 30) }); }
+    while (out.length < 14) { const a = r() * PI * 2, d = 50 + r() * 460, x = Math.cos(a) * d, z = Math.sin(a) * d, y = -30 + r() * 90; if ((plotAt(x, z) && Math.abs(y) < 25) || (Math.hypot(x, z) < 50 && y > -110 && y < 220) || (Math.abs(x) < 12 && Math.abs(y) < 12) || Math.hypot(x, z - PLOT.HZ) < 30) continue; out.push({ id: out.length, x, z, y, coins: 15 + Math.floor(r() * 30) }); }
     return out;
   }
 

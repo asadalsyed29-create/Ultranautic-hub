@@ -146,7 +146,25 @@
   const infoOf = (kind, id) => kind === 'f' ? Models.FURN[id] : Models.EXT[id];
 
   // ---------- the depot ----------
-  const stationKit = Models.station(P.R0), stationObj = stationKit.build(); scene.add(stationObj);
+  const stationKit = Models.station(), stationObj = stationKit.build(); scene.add(stationObj);
+  // the space highway from the station out to the junction by the home decks, and the traffic on it
+  const hwKit = Models.highway(P.HZ, P.R0), hwObj = hwKit.build(); scene.add(hwObj); for (const c of hwKit.cols) Phys.add(Object.assign({}, c));
+  const HWY = Models.HW, laneTex = Models.laneMaterial().map;
+  const traffic = (() => {
+    const k = new Kit(), Mm = Mats.M;
+    k.box(Mm.hull, 2.4, 1.3, 6.4, 0, 0, 0); k.box(Mm.hullDark, 2.6, 0.5, 5.6, 0, -0.6, 0.2); k.box(Mm.hullRed, 2.42, 0.18, 6.0, 0, 0.25, 0);
+    k.geo(Mm.glass, new THREE.SphereGeometry(0.9, 16, 8, 0, PI * 2, 0, PI / 2), 0, 0.6, -2.2, 0, 0, 0, 1, 0.6, 1.4);
+    for (const sx of [-1, 1]) { k.box(Mm.hullDark, 1.6, 0.16, 2.4, sx * 1.9, -0.2, 1.2); k.cyl(Mm.steelDark, 0.4, 0.5, 1.0, sx * 0.7, 0, 3.6, 12, PI / 2); k.cyl(Mm.lightCool, 0.36, 0.36, 0.05, sx * 0.7, 0, 4.12, 12, PI / 2); }
+    k.box(Mm.lightAmber, 0.2, 0.2, 0.1, 0, 0.1, -3.25);
+    const N = 18, g = k.build(false), meshes = g.children.map(m => { const im = new THREE.InstancedMesh(m.geometry, m.material, N); im.frustumCulled = false; scene.add(im); return im; });
+    const ships = []; for (let i = 0; i < N; i++) ships.push({ dir: i % 2 ? 1 : -1, z0: -HWY.FAR + (i / N) * 2 * HWY.FAR, sp: 30 + (i * 7) % 14, y: 11 + (i % 3) * 3 });
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), pos = new THREE.Vector3();
+    const xAt = (z, side) => { const b = Math.abs(z) < 70 ? 0.5 * (1 + Math.cos(PI * z / 70)) : 0; return side * (5 + 36 * b); };
+    return { tick(t) { const span = 2 * HWY.FAR; ships.forEach((s, i) => {
+      let z = ((s.z0 + s.dir * s.sp * t) % span + span) % span - HWY.FAR; const side = s.dir > 0 ? 1 : -1, x = xAt(z, side), x2 = xAt(z + s.dir, side);
+      e.set(0, Math.atan2(x - x2, -s.dir) , 0); q.setFromEuler(e); pos.set(x, s.y, z); m4.compose(pos, q, one); for (const im of meshes) im.setMatrixAt(i, m4); });
+      for (const im of meshes) im.instanceMatrix.needsUpdate = true; } };
+  })();
   for (const c of stationKit.cols) Phys.add(Object.assign({}, c));
   for (const c of stationKit.insides) { const b = Object.assign({}, c); b.c = Math.cos(b.r); b.s = Math.sin(b.r); insides.add(b); }
   stationObj.updateMatrixWorld(true); makeLocks(stationKit.locks, stationObj, 0);
@@ -273,37 +291,57 @@
   let taken = { day: -1, shop: {}, salv: {} }; // shop: slot -> how many taken; salv: id -> 1
   // every stand sells something from its deck's section; the pick changes each day, the same for everyone
   function stockFor(day) { const r = Tex.rng(day * 104729 + 77), out = []; for (const st of Models.DEPOT.stands) { if (st.ext) { out.push({ id: st.ext, qty: 99, e: true }); continue; } const items = Models.STATION.SECTIONS[st.sec].items, id = items[Math.floor(r() * items.length)]; out.push({ id, qty: 1 + Math.floor(r() * Models.FURN[id].stock) }); } return out; }
+  // Each deck's stock (the products on the bays and the signs over them) is one merged model, rebuilt only for
+  // decks you can see, when something on them changes.
+  const deckStands = deckObjs.map(() => []); stands.forEach(s => deckStands[s.deck].push(s));
+  const stockGroups = {}, deckDirty = new Set();
   function refreshShop() {
     const clk = World.clock();
     if (taken.day !== clk.day) taken = { day: clk.day, shop: {}, salv: {} };
     const stock = stockFor(clk.day);
     stands.forEach((s, i) => {
       const left = clk.night ? 0 : stock[i].qty - (taken.shop[i] || 0);
-      if (s.id !== stock[i].id || (s.qty > 0) !== (left > 0)) {
-        if (s.obj) { scene.remove(s.obj); s.obj = null; }
-        if (left > 0) { const kind = s.ext ? 'e' : 'f', o = cloneOf(kind, stock[i].id), inf = infoOf(kind, stock[i].id), sc = Math.min(1, (s.ext ? 3.2 : 1.9) / Math.max(inf.w, inf.d, inf.h)); o.scale.setScalar(sc); o.position.set(s.x, s.y, s.z); o.visible = deckObjs[s.deck].g.visible; scene.add(o); s.obj = o; }
-      }
       s.id = stock[i].id; s.qty = Math.max(0, left);
-      const txt = clk.night ? 'Closed' : s.ext ? `${Models.EXT[s.id].name}  ·  ${Models.EXT[s.id].cost} coins` : left > 0 ? `${Models.FURN[s.id].name} (${left})` : 'Sold out';
-      if (s.txt !== txt) { if (s.label) scene.remove(s.label); s.label = nameTag(txt); s.label.visible = deckObjs[s.deck].g.visible; s.label.position.set(s.x, s.y + (s.ext ? 3.6 : 2.5), s.z); s.label.scale.set(2.8, 0.7, 1); scene.add(s.label); s.txt = txt; }
+      const txt = clk.night ? 'Closed' : s.ext ? `${Models.EXT[s.id].name}  ·  ${Models.EXT[s.id].cost} coins` : left > 0 ? `${Models.FURN[s.id].name}  ·  ${left} left` : 'Sold out';
+      const sig = s.id + '|' + (left > 0) + '|' + txt; if (s.sig !== sig) { s.sig = sig; s.txt = txt; deckDirty.add(s.deck); }
     });
+    for (const d of [...deckDirty]) if (deckObjs[d].g.visible) buildStock(d);
+  }
+  function buildStock(d) {
+    deckDirty.delete(d);
+    let S = stockGroups[d];
+    if (!S) { const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+      S = stockGroups[d] = { c, x: c.getContext('2d'), t, mat: new THREE.MeshStandardMaterial({ map: t, emissive: new THREE.Color(0xffffff), emissiveMap: t, emissiveIntensity: 0.3, roughness: 0.6 }), g: null }; }
+    if (S.g) { scene.remove(S.g); S.g.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); }
+    const k = new Kit(), x = S.x, col = '#' + ST.SECTIONS[d].color.toString(16).padStart(6, '0');
+    x.fillStyle = '#20262c'; x.fillRect(0, 0, 1024, 1024);
+    deckStands[d].forEach((s, n) => {
+      const cx = (n % 4) * 256, cy = Math.floor(n / 4) * 64; if (cy >= 1024) return;
+      x.fillStyle = s.qty > 0 || s.ext ? '#f2efe6' : '#5a5f64'; x.fillRect(cx + 2, cy + 2, 252, 60); x.fillStyle = col; x.fillRect(cx + 2, cy + 2, 10, 60);
+      x.fillStyle = '#1c2024'; x.textAlign = 'center'; x.textBaseline = 'middle'; let fs = 30; x.font = `bold ${fs}px "Arial Narrow", Arial, sans-serif`; while (x.measureText(s.txt).width > 228 && fs > 12) x.font = `bold ${--fs}px "Arial Narrow", Arial, sans-serif`; x.fillText(s.txt, cx + 134, cy + 34);
+      const g = new THREE.PlaneGeometry(2.3, 0.5), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (cx + 2 + uv.getX(i) * 252) / 1024, 1 - (cy + 2 + (1 - uv.getY(i)) * 60) / 1024);
+      const b = s.bay, f = b.f; k.geo(S.mat, g, b.x, b.y + 2.62, b.z - f * 0.58, 0, f > 0 ? 0 : PI, 0);
+      if (s.qty > 0) { const kind = s.ext ? 'e' : 'f', inf = infoOf(kind, s.id), sc = Math.min(1, 2.3 / inf.w, 1.35 / inf.h, 1.2 / inf.d);
+        Models.placeKit(k, proto(kind, s.id).kit, b.x, b.y, b.z + f * (0.06 + inf.d * sc / 2 - 0.65), f > 0 ? PI : 0, sc + 1e-6); }
+    });
+    S.t.needsUpdate = true; S.g = k.build(false); S.g.visible = deckObjs[d].g.visible; scene.add(S.g);
   }
   // ---------- the station elevator ----------
   // One car in a glass shaft. Roll in and pick a deck, or call it from any deck. Gates close the shaft
   // wherever the car isn't. Each player runs the car on their own screen.
   const ST = Models.STATION;
-  const lift = { y: 0, deck: 0, target: 0, moving: false, car: Models.liftCar(), col: null, gates: [] };
+  const lift = { y: 0, deck: ST.BASE, target: ST.BASE, moving: false, car: Models.liftCar(), col: null, gates: [] };
   scene.add(lift.car);
   function liftCol() { if (lift.col) Phys.remove(lift.col); lift.col = Phys.add({ x: 0, y: lift.y - 0.15, z: 0, hx: 1.7, hy: 0.15, hz: 1.7, r: 0 }); lift.car.position.y = lift.y; }
   for (let d = 0; d < ST.N; d++) {
-    const g = new THREE.Group(); g.position.set(0, d * ST.DH, ST.SHAFT + 0.05); scene.add(g);
+    const g = new THREE.Group(); g.position.set(0, ST.y0(d), ST.SHAFT + 0.05); scene.add(g);
     const leaves = [-1, 1].map(sx => { const lf = Models.doorLeaf(1.45, 3.0); lf.position.set(sx * 0.72, 0, 0); if (sx < 0) lf.rotation.y = PI; g.add(lf); return { lf, sx }; });
-    lift.gates.push({ g, leaves, f: d === 0 ? 1 : 0, col: null, d });
+    lift.gates.push({ g, leaves, f: d === ST.BASE ? 1 : 0, col: null, d });
   }
   function gateSet(G) {
     for (const { lf, sx } of G.leaves) lf.position.x = sx * (0.72 + G.f * 1.4);
     const solid = G.f < 0.6;
-    if (solid && !G.col) G.col = Phys.add({ x: 0, y: G.d * ST.DH + 1.5, z: ST.SHAFT + 0.05, hx: 1.5, hy: 1.5, hz: 0.2, r: 0 });
+    if (solid && !G.col) G.col = Phys.add({ x: 0, y: ST.y0(G.d) + 1.5, z: ST.SHAFT + 0.05, hx: 1.5, hy: 1.5, hz: 0.2, r: 0 });
     else if (!solid && G.col) { Phys.remove(G.col); G.col = null; }
   }
   lift.gates.forEach(gateSet); liftCol();
@@ -313,30 +351,30 @@
     lift.target = d; lift.moving = true; lift.wait = 0.7; Sound.play('door', 0.6); closePanels();
   }
   function liftAction() {
-    if (inCar(me.p)) return lift.moving ? { label: 'Going to deck ' + (lift.target + 1), off: true } : { label: 'Elevator', run: openLift };
-    const d = Math.round((me.p.y - 0.5) / ST.DH); if (d < 0 || d >= ST.N || Math.abs(me.p.y - 0.5 - d * ST.DH) > 1.2) return null;
+    if (inCar(me.p)) return lift.moving ? { label: 'Going to ' + ST.label(lift.target).toLowerCase(), off: true } : { label: 'Elevator', run: openLift };
+    const d = Math.round((me.p.y - 0.5) / ST.DH) + ST.BASE; if (d < 0 || d >= ST.N || Math.abs(me.p.y - 0.5 - ST.y0(d)) > 1.2) return null;
     if (Math.hypot(me.p.x, me.p.z - (ST.SHAFT + 1.4)) > 2.4) return null;
     if (lift.deck === d && !lift.moving) return null;
     return lift.moving && lift.target === d ? { label: 'Elevator coming', off: true } : { label: 'Call elevator', run: () => liftGo(d) };
   }
   function openLift() {
     closePanels(); const box = $('liftList'); box.innerHTML = '';
-    ST.SECTIONS.forEach((sec, d) => { const b = document.createElement('button'); if (d === lift.deck) b.className = 'here'; b.style.setProperty('--c', '#' + sec.color.toString(16).padStart(6, '0')); b.innerHTML = `<b>Deck ${d + 1}${d === lift.deck ? '  (you are here)' : ''}</b><span>${sec.name}${sec.ext ? ', for coins' : ''}</span>`; b.onclick = () => { Sound.play('click', 0.6); liftGo(d); }; box.appendChild(b); });
+    ST.SECTIONS.map((sec, d) => [sec, d]).reverse().forEach(([sec, d]) => { const b = document.createElement('button'); if (d === lift.deck) b.className = 'here'; b.style.setProperty('--c', '#' + sec.color.toString(16).padStart(6, '0')); b.innerHTML = `<b>${ST.label(d)}${d === lift.deck ? '  (you are here)' : ''}</b><span>${sec.name}${sec.ext ? ', for coins' : ''}</span>`; b.onclick = () => { Sound.play('click', 0.6); liftGo(d); }; box.appendChild(b); });
     const here = box.querySelector('.here'); if (here) setTimeout(() => here.scrollIntoView({ block: 'center' }), 0);
     $('liftPanel').classList.remove('hidden');
   }
   // draw the insides of only the deck you're on (or the few you can see into from outside)
   function deckView() {
-    const v = DBG.cam ? camera.position : me.p, hr = Math.hypot(v.x, v.z), inSt = hr < ST.R && v.y > -1 && v.y < ST.TOP;
+    const v = DBG.cam ? camera.position : me.p, hr = Math.hypot(v.x, v.z), inSt = hr < ST.R && v.y > ST.BOT - 1 && v.y < ST.TOP;
     for (const D of deckObjs) D.g.visible = hr < ST.R + 90 && Math.abs(v.y - (D.y0 + 3.5)) < (inSt ? 4.6 : 16);
-    for (const s of stands) { const on = deckObjs[s.deck].g.visible; if (s.obj) s.obj.visible = on; if (s.label) s.label.visible = on; }
+    for (const D of deckObjs) { const S = stockGroups[D.d]; if (D.g.visible && (deckDirty.has(D.d) || !S)) buildStock(D.d); else if (S && S.g) S.g.visible = D.g.visible; }
     const c = camera.position; for (const L of locks) L.g.visible = Math.hypot(L.wx - c.x, L.wy - c.y, L.wz - c.z) < 150; // far airlock doors aren't worth drawing
   }
   function liftTick(dt) {
     for (const G of lift.gates) { const want = !lift.moving && lift.deck === G.d ? 1 : 0; if (G.f !== want) { G.f += Math.sign(want - G.f) * Math.min(Math.abs(want - G.f), dt / 0.7); gateSet(G); } }
     if (!lift.moving) return;
     if (lift.wait > 0) { lift.wait -= dt; return; } // let the gates shut first
-    const ty = lift.target * ST.DH, dy = ty - lift.y, riding = inCar(me.p);
+    const ty = ST.y0(lift.target), dy = ty - lift.y, riding = inCar(me.p);
     const step = Math.sign(dy) * Math.min(Math.abs(dy), dt * Math.min(20, 1.5 + Math.abs(dy) * 1.6));
     lift.y += step; liftCol();
     if (riding) { me.p.y = lift.y + 0.5; me.v.y = 0; me.grounded = true; }
@@ -357,10 +395,10 @@
   function findAction() {
     if (placing || !me.alive) return null;
     const clk = World.clock();
-    if (Math.hypot(me.p.x, me.p.z) < 21 && me.p.y > -1 && me.p.y < ST.N * ST.DH) {
+    if (Math.hypot(me.p.x, me.p.z) < 21 && me.p.y > ST.BOT - 1 && me.p.y < ST.TOP) {
       const la = liftAction(); if (la) return la;
       let best = null, bd = 99;
-      for (const s of stands) { if (Math.abs(s.y - me.p.y) > 2) continue; const d = Math.hypot(s.x - me.p.x, s.z - me.p.z) - (s.ext ? 0.6 : 0); if (d < 3.4 && d < bd) { bd = d; best = s; } }
+      for (const s of stands) { if (Math.abs(s.y - me.p.y) > 2) continue; const d = Math.hypot(s.x - me.p.x, s.z - me.p.z); if (d < 1.9 && d < bd) { bd = d; best = s; } }
       if (best) {
         if (clk.night) return { label: 'Closed at night', off: true };
         if (best.ext) { const inf = Models.EXT[best.id]; if (save.pack.length >= PACK_MAX) return { label: 'Your pack is full', off: true }; if (save.coins < inf.cost) return { label: `${inf.name}: ${inf.cost} coins`, off: true }; return { label: `Buy ${inf.name} (${inf.cost} coins)`, run: () => buyExt(best.id) }; }
@@ -490,9 +528,9 @@
     const g = $('buildGrid'); g.innerHTML = '';
     for (const id of Models.EXT_IDS) {
       const inf = Models.EXT[id], b = document.createElement('button'); b.className = 'item wide';
-      const dk = Models.STATION.SECTIONS.findIndex(s => s.ext && s.ext.includes(id)) + 1;
-      b.innerHTML = `<img src="${thumb('e', id)}" alt=""><span><b>${inf.name}</b><small>${inf.desc}</small><em>${inf.cost} coins  ·  station deck ${dk}</em></span>`;
-      b.onclick = () => { Sound.play('click', 0.5); toast(`Buy the ${inf.name} on deck ${dk} of the Supply Station, then place it from your pack`); };
+      const dk = ST.label(Models.STATION.SECTIONS.findIndex(s => s.ext && s.ext.includes(id))).toLowerCase();
+      b.innerHTML = `<img src="${thumb('e', id)}" alt=""><span><b>${inf.name}</b><small>${inf.desc}</small><em>${inf.cost} coins  ·  station ${dk}</em></span>`;
+      b.onclick = () => { Sound.play('click', 0.5); toast(`Buy the ${inf.name} on ${dk} of the Supply Station, then place it from your pack`); };
       g.appendChild(b);
     }
     $('editBtn').textContent = editMode ? 'Stop moving things' : 'Move things';
@@ -535,11 +573,11 @@
       steer(want, 25 + Math.min(10, d * 0.05), dt, 2.6);
       G.open = Math.min(1, Math.max(0, G.open + (d < 22 ? dt * 3 : -dt * 2)));
     } else {
-      const a = G.t * 0.11; want.set(Math.cos(a) * 220, 25 + Math.sin(G.t * 0.23) * 55, Math.sin(a * 1.3) * 220);
+      const a = G.t * 0.11; want.set(Math.cos(a) * 220, 25 + Math.sin(G.t * 0.23) * 55, P.HZ + Math.sin(a * 1.3) * 220);
       steer(want, 17, dt, 1.0); G.open = Math.max(0, G.open - dt);
     }
     // keep out of the station
-    const sr = Math.hypot(G.p.x, G.p.z); if (sr < 45 && G.p.y > -40 && G.p.y < Models.STATION.TOP + 40) { const k = 45 / Math.max(1, sr); G.p.x *= k; G.p.z *= k; }
+    const sr = Math.hypot(G.p.x, G.p.z); if (sr < 45 && G.p.y > Models.STATION.BOT - 40 && G.p.y < Models.STATION.TOP + 40) { const k = 45 / Math.max(1, sr); G.p.x *= k; G.p.z *= k; }
   }
   function steer(want, speed, dt, turn) {
     const to = tmpV.copy(want).sub(G.p); const l = to.length(); if (l < 0.01) return; to.divideScalar(l);
@@ -738,8 +776,12 @@
       thrust.set(-s * cp * -iz + c * ix, -Math.sin(camPitch) * -iz + iy, -c * cp * -iz - s * ix);
       if (thrust.lengthSq() > 1) thrust.normalize();
       me.v.addScaledVector(thrust, 11 * dt);
-      const sp = me.v.length(), max = 9; if (sp > max) me.v.multiplyScalar(max / sp);
-      if (thrust.lengthSq() < 0.01) me.v.multiplyScalar(Math.max(0, 1 - 1.1 * dt));
+      // the highway's fast lanes carry you along: x > 0 toward the homes, x < 0 toward the station
+      const side = me.p.x > 0 ? 1 : -1, inLane = Math.abs(Math.abs(me.p.x) - HWY.LANE) < 2.6 && me.p.y > HWY.Y - 0.5 && me.p.y < HWY.Y + 5 && me.p.z > ST.R + 6 && me.p.z < P.HZ - HWY.JR - 1;
+      const sp = me.v.length(), max = inLane ? 30 : 9; if (sp > max) me.v.multiplyScalar(max / sp);
+      if (inLane) { me.v.z += (side * 26 - me.v.z) * Math.min(1, dt * 2.2); me.v.x += (side * HWY.LANE - me.p.x) * dt * 2; me.v.y += (HWY.Y + 1.2 - me.p.y) * dt * 2; if (!me.lane) toast(side > 0 ? 'Fast lane to the home decks' : 'Fast lane to the Supply Station'); }
+      else if (thrust.lengthSq() < 0.01) me.v.multiplyScalar(Math.max(0, 1 - 1.1 * dt));
+      me.lane = inLane;
     }
     jumpReq = false;
     me.p.addScaledVector(me.v, dt);
@@ -780,12 +822,12 @@
     }
     // stands turn slowly; salvage pods drift round
     if ((frame & 3) === 0) deckView();
-    for (const s of stands) if (s.obj && s.obj.visible) s.obj.rotation.y += dt * (s.ext ? 0.12 : 0.3);
     for (const s of salvage) { s.obj.rotation.y += dt * 0.25; s.obj.rotation.x += dt * 0.11; }
     // airlocks
     lockBodies.length = 0; if (me.alive) lockBodies.push(me.p); for (const o of others.values()) if (o.tp && o.alive !== false) lockBodies.push(o.mesh.position);
     for (const L of locks) lockTick(L, dt);
     liftTick(dt);
+    laneTex.offset.y -= dt * 1.6; traffic.tick(now / 1000);
     stepPuffs(dt);
     updatePlace(); updateCamera(dt); if (DBG.cam) { camera.position.set(DBG.cam[0], DBG.cam[1], DBG.cam[2]); camera.lookAt(DBG.cam[3], DBG.cam[4], DBG.cam[5]); }
     const sk = World.updateSky(camera, clk, me.p);

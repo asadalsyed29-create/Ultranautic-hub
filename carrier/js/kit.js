@@ -90,7 +90,11 @@ const Mats = (() => {
     M.flowerViolet = new THREE.MeshStandardMaterial({ color: 0x7048a8, roughness: 0.7, side: THREE.DoubleSide });
     M.cactus = new THREE.MeshStandardMaterial({ color: 0x2e5a34, roughness: 0.8 });
     M.paper = new THREE.MeshStandardMaterial({ color: 0xeeeae0, roughness: 0.9 });
-    M.ghostOk =new THREE.MeshBasicMaterial({ color: 0x66d07a, transparent: true, opacity: 0.35, depthWrite: false });
+    M.cardboard = std(Tex.fabric(95, [150, 112, 72]), { rep: 0.8, rough: 0.95 });
+    M.cardboardDark = std(Tex.fabric(97, [118, 86, 56]), { rep: 0.8, rough: 0.95 });
+    M.rackBlue = new THREE.MeshStandardMaterial({ color: 0x1e4a8a, roughness: 0.5, metalness: 0.3 });
+    M.rackOrange = new THREE.MeshStandardMaterial({ color: 0xd06a18, roughness: 0.5, metalness: 0.3 });
+    M.ghostOk = new THREE.MeshBasicMaterial({ color: 0x66d07a, transparent: true, opacity: 0.35, depthWrite: false });
     M.ghostBad = new THREE.MeshBasicMaterial({ color: 0xe0544a, transparent: true, opacity: 0.35, depthWrite: false });
     return M;
   }
