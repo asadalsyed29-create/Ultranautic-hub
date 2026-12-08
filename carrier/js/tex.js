@@ -178,16 +178,17 @@ const Tex = (() => {
   function wood(seed, tone) {
     const S = 256, n = fbm(S, seed, 4, 4, 0.5);
     const col = paint(S, (i, x, y) => {
-      const ring = Math.sin((x * 0.09 + n[i] * 9) * 3.1) * 0.5 + 0.5, fine = Math.sin(x * 1.7 + n[i] * 30) * 0.5 + 0.5;
-      const k = 0.72 + ring * 0.22 + fine * 0.08;
+      // straight-ish grain running along the board, gently wavy, low contrast like sanded, oiled wood
+      const ring = Math.sin((x * 0.11 + n[i] * 3.2) * 3.1) * 0.5 + 0.5, fine = Math.sin(x * 1.9 + n[i] * 8) * 0.5 + 0.5;
+      const k = 0.8 + ring * 0.13 + fine * 0.05 + (n[i] - 0.5) * 0.06;
       return [tone[0] * k, tone[1] * k, tone[2] * k];
     });
-    const x = col.getContext('2d'); for (let px = 0; px < S; px += 64) { x.fillStyle = 'rgba(30,18,10,0.45)'; x.fillRect(px, 0, 2, S); }
+    const x = col.getContext('2d'); for (let px = 0; px < S; px += 64) { x.fillStyle = 'rgba(30,18,10,0.28)'; x.fillRect(px, 0, 1, S); }
     return { map: tex(col), bump: tex(fromFloats(S, n), 0, false) };
   }
   function fabric(seed, tone) {
     const S = 256, n = fbm(S, seed, 16, 3, 0.5);
-    const col = paint(S, (i, x, y) => { const weave = ((x + y) & 3) === 0 ? 0.9 : (((x - y) & 3) === 0 ? 1.06 : 1), k = (0.85 + n[i] * 0.25) * weave; return [tone[0] * k, tone[1] * k, tone[2] * k]; });
+    const col = paint(S, (i, x, y) => { const weave = ((x + y) & 3) === 0 ? 0.9 : (((x - y) & 3) === 0 ? 1.06 : 1), k = (0.92 + n[i] * 0.12) * (1 + (weave - 1) * 0.5); return [tone[0] * k, tone[1] * k, tone[2] * k]; });
     return { map: tex(col), bump: tex(fromFloats(S, n), 0, false) };
   }
   // ---------- creature skin ----------
