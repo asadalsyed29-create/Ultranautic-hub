@@ -86,3 +86,4 @@ body.phone #actionBtn { bottom: 40px; }
 .liftList button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; text-align: left; font-size: 15px; border-left: 4px solid var(--c, #555); }
 .liftList button span { color: #b8b4a8; font-size: 13px; }
 .liftList button.here { border-color: #d6a028; }
+.item .count { font-style: normal; color: #d6a028; font-weight: bold; margin-left: 4px; }

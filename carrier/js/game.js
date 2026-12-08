@@ -13,7 +13,6 @@
   const SAVE_KEY = 'carrier.save.v1';
   const save = (() => { try { return Object.assign({ coins: 120, nights: 0, pack: [], build: [], c1: '#3f6fd8', c2: '#f2f0e8', name: '' }, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { return { coins: 120, nights: 0, pack: [], build: [], c1: '#3f6fd8', c2: '#f2f0e8', name: '' }; } })();
   const store = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
-  const PACK_MAX = 6;
   let settings = (() => { try { return Object.assign({ q: isPhone ? 'medium' : 'high', look: 1 }, JSON.parse(localStorage.getItem('carrier.settings') || '{}')); } catch (e) { return { q: isPhone ? 'medium' : 'high', look: 1 }; } })();
 
   // ---------- gate ----------
@@ -170,7 +169,7 @@
   stationObj.updateMatrixWorld(true); makeLocks(stationKit.locks, stationObj, 0);
   // what's inside each deck (stands, showroom furniture, signs) is only drawn near you
   const deckObjs = stationKit.decks.map(dk => { const g = dk.kit.build(); g.traverse(o => { o.castShadow = false; }); g.visible = false; scene.add(g); return { g, y0: dk.y0, d: dk.d }; });
-  const stands = Models.DEPOT.stands.map((s, i) => ({ ...s, i, obj: null, label: null, id: null, qty: 0 }));
+  const stands = Models.DEPOT.stands;
 
   // ---------- plots and carriers ----------
   const carrierKit = Models.carrier('CV-0');
@@ -275,9 +274,9 @@
     }
     if (!clk.night && lastNight) { // dawn
       if (me.nightAlive && me.alive) { const reward = 100 + Math.min(10, save.nights) * 10; save.coins += reward; save.nights++; store(); toast(`You survived the night. +${reward} coins`); }
-      Sound.sting('dawn', 0.9); refreshShop(); spawnSalvage();
+      Sound.sting('dawn', 0.9); spawnSalvage();
     }
-    if (clk.day !== lastDay) { lastDay = clk.day; refreshShop(); spawnSalvage(); }
+    if (clk.day !== lastDay) { lastDay = clk.day; spawnSalvage(); }
     lastNight = clk.night;
     // HUD
     const m = Math.floor(clk.left / 60), s = Math.floor(clk.left % 60);
@@ -286,45 +285,31 @@
     $('hud').classList.toggle('night', clk.night);
   }
 
-  // ---------- shop (depot) ----------
-  // today's stock: every stand gets one kind of furniture and a few of it. Same for every player.
-  let taken = { day: -1, shop: {}, salv: {} }; // shop: slot -> how many taken; salv: id -> 1
-  // every stand sells something from its deck's section; the pick changes each day, the same for everyone
-  function stockFor(day) { const r = Tex.rng(day * 104729 + 77), out = []; for (const st of Models.DEPOT.stands) { if (st.ext) { out.push({ id: st.ext, qty: 99, e: true }); continue; } const items = Models.STATION.SECTIONS[st.sec].items, id = items[Math.floor(r() * items.length)]; out.push({ id, qty: 1 + Math.floor(r() * Models.FURN[id].stock) }); } return out; }
-  // Each deck's stock (the products on the bays and the signs over them) is one merged model, rebuilt only for
-  // decks you can see, when something on them changes.
-  const deckStands = deckObjs.map(() => []); stands.forEach(s => deckStands[s.deck].push(s));
-  const stockGroups = {}, deckDirty = new Set();
-  function refreshShop() {
-    const clk = World.clock();
-    if (taken.day !== clk.day) taken = { day: clk.day, shop: {}, salv: {} };
-    const stock = stockFor(clk.day);
-    stands.forEach((s, i) => {
-      const left = clk.night ? 0 : stock[i].qty - (taken.shop[i] || 0);
-      s.id = stock[i].id; s.qty = Math.max(0, left);
-      const txt = clk.night ? 'Closed' : s.ext ? `${Models.EXT[s.id].name}  ·  ${Models.EXT[s.id].cost} coins` : left > 0 ? `${Models.FURN[s.id].name}  ·  ${left} left` : 'Sold out';
-      const sig = s.id + '|' + (left > 0) + '|' + txt; if (s.sig !== sig) { s.sig = sig; s.txt = txt; deckDirty.add(s.deck); }
+  // ---------- the station (a furniture store where everything is free) ----------
+  // Every deck's name tags are painted into one texture, made when you step onto that deck. Only the few
+  // most recent decks keep theirs, so a phone doesn't fill up with textures.
+  let taken = { day: -1, salv: {} }; // salv: id -> 1 (salvage crates opened today)
+  const tagGroups = {}, tagOrder = [];
+  function buildTags(d) {
+    const list = Models.DEPOT.tags[d]; if (!list || tagGroups[d]) return;
+    const rows = Math.ceil(list.length / 4), H = rows * 80 <= 1024 ? 1024 : 2048, c = document.createElement('canvas'); c.width = 1024; c.height = H; const x = c.getContext('2d');
+    const col = '#' + ST.SECTIONS[d].color.toString(16).padStart(6, '0'), k = new Kit();
+    x.fillStyle = '#20262c'; x.fillRect(0, 0, 1024, H); x.textAlign = 'center'; x.textBaseline = 'middle';
+    const fit = (t, size, bold, max) => { let fs = size; x.font = `${bold ? 'bold ' : ''}${fs}px "Arial Narrow", Arial, sans-serif`; while (x.measureText(t).width > max && fs > 10) x.font = `${bold ? 'bold ' : ''}${--fs}px "Arial Narrow", Arial, sans-serif`; };
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+    const mat = new THREE.MeshStandardMaterial({ map: t, emissive: new THREE.Color(0xffffff), emissiveMap: t, emissiveIntensity: 0.3, roughness: 0.6 });
+    list.forEach((g, n) => {
+      const cx = (n % 4) * 256, cy = Math.floor(n / 4) * 80; if (cy + 80 > H) return;
+      x.fillStyle = '#f2efe6'; x.fillRect(cx + 2, cy + 2, 252, 76); x.fillStyle = col; x.fillRect(cx + 2, cy + 2, 252, 8);
+      x.fillStyle = '#1c2024';
+      if (g.b) { fit(g.a, 32, true, 236); x.fillText(g.a, cx + 128, cy + 34); fit(g.b, 19, false, 236); x.fillStyle = '#4d5359'; x.fillText(g.b, cx + 128, cy + 62); }
+      else { fit(g.a, 34, true, 236); x.fillText(g.a, cx + 128, cy + 44); }
+      const pg = new THREE.PlaneGeometry(g.w, g.h), uv = pg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (cx + 2 + uv.getX(i) * 252) / 1024, 1 - (cy + 2 + (1 - uv.getY(i)) * 76) / H);
+      k.geo(mat, pg, g.x, g.y, g.z, 0, g.ry, 0);
     });
-    for (const d of [...deckDirty]) if (deckObjs[d].g.visible) buildStock(d);
-  }
-  function buildStock(d) {
-    deckDirty.delete(d);
-    let S = stockGroups[d];
-    if (!S) { const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
-      S = stockGroups[d] = { c, x: c.getContext('2d'), t, mat: new THREE.MeshStandardMaterial({ map: t, emissive: new THREE.Color(0xffffff), emissiveMap: t, emissiveIntensity: 0.3, roughness: 0.6 }), g: null }; }
-    if (S.g) { scene.remove(S.g); S.g.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); }
-    const k = new Kit(), x = S.x, col = '#' + ST.SECTIONS[d].color.toString(16).padStart(6, '0');
-    x.fillStyle = '#20262c'; x.fillRect(0, 0, 1024, 1024);
-    deckStands[d].forEach((s, n) => {
-      const cx = (n % 4) * 256, cy = Math.floor(n / 4) * 64; if (cy >= 1024) return;
-      x.fillStyle = s.qty > 0 || s.ext ? '#f2efe6' : '#5a5f64'; x.fillRect(cx + 2, cy + 2, 252, 60); x.fillStyle = col; x.fillRect(cx + 2, cy + 2, 10, 60);
-      x.fillStyle = '#1c2024'; x.textAlign = 'center'; x.textBaseline = 'middle'; let fs = 30; x.font = `bold ${fs}px "Arial Narrow", Arial, sans-serif`; while (x.measureText(s.txt).width > 228 && fs > 12) x.font = `bold ${--fs}px "Arial Narrow", Arial, sans-serif`; x.fillText(s.txt, cx + 134, cy + 34);
-      const g = new THREE.PlaneGeometry(2.3, 0.5), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (cx + 2 + uv.getX(i) * 252) / 1024, 1 - (cy + 2 + (1 - uv.getY(i)) * 60) / 1024);
-      const b = s.bay, f = b.f; k.geo(S.mat, g, b.x, b.y + 2.62, b.z - f * 0.58, 0, f > 0 ? 0 : PI, 0);
-      if (s.qty > 0) { const kind = s.ext ? 'e' : 'f', inf = infoOf(kind, s.id), sc = Math.min(1, 2.3 / inf.w, 1.35 / inf.h, 1.2 / inf.d);
-        Models.placeKit(k, proto(kind, s.id).kit, b.x, b.y, b.z + f * (0.06 + inf.d * sc / 2 - 0.65), f > 0 ? PI : 0, sc + 1e-6); }
-    });
-    S.t.needsUpdate = true; S.g = k.build(false); S.g.visible = deckObjs[d].g.visible; scene.add(S.g);
+    t.needsUpdate = true; const grp = k.build(false); scene.add(grp);
+    tagGroups[d] = { g: grp, t, mat }; tagOrder.push(d);
+    while (tagOrder.length > 3) { const o = tagOrder.shift(), G = tagGroups[o]; scene.remove(G.g); G.g.traverse(m => { if (m.isMesh) m.geometry.dispose(); }); G.t.dispose(); G.mat.dispose(); delete tagGroups[o]; }
   }
   // ---------- the station elevator ----------
   // One car in a glass shaft. Roll in and pick a deck, or call it from any deck. Gates close the shaft
@@ -359,7 +344,7 @@
   }
   function openLift() {
     closePanels(); const box = $('liftList'); box.innerHTML = '';
-    ST.SECTIONS.map((sec, d) => [sec, d]).reverse().forEach(([sec, d]) => { const b = document.createElement('button'); if (d === lift.deck) b.className = 'here'; b.style.setProperty('--c', '#' + sec.color.toString(16).padStart(6, '0')); b.innerHTML = `<b>${ST.label(d)}${d === lift.deck ? '  (you are here)' : ''}</b><span>${sec.name}${sec.ext ? ', for coins' : ''}</span>`; b.onclick = () => { Sound.play('click', 0.6); liftGo(d); }; box.appendChild(b); });
+    ST.SECTIONS.map((sec, d) => [sec, d]).reverse().forEach(([sec, d]) => { const b = document.createElement('button'); if (d === lift.deck) b.className = 'here'; b.style.setProperty('--c', '#' + sec.color.toString(16).padStart(6, '0')); b.innerHTML = `<b>${ST.label(d)}${d === lift.deck ? '  (you are here)' : ''}</b><span>${sec.name}</span>`; b.onclick = () => { Sound.play('click', 0.6); liftGo(d); }; box.appendChild(b); });
     const here = box.querySelector('.here'); if (here) setTimeout(() => here.scrollIntoView({ block: 'center' }), 0);
     $('liftPanel').classList.remove('hidden');
   }
@@ -367,7 +352,7 @@
   function deckView() {
     const v = DBG.cam ? camera.position : me.p, hr = Math.hypot(v.x, v.z), inSt = hr < ST.R && v.y > ST.BOT - 1 && v.y < ST.TOP;
     for (const D of deckObjs) D.g.visible = hr < ST.R + 90 && Math.abs(v.y - (D.y0 + 3.5)) < (inSt ? 4.6 : 16);
-    for (const D of deckObjs) { const S = stockGroups[D.d]; if (D.g.visible && (deckDirty.has(D.d) || !S)) buildStock(D.d); else if (S && S.g) S.g.visible = D.g.visible; }
+    for (const D of deckObjs) { if (D.g.visible && inSt && !tagGroups[D.d]) buildTags(D.d); const G = tagGroups[D.d]; if (G) G.g.visible = D.g.visible; }
     const c = camera.position; for (const L of locks) L.g.visible = Math.hypot(L.wx - c.x, L.wy - c.y, L.wz - c.z) < 150; // far airlock doors aren't worth drawing
   }
   function liftTick(dt) {
@@ -386,7 +371,7 @@
   const salvageProto = Models.salvage();
   function spawnSalvage() {
     for (const s of salvage) { scene.remove(s.obj); if (s.col) Phys.remove(s.col); }
-    const clk = World.clock(); if (taken.day !== clk.day) taken = { day: clk.day, shop: {}, salv: {} };
+    const clk = World.clock(); if (taken.day !== clk.day) taken = { day: clk.day, salv: {} };
     salvage = World.salvageSpots(clk.day).filter(s => !taken.salv[s.id]).map(s => { const o = salvageProto.clone(); o.position.set(s.x, s.y, s.z); o.rotation.set(s.z * 0.1, s.x, s.y * 0.1); scene.add(o); return { ...s, obj: o, col: Phys.add({ x: s.x, y: s.y + 0.35, z: s.z, hx: 0.7, hy: 0.5, hz: 0.7, r: 0 }) }; });
   }
 
@@ -398,14 +383,8 @@
     if (Math.hypot(me.p.x, me.p.z) < 21 && me.p.y > ST.BOT - 1 && me.p.y < ST.TOP) {
       const la = liftAction(); if (la) return la;
       let best = null, bd = 99;
-      for (const s of stands) { if (Math.abs(s.y - me.p.y) > 2) continue; const d = Math.hypot(s.x - me.p.x, s.z - me.p.z); if (d < 1.9 && d < bd) { bd = d; best = s; } }
-      if (best) {
-        if (clk.night) return { label: 'Closed at night', off: true };
-        if (best.ext) { const inf = Models.EXT[best.id]; if (save.pack.length >= PACK_MAX) return { label: 'Your pack is full', off: true }; if (save.coins < inf.cost) return { label: `${inf.name}: ${inf.cost} coins`, off: true }; return { label: `Buy ${inf.name} (${inf.cost} coins)`, run: () => buyExt(best.id) }; }
-        if (best.qty <= 0) return { label: 'Sold out', off: true };
-        if (save.pack.length >= PACK_MAX) return { label: 'Your pack is full', off: true };
-        return { label: 'Take ' + Models.FURN[best.id].name, run: () => requestTake(best.i) };
-      }
+      for (const s of stands) { if (Math.abs(s.y - me.p.y) > 2) continue; const d = Math.hypot(s.x - me.p.x, s.z - me.p.z); if (d < s.r && d / s.r < bd) { bd = d / s.r; best = s; } }
+      if (best) return { label: 'Take ' + infoOf(best.t, best.id).name, run: () => takeItem(best) };
     }
     for (const s of salvage) if (Math.hypot(s.x - me.p.x, s.y + 0.35 - me.p.y, s.z - me.p.z) < 3.0) return { label: 'Open salvage crate', run: () => requestSalvage(s.id) };
     if (editMode) {
@@ -417,21 +396,11 @@
   }
   actionBtn.addEventListener('click', () => { if (action && action.run) { Sound.play('click', 0.6); action.run(); } });
 
-  function buyExt(id) {
-    const inf = Models.EXT[id]; if (save.coins < inf.cost || save.pack.length >= PACK_MAX) return;
-    save.coins -= inf.cost; save.pack.push({ t: 'e', id }); store(); Sound.play('buy', 0.8); toast(inf.name + ' is in your pack. Place it on your plot.'); renderPack();
-  }
-  function requestTake(slot) {
-    if (Net.role === 'guest') Net.toKeeper({ t: 'take', day: taken.day, slot }); else grantTake('host', slot);
-  }
-  function gotTake(slot) {
-    const id = stands[slot].id; save.pack.push({ t: 'f', id }); store(); Sound.play('take', 0.9); toast(Models.FURN[id].name + ' added to your pack'); renderPack();
-  }
-  function grantTake(who, slot) {
-    const clk = World.clock(); if (clk.night) return; if (taken.day !== clk.day) taken = { day: clk.day, shop: {}, salv: {} };
-    const stock = stockFor(clk.day)[slot]; if (!stock || (taken.shop[slot] || 0) >= stock.qty) return;
-    taken.shop[slot] = (taken.shop[slot] || 0) + 1; broadcastTaken(); refreshShop();
-    if (who === 'host') gotTake(slot); else Net.toOne(who, { t: 'took', slot });
+  // everything in the station is free and never runs out: take as many as you like
+  function takeItem(s) {
+    save.pack.push({ t: s.t, id: s.id }); store(); Sound.play('take', 0.9);
+    const n = save.pack.filter(p => p.t === s.t && p.id === s.id).length;
+    toast(infoOf(s.t, s.id).name + ' added to your pack' + (n > 1 ? ` (you have ${n})` : '')); renderPack();
   }
   function requestSalvage(id) { if (Net.role === 'guest') Net.toKeeper({ t: 'salv', day: taken.day, id }); else grantSalvage('host', id); }
   function grantSalvage(who, id) {
@@ -488,7 +457,6 @@
     scene.remove(placing.ghost); placing = null; $('placeBar').classList.add('hidden');
   }
   function pickUp(b) {
-    if (save.pack.length >= PACK_MAX) { toast('Your pack is full'); return; }
     const k = save.build.indexOf(b.e); if (k < 0) return;
     // a room with things standing on it: those come too
     save.build.splice(k, 1); save.pack.push({ t: b.e.t, id: b.e.id }); store();
@@ -512,25 +480,27 @@
   }
   function togglePanel(which) { const el = $(which + 'Panel'), open = el.classList.contains('hidden'); closePanels(); if (open) { el.classList.remove('hidden'); if (which === 'pack') renderPack(); if (which === 'build') renderBuild(); } }
   function closePanels() { for (const p of ['pack', 'build', 'settings', 'lift']) $(p + 'Panel').classList.add('hidden'); }
+  // the pack has no limit; the same things are shown once with how many you have
+  function packGroups() { const m = new Map(); save.pack.forEach((p, i) => { const key = p.t + ':' + p.id; if (!m.has(key)) m.set(key, { t: p.t, id: p.id, i, n: 0 }); m.get(key).n++; }); return [...m.values()]; }
   function renderPack() {
-    $('packCount').textContent = `${save.pack.length} / ${PACK_MAX}`;
+    $('packCount').textContent = save.pack.length + (save.pack.length === 1 ? ' thing' : ' things');
     const g = $('packGrid'); g.innerHTML = '';
-    if (!save.pack.length) { g.innerHTML = '<p class="empty">Your pack is empty. Take things from the Supply Station in the middle.</p>'; return; }
-    save.pack.forEach((p, i) => {
+    if (!save.pack.length) { g.innerHTML = '<p class="empty">Your pack is empty. Everything in the Supply Station is free: walk up to anything and take it.</p>'; return; }
+    for (const p of packGroups()) {
       const inf = infoOf(p.t, p.id), b = document.createElement('button'); b.className = 'item';
-      b.innerHTML = `<img src="${thumb(p.t, p.id)}" alt=""><span>${inf.name}</span>`;
-      b.onclick = () => { if (!onMyPlot()) { toast('Go to your own plot to place things'); return; } Sound.play('click', 0.6); startPlace(p.t, p.id, i); };
+      b.innerHTML = `<img src="${thumb(p.t, p.id)}" alt=""><span>${inf.name}${p.n > 1 ? ` <i class="count">x${p.n}</i>` : ''}</span>`;
+      b.onclick = () => { if (!onMyPlot()) { toast('Go to your own plot to place things'); return; } Sound.play('click', 0.6); startPlace(p.t, p.id, p.i); };
       g.appendChild(b);
-    });
+    }
   }
   function renderBuild() {
-    $('buildCoins').textContent = save.coins + ' coins';
+    $('buildCoins').textContent = '';
     const g = $('buildGrid'); g.innerHTML = '';
     for (const id of Models.EXT_IDS) {
       const inf = Models.EXT[id], b = document.createElement('button'); b.className = 'item wide';
-      const dk = ST.label(Models.STATION.SECTIONS.findIndex(s => s.ext && s.ext.includes(id))).toLowerCase();
-      b.innerHTML = `<img src="${thumb('e', id)}" alt=""><span><b>${inf.name}</b><small>${inf.desc}</small><em>${inf.cost} coins  ·  station ${dk}</em></span>`;
-      b.onclick = () => { Sound.play('click', 0.5); toast(`Buy the ${inf.name} on ${dk} of the Supply Station, then place it from your pack`); };
+      const dk = ST.label(Models.STATION.SECTIONS.findIndex(s => s.ext && s.ext.includes(id))).toLowerCase(), have = save.pack.findIndex(p => p.t === 'e' && p.id === id), n = save.pack.filter(p => p.t === 'e' && p.id === id).length;
+      b.innerHTML = `<img src="${thumb('e', id)}" alt=""><span><b>${inf.name}</b><small>${inf.desc}</small><em>${n ? `In your pack: ${n}. Tap to place` : `Free at the station, ${dk}`}</em></span>`;
+      b.onclick = () => { Sound.play('click', 0.5); if (have < 0) { toast(`Take the ${inf.name} from ${dk} of the Supply Station. It's free, take as many as you like.`); return; } if (!onMyPlot()) { toast('Go to your own plot to place things'); return; } startPlace('e', id, have); };
       g.appendChild(b);
     }
     $('editBtn').textContent = editMode ? 'Stop moving things' : 'Move things';
@@ -651,7 +621,6 @@
           addOther(from, d); Net.toAll({ t: 'join', id: from, d }, from);
         } else if (m.t === 'st') { const o = others.get(from); if (o && Array.isArray(m.p)) { o.tp = (o.tp || new THREE.Vector3()).set(+m.p[0] || 0, +m.p[1] || 0, +m.p[2] || 0); o.inside = !!m.in; o.alive = m.al !== 0; } }
         else if (m.t === 'build') { const o = others.get(from); if (o) { o.build = cleanBuild(m.build); showBuild(o.plot, o.build); Net.toAll({ t: 'build', id: from, build: o.build }, from); } }
-        else if (m.t === 'take') { if (m.day === taken.day) grantTake(from, +m.slot); }
         else if (m.t === 'salv') { if (m.day === taken.day) grantSalvage(from, +m.id); }
         return;
       }
@@ -659,15 +628,14 @@
       if (m.t === 'welcome') {
         Net.myId = m.id; me.plot = m.you; plotObjs[me.plot].owner = 'me'; setSign(me.plot, save.name); showBuild(me.plot, save.build);
         for (const [id, d] of Object.entries(m.players || {})) if (id !== m.id) addOther(id, d);
-        if (m.taken) { taken = m.taken; refreshShop(); spawnSalvage(); }
+        if (m.taken) { taken = m.taken; if (!taken.salv) taken.salv = {}; spawnSalvage(); }
         spawnAtHome(); entered();
       } else if (m.t === 'full') { toast('This world is full (6 players). Try another server.'); showMenu(); }
       else if (m.t === 'join') { if (m.id !== Net.myId) addOther(m.id, m.d); }
       else if (m.t === 'leave') dropOther(m.id);
       else if (m.t === 'st') { for (const a of m.all || []) { if (a[0] === Net.myId) continue; const o = others.get(a[0]); if (o) { o.tp = (o.tp || new THREE.Vector3()).set(a[1], a[2], a[3]); o.inside = !!a[4]; o.alive = a[5] !== 0; } } }
       else if (m.t === 'build') { const o = others.get(m.id); if (o) { o.build = cleanBuild(m.build); showBuild(o.plot, o.build); } }
-      else if (m.t === 'taken') { taken = m.taken; refreshShop(); spawnSalvage(); }
-      else if (m.t === 'took') gotTake(+m.slot);
+      else if (m.t === 'taken') { taken = m.taken; if (!taken.salv) taken.salv = {}; spawnSalvage(); }
       else if (m.t === 'salvok') gotSalvage(+m.coins || 0);
       else if (m.t === 'gul') { G.p.fromArray(m.p); G.d.fromArray(m.d); G.open = m.o; G.tgt = m.g ? 1 : null; if (m.tp) { G.hp.copy(G.p); gul.teleport(G.p); } }
     },
@@ -696,11 +664,11 @@
     try {
       const role = await Net.connect(server ? Servers.worldId(server.id) : null);
       Net.role = role;
-      if (role === 'keeper') { plotOf.clear(); plotOf.set('host', me.plot = 0); plotObjs[0].owner = 'me'; setSign(0, save.name); showBuild(0, save.build); refreshShop(); spawnSalvage(); spawnAtHome(); entered(); }
+      if (role === 'keeper') { plotOf.clear(); plotOf.set('host', me.plot = 0); plotObjs[0].owner = 'me'; setSign(0, save.name); showBuild(0, save.build); spawnSalvage(); spawnAtHome(); entered(); }
       else Net.toKeeper({ t: 'hi', ...hello() });
     } catch (e) {
       console.log('net failed', e && e.message);
-      Net.role = 'solo'; me.plot = 0; setSign(0, save.name); showBuild(0, save.build); refreshShop(); spawnSalvage(); spawnAtHome(); entered();
+      Net.role = 'solo'; me.plot = 0; setSign(0, save.name); showBuild(0, save.build); spawnSalvage(); spawnAtHome(); entered();
       toast("Couldn't reach the servers. Playing on your own for now.");
     }
   }
@@ -847,7 +815,7 @@
   const NODRAW = /[?&]nodraw/.test(location.search);
   function draw() { if (NODRAW) return; if (composer) composer.render(); else renderer.render(scene, camera); }
   if (/[?&]debug/.test(location.search)) window.__cn = { lift, liftGo, locks, camera, DBG, me, G, gul, save, scene, renderer, cam: v => { if (v) { camYaw = v[0]; camPitch = v[1]; camDist = v[2]; } return [camYaw, camPitch, camDist]; }, plotObjs, startPlace, confirmPlace, World, others };
-  refreshShop(); spawnSalvage();
+  spawnSalvage();
   $('loading').classList.add('hidden');
   loop();
   // first touch starts the sound (browsers need a tap)
