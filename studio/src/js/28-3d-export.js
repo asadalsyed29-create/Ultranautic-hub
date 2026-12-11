@@ -20,7 +20,7 @@ async function nxCheck(text) {
 function s3SceneBoxes(res) {
   const out = [];
   for (const o of S3.scene.objs) {
-    if (o.vis === false) continue; const me = S3T.meshes.get(o.id); if (!me) continue;
+    if (o.vis === false || s3IsHelper(o)) continue; const me = S3T.meshes.get(o.id); if (!me) continue;
     const M = s3BaseMesh(o), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...o.rot.map(a => a * Math.PI / 180))), v3 = new THREE.Vector3();
     const V = M.v.map(p => { v3.set(p[0] * o.scl[0], p[1] * o.scl[1], p[2] * o.scl[2]).applyQuaternion(q); return [v3.x + o.pos[0], v3.y + o.pos[1], v3.z + o.pos[2]]; });
     const G = s3Voxelize(V, M.t, 1 / res, s3Painter(o, M), 256);
@@ -53,7 +53,7 @@ function s3NxPick(onPick) {
 
 /* ---------- Nautic Online: the model becomes a NauticX mod, which Nautic Online runs ---------- */
 async function s3OnlineExport() {
-  const objs = S3.scene.objs.filter(o => o.vis !== false); if (!objs.length) { toast('Add a shape first'); return; }
+  const objs = S3.scene.objs.filter(o => o.vis !== false && !s3IsHelper(o)); if (!objs.length) { toast('Add a shape first'); return; }
   let code = ''; try { code = (JSON.parse(await dbGet('kv', 'mcopts') || '{}').rules) || ''; } catch (e) { }
   let name = (s3SelObj() || objs[0]).name, U = 4;
   const ta = h('textarea', { class: 'nxcode', spellcheck: 'false' }); ta.value = code; ta.addEventListener('keydown', e => e.stopPropagation());
@@ -74,7 +74,7 @@ function s3OnlineSave(name, U, code) {
     if (items.length > 3001) { toast('Too many blocks for Nautic Online. Lower Cubes per unit in World.'); return; }
   } else {
     for (const o of S3.scene.objs) {
-      if (o.vis === false) continue; const M = s3MeshFor(o); let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (const p of M.v) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p[k]); mx[k] = Math.max(mx[k], p[k]); }
+      if (o.vis === false || s3IsHelper(o)) continue; const M = s3MeshFor(o); let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (const p of M.v) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p[k]); mx[k] = Math.max(mx[k], p[k]); }
       const sz = mx.map((v, k) => Math.max(1e-4, v - mn[k])), mid = mx.map((v, k) => (v + mn[k]) / 2), r3 = x => Math.round(x * 1e4) / 1e4;
       const me = S3T.meshes.get(o.id); me.updateMatrixWorld(); const wc = new THREE.Vector3(...mid).applyMatrix4(me.matrixWorld), bb = new THREE.Box3().setFromObject(me); minY = Math.min(minY, bb.min.y);
       const size = sz.map((v, k) => v * o.scl[k] * U);
