@@ -92,7 +92,7 @@ async function importFiles(files) {
   for (const f of files) {
     try {
       const m = await addMedia(f, f.name);
-      if (m) out.push(m);
+      if (m) { out.push(m); renderLeft(); }
     } catch (e) { console.error(e); toast('Could not open ' + f.name); }
   }
   renderLeft();
@@ -100,7 +100,9 @@ async function importFiles(files) {
 }
 async function addMedia(blob, name, id, saved) {
   id = id || uid();
-  const ext = extOf(name), mt = blob.type || '';
+  let ext = extOf(name), mt = blob.type || '';
+  // phones often hand over files with no extension and no type (names like "msf:1234"): look at the first bytes instead
+  if (!/^(video|audio|image)\//.test(mt) && !['mp4', 'webm', 'mov', 'mkv', 'm4v', 'mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac', 'opus', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'apng', 'avif', 'bmp'].includes(ext)) { const g = await sniffKind(blob); if (g) { ext = g; mt = ''; } }
   let kind = mt.startsWith('video') || ['mp4', 'webm', 'mov', 'mkv', 'm4v'].includes(ext) ? 'video'
     : mt.startsWith('audio') || ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac', 'opus'].includes(ext) ? 'audio'
     : mt.startsWith('image') || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'apng', 'avif', 'bmp'].includes(ext) ? 'image' : null;
@@ -114,12 +116,37 @@ async function addMedia(blob, name, id, saved) {
   m.ready = true;
   return m;
 }
+async function sniffKind(blob) {
+  try {
+    const b = new Uint8Array(await blob.slice(0, 64).arrayBuffer()), s = String.fromCharCode(...b);
+    if (s.slice(4, 8) === 'ftyp') { const br = s.slice(8, 12); return /M4A|M4B|M4P|F4A/.test(br) ? 'm4a' : 'mp4'; }
+    if (s.startsWith('ID3') || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0 && (b[1] & 0x06))) return 'mp3';
+    if (b[0] === 0xff && (b[1] & 0xf6) === 0xf0) return 'aac';
+    if (s.startsWith('RIFF') && s.slice(8, 12) === 'WAVE') return 'wav';
+    if (s.startsWith('RIFF') && s.slice(8, 12) === 'WEBP') return 'webp';
+    if (s.startsWith('OggS')) return s.includes('OpusHead') ? 'opus' : 'ogg';
+    if (s.startsWith('fLaC')) return 'flac';
+    if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return /webm/.test(s) ? 'webm' : 'mkv';
+    if (b[0] === 0x89 && s.slice(1, 4) === 'PNG') return 'png';
+    if (b[0] === 0xff && b[1] === 0xd8) return 'jpg';
+    if (s.startsWith('GIF8')) return 'gif';
+    if (s.startsWith('BM')) return 'bmp';
+    if (/<svg|<\?xml/.test(s)) return 'svg';
+  } catch (e) { }
+  return null;
+}
+// phones often skip loading video data until it plays, so never wait forever: fall back to the first frame after a play kick, then give up with a clear error
 function loadVideoEl(url) {
   return new Promise((res, rej) => {
     const v = document.createElement('video');
     v.muted = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
-    v.onloadeddata = () => res(v); v.onerror = () => rej(new Error('video decode failed'));
-    v.src = url;
+    let done = false; const ok = () => { if (done) return; done = true; clearTimeout(t1); clearTimeout(t2); try { v.pause(); } catch (e) { } res(v); };
+    v.onloadeddata = ok; v.oncanplay = ok;
+    v.onerror = () => { if (done) return; done = true; clearTimeout(t1); clearTimeout(t2); rej(new Error('video decode failed')); };
+    v.onloadedmetadata = () => { setTimeout(() => { if (!done) { const p = v.play(); if (p) p.then(() => { v.pause(); ok(); }).catch(() => { }); } }, 600); };
+    const t1 = setTimeout(() => { if (!done) { const p = v.play(); if (p) p.catch(() => { }); } }, 3000);
+    const t2 = setTimeout(() => { if (done) return; if (v.readyState >= 1 && v.videoWidth) ok(); else { done = true; rej(new Error('video took too long to open')); } }, 20000);
+    v.src = url; try { v.load(); } catch (e) { }
   });
 }
 function seekEl(v, t) {
@@ -141,8 +168,7 @@ async function prepVideo(m) {
   const n = Math.min(24, Math.max(4, Math.ceil(m.dur / 2)));
   for (let i = 0; i < n; i++) {
     await seekEl(v, Math.min(m.dur - 0.05, (i + 0.5) * m.dur / n));
-    x.drawImage(v, 0, 0, tw, th);
-    m.thumbs.push(c.toDataURL('image/jpeg', 0.7));
+    try { x.drawImage(v, 0, 0, tw, th); m.thumbs.push(c.toDataURL('image/jpeg', 0.7)); } catch (e) { }
   }
   m.thumbW = tw;
   v.removeAttribute('src'); v.load();

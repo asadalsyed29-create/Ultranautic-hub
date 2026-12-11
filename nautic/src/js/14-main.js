@@ -1,4 +1,4 @@
-const APP_VER = 38;
+const APP_VER = 39;
 /* ================= wiring ================= */
 let zoomSlider = null, EXPORTING = false;
 function refreshAll() {
@@ -35,7 +35,8 @@ async function restore0() {
     const keys = await dbKeys('media');
     for (const id of keys) {
       const r = await dbGet('media', id); if (!r) continue;
-      try { await addMedia(r.blob, r.name, r.id, true); } catch (e) { console.warn('restore media', e); }
+      // one file that will not open must never stop the others from showing
+      try { await Promise.race([addMedia(r.blob, r.name, r.id, true), sleep(25000)]); } catch (e) { console.warn('restore media', e); }
     }
     if (P) { $('#pname').value = P.name || 'Untitled project'; $('#ratioLbl').textContent = P.ratio; }
   } catch (e) { console.warn('restore', e); }
@@ -142,3 +143,9 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   }).catch(() => { }));
 }
 main();
+// sound: phones start the audio engine only from a tap, so wake it on the first touch anywhere
+(function unlockAudio() {
+  const go = () => { try { actx(); if (AC.state !== 'running') AC.resume().then(() => { if (PLAY.on) syncMedia(T, true); }); } catch (e) { } };
+  addEventListener('pointerdown', go, true); addEventListener('keydown', go, true);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && AC && AC.state !== 'running') go(); });
+})();

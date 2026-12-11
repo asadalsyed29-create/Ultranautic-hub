@@ -226,12 +226,21 @@ uniform float uBeta;uniform vec4 uPl[5];uniform vec4 uPlL[5];
 float h3(vec3 q){return fract(sin(dot(q,vec3(12.9898,78.233,37.719)))*43758.5453);}
 float pn3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
   return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
-void plCol(int i,out vec3 A,out vec3 B,out vec3 R){
-  if(i==0){A=vec3(0.06,0.22,0.5);B=vec3(0.3,0.5,0.24);R=vec3(0.42,0.66,1.0);}
-  else if(i==1){A=vec3(0.06,0.42,0.55);B=vec3(0.88,0.82,0.6);R=vec3(0.37,0.94,0.94);}
-  else if(i==2){A=vec3(0.1,0.08,0.08);B=vec3(0.28,0.19,0.15);R=vec3(1.0,0.48,0.23);}
-  else if(i==3){A=vec3(0.8,0.87,0.95);B=vec3(0.52,0.68,0.88);R=vec3(0.81,0.89,1.0);}
-  else{A=vec3(0.58,0.57,0.54);B=vec3(0.4,0.42,0.47);R=vec3(0.72,0.72,0.78);}}
+float fbm(vec3 p){float v=0.0,a=0.5;for(int k=0;k<5;k++){v+=a*pn3(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=0.5;}return v;}
+// what a planet's ground looks like at point m on its sphere (i = which planet); w = how bright its night side glows (lava, cities)
+vec3 plSurf(int i,vec3 m,out vec3 atm,out float glow){
+  float e=fbm(m*1.8+float(i)*7.3),f=fbm(m*5.0+11.0),cl=smoothstep(0.52,0.74,fbm(m*3.2+vec3(0.0,0.0,uTime*0.004)+23.0));glow=0.0;
+  vec3 g;
+  if(i==0){vec3 sea=mix(vec3(0.02,0.07,0.2),vec3(0.03,0.13,0.3),f);vec3 land=mix(vec3(0.13,0.2,0.08),vec3(0.36,0.3,0.2),smoothstep(0.4,0.7,f));
+    land=mix(land,vec3(0.85,0.88,0.9),smoothstep(0.8,0.95,abs(m.y)));g=mix(sea,land,smoothstep(0.5,0.53,e));g=mix(g,vec3(0.9),cl*0.85);atm=vec3(0.35,0.55,1.0);}
+  else if(i==1){vec3 sea=mix(vec3(0.02,0.16,0.2),vec3(0.05,0.3,0.32),f);vec3 sand=mix(vec3(0.6,0.52,0.36),vec3(0.75,0.68,0.5),f);
+    g=mix(sea,sand,smoothstep(0.56,0.6,e));g=mix(g,vec3(0.92),cl*0.7);atm=vec3(0.4,0.8,0.85);}
+  else if(i==2){g=mix(vec3(0.07,0.06,0.055),vec3(0.2,0.15,0.12),f);float r=1.0-abs(e*2.0-1.0);glow=smoothstep(0.95,0.99,r)*(0.5+0.5*f);
+    atm=vec3(0.5,0.25,0.12)*0.3;}
+  else if(i==3){float b=m.y*7.0+e*1.4;g=mix(vec3(0.5,0.6,0.7),vec3(0.72,0.78,0.84),0.5+0.5*sin(b));g=mix(g,vec3(0.5,0.62,0.78),smoothstep(0.6,0.75,f)*0.4);atm=vec3(0.6,0.75,1.0);}
+  else{float cr=smoothstep(0.62,0.7,pn3(m*9.0))-smoothstep(0.7,0.8,pn3(m*9.0))*0.6;g=mix(vec3(0.33,0.32,0.3),vec3(0.52,0.5,0.47),e)-cr*0.08;
+    glow=step(0.965,h3(floor(m*40.0)))*smoothstep(0.45,0.6,e)*0.5;atm=vec3(0.0);}
+  return g;}
 void main(){vec3 d=normalize(uFwd+uRight*vP.x*uTan.x+uUp*vP.y*uTan.y);
   float t=pow(1.0-max(d.y,0.0),3.2);vec3 c=mix(uZen,uHor,t);
   float s=max(dot(d,uSun),0.0);
@@ -241,18 +250,26 @@ void main(){vec3 d=normalize(uFwd+uRight*vP.x*uTan.x+uUp*vP.y*uTan.y);
   if(uNight>0.02&&d.y>0.0){vec3 q=d*90.0;vec3 cl=floor(q);float h=h3(cl);float st=step(0.9955,h)*smoothstep(0.6,0.0,length(fract(q)-0.5));
     c+=st*uNight*(0.6+0.4*sin(uTime*2.0+h*60.0))*smoothstep(0.0,0.25,d.y);
     vec3 m=normalize(vec3(-uSun.x,max(0.35,-uSun.y+0.5),-uSun.z));float ms=dot(d,m);
-    c=mix(c,vec3(0.93,0.95,1.0),smoothstep(0.9985,0.9989,ms)*uNight);c+=vec3(0.5,0.6,0.8)*pow(max(ms,0.0),60.0)*0.25*uNight;}
-  if(uBeta>0.5){for(int i=0;i<5;i++){vec4 P=uPl[i];if(P.w<=0.0)continue;float cp=dot(d,P.xyz);if(cp<cos(P.w*1.6))continue;
-    vec3 T=normalize(cross(P.xyz,vec3(0.0,1.0,0.0))+vec3(0.0001));vec3 B=cross(T,P.xyz);vec2 q=vec2(dot(d,T),dot(d,B))/P.w;float r2=dot(q,q);
-    vec3 A,Bc,R;plCol(i,A,Bc,R);float z=sqrt(max(1.0-r2,0.0));vec3 n=T*q.x+B*q.y-P.xyz*z;
-    float tp=uTime*0.01+float(i)*1.7;vec3 m=vec3(q.x*cos(tp)+z*sin(tp),q.y,z*cos(tp)-q.x*sin(tp));float e=pn3(m*2.3+float(i)*5.0)*0.65+pn3(m*6.0+3.0)*0.35;
-    float lit=max(dot(n,uPlL[i].xyz),0.0);vec3 pc=mix(A,Bc,smoothstep(0.45,0.62,e));
-    if(i==3)pc=mix(pc,Bc,0.4*smoothstep(0.75,0.95,abs(sin(m.y*7.0+e*3.0))));
-    vec3 col=pc*(0.04+1.05*lit)+R*pow(1.0-z,2.5)*(0.15+0.8*lit);
-    if(i==2)col+=vec3(1.0,0.35,0.06)*smoothstep(0.03,0.0,abs(e-0.52))*0.9;
-    if(i==4)col+=vec3(1.0,0.8,0.4)*step(0.93,h3(floor(m*30.0)))*(1.0-lit)*0.8;
-    float lum=dot(col,vec3(0.3,0.5,0.2));float a=smoothstep(1.0,0.8,r2)*mix(clamp(lum*1.2,0.0,0.22),0.42,uNight)*smoothstep(-0.01,0.06,d.y)*smoothstep(0.995,0.97,s);
-    c=mix(c,col,a);c+=R*0.05*exp(-max(sqrt(r2)-1.0,0.0)*9.0)*step(1.0,r2)*smoothstep(-0.01,0.06,d.y)*(0.3+0.7*uNight);}}
+    if(ms>0.998){vec3 mT=normalize(cross(m,vec3(0.0,1.0,0.0))),mB=cross(mT,m);vec2 mq=vec2(dot(d,mT),dot(d,mB))/0.0475;float mr=length(mq);
+      if(mr<1.0){float mz=sqrt(1.0-mr*mr);vec3 mp=vec3(mq,mz);float mar=fbm(mp*2.2+4.0);vec3 mc=mix(vec3(0.55,0.55,0.53),vec3(0.85,0.84,0.8),smoothstep(0.42,0.56,mar));
+        mc*=0.8+0.2*pn3(mp*14.0);mc*=mix(0.82,1.0,mz);c=mix(c,mc*1.05,smoothstep(1.0,0.96,mr)*uNight);}}
+    c+=vec3(0.5,0.6,0.8)*pow(max(ms,0.0),400.0)*0.12*uNight;}
+  if(uBeta>0.5){float dayV=smoothstep(0.6,0.0,uNight);for(int i=0;i<5;i++){vec4 P=uPl[i];if(P.w<=0.0)continue;float cp=dot(d,P.xyz);if(cp<cos(P.w*1.15))continue;
+    vec3 T=normalize(cross(P.xyz,vec3(0.0,1.0,0.0))+vec3(0.0001));vec3 B=cross(T,P.xyz);vec2 q=vec2(dot(d,T),dot(d,B))/P.w;float r=length(q);
+    float hz=smoothstep(-0.01,0.05,d.y)*smoothstep(0.995,0.97,s);
+    vec3 L=uPlL[i].xyz;
+    if(r<1.0){float z=sqrt(1.0-r*r);vec3 n=T*q.x+B*q.y-P.xyz*z;
+      float tp=uTime*0.006+float(i)*1.7;vec3 m=vec3(q.x*cos(tp)+z*sin(tp),q.y,z*cos(tp)-q.x*sin(tp));
+      vec3 atm;float gw;vec3 g=plSurf(i,m,atm,gw);
+      float nl=dot(n,L),lit=smoothstep(-0.04,0.12,nl)*max(nl,0.0)*0.85+smoothstep(-0.04,0.12,nl)*0.15;
+      vec3 col=g*lit*1.6*mix(0.75,1.0,z);                       // sunlit ground, a little darker toward the edge
+      col+=atm*pow(1.0-z,4.0)*smoothstep(-0.15,0.35,nl)*0.45;     // its air glowing along the lit edge
+      col+=vec3(1.0,0.38,0.08)*gw*mix(0.25,1.0,smoothstep(0.15,-0.1,nl))*(i==2?1.3:0.7); // lava and city lights on the night side
+      float edge=smoothstep(1.0,0.97,r);
+      c*=1.0-edge*smoothstep(0.4,1.0,uNight)*0.92;                                  // at night the dark side hides the stars behind it
+      c+=col*edge*hz*mix(1.0,0.42,dayV);}                        // by day only the lit part shows through the blue, like the moon
+    else{vec3 atm;float gw;plSurf(i,vec3(0.0,1.0,0.0),atm,gw);vec2 qd=q/r;float side=max(dot(T*qd.x+B*qd.y,L),0.0);
+      c+=atm*exp(-(r-1.0)*60.0)*side*0.2*hz;}}}
   gl_FragColor=vec4(c,1.0);}`;
 
 // Water: gentle moving waves with flat low-poly facets.
