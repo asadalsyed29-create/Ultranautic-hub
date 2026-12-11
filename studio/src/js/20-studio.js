@@ -101,7 +101,7 @@ function railTools() {
   if (c.type === 'camera') out.push(T_('cam', 'Camera', 'cam', ins('camera')));
   out.push(T_('split', 'Split', 'split', opSplit));
   if (med || c.type === 'audio') out.push(T_('speed', 'Speed', 'speed', ins(c.type === 'audio' ? 'audio' : 'clip', 'Timing')));
-  if (c.type === 'video' || c.type === 'audio') out.push(T_('vol', 'Volume', 'vol', ins('audio')), T_('vfx', 'Voice effects', 'voice', ins('audio', 'Voice effects')), T_('beats', 'Beats', 'beat', () => beatsFor(c)));
+  if (c.type === 'video' || c.type === 'audio') out.push(T_('vol', 'Volume', 'vol', ins('audio')), T_('vfx', 'Voice effects', 'voice', ins('audio', 'Voice effects')), T_('beats', 'Beats', 'beat', () => beatsFor(c)), T_('caps', 'Captions', 'text', () => capDialog(c)));
   if (vis || c.type === 'camera') out.push(T_('key', 'Keyframe', 'key', opKey));
   if (vis) out.push(T_('anim', 'Animation', 'transition', ins('anim')), T_('fx', 'Effects', 'effect', () => { APPLY_TO = 'clip'; lib('effects')(); }));
   if (med) out.push(T_('filt', 'Filters', 'filter', ins('adjust', 'Filter')), T_('adj', 'Adjust', 'adjust', ins('adjust', 'Adjust')), T_('mask', 'Mask', 'matte', ins('mask')), T_('chroma', 'Chroma key', 'chroma', ins('adjust', 'Chroma key')), T_('crop', 'Crop', 'crop', ins('clip', 'Crop')));
