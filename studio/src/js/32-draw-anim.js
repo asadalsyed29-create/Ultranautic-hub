@@ -3,6 +3,7 @@
    onion skin shows the frame before in red and the frame after in blue; the result goes to Animate as a looping clip */
 
 ICONS.fprev = 'M15 5l-7 7 7 7M6 5v14'; ICONS.fnext = 'M9 5l7 7-7 7M18 5v14';
+ICONS.track = 'M12 3v4M12 17v4M3 12h4M17 12h4M8 8h8v8H8z';
 ICONS.flipbook = 'M4 5h11v14H4zM8 3h11v14M7 9h5M7 13h4';
 DW_TOOLS.push(['flipbook', 'Animation', 'flipbook']);
 Object.assign(DW_PREF, Object.assign({ onB: 1, onA: 1, onOp: 30 }, DW_PREF));
