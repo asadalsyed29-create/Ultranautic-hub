@@ -756,6 +756,7 @@
       tool: 0, cat: 'blocks', building: false, dayStart: performance.now() - DAY_MS * 0.875,
       lastSend: 0, lastState: 0, lastCirc: 0, lastHeard: performance.now(), rate: new Map(), running: true, dirty: false,
       muted: new Set(), kicked: new Map(), bans: new Set(s.bans || []), nonces: new Map(), reconnecting: false,
+      ow: cleanSrvOw({}), bhist: [], spec: null, boss: null, wxEff: null,
       taken: new Map(), drops: new Map(), wx: 'auto', frozen: false, effects: {}, inv: store.json('inv', {}), race: null, raceCool: 0,
       board: Array.isArray(s.board) ? s.board.slice(0, 5) : [], spawn, lastSpawnPad: '', wireFrom: null,
       profile: { name, ...myLook(), dev: Device.short, devType: Device.type },
@@ -904,7 +905,7 @@
     if (list.length >= per) { G.rate.set(k, list); return false; }
     list.push(now); G.rate.set(k, list); return true;
   }
-  const publicP = p => ({ id: p.id, name: p.name, color: p.color, color2: p.color2, skin: p.skin, hat: p.hat, trail: p.trail, gadget: p.gadget, og: p.og || [], dev: p.dev, devType: p.devType, admin: !!p.admin, proof: p.admin ? p.proof || null : null, pt: p.admin ? p.pt || 0 : 0, p: p.p.map(v => +v.toFixed(2)) });
+  const publicP = p => ({ id: p.id, name: p.name, color: p.color, color2: p.color2, skin: p.skin, hat: p.hat, trail: p.trail, gadget: p.gadget, og: p.og || [], dev: p.dev, devType: p.devType, admin: !!p.admin, proof: p.admin ? p.proof || null : null, pt: p.admin ? p.pt || 0 : 0, ow: p.ow || {}, p: p.p.map(v => +v.toFixed(2)) });
   const okLook = (kind, v, admin) => (kind === 'color' || kind === 'color2' ? COLORS.includes(v) : !!LOOK_KINDS[kind][v]) && (admin || !ownerOnly(kind, v));
   const cleanLook = (m, admin) => ({ color: okLook('color', m.color, admin) ? m.color : COLORS[0], color2: okLook('color2', m.color2, admin) ? m.color2 : '#e8eef7', skin: okLook('skin', m.skin, admin) ? m.skin : 'plain', hat: okLook('hat', m.hat, admin) ? m.hat : 'none', trail: okLook('trail', m.trail, admin) ? m.trail : 'none', gadget: GADGETS[m.gadget] ? m.gadget : 'none', og: admin && Array.isArray(m.og) ? m.og.filter(k => OWNER_GADGETS[k]).slice(0, 5) : [] });
   const roster = () => [...G.players.values()].map(publicP);
@@ -917,7 +918,7 @@
   const takenList = () => [...G.taken.keys()];
   // nobody can build or break at the station; only the admin can at the spawn plaza and the parkour
   const inSpawn = (x, z) => Math.hypot(x + 0.5, z + 0.5) < 50 || Math.hypot(x + 0.5 - 44, z + 0.5 - 38) < 16;
-  const canBuildHere = (x, y, z, p) => !nearStation(x + 0.5, z + 0.5) && Math.abs(x) < LIMIT && Math.abs(z) < LIMIT && y > -760 && y < 600 && (!inSpawn(x, z) || !!(p && p.admin));
+  const canBuildHere = (x, y, z, p) => (!nearStation(x + 0.5, z + 0.5) || !!(p && p.admin)) && Math.abs(x) < LIMIT && Math.abs(z) < LIMIT && y > -760 && y < 600 && (!inSpawn(x, z) || !!(p && p.admin));
   const sendPower = () => Net.toAll({ t: 'pw', on: [...G.circ.on] });
 
   // ---------- nobody can pretend to be the owner ----------
@@ -936,7 +937,7 @@
     const fresh = r.id !== 'keeper' || Math.abs(Date.now() - (+r.pt || 0)) < 15 * 60 * 1000;
     const vk = claim ? proofMsg(r) + '|' + r.proof : '', ok = claim && fresh && proofOk.get(vk) === true;
     const name = cleanName(r.name) || fakeName(r.id);
-    Object.assign(p, cleanLook(r, ok), { admin: ok, name: !ok && reservedName(name) ? fakeName(r.id) : name, dev: cleanText(r.dev).slice(0, 40), devType: r.devType });
+    Object.assign(p, cleanLook(r, ok), { admin: ok, ow: cleanOw(r.ow, ok), name: !ok && reservedName(name) ? fakeName(r.id) : name, dev: cleanText(r.dev).slice(0, 40), devType: r.devType });
     if (claim && fresh && !proofOk.has(vk)) {
       proofOk.set(vk, 'wait');
       adminVerify(proofMsg(r), r.proof).then(v => { proofOk.set(vk, v); const q = G && G.players.get(r.id); if (v && q && q !== G.me) { applyRoster(q, r); renderPeople(); } });
@@ -997,7 +998,7 @@
       if (!allow(id, 'b', 15, 1000) || !canBuildHere(x, y, z, p)) return;
       if (!p.admin && Math.hypot(x + 0.5 - p.tp[0], y + 0.5 - p.tp[1], z + 0.5 - p.tp[2]) > REACH + 3) return;
       if (k !== 0 && G.B.parts.size >= MAX_EDITS && !G.B.parts.has(pkey(x, y, z))) return;
-      applyBlock(x, y, z, k, r); Net.toAll({ t: 'block', x, y, z, k, r });
+      keepBlock(p, x, y, z, k, r);
     } else if (m.t === 'wire') {
       if (!BUILDING) return;
       const okKey = s => typeof s === 'string' && /^-?\d+,-?\d+,-?\d+$/.test(s) && G.B.parts.has(s);
@@ -1010,6 +1011,8 @@
       if (m.a === 'join' && G.game.arena && allow(id, 'mg', 3, 4000)) { const r = G.game.arena.hostJoin(id, m.k, p.name); if (r) Net.toOne(id, { t: 'mg', s: { note: r } }); }
     } else if (m.t === 'race') {
       const time = num(m.time, 5, 3600); if (time != null && allow(id, 'r', 2, 10000)) recordRace(p.name, time);
+    } else if (m.t === 'bossHit') {
+      bossHit(p);
     } else if (m.t === 'adminCmd') {
       if (p.admin) adminCommand(p, typeof m.o === 'string' ? cleanText(m.o) : m.o);
     }
@@ -1018,7 +1021,8 @@
   function welcome(id, m, pub, fp) {
     const wantName = cleanName(m.name) || randomName();
     const ban = G.kicked.get(wantName.toLowerCase());
-    if (G.bans.has(wantName.toLowerCase())) { Net.toOne(id, { t: 'banned' }); Net.drop(id); return; }
+    if (G.bans.has(wantName.toLowerCase()) || (fp && [...G.bans].some(b => b.startsWith('dev:' + fp + ':')))) { Net.toOne(id, { t: 'banned' }); Net.drop(id); return; }
+    if (G.ow.lock && !reservedName(wantName)) { Net.toOne(id, { t: 'locked' }); Net.drop(id); return; }
     if (ban && ban > Date.now()) { Net.toOne(id, { t: 'kicked' }); Net.drop(id); return; }
     if (G.players.size >= MAX_PLAYERS) { Net.toOne(id, { t: 'full' }); Net.drop(id); return; }
     // the name: the owner's special name, a name someone else owns, or a name someone here is using right now
@@ -1030,7 +1034,7 @@
       dev: cleanText(m.dev).slice(0, 40), devType: ['phone', 'tablet', 'computer'].includes(m.devType) ? m.devType : '',
       p: okVec(pos) ? pos : defaultSpawn() });
     const nonce = Math.random().toString(36).slice(2) + Date.now(); G.nonces.set(id, nonce); G.nonces.set('id' + id, nonce);
-    Net.toOne(id, { t: 'welcome', server: G.server || null, id, name, renamed, parts: G.B.list(), wires: [...G.B.wires], power: [...G.circ.on], bans: [...G.bans], taken: takenList(), board: G.board, phase: dayPhase(), wt: worldT(), roster: roster(), nonce, names: [...G.names], drops: [...G.drops.values()], wx: G.wx, clouds: G.game.extraClouds || [], chat: G.chatHist.map(c => ({ n: c.n, c: c.c, x: c.x, t: c.t })) });
+    Net.toOne(id, { t: 'welcome', server: G.server || null, id, name, renamed, parts: G.B.list(), wires: [...G.B.wires], power: [...G.circ.on], bans: [...G.bans], taken: takenList(), board: G.board, phase: dayPhase(), wt: worldT(), roster: roster(), nonce, names: [...G.names], drops: [...G.drops.values()], wx: G.wx, clouds: (G.game.extraClouds || []).filter(c => !c.own), own: ownState(), chat: G.chatHist.map(c => ({ n: c.n, c: c.c, x: c.x, t: c.t })) });
     renderPeople();
     if (!reservedName(wantName)) { const msg = np.name + ' joined (' + np.dev + ')'; sys(msg); Net.toAll({ t: 'sys', text: msg }, id); }
     // a name that belongs to someone has to be proven with that device's key
@@ -1062,6 +1066,8 @@
     if (m.t === 'modev') { if (typeof m.p === 'string' && m.p !== G.myId) modRemote(m, m.p); return; }
     if (m.t === 'freeze') { G.frozen = !!m.on; showToast(m.on ? 'The admin froze you' : 'You can move again', 1800); return; }
     if (m.t === 'tp') { const v = vec(m.p); if (okVec(v)) { G.body.p = v; G.body.v = [0, 0, 0]; } return; }
+    if (m.t === 'launch') { const up = num(m.v, 0, 120), h = vec(m.h) || [0, 0, 0]; if (up != null) { G.body.v = [clamp(h[0], -40, 40), up, clamp(h[2], -40, 40)]; G.body.grounded = false; G.body.p[1] += 0.3; if (m.why !== 'boss') showToast('Wheee! The owner launched you', 1500); } return; }
+    if (m.t === 'give') { const n = num(m.coins, 0, 100000) | 0; if (n) { prog.give(n); prog.save(); showToast('The owner gave you ' + coinsX(n) + ' coins!', 2500); Sound.play('quest'); renderBag(); } if (ITEMS[m.item] && m.item !== 'trophy') { const k = Math.max(1, Math.min(20, m.n | 0 || 1)); for (let i = 0; i < k; i++) gotItem(m.item); showToast('The owner gave you ' + k + ' × ' + ITEMS[m.item].name, 2500); } if (HATS[m.hat] && !ownerOnly('hat', m.hat)) { const o = prog.own.hat || (prog.own.hat = {}); if (!o[m.hat]) { o[m.hat] = 1; prog.dirty = true; prog.save(); } showToast('The owner gave you the ' + HATS[m.hat].name + '! Find it in the wardrobe', 3000); Sound.play('quest'); } return; }
     if (self) { if (m.t === 'sys') sys(cleanText(m.text)); return; }
     if (m.t === 'welcome') {
       const first = !G.myId;
@@ -1070,7 +1076,7 @@
       if (typeof m.name === 'string') { G.me.name = G.profile.name = cleanName(m.name); }
       if (m.renamed) setTimeout(() => sys('The name "' + cleanText(m.renamed) + '" is already taken, so you are ' + G.me.name + ' for now. Pick a new name in the menu!'), 1200);
       addNames(m.names);
-      G.drops = new Map((Array.isArray(m.drops) ? m.drops : []).filter(d => d && ITEMS[d.type] && okVec(vec(d.p))).map(d => [String(d.id), { id: String(d.id), type: d.type, p: vec(d.p) }])); syncDrops(); setWeather(m.wx); if (Array.isArray(m.clouds)) G.game.addClouds(m.clouds);
+      G.drops = new Map((Array.isArray(m.drops) ? m.drops : []).filter(d => d && ITEMS[d.type] && okVec(vec(d.p))).map(d => [String(d.id), { id: String(d.id), type: d.type, p: vec(d.p) }])); syncDrops(); setWeather(m.wx); if (Array.isArray(m.clouds)) G.game.addClouds(m.clouds); gotOwnState(m.own);
       idSign('id:' + m.nonce).then(sig => { if (sig && G) Net.toKeeper({ t: 'idsig', sig }); });
       if (BUILDING) G.B.load(m.parts || [], m.wires || []); G.dirty = true; G.game.allPartsChanged(); G.game.setPower(new Set(m.power || []));
       G.bans = new Set((m.bans || []).filter(b => typeof b === 'string'));
@@ -1093,6 +1099,7 @@
       if (m.t === 'full') leave('The world is full right now (' + MAX_PLAYERS + ' players). Try again soon!');
       if (m.t === 'kicked') leave('The admin removed you from the world for a while.');
       if (m.t === 'banned') leave('You are banned from this world.');
+      if (m.t === 'locked') leave('The owner has locked this server for now. Try again later!');
       if (m.t === 'badpw') { if (G.server) { const sv = Servers.get(G.server.id); if (sv) { delete sv.pwh; Servers.put(sv); } } leave('That password is not right for this server.'); }
       return;
     }
@@ -1100,13 +1107,16 @@
     if (m.t === 'mg') { mgRecv(m.s); return; }
     if (m.t === 'drop') { if (m.del) G.drops.delete(String(m.del)); for (const d of Array.isArray(m.add) ? m.add : []) if (d && ITEMS[d.type] && okVec(vec(d.p))) G.drops.set(String(d.id), { id: String(d.id), type: d.type, p: vec(d.p) }); syncDrops(); return; }
     if (m.t === 'wx') { setWeather(m.mode); return; }
+    if (m.t === 'ow') { G.ow = cleanSrvOw(m.ow); G.wxEff = null; renderAdmin(); return; }
+    if (m.t === 'oev') { if (OWNER_EVENTS[m.kind]) { const v = vec(m.at); if (m.stop) G.game.owner.stop(m.kind); else if (okVec(v) && isFinite(m.t0)) G.game.owner.start(m.kind, v, +m.t0); } return; }
+    if (m.t === 'boss') { setBossView(m.b); return; }
     if (m.t === 'clouds') { if (Array.isArray(m.add)) G.game.addClouds(m.add); return; }
     if (m.t === 'flash') { G.game.flash = 1; setTimeout(() => Sound.play('thunder'), 500); return; }
     if (m.t === 'rename') { if (typeof m.name === 'string') { G.me.name = G.profile.name = cleanName(m.name); sys('The name "' + cleanText(m.was) + '" belongs to another player, so you are ' + G.me.name + ' for now. Pick a new name in the menu!'); renderPeople(); } return; }
     if (m.t === 'roster') {
       const ids = new Set(m.roster.map(r => r.id));
       for (const id of [...G.players.keys()]) if (!ids.has(id)) G.players.delete(id);
-      for (const r of m.roster) { if (!r || typeof r.id !== 'string') continue; const p = G.players.get(r.id); if (!p) { applyRoster(addPlayer({ id: r.id, p: r.p, name: '' }), r); } else if (p !== G.me) applyRoster(p, r); else { p.admin = !!r.admin && OWNER; if (p.admin && cleanName(r.name) && p.name !== cleanName(r.name)) { p.name = G.profile.name = cleanName(r.name); } } }
+      for (const r of m.roster) { if (!r || typeof r.id !== 'string') continue; const p = G.players.get(r.id); if (!p) { applyRoster(addPlayer({ id: r.id, p: r.p, name: '' }), r); } else if (p !== G.me) applyRoster(p, r); else { p.admin = !!r.admin && OWNER; p.ow = cleanOw(r.ow, p.admin); if (p.admin && cleanName(r.name) && p.name !== cleanName(r.name)) { p.name = G.profile.name = cleanName(r.name); } } }
       renderPeople();
     } else if (m.t === 'state') {
       G.dayStart = performance.now() - m.phase * DAY_MS; syncClock(m.wt);
@@ -1129,6 +1139,11 @@
     else if (m.t === 'banned') leave('You are banned from this world.');
   }
 
+  function keepBlock(p, x, y, z, k, r) {
+    const was = G.B.parts.get(pkey(x, y, z));
+    G.bhist.push({ n: p.name.toLowerCase(), x, y, z, w: was ? [was.id, was.rot | 0] : [0, 0], t: Date.now() }); if (G.bhist.length > 4000) G.bhist.splice(0, 500);
+    applyBlock(x, y, z, k, r); Net.toAll({ t: 'block', x, y, z, k, r });
+  }
   function applyBlock(x, y, z, k, r) {
     G.B.set(x, y, z, k, r); G.dirty = true; G.game.partChanged(x, y, z);
   }
@@ -1215,13 +1230,97 @@
     const p = args ? findPlayer(args) : null;
     return { cmd: c, target: p && p.id, who: args };
   }
+  // ---------- owner powers (see owner.js) ----------
+  // the server-wide owner settings everyone follows, and the events and boss that are running
+  function ownState() { const S = G.game.owner; return { ow: G.ow, ev: S.ev.map(e => ({ kind: e.kind, at: e.at, t0: e.t0 })), boss: G.boss ? bossPub() : null }; }
+  function gotOwnState(o) {
+    if (!o || typeof o !== 'object') return;
+    G.ow = cleanSrvOw(o.ow); G.wxEff = null;
+    for (const e of Array.isArray(o.ev) ? o.ev.slice(0, 8) : []) { const v = e && vec(e.at); if (v && okVec(v) && OWNER_EVENTS[e.kind] && isFinite(e.t0)) G.game.owner.start(e.kind, v, +e.t0); }
+    setBossView(o.boss);
+  }
+  function setSrvOw(ch) { G.ow = cleanSrvOw(Object.assign({}, G.ow, ch)); G.wxEff = null; Net.toAll({ t: 'ow', ow: G.ow }); renderAdmin(); }
+  function owSet(p, ch) { p.ow = cleanOw(Object.assign({}, p.ow || {}, ch), p.admin); Net.toAll({ t: 'roster', roster: roster() }); renderPeople(); renderAdmin(); }
+  // the island you're on (for weather on one island)
+  function isleHere() {
+    if (!G || G.game.cave || G.game.realm || typeof landAt !== 'function') return null;
+    const th = G.game.T.theme || (typeof VOLCANO !== 'undefined' && VOLCANO.on ? 'berekor' : null), I = th && landAt(th, G.body.p[0], G.body.p[2]);
+    return I ? { key: th + ':' + I.id, name: I.name } : null;
+  }
+  // the boss: the keeper moves it and keeps its health; everyone else just shows it
+  const bossPub = () => { const B = G.boss; return { type: B.type, name: B.name, p: B.p.map(v => +v.toFixed(2)), hp: B.hp, max: B.max, yaw: +B.yaw.toFixed(2), s: B.s }; };
+  function setBossView(b) {
+    const S = G.game.owner;
+    if (!b || typeof b !== 'object' || !CREATURES[b.type]) { S.boss = null; return; }
+    const v = vec(b.p); if (!okVec(v)) return;
+    const hp = num(b.hp, 0, 10000), max = num(b.max, 1, 10000);
+    if (!S.boss || S.boss.type !== b.type) S.boss = { type: b.type, p: [...v], walk: 0, hitT: 0 };
+    const was = S.boss.hp;
+    Object.assign(S.boss, { name: cleanText(b.name).slice(0, 30) || CREATURES[b.type].name, tp: v, hp: hp ?? 1, max: max ?? 1, yaw: num(b.yaw, -10, 10) || 0, s: num(b.s, 2, 12) || 7 });
+    if (was != null && hp < was) S.boss.hitT = 0.15;
+  }
+  function bossStep(dt, now) {
+    const B = G.boss; if (!B) return;
+    let tgt = null, best = 220;
+    for (const q of G.players.values()) { if (q.ow && q.ow.inv) continue; const d = Math.hypot(q.tp[0] - B.p[0], q.tp[2] - B.p[2]); if (d < best) { best = d; tgt = q; } }
+    if (tgt && best > B.s * 0.5) { const dx = tgt.tp[0] - B.p[0], dz = tgt.tp[2] - B.p[2], d = Math.hypot(dx, dz) || 1; B.p[0] += dx / d * 4.2 * dt; B.p[2] += dz / d * 4.2 * dt; B.yaw = Math.atan2(dz, dx); }
+    B.p[1] = Math.max(G.game.T.ground(B.p[0], B.p[2]), SEA);
+    // a stomp every few seconds throws everyone close by into the air
+    if (tgt && best < B.s * 2.2 && now - (B.stomp || 0) > 3200) {
+      B.stomp = now; G.game.shake = 0.6;
+      for (const q of G.players.values()) { const dx = q.tp[0] - B.p[0], dz = q.tp[2] - B.p[2], d = Math.hypot(dx, dz) || 1; if (d < B.s * 2.6) { const msg = { t: 'launch', v: 13, h: [dx / d * 16, 0, dz / d * 16], why: 'boss' }; if (q === G.me) guestGot(msg, true); else Net.toOne(q.id, msg); } }
+    }
+    if (now - (B.sent || 0) > 150) { B.sent = now; const b = bossPub(); setBossView(b); Net.toAll({ t: 'boss', b }); }
+  }
+  function bossHit(p) {
+    const B = G.boss; if (!B || !allow(p.id, 'bh', 2, 900)) return;
+    if (Math.hypot(p.tp[0] - B.p[0], p.tp[2] - B.p[2]) > B.s * 2 + 6 || Math.abs(p.tp[1] - B.p[1] - B.s * 0.7) > B.s * 2 + 6) return;
+    B.hp = Math.max(0, B.hp - 1); B.hits.set(p.id, (B.hits.get(p.id) || 0) + 1);
+    if (B.hp > 0) { const b = bossPub(); setBossView(b); Net.toAll({ t: 'boss', b }); return; }
+    // beaten: everyone who hit it gets coins
+    for (const [id, n] of B.hits) { const q = G.players.get(id); if (!q) continue; const msg = { t: 'give', coins: Math.min(400, 40 + n * 12) }; if (q === G.me) guestGot(msg, true); else Net.toOne(id, msg); }
+    const text = 'The boss ' + B.name + ' was beaten! Everyone who fought it got coins.'; announce(text); Net.toAll({ t: 'announce', text });
+    G.boss = null; setBossView(null); Net.toAll({ t: 'boss', b: null });
+  }
+  // rolling into the boss hits it (on every screen, for that screen's own ball)
+  function bossTouch(b) {
+    const B = G.game.owner.boss; if (!B || !G.myId && G.role === 'guest') return;
+    // the boss's body is a standing cylinder: wide as the creature, from its feet to above its head
+    const R = B.s * 0.8 + b.r, dx = b.p[0] - B.p[0], dz = b.p[2] - B.p[2], d = Math.hypot(dx, dz);
+    if (d > R || b.p[1] < B.p[1] - 1 || b.p[1] > B.p[1] + B.s * 1.5 + b.r) return;
+    const ux = d > 0.01 ? dx / d : Math.cos(B.yaw + Math.PI), uz = d > 0.01 ? dz / d : Math.sin(B.yaw + Math.PI);
+    const sp = Math.hypot(b.v[0], b.v[2]);
+    b.p = [B.p[0] + ux * (R + 0.05), b.p[1], B.p[2] + uz * (R + 0.05)];
+    b.v = [ux * 15, 7, uz * 15]; b.grounded = false;
+    if (sp > 4.5 && performance.now() - (G.bossCool || 0) > 600) { G.bossCool = performance.now(); Sound.play('boost'); G.game.fx.burst([b.p[0], b.p[1], b.p[2]], 24, { cols: ['#ffffff', '#ff8a5a'], speed: 6, life: 0.6, size: 0.25, shrink: true }); if (G.role === 'guest') Net.toKeeper({ t: 'bossHit' }); else bossHit(G.me); }
+  }
+  function ownerFrame(dt, now, b, m) {
+    if (!G.game.cave && !G.game.realm && !G.spec) bossTouch(b);
+    if (G.role !== 'guest') { bossStep(dt, now); if (G.ow.tf != null) G.dayStart = performance.now() - G.ow.tf * DAY_MS; }
+    G.game.owner.update(dt, m, worldT());
+    // weather: the island's own, or the world's
+    if (now - (G.isleAt || 0) > 500) { G.isleAt = now; G.isle = isleHere(); }
+    const eff = (G.isle && G.ow.isle[G.isle.key]) || G.wx;
+    if (eff !== G.wxEff) { G.wxEff = eff; G.game.setWeather(WX[eff] ?? null); }
+    // the countdown everyone sees
+    const cd = $('owCd'), left = G.ow.cd ? G.ow.cd.end - worldT() : -1;
+    if (left > 0) { const t = (G.ow.cd.t ? G.ow.cd.t + '  ' : '') + Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0'); if (cd.textContent !== t) cd.textContent = t; cd.classList.remove('hidden'); }
+    else if (G.ow.cd && left > -3) { if (cd.textContent !== (G.ow.cd.t ? G.ow.cd.t + '  ' : '') + 'GO!') cd.textContent = (G.ow.cd.t ? G.ow.cd.t + '  ' : '') + 'GO!'; cd.classList.remove('hidden'); }
+    else cd.classList.add('hidden');
+    // watching someone: your ball waits, hidden, right behind them
+    const sp = G.spec && G.players.get(G.spec);
+    if (G.spec && (!sp || !m.admin)) stopSpec();
+    else if (sp) { b.p = [sp.p[0], sp.p[1] + 0.2, sp.p[2]]; b.v = [0, 0, 0]; m.specHide = true; }
+  }
+  function startSpec(id) { if (!G.me.admin || !G.players.get(id)) return; if (!G.spec) G.specBack = { p: [...G.body.p], inv: !!(G.me.ow && G.me.ow.inv), fly: !!G.me.fly }; G.spec = id; G.me.fly = true; if (!(G.me.ow && G.me.ow.inv)) runAdmin({ cmd: 'me', inv: true }); showToast('Watching ' + G.players.get(id).name + '. Nobody can see you. Press Stop watching to come back', 3000); renderAdmin(); }
+  function stopSpec() { const bk = G.specBack; G.spec = null; G.me.specHide = false; if (bk) { G.body.p = bk.p; G.body.v = [0, 0, 0]; G.me.fly = bk.fly; if (!bk.inv && G.me.admin) runAdmin({ cmd: 'me', inv: false }); } G.specBack = null; renderAdmin(); }
   function adminCommand(admin, o) {
     if (typeof o === 'string') o = parseCommand(o);
     if (!o || typeof o !== 'object') return;
     const reply = t => { if (admin === G.me) sys(t); else Net.toOne(admin.id, { t: 'sys', text: t }); };
     const tell = (p, msg) => { if (p === G.me) guestGot(msg, true); else Net.toOne(p.id, msg); };
     const both = text => { sys(text); Net.toAll({ t: 'sys', text }); };
-    const needsTarget = ['kick', 'ban', 'mute', 'unmute', 'tp', 'bring', 'freeze', 'thaw', 'say'];
+    const needsTarget = ['kick', 'ban', 'mute', 'unmute', 'tp', 'bring', 'freeze', 'thaw', 'say', 'size', 'speed', 'launch', 'give', 'dban', 'rewind'];
     const p = G.players.get(o.target);
     if (needsTarget.includes(o.cmd) && !p) { reply('No player called "' + (o.who || '?') + '"'); return; }
     const text = cleanText(o.text);
@@ -1236,15 +1335,15 @@
         else G.kicked.set(key, Date.now() + 10 * 60 * 1000);
         if (p !== G.me) { Net.toOne(p.id, { t: o.cmd === 'ban' ? 'banned' : 'kicked' }); Net.drop(p.id); G.players.delete(p.id); Net.toAll({ t: 'bye', id: p.id }); }
         renderPeople(); both(p.name + (o.cmd === 'ban' ? ' was banned' : ' was kicked') + ' by the admin'); break; }
-      case 'unban': { const k = text.toLowerCase(); if (G.bans.delete(k)) { G.dirty = true; Net.toAll({ t: 'bans', list: [...G.bans] }); reply(text + ' is not banned anymore'); renderAdmin(); } else reply(text + ' was not banned'); break; }
+      case 'unban': { const k = typeof o.text === 'string' && G.bans.has(o.text) ? o.text : text.toLowerCase(); if (G.bans.delete(k)) { G.dirty = true; Net.toAll({ t: 'bans', list: [...G.bans] }); reply(text + ' is not banned anymore'); renderAdmin(); } else reply(text + ' was not banned'); break; }
       case 'mute': if (p.admin) break; G.muted.add(p.name.toLowerCase()); tell(p, { t: 'sys', text: 'The admin muted you.' }); reply(p.name + ' is muted'); break;
       case 'unmute': G.muted.delete(p.name.toLowerCase()); tell(p, { t: 'sys', text: 'You can chat again.' }); reply(p.name + ' can chat again'); break;
       case 'freeze': if (p.admin) break; tell(p, { t: 'freeze', on: true }); reply(p.name + ' is frozen'); break;
       case 'thaw': tell(p, { t: 'freeze', on: false }); reply(p.name + ' can move again'); break;
       case 'tp': tell(admin, { t: 'tp', p: [p.tp[0], p.tp[1] + 1.5, p.tp[2]] }); break;
       case 'bring': if (p !== admin) tell(p, { t: 'tp', p: [admin.tp[0], admin.tp[1] + 1.5, admin.tp[2]] }); break;
-      case 'day': G.dayStart = performance.now(); both('The admin made it day'); break;
-      case 'night': G.dayStart = performance.now() - DAY_MS * 0.5; both('The admin made it night'); break;
+      case 'day': G.dayStart = performance.now(); if (G.ow.tf != null) setSrvOw({ tf: 0 }); both('The admin made it day'); break;
+      case 'night': G.dayStart = performance.now() - DAY_MS * 0.5; if (G.ow.tf != null) setSrvOw({ tf: 0.5 }); both('The admin made it night'); break;
       case 'clearchat': $('chatLog').textContent = ''; Net.toAll({ t: 'clearchat' }); both('The admin cleared the chat'); break;
       case 'players': reply([...G.players.values()].map(x => x.name).join(', ')); break;
       case 'spawn': { // drop coins or items around the admin for anyone to pick up
@@ -1264,6 +1363,48 @@
         const kind = CLOUD_KINDS[o.kind] ? o.kind : 'cumulus', n = Math.max(1, Math.min(10, o.n | 0 || 1)), at = admin.tp, H = { supercell: 200, cumulus: 340, congestus: 300, cb: 230, stratus: 280, strato: 330, alto: 700, cirrus: 1100, nimbo: 240, lens: 480 }, add = [];
         for (let k = 0; k < n; k++) { const a = Math.random() * 6.283, d = 120 + Math.random() * 380; add.push({ kind, v: Math.floor(Math.random() * 3), x: Math.round(at[0] + Math.cos(a) * d), y: H[kind] + Math.round(Math.random() * 40), z: Math.round(at[2] + Math.sin(a) * d), s: +(0.9 + Math.random() * 0.5).toFixed(2), rot: +(Math.random() * 6.283).toFixed(2), ph: Math.round(Math.random() * 100) }); }
         G.game.addClouds(add); Net.toAll({ t: 'clouds', add }); reply('Spawned ' + n + ' ' + CLOUD_KINDS[kind] + (n > 1 ? ' clouds' : ' cloud')); break; }
+      case 'size': if (p && OWNER_SIZES[o.v]) { owSet(p, { sz: o.v }); reply(p.name + ' is ' + OWNER_SIZES[o.v][0].toLowerCase() + ' now'); } break;
+      case 'speed': if (p && OWNER_SPEEDS[o.v]) { owSet(p, { sp: o.v }); reply(p.name + ' is ' + OWNER_SPEEDS[o.v][0].toLowerCase() + ' now'); } break;
+      case 'launch': if (p) tell(p, { t: 'launch', v: 45 }); break;
+      case 'launchall': for (const q of G.players.values()) if (q !== admin) tell(q, { t: 'launch', v: 45 }); reply('Everyone is flying!'); break;
+      case 'give': { if (!p) break; const n = Math.max(0, Math.min(100000, o.coins | 0)), item = ITEMS[o.item] && o.item !== 'trophy' ? o.item : null; if (!n && !item) break; tell(p, { t: 'give', coins: n, item, n: o.n | 0 }); reply('Gave ' + p.name + ' ' + (n ? n + ' coins' : (Math.max(1, Math.min(20, o.n | 0 || 1))) + ' × ' + ITEMS[item].name)); break; }
+      case 'giveall': { const n = Math.max(0, Math.min(100000, o.coins | 0)), hat = HATS[o.hat] && !ownerOnly('hat', o.hat) && o.hat !== 'none' ? o.hat : null; if (!n && !hat) break; for (const q of G.players.values()) if (q !== admin) tell(q, { t: 'give', coins: n, hat }); both('The owner gave everyone ' + (n ? n + ' coins' : 'the ' + HATS[hat].name) + '!'); break; }
+      case 'dban': { if (!p || p.admin) break; if (!p.fp) { reply('Could not read ' + p.name + '\'s device. Use Ban instead.'); break; } G.bans.add('dev:' + p.fp + ':' + p.name); G.bans.add(p.name.toLowerCase()); G.dirty = true; Net.toAll({ t: 'bans', list: [...G.bans] });
+        if (p !== G.me) { Net.toOne(p.id, { t: 'banned' }); Net.drop(p.id); G.players.delete(p.id); Net.toAll({ t: 'bye', id: p.id }); } renderPeople(); both(p.name + ' was banned by the admin'); break; }
+      case 'rewind': { if (!p) break; const n = p.name.toLowerCase(), since = Date.now() - 5 * 60 * 1000, mine = G.bhist.filter(h => h.n === n && h.t > since); let k = 0;
+        for (let i = mine.length - 1; i >= 0; i--) { const h = mine[i]; applyBlock(h.x, h.y, h.z, h.w[0], h.w[1]); Net.toAll({ t: 'block', x: h.x, y: h.y, z: h.z, k: h.w[0], r: h.w[1] }); k++; }
+        G.bhist = G.bhist.filter(h => !mine.includes(h)); reply(k ? 'Undid ' + k + ' of ' + p.name + '\'s builds from the last 5 minutes' : p.name + ' built nothing in the last 5 minutes'); break; }
+      case 'me': { // the owner's own looks: invisible, title, creature, gold chat
+        const ch = {}; if ('inv' in o) ch.inv = !!o.inv; if ('gold' in o) ch.gold = !!o.gold; if (typeof o.ti === 'string') ch.ti = cleanText(o.ti).slice(0, 24); if (OWNER_TITLE_COLS.includes(o.tc)) ch.tc = o.tc; if (typeof o.mo === 'string') ch.mo = CREATURES[o.mo] ? o.mo : '';
+        owSet(admin, ch); break; }
+      case 'grav': if (OWNER_GRAVS[o.v]) { setSrvOw({ grav: o.v }); both('The owner set gravity to ' + OWNER_GRAVS[o.v][0].toLowerCase()); } break;
+      case 'freezetime': { const on = !!o.on; setSrvOw({ tf: on ? dayPhase() : null }); both(on ? 'The owner froze time' : 'Time moves again'); break; }
+      case 'lock': setSrvOw({ lock: !!o.on }); reply(o.on ? 'Server locked: nobody new can join' : 'Server open again'); break;
+      case 'countdown': { const sec = Math.max(0, Math.min(3600, o.sec | 0)); setSrvOw({ cd: sec ? { end: worldT() + sec, t: cleanText(o.text).slice(0, 40) } : null }); break; }
+      case 'islewx': { const key = typeof o.key === 'string' ? o.key.slice(0, 60) : '', isle = Object.assign({}, G.ow.isle); if (!key) break; if (['clear', 'cloudy', 'rain', 'storm'].includes(o.mode)) isle[key] = o.mode; else delete isle[key]; setSrvOw({ isle }); break; }
+      case 'islereset': setSrvOw({ isle: {} }); reply('Every island has the normal weather again'); break;
+      case 'event': { if (!OWNER_EVENTS[o.kind]) break; const at = admin.tp.map(v => +v.toFixed(1)), t0 = worldT();
+        if (o.stop) { G.game.owner.stop(o.kind); Net.toAll({ t: 'oev', kind: o.kind, stop: 1 }); break; }
+        G.game.owner.start(o.kind, at, t0); Net.toAll({ t: 'oev', kind: o.kind, at, t0 });
+        if (o.kind === 'aurora') { G.dayStart = performance.now() - DAY_MS * 0.5; if (G.ow.tf != null) setSrvOw({ tf: 0.5 }); }
+        if (o.kind === 'storm') { setWeather('storm'); Net.toAll({ t: 'wx', mode: 'storm' }); }
+        { const nm = OWNER_EVENTS[o.kind][0].toLowerCase(); both('The owner started ' + (/^[aeiou]/.test(nm) ? 'an ' : 'a ') + nm + '!'); } break; }
+      case 'boss': {
+        if (o.stop) { if (G.boss) { G.boss = null; setBossView(null); Net.toAll({ t: 'boss', b: null }); reply('The boss is gone'); } break; }
+        const type = ownerCreatures().includes(o.type) ? o.type : 'deer', n = G.players.size, a = Math.random() * 6.283, x = admin.tp[0] + Math.cos(a) * 25, z = admin.tp[2] + Math.sin(a) * 25;
+        G.boss = { type, name: 'Giant ' + CREATURES[type].name, p: [x, Math.max(G.game.T.ground(x, z), SEA), z], hp: 25 + n * 15, max: 25 + n * 15, yaw: 0, s: 7, hits: new Map() };
+        const b = bossPub(); setBossView(b); Net.toAll({ t: 'boss', b });
+        const text = 'A boss appeared: ' + G.boss.name + '! Roll into it fast to hit it. Everyone who helps gets coins.'; announce(text); Net.toAll({ t: 'announce', text }); break; }
+      case 'grab': case 'cleararea': { // pick up (or delete) every block near the owner
+        const R = Math.max(2, Math.min(16, o.r | 0 || 6)), c = admin.tp.map(Math.floor), got = [];
+        for (const [k, part] of G.B.parts) { const [x, y, z] = unkey(k); if (Math.hypot(x - c[0], y - c[1], z - c[2]) <= R) got.push([x, y, z, part.id, part.rot | 0]); if (got.length >= 800) break; }
+        for (const [x, y, z] of got) keepBlock(admin, x, y, z, 0, 0);
+        if (o.cmd === 'grab') { admin.clip = got.map(([x, y, z, id, r]) => [x - c[0], y - c[1], z - c[2], id, r]); reply(got.length ? 'Picked up ' + got.length + ' blocks. Go somewhere and press Put them here' : 'No builds near you'); }
+        else reply(got.length ? 'Deleted ' + got.length + ' blocks near you' : 'No builds near you');
+        break; }
+      case 'drop': { const clip = admin.clip; if (!clip || !clip.length) { reply('Pick up some builds first'); break; } const c = admin.tp.map(Math.floor);
+        for (const [dx, dy, dz, id, r] of clip) keepBlock(admin, c[0] + dx, c[1] + dy, c[2] + dz, id, r);
+        reply('Put ' + clip.length + ' blocks here'); admin.clip = null; break; }
       case 'flash': G.game.flash = 1; setTimeout(() => Sound.play('thunder'), 500); Net.toAll({ t: 'flash' }); break;
       case 'bringall': for (const q of G.players.values()) if (q !== admin) tell(q, { t: 'tp', p: [admin.tp[0] + (Math.random() - 0.5) * 4, admin.tp[1] + 1.5, admin.tp[2] + (Math.random() - 0.5) * 4] }); reply('Everyone is here!'); break;
       default: reply('Unknown command. Type /help');
@@ -1367,7 +1508,7 @@
   }
   function syncDrops() { if (G) G.game.drops = [...G.drops.values()]; }
   const WX = { auto: null, clear: 0.15, cloudy: 0.58, rain: 0.75, storm: 0.92 };
-  function setWeather(mode) { if (!G) return; G.wx = WX[mode] !== undefined ? mode : 'auto'; G.game.setWeather(WX[G.wx]); if ($('adminPanel') && !$('adminPanel').classList.contains('hidden')) renderAdmin(); }
+  function setWeather(mode) { if (!G) return; G.wx = WX[mode] !== undefined ? mode : 'auto'; G.wxEff = null; if ($('adminPanel') && !$('adminPanel').classList.contains('hidden')) renderAdmin(); }
   // teleport the admin: to a place, or to the nearest spot of a kind of land
   function teleportTo(where) {
     const T = G.game.T, me = G.body.p; let p = null;
@@ -1402,6 +1543,42 @@
     box.appendChild(grid);
     const sec = (ic, title) => { const t = document.createElement('div'); t.className = 'aTitle'; t.innerHTML = icon(ic, 16) + ' ' + title; box.appendChild(t); const g = document.createElement('div'); g.className = 'aGrid'; box.appendChild(g); return g; };
     const tbtn = (label, fn, on) => { const b = document.createElement('button'); b.className = 'aBtn' + (on ? ' on' : ''); b.innerHTML = '<span></span>'; b.firstChild.textContent = label; b.onclick = fn; return b; };
+    const ME = G.me.ow || {};
+    if (G.spec) { const w = sec('go', 'Watching ' + ((G.players.get(G.spec) || {}).name || '')); w.append(tbtn('Stop watching', stopSpec, true)); }
+    // you: invisible, title, creature, gold chat
+    const you = sec('star', 'You');
+    you.append(tbtn(ME.inv ? 'Invisible' : 'Go invisible', () => runAdmin({ cmd: 'me', inv: !ME.inv }), ME.inv), tbtn('Gold chat', () => runAdmin({ cmd: 'me', gold: !ME.gold }), ME.gold));
+    { const r = document.createElement('div'); r.className = 'aRow'; const ti = document.createElement('input'); ti.maxLength = 24; ti.placeholder = 'Title above your name (like Owner)'; ti.value = ME.ti || '';
+      r.append(ti, btn('check', 'Set title', () => runAdmin({ cmd: 'me', ti: ti.value }))); box.appendChild(r);
+      const tc = sec('star', 'Title colour'); for (const c of OWNER_TITLE_COLS) { const b = tbtn('', () => runAdmin({ cmd: 'me', tc: c }), ME.tc === c); b.style.background = c; b.style.minHeight = '30px'; tc.append(b); } }
+    const mo = sec('users', 'Turn into a creature');
+    mo.append(tbtn('Ball (normal)', () => runAdmin({ cmd: 'me', mo: '' }), !ME.mo));
+    for (const k of ownerCreatures()) mo.append(tbtn(CREATURES[k].name, () => runAdmin({ cmd: 'me', mo: k }), ME.mo === k));
+    // the whole server
+    const gv = sec('fly', 'Gravity');
+    for (const [k, [n]] of Object.entries(OWNER_GRAVS)) gv.append(tbtn(n, () => runAdmin({ cmd: 'grav', v: k }), G.ow.grav === k));
+    const sv = sec('clear', 'Server');
+    sv.append(tbtn(G.ow.tf != null ? 'Time frozen' : 'Freeze time', () => runAdmin({ cmd: 'freezetime', on: G.ow.tf == null }), G.ow.tf != null),
+      tbtn(G.ow.lock ? 'Locked' : 'Lock server', () => runAdmin({ cmd: 'lock', on: !G.ow.lock }), G.ow.lock),
+      tbtn('Launch everyone', () => runAdmin({ cmd: 'launchall' })));
+    const ev = sec('sun', 'Events for everyone');
+    for (const [k, [n]] of Object.entries(OWNER_EVENTS)) { const on = G.game.owner.active(k); ev.append(tbtn(on ? 'Stop ' + n.toLowerCase() : n, () => { runAdmin({ cmd: 'event', kind: k, stop: on }); setTimeout(renderAdmin, 300); }, on)); }
+    { const r = document.createElement('div'); r.className = 'aRow'; const cs = document.createElement('input'); cs.type = 'number'; cs.min = 1; cs.max = 3600; cs.placeholder = 'Seconds'; cs.value = G.cdSec || 30; cs.oninput = () => { G.cdSec = cs.value; };
+      const ct = document.createElement('input'); ct.maxLength = 40; ct.placeholder = 'Countdown name (like Race)';
+      r.append(cs, ct, btn('check', G.ow.cd ? 'Restart' : 'Start countdown', () => runAdmin({ cmd: 'countdown', sec: Math.max(1, Math.min(3600, +cs.value | 0)), text: ct.value })));
+      if (G.ow.cd) r.append(btn('close', 'Stop', () => runAdmin({ cmd: 'countdown', sec: 0 }))); box.appendChild(r); }
+    const bs = sec('star', G.game.owner.boss ? 'Boss: ' + G.game.owner.boss.name : 'Boss (everyone fights it together)');
+    if (G.game.owner.boss) bs.append(tbtn('Remove the boss', () => { runAdmin({ cmd: 'boss', stop: 1 }); setTimeout(renderAdmin, 300); }, true));
+    else for (const k of ownerCreatures()) bs.append(tbtn(CREATURES[k].name, () => { runAdmin({ cmd: 'boss', type: k }); setTimeout(renderAdmin, 300); }));
+    { const gw = sec('coin', 'Give everyone'); const r = document.createElement('div'); r.className = 'aRow'; const gc = document.createElement('input'); gc.type = 'number'; gc.min = 1; gc.placeholder = 'Coins'; gc.value = 100;
+      r.append(gc, btn('coin', 'Give coins', () => runAdmin({ cmd: 'giveall', coins: Math.max(1, +gc.value | 0) }))); box.appendChild(r);
+      const hs = sec('star', 'Give everyone a hat'); for (const [k, h] of Object.entries(HATS)) if (k !== 'none' && !ownerOnly('hat', k)) hs.append(tbtn(h.name, () => runAdmin({ cmd: 'giveall', hat: k }))); void gw; }
+    { const isle = G.isle, iw = sec('sun', isle ? 'Weather on ' + isle.name + ' only' : 'Weather on one island (stand on an island)');
+      if (isle) for (const [m, n] of [['', 'Same as everywhere'], ['clear', 'Clear'], ['cloudy', 'Cloudy'], ['rain', 'Rain'], ['storm', 'Storm']]) iw.append(tbtn(n, () => runAdmin({ cmd: 'islewx', key: isle.key, mode: m }), (G.ow.isle[isle.key] || '') === m));
+      if (Object.keys(G.ow.isle).length) iw.append(tbtn('Reset every island', () => runAdmin({ cmd: 'islereset' }))); }
+    { const bt = sec('clear', 'Builds near you'); const r = document.createElement('div'); r.className = 'aRow'; const rr = document.createElement('input'); rr.type = 'number'; rr.min = 2; rr.max = 16; rr.value = G.grabR || 6; rr.placeholder = 'How far'; rr.oninput = () => { G.grabR = rr.value; };
+      const R = () => Math.max(2, Math.min(16, +rr.value | 0));
+      r.append(rr, btn('bring', 'Pick up', () => runAdmin({ cmd: 'grab', r: R() })), btn('check', 'Put them here', () => runAdmin({ cmd: 'drop' })), btn('clear', 'Delete', () => runAdmin({ cmd: 'cleararea', r: R() }))); box.appendChild(r); void bt; }
     // spawn: 1. pick one thing  2. for clouds, pick the kind of cloud  3. type how many
     const sp = sec('coin', 'Spawn: pick one thing');
     for (const t of ['coin', 'shell', 'mushroom', 'feather', 'crystal', 'gem', 'cloud', 'pepper', 'pearl', 'relic', 'star', 'fossil', 'key']) sp.append(tbtn(ITEMS[t].name, () => { spawnPick.type = t; renderAdmin(); }, spawnPick.type === t));
@@ -1435,17 +1612,29 @@
           btn('freeze', 'Freeze', () => runAdmin({ cmd: 'freeze', target: p.id })), btn('thaw', 'Unfreeze', () => runAdmin({ cmd: 'thaw', target: p.id })),
           btn(muted ? 'unmute' : 'mute', muted ? 'Unmute' : 'Mute', () => { runAdmin({ cmd: muted ? 'unmute' : 'mute', target: p.id }); setTimeout(renderAdmin, 200); }),
           btn('kick', 'Kick', () => runAdmin({ cmd: 'kick', target: p.id })), btn('ban', 'Ban', () => runAdmin({ cmd: 'ban', target: p.id })));
+        acts.append(btn('go', G.spec === p.id ? 'Stop watching' : 'Watch', () => G.spec === p.id ? stopSpec() : startSpec(p.id)), btn('fly', 'Launch', () => runAdmin({ cmd: 'launch', target: p.id })),
+          btn('ban', 'Ban device', () => runAdmin({ cmd: 'dban', target: p.id })), btn('clear', 'Undo builds (5 min)', () => runAdmin({ cmd: 'rewind', target: p.id })));
+        const pw = p.ow || {}, sz = document.createElement('div'); sz.className = 'aGrid';
+        for (const [k, [n]] of Object.entries(OWNER_SIZES)) sz.append(tbtn(n, () => runAdmin({ cmd: 'size', target: p.id, v: k }), (pw.sz || 'normal') === k));
+        const spd = document.createElement('div'); spd.className = 'aGrid';
+        for (const [k, [n]] of Object.entries(OWNER_SPEEDS)) spd.append(tbtn(n, () => runAdmin({ cmd: 'speed', target: p.id, v: k }), (pw.sp || 'normal') === k));
+        const gr = document.createElement('div'); gr.className = 'aRow'; const gi = document.createElement('input'); gi.type = 'number'; gi.min = 1; gi.value = 50; gi.placeholder = 'Coins';
+        const gw = document.createElement('div'); gw.className = 'aGrid'; G.giveItem = G.giveItem || 'coin';
+        for (const t of ['coin', 'shell', 'mushroom', 'feather', 'crystal', 'gem', 'pepper', 'pearl', 'relic', 'star', 'fossil', 'key']) gw.append(tbtn(t === 'coin' ? 'Coins' : ITEMS[t].name, () => { G.giveItem = t; renderAdmin(); }, G.giveItem === t));
+        gi.placeholder = G.giveItem === 'coin' ? 'How many coins' : 'How many (up to 20)';
+        gr.append(gi, btn('coin', 'Give', () => { const n = Math.max(1, +gi.value | 0); runAdmin(G.giveItem === 'coin' ? { cmd: 'give', target: p.id, coins: n } : { cmd: 'give', target: p.id, item: G.giveItem, n: Math.min(20, n) }); }));
+        const lab = t => { const d = document.createElement('div'); d.className = 'aTitle'; d.textContent = t; return d; };
         const sr = document.createElement('div'); sr.className = 'aRow';
         const si = document.createElement('input'); si.maxLength = 120; si.placeholder = 'Make ' + p.name + ' say…';
         sr.append(si, btn('say', 'Say', () => { if (si.value.trim()) { runAdmin({ cmd: 'say', target: p.id, text: si.value }); si.value = ''; } }));
-        pr.append(acts, sr);
+        pr.append(acts, lab('Size'), sz, lab('Speed'), spd, lab('Give'), gw, gr, sr);
       }
       box.appendChild(pr);
     }
     if (G.players.size < 2) { const e = document.createElement('div'); e.className = 'aEmpty'; e.textContent = 'Nobody else is here right now.'; box.appendChild(e); }
     if (G.bans.size) {
       const bt = document.createElement('div'); bt.className = 'aTitle'; bt.innerHTML = icon('ban', 16) + ' Banned'; box.appendChild(bt);
-      for (const n of G.bans) { const r = document.createElement('div'); r.className = 'aRow'; const s = document.createElement('span'); s.textContent = n; r.append(s, btn('check', 'Unban', () => runAdmin({ cmd: 'unban', text: n }))); box.appendChild(r); }
+      for (const n of G.bans) { const r = document.createElement('div'); r.className = 'aRow'; const s = document.createElement('span'); s.textContent = n.startsWith('dev:') ? n.split(':').slice(2).join(':') + ' (device)' : n; r.append(s, btn('check', 'Unban', () => runAdmin({ cmd: 'unban', text: n }))); box.appendChild(r); }
     }
   }
 
@@ -1486,7 +1675,8 @@
     if (G && G.game.mods) G.game.mods.fire('chat', { text, player: p.id === 'me' ? G.myId : p.id });
     const row = document.createElement('div'); row.className = 'm';
     const b = document.createElement('b'); b.style.color = p.admin ? '#ffd27a' : p.color; b.innerHTML = p.admin ? icon('star', 13) + ' ' : ''; b.appendChild(document.createTextNode(p.name + ':'));
-    row.append(b, document.createTextNode(text)); addLog(row);
+    const tx = document.createElement('span'); tx.textContent = text; if (p.admin && p.ow && p.ow.gold) tx.style.color = '#ffd27a';
+    row.append(b, tx); addLog(row);
   }
   function sys(text) { const row = document.createElement('div'); row.className = 'sys'; row.textContent = text; addLog(row); }
   function announce(text) { const row = document.createElement('div'); row.className = 'ann'; row.innerHTML = icon('announce', 15) + ' '; row.appendChild(document.createTextNode(text)); addLog(row); showToast(text, 5000); }
@@ -1517,7 +1707,7 @@
 
   function renderPeople() {
     const box = $('people'); if (!G) return; box.textContent = '';
-    const list = [...G.players.values()].sort((a, b) => (b.admin - a.admin) || (a === G.me ? -1 : b === G.me ? 1 : 0));
+    const list = [...G.players.values()].filter(p => p === G.me || !(p.ow && p.ow.inv)).sort((a, b) => (b.admin - a.admin) || (a === G.me ? -1 : b === G.me ? 1 : 0));
     const head = document.createElement('div'); head.textContent = list.length + (list.length === 1 ? ' player online' : ' players online'); head.style.opacity = .7; box.appendChild(head);
     for (const p of list.slice(0, 10)) {
       const row = document.createElement('div'); row.className = 'p' + (p.admin ? ' admin' : '');
@@ -1618,7 +1808,7 @@
     const r = facing();
     if (k !== 0) { prog.add('built'); questCheck(); Sound.play('place'); } else Sound.play('break');
     if (G.role === 'guest') Net.toKeeper({ t: 'block', x: t.cell[0], y: t.cell[1], z: t.cell[2], k, r });
-    else { applyBlock(...t.cell, k, r); Net.toAll({ t: 'block', x: t.cell[0], y: t.cell[1], z: t.cell[2], k, r }); }
+    else keepBlock(G.me, t.cell[0], t.cell[1], t.cell[2], k, r);
     if (G.role === 'guest') applyBlock(...t.cell, k, r);
   }
 
@@ -1876,8 +2066,9 @@
     if (G.game.park) G.game.park.update(dt, b, input, now, parkUI);
     const fishing = G.game.pier && G.game.pier.update(dt, b, input, now, gameUI, { night: G.dark > 0.3, rain: (G.game.rain || 0) > 0.3 });
     const skyHold = G.game.sky && G.game.sky.update(dt, b, now, gameUI, G.game.cam);
-    if (!fishing && !skyHold && !flown && !shipStep(dt, ix, iy, input.up, input.down)) G.game.step(b, input, dt, { eva: fo.eva, inShip: fo.inShip, fly: m.fly, big: !!G.effects.big || !!MP.big, fast: !!G.effects.fast, superJump: !!G.effects.superJump, g: gset, fx, mod: { speed: (gfx && gfx.speed || 1) * (MP.speed > 0 ? Math.min(MP.speed, 6) : 1), jump: (gfx && gfx.jump || 1) * (MP.jump > 0 ? Math.min(MP.jump, 8) : 1), gravity: MP.gravity != null ? Math.max(0, Math.min(MP.gravity, 5)) : null } });
+    if (!fishing && !skyHold && !flown && !shipStep(dt, ix, iy, input.up, input.down)) G.game.step(b, input, dt, { size: OWNER_SIZES[(m.ow || {}).sz] ? OWNER_SIZES[m.ow.sz][1] : 1, ograv: OWNER_GRAVS[G.ow.grav][1], eva: fo.eva, inShip: fo.inShip, fly: m.fly, big: !!G.effects.big || !!MP.big, fast: !!G.effects.fast, superJump: !!G.effects.superJump, g: gset, fx, mod: { speed: (gfx && gfx.speed || 1) * (MP.speed > 0 ? Math.min(MP.speed, 6) : 1) * (OWNER_SPEEDS[(m.ow || {}).sp] ? OWNER_SPEEDS[m.ow.sp][1] : 1), jump: (gfx && gfx.jump || 1) * (MP.jump > 0 ? Math.min(MP.jump, 8) : 1), gravity: MP.gravity != null ? Math.max(0, Math.min(MP.gravity, 5)) : null } });
     modsFrame(dt);
+    ownerFrame(dt, now, b, m);
     if (G.chase && G.chase.anchor) { b.p = [...G.chase.anchor]; b.v = [0, 0, 0]; }
     if (!fishing && !skyHold && G.game.arena && G.game.arena.bounce(b)) Sound.play('boost');
     const RR = G.game.realmAt(b.p);
@@ -1888,7 +2079,7 @@
     for (const p of G.players.values()) if (p !== m) {
       const ox = p.p[0], oz = p.p[2];
       for (let i = 0; i < 3; i++) p.p[i] += (p.tp[i] - p.p[i]) * a;
-      const tr = p.big ? 0.8 : 0.45; p.r = (p.r || 0.45) + (tr - (p.r || 0.45)) * Math.min(1, dt * 6);
+      const tr = (p.big ? 0.8 : 0.45) * (OWNER_SIZES[(p.ow || {}).sz] ? OWNER_SIZES[p.ow.sz][1] : 1); p.r = (p.r || 0.45) + (tr - (p.r || 0.45)) * Math.min(1, dt * 6);
       G.game.rollBy(p, p.p[0] - ox, p.p[2] - oz, p.r);
     }
     activities(now);
@@ -1933,7 +2124,7 @@
     const ct = chips.join('  ·  '); if ($('effects').textContent !== ct) $('effects').textContent = ct;
     $('effects').classList.toggle('hidden', !ct);
 
-    G.game.updateCamera(b.p, dt);
+    G.game.updateCamera(G.spec && G.players.get(G.spec) ? G.players.get(G.spec).p : b.p, dt);
     if (window.NXRun && NXRun.on) { // a NauticX mod: run its frame and do what it did to the player
       const o = NXRun.frame(dt, G.game, b, b.grounded, [{ p: b.p, r: b.r }, ...G.players.values()].filter(q => q !== G.me));
       if (o) {

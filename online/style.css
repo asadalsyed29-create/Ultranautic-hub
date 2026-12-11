@@ -90,6 +90,7 @@ body.small #clock{top:calc(110px + var(--st))}
 #placeT{opacity:.8}
 #placeT:not(:empty)::before{content:"· "}
 #toast{position:absolute;top:24%;left:50%;transform:translateX(-50%);background:var(--panel);padding:9px 16px;border-radius:14px;font-weight:700;text-align:center;max-width:min(520px,80vw)}
+#owCd{position:absolute;top:calc(84px + var(--st));left:50%;transform:translateX(-50%);background:rgba(10,16,34,.82);color:#fff;padding:8px 22px;font-size:30px;font-weight:800;letter-spacing:1px;font-variant-numeric:tabular-nums;pointer-events:none;z-index:6;white-space:nowrap}
 #effects{position:absolute;top:calc(48px + var(--st));left:50%;transform:translateX(-50%);background:var(--panel);padding:5px 12px;border-radius:99px;font-size:13px;font-weight:700;white-space:nowrap}
 #sideBtns{position:absolute;right:calc(10px + var(--sr));top:calc(182px + var(--st));display:flex;flex-direction:column;gap:8px}
 body.small #sideBtns{top:calc(146px + var(--st))}
