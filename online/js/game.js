@@ -41,7 +41,7 @@ class Game {
       // sky islands, cannons, and the portals to the special worlds
       for (const isle of buildSkyIslands(this.gfx, this.St)) this.landmarks.push(isle);
       if (VOLCANO.on) this.landmarks.push(...buildLandIsles(this.gfx, this.St, this.T, 'berekor')); // owner only: every other island is a giant landmark
-      if (window.NAUTIC_BETA && typeof tobinPlaza === 'function') this.landmarks.push(tobinPlaza(this.gfx, this.T)); // Tobin's balloon by the main plaza
+      if (window.NAUTIC_BETA && typeof tobinPlaza === 'function') this.landmarks.push(tobinPlaza(this.gfx, this.T, this.St)); // Tobin's balloon by the main plaza
       this.cannons = cannonList(this.T); this.cannonM = cannonModel(this.gfx); // a cannon near the plaza shoots you up to the sky islands, and cannons hop you between them
       const T0 = this.T;
       this.portals = [
@@ -630,6 +630,7 @@ class Game {
         pls.p.set([...toSky(v), Math.max(0.03, Math.min(0.06, P.r / dist * 0.3))], j * 4);
         pls.l.set([...toSky(at.map(x => -x)), j], j * 4);
       });
+      this.skyPls = pls;
     }
     // camera directions (for the sky and the particles)
     const f = [c.target[0] - c.eye[0], c.target[1] - c.eye[1], c.target[2] - c.eye[2]], fl = Math.hypot(...f); f[0] /= fl; f[1] /= fl; f[2] /= fl;

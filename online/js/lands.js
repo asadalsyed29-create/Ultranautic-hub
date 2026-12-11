@@ -412,7 +412,7 @@ function buildLand(gl, st, T, I, idx) {
     for (let k = 0; k < N; k++) { const a = I.dir * 1.57 + k * 0.95, d = 90 + k * 55, r = k === 3 ? 70 : 38 + R(k, 1) * 34; fl.push({ x: cx + Math.cos(a) * d, z: cz + Math.sin(a) * d, y: base + 500 + k * 20, r }); }
     fl.forEach((f, k) => {
       const top = f.y, r = f.r;
-      const rim = floatIsle(mb, dmb, f.x, f.z, top, r, (k + idx) % 4, k * 31 + idx * 7, R, grass, rock); if (k === 0) f.rim = rim;
+      const rim = floatIsle(mb, dmb, f.x, f.z, top, r, (k + idx) % 4, k * 31 + idx * 7, R, grass, rock); f.rim = rim;
       // trees, bushes and boulders: tiered pines, round leafy trees, low bushes (only round the edge of the isle with the cool place)
       for (let t = 0; t < 11; t++) { const a = R(k, t + 5) * 6.28, dd = r * (k === 3 ? 0.72 + 0.2 * R(t, k + 2) : 0.15 + 0.72 * R(t, k + 2)); const tx = f.x + Math.cos(a) * dd, tz = f.z + Math.sin(a) * dd, y0 = top + 0.15, sc = 1.2 + R(t, k) * 1.4, kind = Math.floor(R(t, k + 60) * 4);
         if (kind === 0) { dmb.cyl(tx, y0, tz, 0.3 * sc, 0.22 * sc, 2.2 * sc, 6, C('#5a3e2a')); for (let q = 0; q < 3; q++) dmb.cone(tx, y0 + (1.6 + q * 1.5) * sc, tz, (2.4 - q * 0.65) * sc, (2.6 - q * 0.3) * sc, 7, shadeC(C('#3f6b3c'), 0.85 + q * 0.07 + R(t, q) * 0.08)); }
@@ -424,7 +424,10 @@ function buildLand(gl, st, T, I, idx) {
     for (let k = 0; k < 9; k++) { const a = R(k, 40) * 6.28, d = 120 + R(k, 41) * 360; floatIsle(mb, dmb, cx + Math.cos(a) * d, cz + Math.sin(a) * d, base + 380 + R(k, 42) * 220, 9 + R(k, 43) * 14, k % 4, 500 + k * 13 + idx, R, grass, rock); }
     const p0 = [cx, base, cz]; pad(p0, fl[0].y + 8 - base, 'Shooting elevator: up to ' + I.name);
     lift(p0, [[cx, base + 2, cz], [cx, fl[0].y + 8, cz], [fl[0].x, fl[0].y + 8, fl[0].z], [fl[0].x, fl[0].y + 1.5, fl[0].z]]);
-    for (let k = 0; k < N; k++) {
+    // bridges from isle to isle, climbing as they go; a hop pad on the last isle takes you back down
+    for (let k = 0; k + 1 < N; k++) { const f = fl[k], g = fl[k + 1];
+      isleBridge(mb, dmb, isleEnds(f.rim, f.x, f.z, Math.atan2(g.z - f.z, g.x - f.x), f.y), isleEnds(g.rim, g.x, g.z, Math.atan2(f.z - g.z, f.x - g.x), g.y), 2.4); }
+    for (let k = N - 1; k < N; k++) {
       const f = fl[k], nx = fl[k + 1] || { x: cx + dx * 200, z: cz + dz * 200, y: gAt(cx + dx * 200, cz + dz * 200), r: 0 }, hd = Math.hypot(nx.x - f.x, nx.z - f.z), ux = (nx.x - f.x) / hd, uz = (nx.z - f.z) / hd;
       const pp = [f.x + ux * f.r * 0.7, f.y, f.z + uz * f.r * 0.7], to = [nx.x - ux * nx.r * 0.3, nx.y + 1.5, nx.z - uz * nx.r * 0.3];
       pad(pp, 0, k < N - 1 ? 'Hop to the next isle' : 'Back down');
@@ -767,7 +770,7 @@ function balloonSpot(mb, rim, cx, cz, a, C) {
   const dx = e[0] - cx, dz = e[2] - cz, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l, an = [cx + dx * 1.01 - uz * 2.5, e[1] - 0.3, cz + dz * 1.01 + ux * 2.5]; // the rim ring is at 0.97 of the isle, its lip at about 1.02
   mb.cyl(an[0], an[1] - 0.3, an[2], 0.35, 0.3, 1.9, 8, C('#6a4a32')); mb.cyl(an[0], an[1] + 1.4, an[2], 0.42, 0.42, 0.25, 8, C('#4a3424'));
   const p = [cx + dx * 1.06 + ux * 4, e[1] + 2.4, cz + dz * 1.06 + uz * 4];
-  return { p, anchor: [an[0], an[1] + 1.5, an[2]], yaw: Math.atan2(cx - p[0], cz - p[2]) };
+  return { p, anchor: [an[0], an[1] + 1.5, an[2]], yaw: Math.atan2(cx - p[0], cz - p[2]), e, u: [ux, uz] };
 }
 function floatIsle(mb, dmb, x, z, top, r, shape, sd, R, grass, rock0) {
   const rock = mixC(mixC(rock0, hex('#a89a86'), 0.55), hex('#ffffff'), 0.08), M = 30, P = [R(sd, 1) * 6.28, R(sd, 2) * 6.28, R(sd, 3) * 6.28], dirt = hex('#6b4a32'), dirt2 = hex('#58402c'), band = shadeC(rock, 0.78);
