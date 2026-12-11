@@ -109,14 +109,28 @@ function lorBridge(mb, dmb, a, b, w, k) {
       for (const hh of [0.55, 1.15]) { const A = [p0[0] + px * o, p0[1] + hh, p0[2] + pz * o], B = [p1[0] + px * o, p1[1] + hh, p1[2] + pz * o]; mb.quad([A[0] - px * 0.1, A[1] - 0.08, A[2] - pz * 0.1], [B[0] - px * 0.1, B[1] - 0.08, B[2] - pz * 0.1], [B[0] - px * 0.1, B[1] + 0.08, B[2] - pz * 0.1], [A[0] - px * 0.1, A[1] + 0.08, A[2] - pz * 0.1], rope); mb.quad([A[0] + px * 0.1, A[1] - 0.08, A[2] + pz * 0.1], [A[0] + px * 0.1, A[1] + 0.08, A[2] + pz * 0.1], [B[0] + px * 0.1, B[1] + 0.08, B[2] + pz * 0.1], [B[0] + px * 0.1, B[1] - 0.08, B[2] + pz * 0.1], rope); mb.quad([A[0] - px * 0.1, A[1] + 0.08, A[2] - pz * 0.1], [B[0] - px * 0.1, B[1] + 0.08, B[2] - pz * 0.1], [B[0] + px * 0.1, B[1] + 0.08, B[2] + pz * 0.1], [A[0] + px * 0.1, A[1] + 0.08, A[2] + pz * 0.1], shadeC(rope, 1.05)); } } }
 }
 
+// the rim point of an isle nearest a direction
+function rimAt(rim, cx, cz, a) { let e = rim[0], bd = 9; for (const q of rim) { const d = Math.abs(((Math.atan2(q[2] - cz, q[0] - cx) - a) % 6.2832 + 9.4248) % 6.2832 - 3.1416); if (d < bd) { bd = d; e = q; } } return e; }
+// where a bridge leaves an isle: a point a little way in, and the edge itself (rocks have a snowy lip to clear)
+function isleEnds(rim, cx, cz, a, top, rock) {
+  const e = rimAt(rim, cx, cz, a), dx = e[0] - cx, dz = e[2] - cz;
+  if (rock) return [[cx + dx * 0.8, top + 0.25, cz + dz * 0.8], [cx + dx * 1.02, top + 1.15, cz + dz * 1.02]];
+  return [[cx + dx * 0.88, lorTopY(top, 0.85) + 0.3, cz + dz * 0.88], [e[0], e[1] + 0.3, e[2]]];
+}
+// a whole crossing: in from one isle's edge, across, and down onto the other
+function isleBridge(mb, dmb, A, B, w) { lorBridge(mb, dmb, A[0], A[1], w, 0); lorBridge(mb, dmb, A[1], B[1], w, 1); lorBridge(mb, dmb, B[1], B[0], w, 2); }
+
 function buildLorinix(gl, st, T, game) {
   const out = [], R = (a, b) => T.N.hash(a, b, 4100), C = hex, lor = game.lor = { band: [], mills: [], falls: [], spots: { lorHail: [], lorSpark: [], lorDigit: [], lorMill: [], lorTop: [] } };
-  const P = LOR.plaza, H0 = LOR.home[0], K = LOR.rocks;
+  const P = LOR.plaza, H0 = LOR.home[0], K = LOR.rocks, ends = {};
   // ======== the Floating Plaza ========
   {
     const mb = new MeshBuilder().collect(), dmb = new MeshBuilder(), cl = new MeshBuilder(), s = lorS('L:lor-plaza', P.x, P.z, P.r + 80), Hp = landHelpers(mb, dmb, s, '#9fffd0'), top = P.top, y0 = top + 0.5;
     const rim = floatIsle(mb, dmb, P.x, P.z, top, P.r, 0, 9001, R, C('#7fae58'), C('#9a8e7e'));
-    lorWall(mb, rim, P.x, P.z, C('#d8d0c0'));
+    const aHome = Math.atan2(H0.z - P.z, H0.x - P.x), aRock = Math.atan2(K[0].z - P.z, K[0].x - P.x);
+    ends.plazaHome = isleEnds(rim, P.x, P.z, aHome, top); ends.plazaRock = isleEnds(rim, P.x, P.z, aRock, top);
+    const eTob = rimAt(rim, P.x, P.z, -Math.PI / 2);
+    lorWall(mb, rim, P.x, P.z, C('#d8d0c0'), [[ends.plazaHome[1][0], ends.plazaHome[1][2], 9], [ends.plazaRock[1][0], ends.plazaRock[1][2], 9], [eTob[0], eTob[2], 7]]);
     // the paving: rings of stone slabs out to 110 m, a kerb, and a star of darker stone in the middle where you arrive
     const stone = C('#d9d2c2'), stone2 = C('#cbc2ae'), stone3 = C('#e4ddcf');
     for (let r0 = 6, ri = 0; r0 < 110; r0 += 4, ri++) { const r1 = r0 + 4, n = Math.round(6.283 * r0 / 4.2), off = R(ri, 1) * 6.28;
@@ -143,14 +157,13 @@ function buildLorinix(gl, st, T, game) {
     // the Storm Band, spread about the plaza, each hovering in its own spot
     const band = [['congestus', -2.45, 74, 4.6], ['supercell', -0.7, 96, 5.2], ['balllightning', 0.85, 36, 3.0], ['pistorm', 2.05, 82, 3.4], ['hailstorm', 2.95, 58, 5.2]];
     for (const [who, a, d, h] of band) { const x = Math.cos(a) * d, z = Math.sin(a) * d; lor.band.push({ who, p: [x, y0 + 2.4, z], h }); }
-    // the elevators: east to the Home Islands, west to the Floating Rocks
-    const pe = [188, y0, 0], he = [H0.x - H0.r * 0.6, H0.top + 1.5, H0.z], pw = [-188, y0, 0], k0 = [K[0].x, K[0].top + 1.5, K[0].z];
-    Hp.pad(pe, 0, 'Shooting elevator: to the Home Islands'); Hp.lift(pe, [[pe[0], pe[1] + 2, pe[2]], [pe[0], pe[1] + 30, pe[2]], ...Hp.arc([pe[0], pe[1] + 30, pe[2]], [he[0], he[1] + 6, he[2]], 60), he]);
-    Hp.pad(pw, 0, 'Shooting elevator: to the Floating Rocks'); Hp.lift(pw, [[pw[0], pw[1] + 2, pw[2]], [pw[0], pw[1] + 30, pw[2]], ...Hp.arc([pw[0], pw[1] + 30, pw[2]], [k0[0], k0[1] + 6, k0[2]], 60), k0]);
     // Tobin's balloon, tied up just off the north edge
     s.merchant = Object.assign(balloonSpot(mb, rim, P.x, P.z, -Math.PI / 2, C), { home: true });
+    // a gangplank out to his basket, so you can roll right up to him
+    { const m = s.merchant, ux = m.u[0], uz = m.u[1], e = m.e, A = [P.x + (e[0] - P.x) * 0.9, lorTopY(top, 0.87) + 0.3, P.z + (e[2] - P.z) * 0.9], B = [e[0], e[1] + 0.3, e[2]], Cc = [m.p[0] - ux * 1.7, m.p[1] - 0.1, m.p[2] - uz * 1.7];
+      lorBridge(mb, dmb, A, B, 1.3, 0); lorBridge(mb, dmb, B, Cc, 1.3, 1); mb.box(Cc[0] - 1.3, Cc[1] - 0.2, Cc[2] - 1.3, Cc[0] + 1.3, Cc[1] + 0.05, Cc[2] + 1.3, C('#6a4a30')); }
     s.signs.push({ p: [0, y0 + 4, 12], t: 'Floating Plaza' });
-    s.spots.push({ kind: 'plaza', name: 'Floating Plaza', p: [0, y0 + 1.5, 0] }, { kind: 'lift', name: 'Elevator to the Home Islands', p: [pe[0] - 6, y0 + 1.5, 0] }, { kind: 'lift', name: 'Elevator to the Floating Rocks', p: [pw[0] + 6, y0 + 1.5, 0] });
+    s.spots.push({ kind: 'plaza', name: 'Floating Plaza', p: [0, y0 + 1.5, 0] }, { kind: 'lift', name: 'Bridge to the Home Islands', p: ends.plazaHome[0] }, { kind: 'lift', name: 'Bridge to the Floating Rocks', p: ends.plazaRock[0] });
     s.mesh = mb.build(gl); s.deco = dmb.build(gl); s.clear = cl.build(gl); st.grid.add(mb.tris, s); out.push(s);
   }
   // ======== the Home Islands ========
@@ -162,6 +175,7 @@ function buildLorinix(gl, st, T, game) {
       const A = [a.x + ux * a.r * 0.9, lorTopY(a.top, 0.9) + 0.3, a.z + uz * a.r * 0.9], B = [b.x - ux * b.r * 0.9, lorTopY(b.top, 0.9) + 0.3, b.z - uz * b.r * 0.9];
       br.push([A, B]); gaps[0].push([A[0], A[2], 10]); gaps[k].push([B[0], B[2], 10]); lorBridge(mb, dmb, A, B, 2.6, k); }
     Hm.forEach((I, k) => { rims.push(floatIsle(mb, dmb, I.x, I.z, I.top, I.r, [0, 1, 3, 0, 1][k], 9100 + k * 17, R, grass, rockC)); });
+    ends.home = isleEnds(rims[0], H0.x, H0.z, Math.atan2(P.z - H0.z, P.x - H0.x), H0.top); gaps[0].push([ends.home[1][0], ends.home[1][2], 9]);
     Hm.forEach((I, k) => lorWall(mb, rims[k], I.x, I.z, C('#cfc4b0'), gaps[k]));
     const gy = (I, x, z) => lorTopY(I.top, Math.hypot(x - I.x, z - I.z) / I.r);
     // the village: a well in the middle, cottages round it, a pond whose stream pours off the edge
@@ -209,14 +223,15 @@ function buildLorinix(gl, st, T, game) {
   // ======== the Floating Rocks ========
   {
     const mb = new MeshBuilder().collect(), dmb = new MeshBuilder(), cx = -850, cz = 80, s = lorS('L:lor-rocks', cx, cz, 420), Hp = landHelpers(mb, dmb, s, '#bfe8ff');
-    K.forEach((I, k) => { lorRock(mb, dmb, I.x, I.z, I.top, I.r, 9300 + k * 23, R);
+    const rr = []; K.forEach((I, k) => { rr.push(lorRock(mb, dmb, I.x, I.z, I.top, I.r, 9300 + k * 23, R));
       for (let t = 0; t < Math.round(I.r / 12); t++) { const a = R(t, k + 90) * 6.283, d = I.r * (0.2 + R(t, k + 91) * 0.5), x = I.x + Math.cos(a) * d, z = I.z + Math.sin(a) * d; if (Math.hypot(x - I.x, z - I.z) < 9) continue; lorPine(dmb, x, I.top + 0.2, z, 1 + R(t, k + 92) * 0.9, R, t + k * 9); }
       for (let t = 0; t < 4; t++) { const a = R(t, k + 95) * 6.283, d = I.r * (0.3 + R(t, k + 96) * 0.45); dmb.ico(I.x + Math.cos(a) * d, I.top + 0.6, I.z + Math.sin(a) * d, 1 + R(t, k) * 1.6, 0, (nx, ny) => ny > 0.3 ? C('#f2f5fa') : shadeC(C('#8a94a6'), 0.9)); } });
-    // hop pads from each rock to the next one up, and from the highest one back down to the plaza
-    for (let k = 0; k < K.length; k++) { const I = K[k], nx = K[k + 1], to = nx ? [nx.x, nx.top + 1.5, nx.z] : [P.x - 150, P.top + 2, P.z - 10];
-      const ux = (to[0] - I.x), uz = (to[2] - I.z), ul = Math.hypot(ux, uz), pp = [I.x + ux / ul * I.r * 0.55, I.top + 0.15, I.z + uz / ul * I.r * 0.55];
-      Hp.pad(pp, 0, nx ? 'Hop up to the next rock' : 'Back to the Floating Plaza'); Hp.lift(pp, [[pp[0], pp[1] + 2, pp[2]], ...Hp.arc([pp[0], pp[1] + 2, pp[2]], [to[0], to[1] + 6, to[2]], nx ? 34 : 70), to]); }
-    { const I = K[0], to = [P.x - 150, P.top + 2, P.z - 10], pp = [I.x - I.r * 0.2, I.top + 0.15, I.z + I.r * 0.5]; Hp.pad(pp, 0, 'Back to the Floating Plaza'); Hp.lift(pp, [[pp[0], pp[1] + 2, pp[2]], ...Hp.arc([pp[0], pp[1] + 2, pp[2]], [to[0], to[1] + 6, to[2]], 40), to]); }
+    // bridges from each rock up to the next one; a hop pad on the highest one takes you back to the plaza
+    for (let k = 0; k + 1 < K.length; k++) { const I = K[k], J = K[k + 1];
+      isleBridge(mb, dmb, isleEnds(rr[k], I.x, I.z, Math.atan2(J.z - I.z, J.x - I.x), I.top, true), isleEnds(rr[k + 1], J.x, J.z, Math.atan2(I.z - J.z, I.x - J.x), J.top, true), 2.2); }
+    ends.rock = isleEnds(rr[0], K[0].x, K[0].z, Math.atan2(P.z - K[0].z, P.x - K[0].x), K[0].top, true);
+    { const I = K[K.length - 1], to = [P.x - 150, P.top + 2, P.z - 10], ux = to[0] - I.x, uz = to[2] - I.z, ul = Math.hypot(ux, uz), pp = [I.x + ux / ul * I.r * 0.45, I.top + 0.15, I.z + uz / ul * I.r * 0.45];
+      Hp.pad(pp, 0, 'Back to the Floating Plaza'); Hp.lift(pp, [[pp[0], pp[1] + 2, pp[2]], ...Hp.arc([pp[0], pp[1] + 2, pp[2]], [to[0], to[1] + 6, to[2]], 70), to]); }
     // Hailstorm's hailstones, tucked in near the edges ("look in the corners"); Congestus's cloud on the very top
     for (let k = 1; k <= 6; k++) { const I = K[k], a = R(k, 120) * 6.283; lor.spots.lorHail.push({ id: 'hail' + k, p: [I.x + Math.cos(a) * I.r * 0.62, I.top + 0.9, I.z + Math.sin(a) * I.r * 0.62] }); }
     const hi = K[K.length - 1]; lor.spots.lorTop.push({ id: 'top', p: [hi.x, hi.top + 2.2, hi.z] }); mb.cyl(hi.x, hi.top, hi.z, 2.2, 2.4, 0.6, 12, C('#cfd8e6'));
@@ -224,17 +239,24 @@ function buildLorinix(gl, st, T, game) {
     s.spots.push({ kind: 'summit', name: 'The highest rock', p: [hi.x + 4, hi.top + 1.5, hi.z] });
     s.mesh = mb.build(gl); s.deco = dmb.build(gl); st.grid.add(mb.tris, s); out.push(s);
   }
+  // the long bridges from the Floating Plaza out to the Home Islands and the Floating Rocks
+  for (const [k, A, B] of [['home', ends.plazaHome, ends.home], ['rock', ends.plazaRock, ends.rock]]) {
+    const mx = (A[1][0] + B[1][0]) / 2, mz = (A[1][2] + B[1][2]) / 2, mb = new MeshBuilder().collect(), dmb = new MeshBuilder(), s = lorS('L:lor-bridge-' + k, mx, mz, Math.hypot(A[1][0] - B[1][0], A[1][2] - B[1][2]) / 2 + 30);
+    isleBridge(mb, dmb, A, B, 2.8); s.mesh = mb.build(gl); s.deco = dmb.build(gl); st.grid.add(mb.tris, s); out.push(s); }
   return out;
 }
 
 // ---------- Tobin, the Storm Band, the quests and the cloud sea (each frame) ----------
 // Tobin's balloon in Berekor: tied to a post on the grass just north of the main plaza
-function tobinPlaza(gl, T) {
-  const mb = new MeshBuilder().collect(), C = hex, ax = 0, az = -38, gy = T.ground(ax, az), s = { key: 'tobin-plaza', items: [], lights: [], triggers: [], label: null, x: ax, z: az, far: 2500, rad: 20 };
+function tobinPlaza(gl, T, st) {
+  const mb = new MeshBuilder().collect(), dmb = new MeshBuilder(), C = hex, ax = -3, az = -38, gy = T.ground(ax, az), s = { key: 'tobin-plaza', items: [], lights: [], triggers: [], label: null, x: ax, z: az, far: 2500, rad: 24 };
   mb.cyl(ax, gy - 0.3, az, 0.35, 0.3, 1.9, 8, C('#6a4a32')); mb.cyl(ax, gy + 1.4, az, 0.42, 0.42, 0.25, 8, C('#4a3424'));
-  const p = [ax + 1.5, gy + 3.2, az - 5];
+  const p = [ax + 4, gy + 3.2, az - 5];
   s.merchant = { p, anchor: [ax, gy + 1.5, az], yaw: Math.atan2(-p[0], -p[2]) };
-  s.mesh = mb.build(gl); return s;
+  // a wooden ramp from the grass up to the side of his basket, so you can roll right up to him
+  const z0 = p[2] + 15, A = [p[0], T.ground(p[0], z0) + 0.05, z0], B = [p[0], p[1] - 0.1, p[2] + 1.7];
+  lorBridge(mb, dmb, A, B, 1.3, 0); mb.box(B[0] - 1.3, B[1] - 0.2, B[2] - 1.3, B[0] + 1.3, B[1] + 0.05, B[2] + 0.2, C('#6a4a30'));
+  s.mesh = mb.build(gl); s.deco = dmb.build(gl); if (st) st.grid.add(mb.tris, s); return s;
 }
 const Lorinix = window.Lorinix = {
   on: false, h: null, t: 0, safe: [], safeAt: 0, near: null,
