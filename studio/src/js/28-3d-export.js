@@ -21,8 +21,8 @@ function s3SceneBoxes(res) {
   const out = [];
   for (const o of S3.scene.objs) {
     if (o.vis === false || s3IsHelper(o)) continue; const me = S3T.meshes.get(o.id); if (!me) continue;
-    const M = s3BaseMesh(o), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...o.rot.map(a => a * Math.PI / 180))), v3 = new THREE.Vector3();
-    const V = M.v.map(p => { v3.set(p[0] * o.scl[0], p[1] * o.scl[1], p[2] * o.scl[2]).applyQuaternion(q); return [v3.x + o.pos[0], v3.y + o.pos[1], v3.z + o.pos[2]]; });
+    const M = s3BaseMesh(o), v3 = new THREE.Vector3(); s3Place(o); me.updateMatrixWorld(true); const Mw = me.matrixWorld.clone(); if (me.userData.vox) Mw.multiply(new THREE.Matrix4().makeScale(...me.userData.scl));
+    const V = M.v.map(p => { v3.set(p[0], p[1], p[2]).applyMatrix4(Mw); return [v3.x, v3.y, v3.z]; });
     const G = s3Voxelize(V, M.t, 1 / res, s3Painter(o, M), 256);
     out.push({ o, boxes: s3Greedy(G), G });
   }
