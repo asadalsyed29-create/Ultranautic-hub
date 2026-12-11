@@ -206,8 +206,30 @@ public class MainActivity extends Activity implements RecorderService.Listener {
             });
             return;
         }
+        if (xiaomi() && !xiaomiPopupAllowed() && !prefs().getBoolean("miuiDone", false)) {
+            showAsk("On Xiaomi phones the stop button also needs \"Display pop-up windows while running in the background\". Tap Open settings, turn it on in Other permissions, then come back.", "Open settings", () -> {
+                prefs().edit().putBoolean("miuiDone", true).apply();
+                waitingOverlay = true;
+                Intent m = new Intent("miui.intent.action.APP_PERM_EDITOR");
+                m.putExtra("extra_pkgname", getPackageName());
+                try { startActivity(m); }
+                catch (Exception e) { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
+            });
+            return;
+        }
         MediaProjectionManager mpm = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
         startActivityForResult(mpm.createScreenCaptureIntent(), REQ_CAPTURE);
+    }
+
+    static boolean xiaomi() { String m = (Build.MANUFACTURER + " " + Build.BRAND).toLowerCase(); return m.contains("xiaomi") || m.contains("redmi") || m.contains("poco"); }
+
+    // MIUI/HyperOS keeps its own switch (op 10021) for showing windows while the app is in the background
+    boolean xiaomiPopupAllowed() {
+        try {
+            android.app.AppOpsManager ops = (android.app.AppOpsManager) getSystemService(APP_OPS_SERVICE);
+            java.lang.reflect.Method m = android.app.AppOpsManager.class.getMethod("checkOpNoThrow", int.class, int.class, String.class);
+            return (Integer) m.invoke(ops, 10021, android.os.Process.myUid(), getPackageName()) == android.app.AppOpsManager.MODE_ALLOWED;
+        } catch (Throwable e) { return false; }
     }
 
     void showAsk(String msg, String btn, Runnable r) {
