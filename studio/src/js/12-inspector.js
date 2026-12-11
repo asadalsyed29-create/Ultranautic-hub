@@ -199,8 +199,8 @@ function speedRow(c) {
   return nrow('Speed', {
     value: c.speed || 1, min: 0.05, max: 100, dec: 3, suf: 'x', step: 0.05, onInput: (v, f) => {
       if (!f) return;
-      const old = c.speed || 1, srcLen = c.dur * old; c.speed = v;
-      let nd = srcLen / v; const md = mediaDur(c); if (isFinite(md)) nd = Math.min(nd, (md - c.in) / v);
+      const srcLen = clipSrcLen(c); c.speed = v;
+      let nd = srcLen / (v * (hasRamp(c) ? rampTable(c.ramp).mean : 1)); const md = mediaDur(c); if (isFinite(md)) nd = Math.min(nd, (md - c.in) / v);
       const r = nd / c.dur; for (const p of kfProps(c)) for (const k of c.kf[p]) k.t *= r;
       c.dur = Math.max(1 / P.fps, nd);
       if (trackOf(c).main && TL.magnet) packMain();

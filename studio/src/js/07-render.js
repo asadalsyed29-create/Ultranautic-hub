@@ -44,7 +44,7 @@ function clipMatrix(c, lt, withAnim) {
 function sourceFor(c, lt) {
   const m = MEDIA[c.media]; if (!m || !m.ready) return null;
   if (m.kind === 'video') { const f = EXPORT_FRAMES.get(c.id); if (f) return { src: f, sw: f.width, sh: f.height }; const v = VP.peek(c.id); if (!v || v.readyState < 2 || !v.videoWidth) return null; return { src: v, sw: v.videoWidth, sh: v.videoHeight }; }
-  if (m.animated) return { src: mediaFrame(m, lt * (c.speed || 1)), sw: m.w, sh: m.h };
+  if (m.animated) return { src: mediaFrame(m, clipSrc(c, lt) - (c.in || 0)), sw: m.w, sh: m.h };
   if (m.el) return { src: m.el, sw: m.w, sh: m.h };
   return null;
 }

@@ -66,7 +66,8 @@ function fxPanel(pb) {
   const sc = h('div', { class: 'scroll' }), cols = h('div', { class: 'cols' });
   const f = tr.fx, up = (fn) => (v, fin) => { fn(v); if (AC) updateStrip(AC, tr); if (fin) commit(); };
   const R2 = (l, k, min, max, step, suf, scale = 1) => rangeRow(l, { value: f[k] * scale, min, max, step, suf, dec: step < 1 ? 2 : 0, onInput: up(v => f[k] = v / scale) });
-  const g1 = h('div', { class: 'grp' }, h('h4', null, 'Tone'), R2('Drive', 'drive', 0, 1, 0.01), R2('Chorus', 'chorus', 0, 1, 0.01), R2('Tremolo', 'trem', 0, 1, 0.01));
+  const g1 = h('div', { class: 'grp' }, h('h4', null, 'Tone'), R2('Drive', 'drive', 0, 1, 0.01), R2('Chorus', 'chorus', 0, 1, 0.01), R2('Tremolo', 'trem', 0, 1, 0.01),
+    rangeRow('Phaser', { value: f.phaser || 0, min: 0, max: 1, step: 0.01, dec: 2, onInput: up(v => f.phaser = v) }), rangeRow('Lo-fi', { value: f.crush || 0, min: 0, max: 1, step: 0.01, dec: 2, onInput: up(v => f.crush = v) }), rangeRow('Auto pan', { value: f.apan || 0, min: 0, max: 1, step: 0.01, dec: 2, onInput: up(v => f.apan = v) }));
   const g2 = h('div', { class: 'grp' }, h('h4', null, 'EQ'), R2('Low', 'low', -15, 15, 0.5, 'dB'), R2('Mid', 'mid', -15, 15, 0.5, 'dB'), R2('High', 'high', -15, 15, 0.5, 'dB'),
     rangeRow('Low cut', { value: f.lowcut || 0, min: 0, max: 1000, step: 5, suf: 'Hz', onInput: up(v => f.lowcut = v) }), rangeRow('High cut', { value: f.highcut || 0, min: 0, max: 20000, step: 100, suf: 'Hz', onInput: up(v => f.highcut = v) }),
     h('div', { class: 'note' }, 'Cuts at 0 are off.'));

@@ -124,6 +124,7 @@ function curve(kind, amt) {
   for (let i = 0; i < n; i++) {
     const x = i / (n - 1) * 2 - 1;
     if (kind === 'drive') { const k = 1 + amt * 12; c[i] = Math.tanh(k * x) / Math.tanh(k); }
+    else if (kind === 'crush') { const st = Math.pow(2, 8 - amt * 6.5); c[i] = Math.round(x * st) / st; }
     else { const st = Math.pow(2, amt); c[i] = Math.round(x * st) / st; }
   }
   CURVES.set(key, c); return c;
@@ -347,6 +348,14 @@ function makeStrip(ctx, tr) {
   // tremolo
   s.trem = ctx.createGain(); s.tLfo = ctx.createOscillator(); s.tLfo.frequency.value = 5.2; s.tDep = ctx.createGain(); s.tLfo.connect(s.tDep).connect(s.trem.gain); s.tLfo.start();
   s.chOut.connect(s.trem);
+  // phaser: four sweeping all-pass filters mixed with the dry sound
+  s.phDry = ctx.createGain(); s.phWet = ctx.createGain(); s.phOut = ctx.createGain(); s.phLfo = ctx.createOscillator(); s.phLfo.frequency.value = 0.45; const phD = ctx.createGain(); phD.gain.value = 700; s.phLfo.connect(phD); s.phLfo.start();
+  let phl = s.trem; for (let i = 0; i < 4; i++) { const ap = ctx.createBiquadFilter(); ap.type = 'allpass'; ap.frequency.value = 900 + i * 300; ap.Q.value = 0.7; phD.connect(ap.frequency); phl.connect(ap); phl = ap; }
+  s.trem.connect(s.phDry).connect(s.phOut); phl.connect(s.phWet).connect(s.phOut);
+  // lo-fi: fewer loudness steps
+  s.crush = ctx.createWaveShaper(); s.phOut.connect(s.crush);
+  // auto pan: the sound swings left and right
+  s.apan = ctx.createStereoPanner(); s.apLfo = ctx.createOscillator(); s.apLfo.frequency.value = 0.8; s.apDep = ctx.createGain(); s.apDep.gain.value = 0; s.apLfo.connect(s.apDep).connect(s.apan.pan); s.apLfo.start(); s.crush.connect(s.apan);
   // EQ, filters, compressor
   s.lo = ctx.createBiquadFilter(); s.lo.type = 'lowshelf'; s.lo.frequency.value = 160;
   s.mid = ctx.createBiquadFilter(); s.mid.type = 'peaking'; s.mid.frequency.value = 1000; s.mid.Q.value = 0.8;
@@ -356,7 +365,7 @@ function makeStrip(ctx, tr) {
   s.comp = ctx.createDynamicsCompressor(); s.comp.attack.value = 0.008; s.comp.release.value = 0.15;
   s.pan = ctx.createStereoPanner(); s.vol = ctx.createGain(); s.mute = ctx.createGain();
   s.an = ctx.createAnalyser(); s.an.fftSize = 512;
-  s.trem.connect(s.lo).connect(s.mid).connect(s.hi).connect(s.hpf).connect(s.lpf).connect(s.comp).connect(s.pan).connect(s.vol).connect(s.mute);
+  s.apan.connect(s.lo).connect(s.mid).connect(s.hi).connect(s.hpf).connect(s.lpf).connect(s.comp).connect(s.pan).connect(s.vol).connect(s.mute);
   s.mute.connect(bus.input); s.mute.connect(s.an);
   s.rs = ctx.createGain(); s.ds = ctx.createGain(); s.mute.connect(s.rs).connect(bus.revIn); s.mute.connect(s.ds).connect(bus.dIn);
   bus.strips.set(tr.id, s);
@@ -372,6 +381,9 @@ function updateStrip(ctx, tr, soloOn) {
   s.dGain.gain.value = f.drive > 0 ? 1 - f.drive * 0.45 : 1;
   s.chWet.gain.value = f.chorus * 0.75; s.chDry.gain.value = 1 - f.chorus * 0.3;
   s.tDep.gain.value = f.trem * 0.5; s.trem.gain.value = 1 - f.trem * 0.5;
+  const ph = f.phaser || 0; s.phWet.gain.value = ph * 0.8; s.phDry.gain.value = 1 - ph * 0.4;
+  const cr = f.crush || 0; s.crush.curve = cr > 0 ? curve('crush', Math.round(cr * 20) / 20) : null;
+  s.apDep.gain.value = (f.apan || 0) * 0.9;
   s.lo.gain.value = f.low; s.mid.gain.value = f.mid; s.hi.gain.value = f.high;
   s.hpf.frequency.value = f.lowcut || 10; s.lpf.frequency.value = f.highcut || 22000;
   s.comp.threshold.value = f.comp ? -10 - f.comp * 22 : 0; s.comp.ratio.value = f.comp ? 1 + f.comp * 7 : 1; s.comp.knee.value = 6;

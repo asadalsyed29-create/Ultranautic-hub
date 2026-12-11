@@ -100,7 +100,7 @@ function s3BuildVox(o) {
   me.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(g0[0] + bw / 2, g0[1] + bh / 2, g0[2] + bd / 2), Math.hypot(bw, bh, bd) / 2 + cell);
   S3T.sc.add(me); S3T.meshes.set(o.id, me); s3Place(o); return me;
 }
-s3Build = (orig => function (o) { return s3Style() === 'block' ? s3BuildVox(o) : orig.apply(this, arguments); })(s3Build);
+s3Build = (orig => function (o) { return s3Style() === 'block' && !s3IsHelper(o) ? s3BuildVox(o) : orig.apply(this, arguments); })(s3Build);
 s3Place = (orig => function (o, vals) { orig.apply(this, arguments); const me = S3T.meshes.get(o.id); if (me && me.userData.vox) { const v = vals || o; me.scale.set(...v.scl.map((x, k) => x / (me.userData.scl[k] || 1))); } })(s3Place);
 // moving a point or resizing in Blocky rebuilds the cubes once the finger lifts
 let s3VoxT = 0;

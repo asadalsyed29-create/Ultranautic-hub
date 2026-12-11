@@ -1,5 +1,5 @@
 /* Nautic Music offline helper: keeps the app on the phone so it opens without internet */
-const CACHE = 'nautic-music-v11';
+const CACHE = 'nautic-music-v12';
 const SCACHE = 'nautic-music-samples-v1'; // recorded instrument samples: kept across app updates
 // Cloudflare answers /x/index.html with a redirect to /x/; a saved redirect can't open a page, so keep a plain copy
 const clean = r => r && r.redirected ? r.blob().then(b => new Response(b, { status: r.status, statusText: r.statusText, headers: r.headers })) : Promise.resolve(r);

@@ -379,7 +379,7 @@ function s3Array() {
   }, 'Make copies');
 }
 function s3Merge() {
-  const objs = S3.scene.objs.filter(o => o.vis !== false); if (objs.length < 2) { toast('Add at least two shapes first'); return; } s3Snap();
+  const objs = S3.scene.objs.filter(o => o.vis !== false && !s3IsHelper(o)); if (objs.length < 2) { toast('Add at least two shapes first'); return; } s3Snap();
   const v = [], t = []; for (const o of objs) { const me = S3T.meshes.get(o.id); me.updateMatrixWorld(); const M = o.mesh || M3.SHAPES[o.shape].make(o.q), base = v.length, w = new THREE.Vector3(); for (const p of M.v) { w.set(...p).applyMatrix4(me.matrixWorld); v.push([w.x, w.y, w.z]); } for (const tr of M.t) t.push(tr.map(i => i + base)); }
   const nw = s3Obj('Cube'); nw.name = 'Joined mesh'; nw.mesh = { v, t, o: 1 }; nw.pos = [0, 0, 0]; nw.mat = JSON.parse(JSON.stringify(objs[0].mat));
   for (const o of objs) { const me = S3T.meshes.get(o.id); S3T.sc.remove(me); S3T.meshes.delete(o.id); }
@@ -396,7 +396,7 @@ function s3FileMenu(anchor) {
 }
 function s3World(o) { const me = S3T.meshes.get(o.id); me.updateMatrixWorld(); const M = o.mesh || M3.SHAPES[o.shape].make(o.q), w = new THREE.Vector3(); return { v: M.v.map(p => { w.set(...p).applyMatrix4(me.matrixWorld); return [w.x, w.y, w.z]; }), t: M.t }; }
 function s3Export(kind) {
-  const objs = S3.scene.objs.filter(o => o.vis !== false); if (!objs.length) return toast('Nothing to save');
+  const objs = S3.scene.objs.filter(o => o.vis !== false && !s3IsHelper(o)); if (!objs.length) return toast('Nothing to save');
   if (kind === 'obj') { let s = '# Nautic Studio\n', base = 1; for (const o of objs) { const W = s3World(o); s += 'o ' + o.name.replace(/\s+/g, '_') + '\n'; for (const p of W.v) s += 'v ' + p.map(x => x.toFixed(5)).join(' ') + '\n'; for (const t of W.t) s += 'f ' + t.map(i => i + base).join(' ') + '\n'; base += W.v.length; } downloadBlob(new Blob([s], { type: 'text/plain' }), 'model.obj'); }
   else { let n = 0; const tris = []; for (const o of objs) { const W = s3World(o); for (const t of W.t) tris.push(t.map(i => W.v[i])); } const buf = new ArrayBuffer(84 + tris.length * 50), dv = new DataView(buf); dv.setUint32(80, tris.length, true); let off = 84; for (const [a, b, c] of tris) { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; for (const f of [nx / l, -nz / l, ny / l, a[0], -a[2], a[1], b[0], -b[2], b[1], c[0], -c[2], c[1]]) { dv.setFloat32(off, f, true); off += 4; } off += 2; } downloadBlob(new Blob([buf], { type: 'model/stl' }), 'model.stl'); }
   toast('Saved');

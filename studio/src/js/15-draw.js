@@ -171,7 +171,7 @@ async function openDraw(c, opts = {}) {
     w = m.w; hh = m.h; DW.w = w; DW.h = hh;
     const photo = dwLayer('Photo'); photo.cv.getContext('2d').drawImage(m.el, 0, 0, w, hh); layers.push(photo, dwLayer('Layer 1'));
   } else { DW.w = w; DW.h = hh; layers.push(dwLayer('Layer 1')); }
-  DW.layers = layers; DW.cur = layers.length - 1; DW.undo = []; DW.redo = [];
+  DW.layers = layers; DW.anim = c && c.draw && c.draw.anim ? Object.assign({}, c.draw.anim) : null; DW.cur = layers.length - 1; DW.undo = []; DW.redo = [];
   DW.stroke = newLayerCanvas(w, hh); DW.view = { z: 1, x: 0, y: 0, fit: true };
   DW.ref = null;
   if (!opts.src && !opts.blank && (!c || (c && c.draw && c.draw.w === P.w && c.draw.h === P.h))) { // the video frame behind, as a guide
@@ -614,12 +614,12 @@ async function closeDraw(save) {
   for (const L of DW.layers) {
     const m = L.kind === 'adj' ? null : await addMedia(await canvasBlob(L.cv), '~draw-layer.png');
     const mm = L.mask ? await addMedia(await canvasBlob(L.mask), '~draw-mask.png') : null;
-    metas.push({ id: L.id, name: L.name, vis: L.vis, op: L.op, blend: L.blend, lock: L.lock, media: m ? m.id : null, kind: L.kind, adj: L.adj, text: L.text, fx: L.fx, clip: L.clip, maskOff: L.maskOff, maskMedia: mm ? mm.id : null });
+    metas.push({ id: L.id, name: L.name, vis: L.vis, op: L.op, blend: L.blend, lock: L.lock, media: m ? m.id : null, kind: L.kind, adj: L.adj, text: L.text, fx: L.fx, clip: L.clip, hold: L.hold, maskOff: L.maskOff, maskMedia: mm ? mm.id : null });
   }
   const comp = await addMedia(await canvasBlob(dwComposite()), '~drawing.png');
   let c = DW.clip;
   if (!c) { addMediaClip(comp, true, 1); c = allClips().find(x => x.media === comp.id); if (c) c.name = DW.mode === 'photo' ? (DW.name || 'Photo') : 'Drawing'; }
-  if (c) { c.media = comp.id; c.draw = { w: DW.w, h: DW.h, layers: metas, mode: DW.mode }; }
+  if (c) { c.media = comp.id; c.draw = { w: DW.w, h: DW.h, layers: metas, mode: DW.mode, anim: DW.anim && DW.anim.on ? { on: true, fps: DW.anim.fps, loop: DW.anim.loop } : null }; }
   DW.on = false; DW.root.remove();
   commit(); refreshAll(); toast(DW.mode === 'photo' ? 'Photo sent to Animate' : 'Drawing sent to Animate');
 }
