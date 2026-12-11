@@ -188,6 +188,7 @@ function phOpenOp(kind, id, opts = {}) {
     build(o) {
       if (def.hist && id !== 'curves') { const hc = h('canvas', { class: 'hist' }); hc.width = 512; hc.height = 120; drawHist(hc, hs); o.append(hc); }
       for (const q of def.ps) {
+        if (q.type === 'hidden') continue;
         if (q.type === 'curves') o.append(curvesWidget(p, preview, hs));
         else if (q.type === 'color') o.append(h('div', { class: 'dwo' }, h('label', null, q.l), colorBtn({ value: p[q.k], onInput: v => { p[q.k] = v; preview(); } })));
         else if (q.type === 'seg') o.append(h('div', { class: 'dwo' }, h('label', null, q.l), segBox({ options: q.options.map(([v, l]) => ({ v, l })), value: p[q.k], onChange: v => { p[q.k] = v; preview(); } })));

@@ -154,3 +154,10 @@ function insScrollTo(title) {
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
 })();
+
+/* ---------- sound: phones start the audio engine only from a tap, so wake it on the first touch anywhere ---------- */
+(function unlockAudio() {
+  const go = () => { try { actx(); if (AC.state !== 'running') AC.resume().then(() => { if (PLAY.on) syncMedia(T, true); }); } catch (e) { } };
+  addEventListener('pointerdown', go, true); addEventListener('keydown', go, true);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && AC && AC.state !== 'running') go(); });
+})();
