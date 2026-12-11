@@ -149,7 +149,7 @@ async function runExport(mbps) {
         for (let i = 0; i < n; i++) curve[i] = audioGainAt(c, i / (n - 1) * c.dur, null);
         g.gain.setValueCurveAtTime(curve, t0, Math.max(0.001, c.dur));
         src.connect(g); voiceChain(oc, c.vfx, g).connect(oc.destination);
-        src.start(t0, c.in, c.dur * (c.speed || 1));
+        if (hasRamp(c)) { const rn = Math.max(2, Math.ceil(c.dur * 100) + 1), rc = new Float32Array(rn); for (let i = 0; i < rn; i++) rc[i] = clipRate(c, i / (rn - 1) * c.dur); src.playbackRate.setValueCurveAtTime(rc, t0, Math.max(0.001, c.dur)); src.start(t0, c.in); src.stop(t0 + c.dur); } else src.start(t0, c.in, c.dur * (c.speed || 1));
       }
       mix = await oc.startRendering();
     }
@@ -196,7 +196,7 @@ async function runExport(mbps) {
         if (encErr) throw encErr;
         let t = Math.min(dur, (performance.now() - start) / 1000);
         // follow the playing video so pictures and sound stay in step
-        const lead = visibleAt(t).find(v => v.c.type === 'video' && !v.frozen && VP.peek(v.c.id) && !VP.peek(v.c.id).paused && VP.peek(v.c.id).readyState >= 2);
+        const lead = visibleAt(t).find(v => v.c.type === 'video' && !hasRamp(v.c) && !v.frozen && VP.peek(v.c.id) && !VP.peek(v.c.id).paused && VP.peek(v.c.id).readyState >= 2);
         if (lead) { const el = VP.peek(lead.c.id), vt = lead.c.start + (el.currentTime - lead.c.in) / (lead.c.speed || 1); if (Math.abs(vt - t) < .5 && vt >= (last + 1) / fps - 1 / fps) { t = Math.min(dur, Math.max(0, vt)); start = performance.now() - t * 1000; } }
         const i = Math.min(N - 1, Math.floor(t * fps + 1e-6));
         if (i > last) {
@@ -276,7 +276,7 @@ async function prepFrame(t) {
     const e = VP.ensure(v.c); if (!e) continue;
     const el = e.el, m = MEDIA[v.c.media];
     if (!el.paused) el.pause();
-    const target = clamp(v.c.in + v.lt * (v.c.speed || 1), 0, Math.max(0, (m.dur || 0) - 0.001));
+    const target = clamp(clipSrc(v.c, v.lt), 0, Math.max(0, (m.dur || 0) - 0.001));
     if (el.readyState < 2) jobs.push(new Promise(r => { const f = () => { el.removeEventListener('loadeddata', f); r(); }; el.addEventListener('loadeddata', f); setTimeout(r, 4000); }).then(() => seekEl(el, target + 0.0005)));
     else if (Math.abs(el.currentTime - target - 0.0005) > 0.25 / 120) jobs.push(seekEl(el, target + 0.0005));
   }

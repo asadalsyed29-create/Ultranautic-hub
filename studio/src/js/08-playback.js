@@ -46,8 +46,8 @@ function syncMedia(t, playing) {
   }
   for (const [id, w] of want) {
     const c = w.c, e = VP.ensure(c); if (!e) continue;
-    const el = e.el, spd = c.speed || 1;
-    const target = clamp(c.in + w.lt * spd, 0, (MEDIA[c.media] && MEDIA[c.media].dur) || 1e9);
+    const el = e.el, spd = clipRate(c, w.lt);
+    const target = clamp(clipSrc(c, w.lt), 0, (MEDIA[c.media] && MEDIA[c.media].dur) || 1e9);
     const tr = w.tr || trackOf(c);
     const hasSound = !w.frozen && (c.type === 'audio' || c.type === 'video');
     if (playing && hasSound) {
