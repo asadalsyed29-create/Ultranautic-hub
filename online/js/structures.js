@@ -6,9 +6,11 @@ const REG = 192;
 class TriGrid {
   constructor() { this.cells = new Map(); }
   key(i, j) { return i * 65537 + j; }
-  add(tris, owner) {
-    const keys = new Set();
+  add(tris, owner, moved) {
+    const keys = owner.gridKeys || new Set();
+    if (!moved) { const B = owner.baseTris || (owner.baseTris = []); for (const t of tris) B.push(t); } // the first, unmoved shape (the owner's build tools move copies of it)
     for (const t of tris) {
+      t.own = owner;
       const [a, b, c] = t, nx = Math.min(a[0], b[0], c[0]), xx = Math.max(a[0], b[0], c[0]), nz = Math.min(a[2], b[2], c[2]), xz = Math.max(a[2], b[2], c[2]);
       const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
       t.n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; const l = Math.hypot(...t.n) || 1; t.n = t.n.map(v => v / l);
@@ -17,9 +19,17 @@ class TriGrid {
         const k = this.key(i, j); let L = this.cells.get(k); if (!L) this.cells.set(k, L = []); L.push(t); keys.add(k);
       }
     }
-    owner.gridKeys = keys; owner.gridTris = new Set(tris);
+    owner.gridKeys = keys; if (!owner.gridTris) owner.gridTris = new Set(); for (const t of tris) owner.gridTris.add(t);
   }
-  remove(owner) { if (!owner.gridKeys) return; for (const k of owner.gridKeys) { const L = this.cells.get(k); if (L) { const f = L.filter(t => !owner.gridTris.has(t)); if (f.length) this.cells.set(k, f); else this.cells.delete(k); } } owner.gridKeys = null; }
+  // put an owner's triangles somewhere else: f maps a point (null = take them away)
+  moveOwner(owner, f) {
+    const base = owner.baseTris; if (!base) return;
+    this.remove(owner); owner.gridTris = null;
+    if (!f) return;
+    const tris = base.map(t => { const n = [f(t[0]), f(t[1]), f(t[2])]; for (const k in t) if (isNaN(+k) && k !== 'n' && k !== 'ylo' && k !== 'yhi' && k !== 'own') n[k] = t[k]; return n; });
+    this.add(tris, owner, true);
+  }
+  remove(owner) { if (!owner.gridKeys || !owner.gridTris) { owner.gridKeys = null; return; } for (const k of owner.gridKeys) { const L = this.cells.get(k); if (L) { const f = L.filter(t => !owner.gridTris.has(t)); if (f.length) this.cells.set(k, f); else this.cells.delete(k); } } owner.gridKeys = null; }
   near(x, z, r, out) { const seen = new Set(); for (let i = Math.floor((x - r) / 8); i <= Math.floor((x + r) / 8); i++) for (let j = Math.floor((z - r) / 8); j <= Math.floor((z + r) / 8); j++) { const L = this.cells.get(this.key(i, j)); if (L) for (const t of L) if (!seen.has(t)) { seen.add(t); out.push(t); } } return out; }
 }
 

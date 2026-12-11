@@ -714,7 +714,7 @@
   let saveKey = 'world5'; // the main world; each server has its own saved copy ('srvworld.<id>')
   function saved() { return store.json(saveKey, {}); }
   function saveWorld() { if (G && G.server && G.role === 'guest') G.dirty = true; // guests keep a copy too, so the server lives on
-    if (!G || !G.dirty) return; G.dirty = false; store.set(saveKey, JSON.stringify({ t: Date.now(), parts: G.B.list(), wires: [...G.B.wires], levers: [...G.circ.levers], bans: [...G.bans], board: G.board, names: [...G.names] })); }
+    if (!G || !G.dirty) return; G.dirty = false; store.set(saveKey, JSON.stringify({ t: Date.now(), parts: G.B.list(), wires: [...G.B.wires], levers: [...G.circ.levers], bans: [...G.bans], board: G.board, names: [...G.names], mv: G.ow.mv })); }
   setInterval(saveWorld, 8000);
   addEventListener('pagehide', saveWorld);
   const defaultSpawn = () => [0, SPAWN_H + 1.5, 7];
@@ -756,7 +756,7 @@
       tool: 0, cat: 'blocks', building: false, dayStart: performance.now() - DAY_MS * 0.875,
       lastSend: 0, lastState: 0, lastCirc: 0, lastHeard: performance.now(), rate: new Map(), running: true, dirty: false,
       muted: new Set(), kicked: new Map(), bans: new Set(s.bans || []), nonces: new Map(), reconnecting: false,
-      ow: cleanSrvOw({}), bhist: [], spec: null, boss: null, wxEff: null,
+      ow: cleanSrvOw({ mv: s.mv }), bhist: [], spec: null, boss: null, wxEff: null,
       taken: new Map(), drops: new Map(), wx: 'auto', frozen: false, effects: {}, inv: store.json('inv', {}), race: null, raceCool: 0,
       board: Array.isArray(s.board) ? s.board.slice(0, 5) : [], spawn, lastSpawnPad: '', wireFrom: null,
       profile: { name, ...myLook(), dev: Device.short, devType: Device.type },
@@ -1108,6 +1108,7 @@
     if (m.t === 'drop') { if (m.del) G.drops.delete(String(m.del)); for (const d of Array.isArray(m.add) ? m.add : []) if (d && ITEMS[d.type] && okVec(vec(d.p))) G.drops.set(String(d.id), { id: String(d.id), type: d.type, p: vec(d.p) }); syncDrops(); return; }
     if (m.t === 'wx') { setWeather(m.mode); return; }
     if (m.t === 'ow') { G.ow = cleanSrvOw(m.ow); G.wxEff = null; renderAdmin(); return; }
+    if (m.t === 'smv') { gotMove(m.key, m.m); return; }
     if (m.t === 'oev') { if (OWNER_EVENTS[m.kind]) { const v = vec(m.at); if (m.stop) G.game.owner.stop(m.kind); else if (okVec(v) && isFinite(m.t0)) G.game.owner.start(m.kind, v, +m.t0); } return; }
     if (m.t === 'boss') { setBossView(m.b); return; }
     if (m.t === 'clouds') { if (Array.isArray(m.add)) G.game.addClouds(m.add); return; }
@@ -1240,6 +1241,146 @@
     setBossView(o.boss);
   }
   function setSrvOw(ch) { G.ow = cleanSrvOw(Object.assign({}, G.ow, ch)); G.wxEff = null; Net.toAll({ t: 'ow', ow: G.ow }); renderAdmin(); }
+  // weather in an area: the smallest area you're in
+  function zoneWx() { let best = null; for (const z of G.ow.wz) { const d = Math.hypot(G.body.p[0] - z.x, G.body.p[2] - z.z); if (d < z.r && (!best || z.r < best.r)) best = z; } return best ? best.m : null; }
+  // a world structure was moved, turned, resized or removed
+  function gotMove(key, m) {
+    if (typeof key !== 'string' || key.length > 80) return;
+    const c = m ? cleanMv(m) : null, mv = Object.assign({}, G.ow.mv);
+    if (!c || mvIsNone(c)) delete mv[key]; else mv[key] = c;
+    G.ow = Object.assign({}, G.ow, { mv }); G.dirty = true; G.mvAt = 0;
+    if (!OB.drag) G.game.applyMoves(G.ow.mv);
+    if ($('adminPanel') && !$('adminPanel').classList.contains('hidden')) renderAdmin();
+  }
+
+  // ---------- owner build tools: pick a game structure, then move, turn or resize it with handles ----------
+  const OB = { on: false, sel: null, mode: 'move', snap: true, drag: null, hist: [], sentAt: 0 };
+  const OB_MODES = { move: 'Move', turn: 'Turn', size: 'Size' };
+  const mvOf = key => { const m = G.ow.mv[key]; return m ? JSON.parse(JSON.stringify(m)) : { o: [0, 0, 0], r: [0, 0, 0], s: [1, 1, 1] }; };
+  function obStart() {
+    OB.on = true; OB.sel = null; $('adminPanel').classList.add('hidden'); document.body.classList.add('obOn'); $('obBar').classList.remove('hidden');
+    if (G.building) toggleBuild(false);
+    G.game.applyMoves(G.ow.mv); G.game.owner.gizmo = obDraw; obRender();
+    showToast('Tap a building or structure to pick it', 1800);
+  }
+  function obStop() { OB.on = false; OB.sel = null; OB.drag = null; document.body.classList.remove('obOn'); $('obBar').classList.add('hidden'); G.game.owner.gizmo = null; }
+  function obRender() {
+    const s = OB.sel; $('obName').textContent = s ? G.game.structName(s) + ' (' + OB_MODES[OB.mode].toLowerCase() + ': drag the ' + (OB.mode === 'turn' ? 'rings' : 'arrows') + ')' : 'Tap a building or structure to pick it';
+    const box = $('obBtns'); box.innerHTML = '';
+    const b = (label, fn, on, off) => { const e = document.createElement('button'); e.className = 'aBtn' + (on ? ' on' : ''); e.textContent = label; e.onclick = fn; if (off) e.disabled = true, e.style.opacity = 0.4; box.appendChild(e); };
+    for (const [k, n] of Object.entries(OB_MODES)) b(n, () => { OB.mode = k; obRender(); }, OB.mode === k);
+    b('Remove', () => { if (!OB.sel) return; obSet(OB.sel, Object.assign(mvOf(OB.sel.mvKey), { del: 1 }), true); showToast('Removed. Bring it back from the Admin panel.', 1800); OB.sel = null; obRender(); }, false, !s);
+    b('Undo', obUndo, false, !OB.hist.length);
+    b('Reset', () => { if (OB.sel) obSet(OB.sel, null, true); }, false, !s);
+    b(OB.snap ? 'Snap on' : 'Snap off', () => { OB.snap = !OB.snap; obRender(); }, OB.snap);
+    b('Done', obStop);
+  }
+  // change one structure: shows it now and tells the server (now = send right away)
+  function obSet(s, m, now, noHist) {
+    const key = s.mvKey;
+    if (!noHist) { OB.hist.push({ key, m: G.ow.mv[key] ? mvOf(key) : null }); if (OB.hist.length > 60) OB.hist.shift(); }
+    const c = m ? cleanMv(m) : null, mv = Object.assign({}, G.ow.mv);
+    if (!c || mvIsNone(c)) delete mv[key]; else mv[key] = c;
+    G.ow = Object.assign({}, G.ow, { mv }); G.game.applyMoves(mv);
+    if (now || performance.now() - OB.sentAt > 150) { OB.sentAt = performance.now(); runAdmin({ cmd: 'smv', key, m: c }); }
+    if (!noHist) obRender();
+  }
+  function obUndo() {
+    const h = OB.hist.pop(); if (!h) return;
+    const s = G.game.movables().find(q => q.mvKey === h.key);
+    if (s) obSet(s, h.m, true, true); else runAdmin({ cmd: 'smv', key: h.key, m: h.m });
+    obRender();
+  }
+  // the box around a structure (its first, unmoved shape)
+  function obBox(s) {
+    if (s.mvBox) return s.mvBox;
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (const t of s.baseTris || []) for (let k = 0; k < 3; k++) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], t[k][i]); hi[i] = Math.max(hi[i], t[k][i]); }
+    if (lo[0] > hi[0]) { lo[0] = s.x - 5; hi[0] = s.x + 5; lo[1] = 0; hi[1] = 10; lo[2] = s.z - 5; hi[2] = s.z + 5; }
+    return (s.mvBox = { lo, hi, r: Math.max(hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1]) / 2 });
+  }
+  // the handles of the picked structure, on screen
+  function obHandles(project) {
+    const s = OB.sel; if (!s || !s.mvBase) return null;
+    const m = mvOf(s.mvKey), f = mvMap(s.mvBase.pv, m), C = f.c, bx = obBox(s), L = Math.max(4, Math.min(80, bx.r * 0.75 * Math.max(...m.s)));
+    const c0 = project(C[0], C[1], C[2]); if (!c0) return null;
+    const cols = ['#ff5a5a', '#5adf6a', '#5aa9ff'], out = { c: c0, C, L, m, f, list: [] };
+    const R = mvRot(m), loc = i => { const v = M4.apply3(R, [i === 0 ? 1 : 0, i === 1 ? 1 : 0, i === 2 ? 1 : 0]); return v; };
+    for (let i = 0; i < 3; i++) {
+      if (OB.mode === 'turn') { // a ring around each axis: y turns it round, x and z tilt it
+        const a = [0, 0, 0]; a[i] = 1; const u = i === 1 ? [1, 0, 0] : [0, 1, 0], w = [a[1] * u[2] - a[2] * u[1], a[2] * u[0] - a[0] * u[2], a[0] * u[1] - a[1] * u[0]], pts = [];
+        for (let k = 0; k <= 48; k++) { const q = k / 48 * 6.2832, cs = Math.cos(q) * L * 0.9, sn = Math.sin(q) * L * 0.9; const p = project(C[0] + u[0] * cs + w[0] * sn, C[1] + u[1] * cs + w[1] * sn, C[2] + u[2] * cs + w[2] * sn); if (p) pts.push(p); }
+        out.list.push({ kind: 'turn', i, pts, col: cols[i] });
+      } else {
+        const d = OB.mode === 'size' ? loc(i) : [i === 0 ? 1 : 0, i === 1 ? 1 : 0, i === 2 ? 1 : 0], tip = project(C[0] + d[0] * L, C[1] + d[1] * L, C[2] + d[2] * L);
+        if (tip) out.list.push({ kind: OB.mode, i, pts: [c0, tip], tip, col: cols[i] });
+      }
+    }
+    if (OB.mode === 'size') out.list.push({ kind: 'sizeAll', i: -1, pts: [c0], tip: c0, col: '#ffd27a' });
+    return out;
+  }
+  function obDraw(g, project) {
+    const s = OB.sel; if (!OB.on || !s) return;
+    if (s.mvDel || !G.game.movables().includes(s)) { OB.sel = null; obRender(); return; }
+    // the box around it
+    const bx = obBox(s), m = mvOf(s.mvKey), f = mvIsNone(m) ? q => q : mvMap(s.mvBase.pv, m), cn = [];
+    for (let k = 0; k < 8; k++) cn.push(project(...f([k & 1 ? bx.hi[0] : bx.lo[0], k & 2 ? bx.hi[1] : bx.lo[1], k & 4 ? bx.hi[2] : bx.lo[2]])));
+    g.save(); g.strokeStyle = 'rgba(255,210,122,.9)'; g.lineWidth = 1.5; g.setLineDash([6, 4]); g.beginPath();
+    for (const [a, b] of [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]) if (cn[a] && cn[b]) { g.moveTo(cn[a][0], cn[a][1]); g.lineTo(cn[b][0], cn[b][1]); }
+    g.stroke(); g.setLineDash([]);
+    const H = obHandles(project);
+    if (H) for (const h of H.list) {
+      const hot = OB.drag && OB.drag.h.kind === h.kind && OB.drag.h.i === h.i;
+      g.strokeStyle = h.col; g.fillStyle = h.col; g.lineWidth = hot ? 6 : 4;
+      if (h.kind === 'turn') { g.beginPath(); h.pts.forEach((p, k) => k ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); continue; }
+      if (h.kind === 'sizeAll') { g.fillRect(h.tip[0] - 9, h.tip[1] - 9, 18, 18); g.strokeStyle = '#000'; g.lineWidth = 1; g.strokeRect(h.tip[0] - 9, h.tip[1] - 9, 18, 18); continue; }
+      const [a, b] = h.pts; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      if (h.kind === 'size') g.fillRect(b[0] - 8, b[1] - 8, 16, 16);
+      else { g.beginPath(); g.moveTo(b[0] + Math.cos(ang) * 14, b[1] + Math.sin(ang) * 14); g.lineTo(b[0] + Math.cos(ang + 2.5) * 12, b[1] + Math.sin(ang + 2.5) * 12); g.lineTo(b[0] + Math.cos(ang - 2.5) * 12, b[1] + Math.sin(ang - 2.5) * 12); g.closePath(); g.fill(); }
+    }
+    g.restore();
+  }
+  const segD = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)); return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t); };
+  // a finger or mouse went down: grab a handle if it's on one
+  function obGrab(x, y) {
+    if (!OB.on || !OB.sel) return false;
+    const H = obHandles((a, b, c) => G.game.project(a, b, c)); if (!H) return false;
+    let best = null, bd = 26;
+    for (const h of H.list) {
+      let d = 1e9;
+      if (h.kind === 'turn') for (let k = 1; k < h.pts.length; k++) d = Math.min(d, segD([x, y], h.pts[k - 1], h.pts[k]));
+      else if (h.kind === 'sizeAll') d = Math.hypot(x - h.tip[0], y - h.tip[1]);
+      else d = Math.min(segD([x, y], h.pts[0], h.pts[1]) + 6, Math.hypot(x - h.tip[0], y - h.tip[1]));
+      if (d < bd) { bd = d; best = h; }
+    }
+    if (!best) return false;
+    OB.hist.push({ key: OB.sel.mvKey, m: G.ow.mv[OB.sel.mvKey] ? mvOf(OB.sel.mvKey) : null }); if (OB.hist.length > 60) OB.hist.shift();
+    OB.drag = { h: best, x, y, m0: H.m, c: H.c, C: H.C, L: H.L, a0: Math.atan2(y - H.c[1], x - H.c[0]) };
+    return true;
+  }
+  function obMove(x, y) {
+    const D = OB.drag; if (!D) return;
+    const h = D.h, m = JSON.parse(JSON.stringify(D.m0)), dx = x - D.x, dy = y - D.y, snap = (v, st) => OB.snap ? Math.round(v / st) * st : v;
+    if (h.kind === 'move' || h.kind === 'size') {
+      const ax = [h.tip[0] - D.c[0], h.tip[1] - D.c[1]], al = ax[0] * ax[0] + ax[1] * ax[1] || 1, k = (dx * ax[0] + dy * ax[1]) / al; // how far along the arrow, in arrow lengths
+      if (h.kind === 'move') m.o[h.i] = snap(D.m0.o[h.i] + k * D.L, 0.5);
+      else m.s[h.i] = Math.max(0.1, Math.min(10, snap(D.m0.s[h.i] * (1 + k), 0.05)));
+    } else if (h.kind === 'sizeAll') { const k = Math.exp(-dy * 0.006); for (let i = 0; i < 3; i++) m.s[i] = Math.max(0.1, Math.min(10, snap(D.m0.s[i] * k, 0.05))); }
+    else if (h.kind === 'turn') {
+      let da = Math.atan2(y - D.c[1], x - D.c[0]) - D.a0; while (da > Math.PI) da -= 6.2832; while (da < -Math.PI) da += 6.2832;
+      // turn the way the finger goes round, as seen from the camera
+      const cam = G.game.cam.eye, a = [0, 0, 0]; a[h.i] = 1; const toCam = [cam[0] - D.C[0], cam[1] - D.C[1], cam[2] - D.C[2]], sg = (toCam[0] * a[0] + toCam[1] * a[1] + toCam[2] * a[2]) > 0 ? -1 : 1;
+      let r = D.m0.r[h.i] + da * sg; r = OB.snap ? Math.round(r / 0.2618) * 0.2618 : r; while (r > 3.1416) r -= 6.2832; while (r < -3.1416) r += 6.2832; m.r[h.i] = +r.toFixed(4);
+    }
+    obSet(OB.sel, m, false, true);
+  }
+  function obRelease() { const D = OB.drag; if (!D) return; OB.drag = null; runAdmin({ cmd: 'smv', key: OB.sel.mvKey, m: G.ow.mv[OB.sel.mvKey] || null }); obRender(); }
+  function obTap(x, y) {
+    const s = G.game.pickStruct(x, y);
+    OB.sel = s || null; if (s) { G.game.applyMoves(G.ow.mv); if (!s.mvBase) G.game.moveStruct(s, G.ow.mv[s.mvKey] || null); }
+    obRender(); if (!s) showToast('No structure there. Tap a building, rock or landmark', 1400);
+  }
   function owSet(p, ch) { p.ow = cleanOw(Object.assign({}, p.ow || {}, ch), p.admin); Net.toAll({ t: 'roster', roster: roster() }); renderPeople(); renderAdmin(); }
   // the island you're on (for weather on one island)
   function isleHere() {
@@ -1300,8 +1441,9 @@
     G.game.owner.update(dt, m, worldT());
     // weather: the island's own, or the world's
     if (now - (G.isleAt || 0) > 500) { G.isleAt = now; G.isle = isleHere(); }
-    const eff = (G.isle && G.ow.isle[G.isle.key]) || G.wx;
-    if (eff !== G.wxEff) { G.wxEff = eff; G.game.setWeather(WX[eff] ?? null); }
+    const eff = (G.isle && G.ow.isle[G.isle.key]) || zoneWx() || G.wx;
+    if (eff !== G.wxEff) { G.wxEff = eff; G.game.setWeather(WX[eff] ?? null); G.game.wxHere = eff === 'auto' ? null : eff; }
+    if (now - (G.mvAt || 0) > 400) { G.mvAt = now; G.game.applyMoves(G.ow.mv); }
     // the countdown everyone sees
     const cd = $('owCd'), left = G.ow.cd ? G.ow.cd.end - worldT() : -1;
     if (left > 0) { const t = (G.ow.cd.t ? G.ow.cd.t + '  ' : '') + Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0'); if (cd.textContent !== t) cd.textContent = t; cd.classList.remove('hidden'); }
@@ -1356,8 +1498,7 @@
         }
         syncDrops(); Net.toAll({ t: 'drop', add }); reply('Spawned ' + add.length + ' × ' + ITEMS[type].name); break; }
       case 'weather': { const mode = ['auto', 'clear', 'cloudy', 'rain', 'storm'].includes(o.mode) ? o.mode : 'auto'; setWeather(mode); Net.toAll({ t: 'wx', mode });
-        // rain and storms come with their real clouds, right above the admin
-        if (mode === 'storm' || mode === 'rain') { const at = admin.tp, add = [{ kind: mode === 'storm' ? 'supercell' : 'nimbo', v: Math.floor(Math.random() * 2), x: Math.round(at[0] - (mode === 'storm' ? 450 : -20)), y: mode === 'storm' ? 200 : 240, z: Math.round(at[2] - 10), s: mode === 'storm' ? 1.1 : 1.1, rot: mode === 'storm' ? 0 : +(Math.random() * 6.28).toFixed(2), ph: +(Math.random() * 6.28).toFixed(2), wind: 0 }]; G.game.addClouds(add); Net.toAll({ t: 'clouds', add }); }
+        // the weather follows every player (rain and storm clouds stay over them), see game.wxHere
         both('The admin made the weather ' + (mode === 'auto' ? 'normal again' : mode)); break; }
       case 'clouds': { // put real clouds of one kind in the sky around the admin
         const kind = CLOUD_KINDS[o.kind] ? o.kind : 'cumulus', n = Math.max(1, Math.min(10, o.n | 0 || 1)), at = admin.tp, H = { supercell: 200, cumulus: 340, congestus: 300, cb: 230, stratus: 280, strato: 330, alto: 700, cirrus: 1100, nimbo: 240, lens: 480 }, add = [];
@@ -1382,7 +1523,11 @@
       case 'lock': setSrvOw({ lock: !!o.on }); reply(o.on ? 'Server locked: nobody new can join' : 'Server open again'); break;
       case 'countdown': { const sec = Math.max(0, Math.min(3600, o.sec | 0)); setSrvOw({ cd: sec ? { end: worldT() + sec, t: cleanText(o.text).slice(0, 40) } : null }); break; }
       case 'islewx': { const key = typeof o.key === 'string' ? o.key.slice(0, 60) : '', isle = Object.assign({}, G.ow.isle); if (!key) break; if (['clear', 'cloudy', 'rain', 'storm'].includes(o.mode)) isle[key] = o.mode; else delete isle[key]; setSrvOw({ isle }); break; }
-      case 'islereset': setSrvOw({ isle: {} }); reply('Every island has the normal weather again'); break;
+      case 'islereset': setSrvOw({ isle: {}, wz: [] }); reply('Every island and area has the normal weather again'); break;
+      case 'wzset': { if (![o.x, o.z, o.r].every(v => typeof v === 'number' && isFinite(v))) break; const L = G.ow.wz.filter(z => Math.hypot(z.x - o.x, z.z - o.z) > Math.max(z.r, o.r) * 0.5);
+        if (OWNER_WX.includes(o.m)) L.push({ x: o.x, z: o.z, r: o.r, m: o.m }); setSrvOw({ wz: L.slice(-40) }); break; }
+      case 'wzclear': { if (![o.x, o.z].every(v => typeof v === 'number' && isFinite(v))) break; setSrvOw({ wz: G.ow.wz.filter(z => Math.hypot(z.x - o.x, z.z - o.z) > z.r) }); break; }
+      case 'smv': { if (typeof o.key !== 'string' || o.key.length > 80) break; const c = cleanMv(o.m); gotMove(o.key, mvIsNone(c) ? null : c); Net.toAll({ t: 'smv', key: o.key, m: mvIsNone(c) ? null : c }); break; }
       case 'event': { if (!OWNER_EVENTS[o.kind]) break; const at = admin.tp.map(v => +v.toFixed(1)), t0 = worldT();
         if (o.stop) { G.game.owner.stop(o.kind); Net.toAll({ t: 'oev', kind: o.kind, stop: 1 }); break; }
         G.game.owner.start(o.kind, at, t0); Net.toAll({ t: 'oev', kind: o.kind, at, t0 });
@@ -1573,10 +1718,26 @@
     { const gw = sec('coin', 'Give everyone'); const r = document.createElement('div'); r.className = 'aRow'; const gc = document.createElement('input'); gc.type = 'number'; gc.min = 1; gc.placeholder = 'Coins'; gc.value = 100;
       r.append(gc, btn('coin', 'Give coins', () => runAdmin({ cmd: 'giveall', coins: Math.max(1, +gc.value | 0) }))); box.appendChild(r);
       const hs = sec('star', 'Give everyone a hat'); for (const [k, h] of Object.entries(HATS)) if (k !== 'none' && !ownerOnly('hat', k)) hs.append(tbtn(h.name, () => runAdmin({ cmd: 'giveall', hat: k }))); void gw; }
-    { const isle = G.isle, iw = sec('sun', isle ? 'Weather on ' + isle.name + ' only' : 'Weather on one island (stand on an island)');
-      if (isle) for (const [m, n] of [['', 'Same as everywhere'], ['clear', 'Clear'], ['cloudy', 'Cloudy'], ['rain', 'Rain'], ['storm', 'Storm']]) iw.append(tbtn(n, () => runAdmin({ cmd: 'islewx', key: isle.key, mode: m }), (G.ow.isle[isle.key] || '') === m));
-      if (Object.keys(G.ow.isle).length) iw.append(tbtn('Reset every island', () => runAdmin({ cmd: 'islereset' }))); }
-    { const bt = sec('clear', 'Builds near you'); const r = document.createElement('div'); r.className = 'aRow'; const rr = document.createElement('input'); rr.type = 'number'; rr.min = 2; rr.max = 16; rr.value = G.grabR || 6; rr.placeholder = 'How far'; rr.oninput = () => { G.grabR = rr.value; };
+    { // weather in one place: this island, or an area around you, anywhere
+      const isle = G.isle, here = G.body.p, zone = G.ow.wz.find(z => Math.hypot(here[0] - z.x, here[2] - z.z) < z.r);
+      if (!G.wzR) G.wzR = isle ? 'isle' : 300;
+      const ar = sec('sun', 'Weather in one place: pick the size');
+      if (isle) ar.append(tbtn(isle.name, () => { G.wzR = 'isle'; renderAdmin(); }, G.wzR === 'isle'));
+      for (const [r, n] of [[120, 'Small area'], [300, 'Medium area'], [800, 'Big area'], [2500, 'Huge area']]) ar.append(tbtn(n, () => { G.wzR = r; renderAdmin(); }, G.wzR === r));
+      const useIsle = G.wzR === 'isle' && isle;
+      const iw = sec('sun', 'Then pick its weather' + (useIsle ? ' (' + isle.name + ')' : ' (' + (G.wzR === 'isle' ? 300 : G.wzR) + ' m around you)'));
+      const cur = useIsle ? (G.ow.isle[isle.key] || '') : zone ? zone.m : '';
+      for (const [m, n] of [['', 'Same as everywhere'], ['clear', 'Clear'], ['cloudy', 'Cloudy'], ['rain', 'Rain'], ['storm', 'Storm']])
+        iw.append(tbtn(n, () => { if (useIsle) runAdmin({ cmd: 'islewx', key: isle.key, mode: m }); else if (m) runAdmin({ cmd: 'wzset', x: Math.round(here[0]), z: Math.round(here[2]), r: G.wzR === 'isle' ? 300 : G.wzR, m }); else runAdmin({ cmd: 'wzclear', x: here[0], z: here[2] }); setTimeout(renderAdmin, 300); }, cur === m));
+      if (Object.keys(G.ow.isle).length || G.ow.wz.length) iw.append(tbtn('Reset every place', () => runAdmin({ cmd: 'islereset' }))); }
+    { // build tools for the game's own structures
+      const bt = sec('build', 'Build tools: move the game\'s structures');
+      bt.append(tbtn('Open build tools', obStart, OB.on));
+      const gone = Object.entries(G.ow.mv).filter(([, m]) => m.del), moved = Object.keys(G.ow.mv).length;
+      if (moved) bt.append(tbtn('Put every structure back', () => { for (const k of Object.keys(G.ow.mv)) runAdmin({ cmd: 'smv', key: k, m: null }); }));
+      if (gone.length) { const gl = sec('clear', 'Removed structures: tap one to bring it back');
+        for (const [k, m] of gone.slice(0, 24)) { const s = G.game.movables().find(q => q.mvKey === k); gl.append(tbtn(s ? G.game.structName(s) : k.split('|').pop().replace(/^i\d+:|^s:/, '') || 'Structure', () => runAdmin({ cmd: 'smv', key: k, m: Object.assign({}, m, { del: 0 }) }))); } } }
+    { const bt = sec('clear', 'Blocks players built near you'); const r = document.createElement('div'); r.className = 'aRow'; const rr = document.createElement('input'); rr.type = 'number'; rr.min = 2; rr.max = 16; rr.value = G.grabR || 6; rr.placeholder = 'How far'; rr.oninput = () => { G.grabR = rr.value; };
       const R = () => Math.max(2, Math.min(16, +rr.value | 0));
       r.append(rr, btn('bring', 'Pick up', () => runAdmin({ cmd: 'grab', r: R() })), btn('check', 'Put them here', () => runAdmin({ cmd: 'drop' })), btn('clear', 'Delete', () => runAdmin({ cmd: 'cleararea', r: R() }))); box.appendChild(r); void bt; }
     // spawn: 1. pick one thing  2. for clouds, pick the kind of cloud  3. type how many
@@ -1846,17 +2007,20 @@
   cv.addEventListener('pointerdown', e => {
     if (!G || !G.myId) return;
     try { cv.setPointerCapture(e.pointerId); } catch (er) {}
-    drags.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: 0, btn: e.button });
+    drags.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: 0, btn: e.button, ob: obGrab(e.clientX, e.clientY) });
   });
   cv.addEventListener('pointermove', e => {
     if (e.pointerType === 'mouse') mouse = { x: e.clientX, y: e.clientY };
     const d = drags.get(e.pointerId); if (!d || !G) return;
     const dx = e.clientX - d.x, dy = e.clientY - d.y; d.x = e.clientX; d.y = e.clientY; d.moved += Math.abs(dx) + Math.abs(dy);
+    if (d.ob) { obMove(e.clientX, e.clientY); return; }
     if (d.moved > 6) { const ls = Extra.look; G.game.cam.yaw -= dx * 0.008 * ls; G.game.cam.pitch = G.ship && G.ship.st === 'fly' ? Math.max(-1.3, Math.min(1.3, G.game.cam.pitch + dy * 0.006 * ls)) : Math.max(-1.2, Math.min(1.4, G.game.cam.pitch + dy * 0.006 * ls)); }
   });
   const endDrag = e => {
     const d = drags.get(e.pointerId); drags.delete(e.pointerId); if (!d || !G || !G.myId) return;
+    if (d.ob) { obRelease(); return; }
     if (d.moved > 6 || e.type === 'pointercancel') return;
+    if (OB.on) { obTap(e.clientX, e.clientY); return; }
     if (Extra.photo) { Extra.setPhoto(false); return; }
     if (window.NAUTIC_NEW && G.game.miniBox && Math.hypot(e.clientX - G.game.miniBox[0], e.clientY - G.game.miniBox[1]) < G.game.miniBox[2]) { BigMap.open(); return; }
     if (!G.building && modClick(e.clientX, e.clientY)) return;

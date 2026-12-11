@@ -28,7 +28,37 @@ function cleanSrvOw(o) {
   const isle = {};
   if (o.isle && typeof o.isle === 'object') for (const [k, v] of Object.entries(o.isle).slice(0, 80)) if (typeof k === 'string' && k.length < 60 && ['clear', 'cloudy', 'rain', 'storm'].includes(v)) isle[k] = v;
   const cd = o.cd && isFinite(o.cd.end) ? { end: +o.cd.end, t: typeof o.cd.t === 'string' ? o.cd.t.replace(/[<>]/g, '').slice(0, 40) : '' } : null;
-  return { grav: OWNER_GRAVS[o.grav] ? o.grav : 'normal', tf: isFinite(o.tf) && o.tf !== null ? Math.max(0, Math.min(1, +o.tf)) : null, lock: !!o.lock, isle, cd };
+  return { grav: OWNER_GRAVS[o.grav] ? o.grav : 'normal', tf: isFinite(o.tf) && o.tf !== null ? Math.max(0, Math.min(1, +o.tf)) : null, lock: !!o.lock, isle, cd, wz: cleanWz(o.wz), mv: cleanMoves(o.mv) };
+}
+const OWNER_WX = ['clear', 'cloudy', 'rain', 'storm'];
+// weather for one area anywhere: a circle with its own weather
+function cleanWz(L) {
+  const out = []; if (!Array.isArray(L)) return out;
+  for (const z of L.slice(0, 40)) { if (!z || ![z.x, z.z, z.r].every(v => typeof v === 'number' && isFinite(v)) || !OWNER_WX.includes(z.m)) continue; out.push({ x: Math.round(z.x), z: Math.round(z.z), r: Math.max(20, Math.min(4000, Math.round(z.r))), m: z.m }); }
+  return out;
+}
+// moved, turned, resized or removed world structures (the owner's build tools). key -> { o: move, r: turn (x, y, z), s: size (x, y, z), del }
+function cleanMv(m) {
+  if (!m || typeof m !== 'object') return null;
+  const v3 = (a, lo, hi, d) => Array.isArray(a) && a.length === 3 && a.every(x => typeof x === 'number' && isFinite(x)) ? a.map(x => +Math.max(lo, Math.min(hi, x)).toFixed(3)) : [d, d, d];
+  const out = { o: v3(m.o, -3000, 3000, 0), r: v3(m.r, -6.2832, 6.2832, 0), s: v3(m.s, 0.1, 10, 1) };
+  if (m.del) out.del = 1;
+  return out;
+}
+function cleanMoves(o) {
+  const out = {}; if (!o || typeof o !== 'object') return out;
+  for (const [k, m] of Object.entries(o).slice(0, 400)) { if (typeof k !== 'string' || k.length > 80) continue; const c = cleanMv(m); if (c) out[k] = c; }
+  return out;
+}
+const mvIsNone = m => !m || (!m.del && m.o.every(v => v === 0) && m.r.every(v => v === 0) && m.s.every(v => v === 1));
+// the turn of a moved structure: yaw (y) first, then tilt (x), then roll (z)
+const mvRot = m => M4.mul3(M4.rotY(m.r[1]), M4.mul3(M4.rotX(m.r[0]), M4.rotZ(m.r[2])));
+// everything a move does to a point: p -> pivot + move + turn(size(p - pivot))
+function mvMap(pv, m) {
+  const RS = M4.scaled(mvRot(m), m.s), c = [pv[0] + m.o[0], pv[1] + m.o[1], pv[2] + m.o[2]];
+  const f = q => { const v = M4.apply3(RS, [q[0] - pv[0], q[1] - pv[1], q[2] - pv[2]]); return [c[0] + v[0], c[1] + v[1], c[2] + v[2]]; };
+  const k = M4.apply3(RS, pv); f.M = M4.model([c[0] - k[0], c[1] - k[1], c[2] - k[2]], RS, 1); f.RS = RS; f.c = c;
+  return f;
 }
 
 class OwnerScene {
@@ -82,6 +112,7 @@ class OwnerScene {
     drawRig(G, this.game.creatureFor(B.type), M4.model(B.p, M4.rotY(-(B.yaw || 0)), B.s * (B.hitT > 0 ? 1.06 : 1)), st, true);
   }
   overlay(g, project, now) {
+    if (this.gizmo) this.gizmo(g, project);
     const B = this.boss;
     if (B) { // the boss health bar, above it
       const s = project(B.p[0], B.p[1] + B.s * 1.6 + 2, B.p[2]);

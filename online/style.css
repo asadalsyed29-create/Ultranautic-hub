@@ -72,7 +72,7 @@ label{display:flex;flex-direction:column;gap:6px;text-align:left;font-size:14px;
 
 /* ---------- heads-up display ---------- */
 #hud{position:fixed;inset:0;pointer-events:none}
-#hud button,#hud input,#people,#emotes,#buildBar,#bag,#adminPanel{pointer-events:auto}
+#hud button,#hud input,#people,#emotes,#buildBar,#bag,#adminPanel,#obBar{pointer-events:auto}
 #topLeft{position:absolute;top:calc(8px + var(--st));left:calc(8px + var(--sl));display:flex;flex-direction:column;gap:6px;align-items:flex-start;max-width:46vw}
 #roomBox{display:flex;gap:6px;align-items:center;background:var(--panel);padding:5px 6px 5px 10px;border-radius:12px;font-weight:700;font-size:14px;white-space:nowrap}
 #leaveBtn{background:rgba(255,255,255,.14);color:#fff}
@@ -408,3 +408,10 @@ body.beta button.big{background:linear-gradient(170deg,#5ff0c8,#1a9a7a);border:2
 #placeBar span{font:700 14px Georgia,serif;margin-right:4px}
 #beamBtn{background:linear-gradient(#b89aff,#7a52e8)!important;border-color:#3e2690!important;box-shadow:0 3px 0 #3e2690!important;color:#fff!important}
 #stBtn{background:linear-gradient(#8fd0ff,#4f86d8)!important;border-color:#1d3e7a!important;box-shadow:0 3px 0 #1d3e7a!important;color:#06142e!important}
+
+/* owner build tools */
+#obBar{position:absolute;left:50%;bottom:calc(12px + var(--sb, 0px));transform:translateX(-50%);background:rgba(10,16,34,.88);border:1px solid rgba(255,196,90,.4);padding:6px;z-index:7;width:min(640px,calc(100vw - 20px))}
+#obName{color:#ffd27a;font-size:13px;font-weight:700;padding:2px 4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#obBtns{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+#obBtns .aBtn{padding:7px 2px;font-size:12px;border-radius:0}
+body.obOn #buildBar,body.obOn #buildToggle,body.obOn #emotes{display:none!important}

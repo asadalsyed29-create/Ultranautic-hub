@@ -12,8 +12,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" type="image/png" href="icons/favicon.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=7.7.30">
-<link rel="stylesheet" href="pb.css?v=7.7.30">
+<link rel="stylesheet" href="style.css?v=7.7.31">
+<link rel="stylesheet" href="pb.css?v=7.7.31">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -73,6 +73,7 @@
   </div>
   <div id="clock"><span id="clockIc"></span><span id="clockT"></span><span id="placeT"></span></div>
   <div id="adminPanel" class="hidden"></div>
+  <div id="obBar" class="hidden"><div id="obName">Tap a building or structure to pick it</div><div id="obBtns"></div></div>
   <div id="toast" class="hidden"></div>
   <div id="fishBar" class="hidden"><div class="fbTrack"><div class="fbZone"></div><div class="fbFish"></div></div><div class="fbProg"><i></i></div><div class="fbHint">Hold jump to push the green zone right. Keep the fish inside it!</div></div>
   <div id="blind" class="hidden"><b>Counting…</b><span></span><em>No peeking! Everyone is hiding</em></div>
@@ -113,49 +114,49 @@
 
 <script>window.FUNZ_VERSION = '7.6';</script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/icons.js?v=7.7.30"></script>
-<script src="js/device.js?v=7.7.30"></script>
-<script src="js/gl.js?v=7.7.30"></script>
+<script src="js/icons.js?v=7.7.31"></script>
+<script src="js/device.js?v=7.7.31"></script>
+<script src="js/gl.js?v=7.7.31"></script>
 <script src="js/lib/three.min.js?v=r147"></script>
 <script src="js/lib/three-post.js?v=r147"></script>
-<script src="js/textures.js?v=7.7.30"></script>
-<script src="js/gl3.js?v=7.7.30"></script>
-<script src="js/isles.js?v=7.7.30"></script>
-<script src="js/terrain.js?v=7.7.30"></script>
-<script src="js/worlds.js?v=7.7.30"></script>
-<script src="js/lands.js?v=7.7.30"></script>
-<script src="js/structures.js?v=7.7.30"></script>
-<script src="js/buildings.js?v=7.7.30"></script>
-<script src="js/sky.js?v=7.7.30"></script>
-<script src="js/realms.js?v=7.7.30"></script>
-<script src="js/parts.js?v=7.7.30"></script>
-<script src="js/custom.js?v=7.7.30"></script>
-<script src="js/models.js?v=7.7.30"></script>
-<script src="js/font5.js?v=7.7.30"></script>
-<script src="js/ships.js?v=7.7.30"></script>
-<script src="js/station.js?v=7.7.30"></script>
-<script src="js/space.js?v=7.7.30"></script>
-<script src="js/flight.js?v=7.7.30"></script>
-<script src="js/fx.js?v=7.7.30"></script>
-<script src="js/sound.js?v=7.7.30"></script>
-<script src="js/chase.js?v=7.7.30"></script>
-<script src="js/games.js?v=7.7.30"></script>
-<script src="js/games2.js?v=7.7.30"></script>
-<script src="js/regions.js?v=7.7.30"></script>
-<script src="js/owner.js?v=7.7.30"></script>
-<script src="js/game.js?v=7.7.30"></script>
-<script src="js/nmap.js?v=7.7.30"></script>
-<script src="js/nxmods.js?v=7.7.30"></script>
-<script src="js/net.js?v=7.7.30"></script>
-<script src="js/modkit.js?v=7.7.30"></script>
-<script src="js/servers.js?v=7.7.30"></script>
-<script src="js/bigmap.js?v=7.7.30"></script>
-<script src="js/updates.js?v=7.7.30"></script>
-<script src="js/talk.js?v=7.7.30"></script>
-<script src="js/lorinix-lines.js?v=7.7.30"></script>
-<script src="js/lorinix-sil.js?v=7.7.30"></script>
-<script src="js/lorinix.js?v=7.7.30"></script>
-<script src="js/cumulus.js?v=7.7.30"></script>
-<script src="js/app.js?v=7.7.30"></script>
+<script src="js/textures.js?v=7.7.31"></script>
+<script src="js/gl3.js?v=7.7.31"></script>
+<script src="js/isles.js?v=7.7.31"></script>
+<script src="js/terrain.js?v=7.7.31"></script>
+<script src="js/worlds.js?v=7.7.31"></script>
+<script src="js/lands.js?v=7.7.31"></script>
+<script src="js/structures.js?v=7.7.31"></script>
+<script src="js/buildings.js?v=7.7.31"></script>
+<script src="js/sky.js?v=7.7.31"></script>
+<script src="js/realms.js?v=7.7.31"></script>
+<script src="js/parts.js?v=7.7.31"></script>
+<script src="js/custom.js?v=7.7.31"></script>
+<script src="js/models.js?v=7.7.31"></script>
+<script src="js/font5.js?v=7.7.31"></script>
+<script src="js/ships.js?v=7.7.31"></script>
+<script src="js/station.js?v=7.7.31"></script>
+<script src="js/space.js?v=7.7.31"></script>
+<script src="js/flight.js?v=7.7.31"></script>
+<script src="js/fx.js?v=7.7.31"></script>
+<script src="js/sound.js?v=7.7.31"></script>
+<script src="js/chase.js?v=7.7.31"></script>
+<script src="js/games.js?v=7.7.31"></script>
+<script src="js/games2.js?v=7.7.31"></script>
+<script src="js/regions.js?v=7.7.31"></script>
+<script src="js/owner.js?v=7.7.31"></script>
+<script src="js/game.js?v=7.7.31"></script>
+<script src="js/nmap.js?v=7.7.31"></script>
+<script src="js/nxmods.js?v=7.7.31"></script>
+<script src="js/net.js?v=7.7.31"></script>
+<script src="js/modkit.js?v=7.7.31"></script>
+<script src="js/servers.js?v=7.7.31"></script>
+<script src="js/bigmap.js?v=7.7.31"></script>
+<script src="js/updates.js?v=7.7.31"></script>
+<script src="js/talk.js?v=7.7.31"></script>
+<script src="js/lorinix-lines.js?v=7.7.31"></script>
+<script src="js/lorinix-sil.js?v=7.7.31"></script>
+<script src="js/lorinix.js?v=7.7.31"></script>
+<script src="js/cumulus.js?v=7.7.31"></script>
+<script src="js/app.js?v=7.7.31"></script>
 </body>
 </html>

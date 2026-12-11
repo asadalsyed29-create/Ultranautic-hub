@@ -512,6 +512,45 @@ class Game {
     return best;
   }
 
+  // the owner's build tools: every world structure that can be moved, with a key that is the same on every screen
+  movables() {
+    const out = [], reg = this.region || 'main';
+    this.landmarks.forEach((s, i) => { if (s && s.mesh && !s.station) { if (!s.mvKey) s.mvKey = reg + '|i' + i + ':' + (s.key != null ? String(s.key).slice(0, 30) : ''); out.push(s); } });
+    for (const s of this.St.list.values()) if (s && s.mesh) { if (!s.mvKey) s.mvKey = reg + '|s:' + s.key; out.push(s); }
+    return out;
+  }
+  structName(s) { return (s && (s.label || s.name || STRUCT_TYPES[s.type] || (s.key === 'plaza' ? 'Plaza' : s.key && String(s.key).replace(/^L:/, '')))) || 'Structure'; }
+  applyMoves(mv) {
+    for (const s of this.movables()) {
+      const m = mv[s.mvKey] || null, sig = m ? JSON.stringify(m) : '';
+      if ((s.mvSig || '') !== sig) { s.mvSig = sig; this.moveStruct(s, m); }
+    }
+  }
+  moveStruct(s, m) {
+    if (!s.mvBase) {
+      const cp = a => a ? [...a] : a;
+      s.mvBase = { pv: [s.x, s.y != null ? s.y : this.T.ground(s.x, s.z), s.z], items: (s.items || []).map(i => cp(i.p)), lights: (s.lights || []).map(l => cp(l.p)), signs: (s.signs || []).map(g => cp(g.p)),
+        trig: (s.triggers || []).map(t => ({ p: cp(t.p), back: cp(t.back), path: t.path && t.path.map(cp) })) };
+    }
+    const B = s.mvBase, none = mvIsNone(m), del = !!(m && m.del), f = none || del ? q => [...q] : mvMap(B.pv, m), away = q => [q[0], q[1] - 6000, q[2]];
+    s.mvM = none || del ? null : f.M; s.mvDel = del;
+    this.St.grid.moveOwner(s, del ? null : f);
+    const c = f(B.pv); s.x = c[0]; s.z = c[2]; if (s.y != null) s.y = c[1];
+    const g = del ? away : f;
+    (s.items || []).forEach((it, i) => { if (B.items[i]) it.p = g(B.items[i]); });
+    (s.lights || []).forEach((l, i) => { if (B.lights[i]) l.p = g(B.lights[i]); });
+    (s.signs || []).forEach((sg, i) => { if (B.signs[i]) sg.p = g(B.signs[i]); });
+    (s.triggers || []).forEach((t, i) => { const o = B.trig[i]; if (!o) return; if (o.p) t.p = g(o.p); if (o.back) t.back = f(o.back); if (o.path) t.path = o.path.map(f); });
+    this.trigLM = null;
+  }
+  // the structure under the pointer
+  pickStruct(sx, sy) {
+    const { o, d } = this.ray(sx, sy), hit = this.pick(sx, sy, 600), lim = hit ? hit.t + 1 : 600; let best = null;
+    const tris = []; for (let s = 0; s < lim; s += 6) this.St.grid.near(o[0] + d[0] * s, o[2] + d[2] * s, 6, tris);
+    for (const tr of tris) { if (!tr.own || !tr.own.mvKey) continue; const tt = rayTri(o, d, tr[0], tr[1], tr[2]); if (tt > 0.3 && tt < lim + 1 && (!best || tt < best.t)) best = { t: tt, s: tr.own }; }
+    return best && best.s;
+  }
+
   // clouds the admin put in the sky (everyone sees them)
   addClouds(list) {
     const L = this.extraClouds || (this.extraClouds = []);
@@ -578,6 +617,13 @@ class Game {
         if (s.plumes) for (const pl of s.plumes) if (pl.h > 60 || dx * dx + dz * dz < 900 * 900) near.push(plumePuffs(pl, t));
         if (s.ring) { s.ring.rot = t * 0.004; near.push(s.ring); } }
       for (const cl of this.extraClouds || []) if (Math.abs(cl.x - c.target[0]) < (cl.kind === 'supercell' ? 6000 : 2200) && Math.abs(cl.z - c.target[2]) < (cl.kind === 'supercell' ? 6000 : 2200)) near.push({ ...cl, x: cl.x + Math.sin(t * 0.012 + cl.ph) * 40 });
+      // weather the owner set (everywhere, on an island or in an area): its clouds sit over a grid around you, so it rains wherever you go
+      const WH = this.wxHere;
+      if (WH === 'clear') { for (let q = near.length - 1; q >= 0; q--) if (near[q].kind === 'nimbo' || STORM_KINDS[near[q].kind]) near.splice(q, 1); }
+      else if (WH === 'rain' || WH === 'storm' || WH === 'cloudy') {
+        const kind = WH === 'storm' ? 'cb' : WH === 'rain' ? 'nimbo' : 'strato', ms = this.cloudM[kind], GS = WH === 'storm' ? 300 : 520, gi = Math.round(c.target[0] / GS), gj = Math.round(c.target[2] / GS);
+        if (ms) for (let i = gi - 1; i <= gi + 1; i++) for (let j = gj - 1; j <= gj + 1; j++) { const h = this.T.N.hash(i, j, 977); near.push({ kind, v: 0, x: i * GS + (h - 0.5) * 120, y: WH === 'storm' ? 240 : WH === 'rain' ? 245 : 320, z: j * GS + (this.T.N.hash(j, i, 978) - 0.5) * 120, s: 1.15, rot: h * 6.28, ph: h * 100, puffs: ms[0], w: 0.8 }); }
+      }
     }
     // the cloud that just made lightning glows and flickers from inside
     const CF = this.cloudFlash;
@@ -703,15 +749,15 @@ class Game {
         if (!inSt) { G.tex(0); G.fog(1 / 2600); G.draw(s.beam); }
         G.tex(4);
         G.fog();
-      } else if (s.hideNear && Math.hypot(c.eye[0] - s.x, c.eye[2] - s.z) < s.hideNear) continue;
-      else if (vis(s.x, s.z, s.far || far + 80, s.rad || 30)) { if (s.far) G.fog(Math.min(fogD, 1 / 1400)); G.draw(s.mesh); if (s.far) G.fog(); }
+      } else if (s.mvDel || (s.hideNear && Math.hypot(c.eye[0] - s.x, c.eye[2] - s.z) < s.hideNear)) continue;
+      else if (vis(s.x, s.z, s.far || far + 80, s.rad || 30)) { if (s.far) G.fog(Math.min(fogD, 1 / 1400)); G.draw(s.mesh, s.mvM); if (s.far) G.fog(); }
     }
-    if (!this.under) for (const s of this.St.list.values()) if (s && vis(s.x, s.z, far, 40)) G.draw(s.mesh);
+    if (!this.under) for (const s of this.St.list.values()) if (s && !s.mvDel && vis(s.x, s.z, far, 40)) G.draw(s.mesh, s.mvM);
     if (o.cu && o.cu.on) { o.cu.draw(this, G, vis); G.mat(0, 0, 0.06); }
     if (window.Lorinix && Lorinix.on) Lorinix.draw(this, G, vis);
     if (!this.under) {
       G.mat(1, 0.2, 0.1); G.tex(0);
-      for (const s of this.landmarks) if (s.deco && vis(s.x, s.z, s.far || far, s.rad || 40)) { G.fog(Math.min(fogD, 1 / 1400)); G.draw(s.deco); G.fog(); }
+      for (const s of this.landmarks) if (s.deco && !s.mvDel && vis(s.x, s.z, s.far || far, s.rad || 40)) { G.fog(Math.min(fogD, 1 / 1400)); G.draw(s.deco, s.mvM); G.fog(); }
       G.mat(1, 0.3, 0.5); for (const cn of this.cannons) if (vis(cn.p[0], cn.p[2], far, 6)) { const d = [cn.to[0] - cn.p[0], cn.to[2] - cn.p[2]], M = M4.model(cn.p, M4.rotY(-Math.atan2(d[1], d[0])), 1); G.draw(this.cannonM, M); G.outline(this.cannonM, M, 0.03); }
       G.mat(1, 0.5, 0.8); this.portals.forEach((pt, i) => { if (vis(pt.p[0], pt.p[2], far, 6)) G.draw(this.portalM[i], M4.model([0, Math.sin(t * 1.5 + i) * 0.15, 0]), 1, null, 0.6); });
       G.mat(0, 0.12, 0.2); G.tex(2);
@@ -800,7 +846,7 @@ class Game {
     // see-through things last
     G.blend(true); G.depthWrite(false);
     G.mat(0, 0, 0);
-    if (!this.under) for (const s of this.landmarks) if (s.clear && vis(s.x, s.z, s.far || far, s.rad || 40)) { G.mat(0, 0.6, 0.3); G.draw(s.clear); G.mat(0, 0, 0); }
+    if (!this.under) for (const s of this.landmarks) if (s.clear && !s.mvDel && vis(s.x, s.z, s.far || far, s.rad || 40)) { G.mat(0, 0.6, 0.3); G.draw(s.clear, s.mvM); G.mat(0, 0, 0); }
     if (this.plumes && this.plumes.length) { const pm = this.rigFor('plume', shipPlumeMesh); G.mat(0, 0, 0); G.tex(0); G.flat(0); for (const [M, a] of this.plumes) G.draw(pm, M, a, null, 1); G.flat(1); this.plumes.length = 0; }
     if (!G.isThree || !G.R.shadowMap.enabled) for (const p of players) { // round blob shadows (the Three.js engine has real ones)
       const gy = this.cave ? this.cave.floor(p.p[0], p.p[2]) : Math.max(this.T.ground(p.p[0], p.p[2]), SEA - 0.1), hgt = p.p[1] - gy;
