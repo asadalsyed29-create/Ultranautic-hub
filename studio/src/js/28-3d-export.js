@@ -43,6 +43,34 @@ function s3SceneBoxes(res) {
   }
   return out;
 }
+// Normal and Low poly: the real triangles, one list per object
+function s3SceneMeshes() {
+  const out = [];
+  for (const o of S3.scene.objs) {
+    if (o.vis === false) continue; const M = s3MeshFor(o); if (!M || !M.t.length) continue;
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...o.rot.map(a => a * Math.PI / 180))), v3 = new THREE.Vector3();
+    const V = M.v.map(p => { v3.set(p[0] * o.scl[0], p[1] * o.scl[1], p[2] * o.scl[2]).applyQuaternion(q); return [v3.x + o.pos[0], v3.y + o.pos[1], v3.z + o.pos[2]]; });
+    const paint = s3Painter(o, M), tc = M.t.map((t, i) => { const c = paint(i, 1 / 3, 1 / 3, 1 / 3); return (c[0] & 0xf8) << 16 | (c[1] & 0xf8) << 8 | (c[2] & 0xf8); });
+    let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (const p of V) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p[k]); mx[k] = Math.max(mx[k], p[k]); }
+    out.push({ o, tris: M.t, V, tc, boxes: [{ x: mn[0], y: mn[1], z: mn[2], w: mx[0] - mn[0], h: mx[1] - mn[1], d: mx[2] - mn[2], c: tc[0] }] });
+  }
+  return out;
+}
+// a Bedrock poly_mesh: points in pixels (x mirrored like the boxes), one normal per triangle, one uv per colour tile
+function mcPolyMesh(g, P, slot, TW) {
+  const positions = g.V.map(p => P(p).map(x => Math.round(x * 1000) / 1000)), normals = [], nIdx = new Map(), uvs = [], ui = new Map(), polys = [], r3 = x => Math.round(x * 1000) / 1000;
+  // face normals (x is mirrored, so the cross product is turned round)
+  const fn = g.tris.map(([a, b, c]) => { const A = positions[a], B = positions[b], C = positions[c], u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v = [C[0] - A[0], C[1] - A[1], C[2] - A[2]]; const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1; return n.map(x => -x / l); });
+  // smooth shading like the 3D view: points in the same place share a normal unless the edge is sharp
+  const smooth = !s3Flat(g.o), at = new Map(); if (smooth) g.tris.forEach((t, i) => t.forEach(vi => { const k = positions[vi].join(','); if (!at.has(k)) at.set(k, []); at.get(k).push(i); }));
+  const cosT = Math.cos(50 * Math.PI / 180), nOf = n => { const k = n.map(r3).join(','); if (!nIdx.has(k)) { normals.push(n.map(r3)); nIdx.set(k, normals.length - 1); } return nIdx.get(k); };
+  const corner = (vi, i) => { const f = fn[i]; if (!smooth) return nOf(f); let x = 0, y = 0, z = 0; for (const j of at.get(positions[vi].join(','))) { const q = fn[j]; if (f[0] * q[0] + f[1] * q[1] + f[2] * q[2] >= cosT) { x += q[0]; y += q[1]; z += q[2]; } } const l = Math.hypot(x, y, z) || 1; return nOf([x / l, y / l, z / l]); };
+  g.tris.forEach(([a, b, c], i) => {
+    const col = g.tc[i]; if (!ui.has(col)) { const [su, sv] = slot.get(col); uvs.push([(su + 1.5) / TW, (sv + 1.5) / TW]); ui.set(col, uvs.length - 1); }
+    const k = ui.get(col), na = corner(a, i), nb = corner(b, i), nc = corner(c, i); polys.push([[a, na, k], [c, nc, k], [b, nb, k], [b, nb, k]]);
+  });
+  return { normalized_uvs: true, positions, normals, uvs, polys };
+}
 function s3Greedy(G) {
   const { fill, col, N, g0, cell, I } = G, [nx, ny, nz] = N, used = new Uint8Array(fill.length), boxes = [];
   const ok = (x, y, z, c) => { const k = I(x, y, z); return fill[k] && !used[k] && col[k] === c; };
@@ -57,103 +85,14 @@ function s3Greedy(G) {
   return boxes;
 }
 
-/* ---------- NauticX rules (only real NauticX commands) ---------- */
-let NX_CMDS = null;
-async function nxCmds() { if (NX_CMDS) return NX_CMDS; const r = await fetch('lib/nx-cmds.json'); const d = await r.json(); NX_CMDS = new Map(); for (const cat in d) for (const n of d[cat]) NX_CMDS.set(n, cat); return NX_CMDS; }
-// what each command does inside Minecraft (the rest still runs in NauticX and Nautic Online)
-const MC_DO = {
-  kill: 'kill', damage: 'damage', heal: 'heal', say: 'say', chat: 'say', message: 'title', announce: 'title', explode: 'explode', teleport: 'teleport', launch: 'launch', fling: 'launch', push: 'launch', jump: 'jump',
-  speed: 'speed', walk_speed: 'speed', freeze: 'freeze', unfreeze: 'unfreeze', shield: 'shield', ghost: 'ghost', fire: 'fire', coins: 'coins', give: 'give', win: 'win', lose: 'lose', respawn: 'respawn',
-  sound: 'sound', destroy: 'destroy', jump_power: 'jumpboost', wait: 'wait'
-};
-const NX_WHO = { toucher: 'who', touched: 'who', who: 'who', them: 'who', clicker: 'who', user: 'who', self: 'self', this: 'self', it: 'self', player_main: 'all', player: 'all', me: 'all', everyone: 'all', all: 'all', everybody: 'all', players: 'all', all_players: 'all' };
-// reads the lines; every command name is checked against NauticX's own list
-async function nxCheck(text) {
-  const C = await nxCmds(), lines = [], errs = [], skipped = [];
-  String(text || '').split('\n').forEach((raw, i) => {
-    const s = raw.trim(); if (!s || s.startsWith('--') || s.startsWith('//')) return;
-    if (!s.startsWith('#')) { errs.push(`Line ${i + 1}: starts without #`); return; }
-    const p = s.slice(1).split('=').map(x => x.trim()), name = p[0].toLowerCase().replace(/\s+/g, '_');
-    if (!C.has(name) && !/^line\d+$/.test(name)) { errs.push(`Line ${i + 1}: #${p[0]} is not a NauticX command`); return; }
-    let on = 'spawn', cmd = name, args = p.slice(1), to = 'all';
-    if (name === 'if' && p.length >= 4) { const cond = (p[2] || '').toLowerCase(); if (!/touch/.test(cond)) { skipped.push(`Line ${i + 1}: only "touch" checks work in Minecraft`); return; } on = 'touch'; cmd = (p[3] || '').toLowerCase(); args = p.slice(4); const last = (args[args.length - 1] || '').toLowerCase(); if (NX_WHO[last]) { to = NX_WHO[last]; args = args.slice(0, -1); } else to = 'who'; if (!C.has(cmd)) { errs.push(`Line ${i + 1}: #${cmd} is not a NauticX command`); return; } }
-    else if (name === 'on' && (p[1] || '').toLowerCase() === 'click') { on = 'click'; cmd = (p[2] || '').toLowerCase(); args = p.slice(3); to = 'who'; if (!C.has(cmd)) { errs.push(`Line ${i + 1}: #${cmd} is not a NauticX command`); return; } }
-    else {
-      const low = args.map(a => a.toLowerCase()), j = low.indexOf('if'), k = low.indexOf('on');
-      if (j >= 0 && /touch/.test(low[j + 1] || '')) { on = 'touch'; args = args.slice(0, j); to = 'who'; }
-      else if (k >= 0 && low[k + 1] === 'click') { on = 'click'; args = args.slice(0, k); to = 'who'; }
-      const first = (args[0] || '').toLowerCase(); if (NX_WHO[first]) { to = NX_WHO[first] === 'all' && on !== 'spawn' ? 'who' : NX_WHO[first]; args = args.slice(1); }
-    }
-    if (['if', 'on', 'once', 'once_ever', 'end', 'unless', 'repeat', 'loop', 'forever', 'while', 'else'].includes(cmd) && cmd === name && name !== 'wait') { skipped.push(`Line ${i + 1}: #${name} blocks only work in NauticX and Nautic Online`); return; }
-    if (!MC_DO[cmd]) { skipped.push(`Line ${i + 1}: #${cmd} works in NauticX and Nautic Online, Minecraft has nothing like it`); return; }
-    lines.push({ on, c: MC_DO[cmd], a: args, to, src: s });
-  });
-  return { lines, errs, skipped };
-}
-function mcScript(id, lines, o) {
-  const rules = { spawn: [], touch: [], click: [] };
-  for (const l of lines) { const a = l.a; let x = { c: l.c, to: l.to }; const num = (s, d) => { const v = parseFloat(s); return isFinite(v) ? v : d; }, vec = s => String(s || '').split(/[\s,]+/).map(Number).filter(isFinite);
-    if (l.c === 'wait') { const m = String(a[0] || '1s').match(/^([\d.]+)\s*(ms|s|m)?/); x.t = Math.round((m ? parseFloat(m[1]) * (m[2] === 'ms' ? .001 : m[2] === 'm' ? 60 : 1) : 1) * 20); }
-    else if (['damage', 'heal', 'coins', 'speed', 'jump', 'jumpboost'].includes(l.c)) x.n = num(a[0], l.c === 'coins' ? 1 : l.c === 'speed' ? 30 : l.c === 'jump' ? 60 : 25);
-    else if (['freeze', 'shield', 'ghost'].includes(l.c)) x.n = Math.round(num(String(a[0] || '3').replace(/s$/, ''), 3) * 20);
-    else if (l.c === 'teleport' || l.c === 'launch') x.v = vec(a[0]);
-    else if (['say', 'title', 'give', 'sound'].includes(l.c)) x.s = a.join(' = ').slice(0, 200);
-    rules[l.on].push(x); }
-  return `// Made in Nautic Studio. These rules came from NauticX commands.
-import { world, system } from "@minecraft/server";
-const ID = ${JSON.stringify(id)}, NAME = ${JSON.stringify(o.name)}, RULES = ${JSON.stringify(rules)}, REACH = ${o.reach}, GRIEF = ${!!o.grief};
-const hp = n => n / ${o.hpScale};
-function who(a, mob, p) { if (a.to === "self") return [mob]; if (a.to === "who") return p ? [p] : []; return world.getPlayers(); }
-function fx(t, name, ticks, amp) { try { t.addEffect(name, ticks, { amplifier: amp, showParticles: true }); } catch (e) { } }
-function act(a, mob, p) {
-  for (const t of who(a, mob, p)) { try {
-    switch (a.c) {
-      case "kill": t.kill(); break;
-      case "damage": t.applyDamage(hp(a.n)); break;
-      case "heal": { const h = t.getComponent("minecraft:health"); if (h) h.setCurrentValue(Math.min(h.effectiveMax, h.currentValue + hp(a.n))); break; }
-      case "say": world.sendMessage("<" + NAME + "> " + a.s); break;
-      case "title": if (t.onScreenDisplay) t.onScreenDisplay.setTitle(a.s); break;
-      case "explode": t.dimension.createExplosion(t.location, 3, { breaksBlocks: GRIEF, causesFire: false }); break;
-      case "teleport": if (a.v.length >= 3) t.teleport({ x: a.v[0], y: a.v[1], z: a.v[2] }); break;
-      case "launch": { const v = a.v.length >= 3 ? a.v : [0, 60, 40], l = Math.hypot(v[0], v[2]) || 1; t.applyKnockback(v[0] / l, v[2] / l, l / 40, v[1] / 80); break; }
-      case "jump": t.applyKnockback(0, 0, 0, a.n / 80); break;
-      case "speed": if (a.n >= 16) fx(t, "speed", 600, Math.min(5, Math.round((a.n - 16) / 8))); else fx(t, "slowness", 600, Math.min(5, Math.round((16 - a.n) / 4))); break;
-      case "jumpboost": fx(t, "jump_boost", 600, Math.max(0, Math.min(5, Math.round((a.n - 50) / 15)))); break;
-      case "freeze": fx(t, "slowness", a.n, 255); break;
-      case "unfreeze": t.removeEffect("slowness"); break;
-      case "shield": fx(t, "resistance", a.n, 4); break;
-      case "ghost": fx(t, "invisibility", a.n, 0); break;
-      case "fire": t.setOnFire(5, true); break;
-      case "coins": { const sb = world.scoreboard; const ob = sb.getObjective("coins") || sb.addObjective("coins", "Coins"); ob.addScore(t, a.n); break; }
-      case "give": { const it = a.s.toLowerCase().trim().replace(/\\s+/g, "_"); t.runCommandAsync("give @s " + (it.includes(":") ? it : "minecraft:" + it)); break; }
-      case "win": if (t.onScreenDisplay) t.onScreenDisplay.setTitle("You win!"); break;
-      case "lose": if (t.onScreenDisplay) t.onScreenDisplay.setTitle("You lose"); break;
-      case "respawn": t.teleport(world.getDefaultSpawnLocation()); break;
-      case "sound": t.dimension.playSound("random.orb", t.location); break;
-      case "destroy": t.remove(); break;
-    }
-  } catch (e) { } }
-}
-function run(list, mob, p) { let wait = 0; for (const a of list) { if (a.c === "wait") { wait += a.t; continue; } if (wait) system.runTimeout(() => act(a, mob, p), wait); else act(a, mob, p); } }
-world.afterEvents.entitySpawn.subscribe(e => { if (RULES.spawn.length && e.entity.typeId === ID) run(RULES.spawn, e.entity, null); });
-if (RULES.click.length) {
-  const ev = world.afterEvents.playerInteractWithEntity; if (ev) ev.subscribe(e => { if (e.target.typeId === ID) run(RULES.click, e.target, e.player); });
-  world.afterEvents.entityHitEntity.subscribe(e => { if (e.hitEntity.typeId === ID && e.damagingEntity.typeId === "minecraft:player") run(RULES.click, e.hitEntity, e.damagingEntity); });
-}
-if (RULES.touch.length) {
-  const last = new Map();
-  system.runInterval(() => { for (const p of world.getPlayers()) { let near = []; try { near = p.dimension.getEntities({ type: ID, location: p.location, maxDistance: REACH }); } catch (e) { } for (const m of near) { const k = m.id + "|" + p.id; if ((last.get(k) || 0) > system.currentTick) continue; last.set(k, system.currentTick + 20); run(RULES.touch, m, p); } } }, 4);
-}
-`;
-}
-
 /* ---------- the export settings (a lot of them) ---------- */
 const MC_OPT = [
   // tab, key, label, kind, default, extra
   ['Pack', 'packName', 'Pack name', 'txt', 'My Studio pack'], ['Pack', 'packDesc', 'Description', 'txt', 'Made in Nautic Studio'], ['Pack', 'ns', 'Short name (letters only)', 'txt', 'studio'], ['Pack', 'ver', 'Version', 'txt', '1.0.0'],
+  ['Pack', 'edition', 'Edition', 'sel', 'bedrock', [['bedrock', 'Bedrock (phone, tablet, console, Windows)'], ['java', 'Java (PC, 1.21.5 or newer)'], ['both', 'Both']]],
   ['Pack', 'into', 'Put it in', 'sel', 'new', [['new', 'A new pack'], ['mine', 'My Studio pack (keeps earlier models)'], ['file', 'A pack I already have (.mcaddon / .mcpack / .zip)']]],
   ['Pack', 'kind', 'Make it a', 'sel', 'mob', [['mob', 'Mob (moves, has health, spawn egg)'], ['thing', 'Thing that stands still (statue, prop)'], ['block', 'Block you can place']]],
-  ['Size', 'res', 'Pixels per unit', 'num', 16, [4, 32, 1]], ['Size', 'scale', 'Scale in game', 'num', 1, [.1, 8, .05]], ['Size', 'texPx', 'Pixel texture size', 'sel', '16', [['4', '4 x 4'], ['8', '8 x 8'], ['16', '16 x 16 (Minecraft look)']]], ['Size', 'noise', 'Pixel texture roughness', 'num', 20, [0, 60, 1]], ['Size', 'boxW', 'Hit box width (blocks)', 'num', 0, [0, 10, .1]], ['Size', 'boxH', 'Hit box height (blocks, 0 = from model)', 'num', 0, [0, 20, .1]], ['Size', 'shadow', 'Shadow under it', 'chk', true],
+  ['Size', 'shape', 'Model shape', 'sel', 'real', [['real', 'Real shape (Normal and Low poly stay smooth)'], ['boxes', 'Boxes like Minecraft mobs']]], ['Size', 'res', 'Pixels per unit', 'num', 16, [4, 32, 1]], ['Size', 'scale', 'Scale in game', 'num', 1, [.1, 8, .05]], ['Size', 'texPx', 'Pixel texture size', 'sel', '16', [['4', '4 x 4'], ['8', '8 x 8'], ['16', '16 x 16 (Minecraft look)']]], ['Size', 'noise', 'Pixel texture roughness', 'num', 20, [0, 60, 1]], ['Size', 'boxW', 'Hit box width (blocks)', 'num', 0, [0, 10, .1]], ['Size', 'boxH', 'Hit box height (blocks, 0 = from model)', 'num', 0, [0, 20, .1]], ['Size', 'shadow', 'Shadow under it', 'chk', true],
   ['Mob', 'name', 'Name in game', 'txt', 'Studio mob'], ['Mob', 'health', 'Health', 'num', 20, [1, 1000, 1]], ['Mob', 'speed', 'Walk speed', 'num', .25, [0, 1.5, .01]], ['Mob', 'egg1', 'Spawn egg color', 'col', '#4c9dff'], ['Mob', 'egg2', 'Spawn egg spots', 'col', '#ffffff'], ['Mob', 'family', 'Family tags', 'txt', 'studio, mob'], ['Mob', 'nameable', 'Name tags work', 'chk', true], ['Mob', 'leash', 'Can be leashed', 'chk', true], ['Mob', 'persist', 'Never despawns', 'chk', true], ['Mob', 'baby', 'Is a baby (smaller)', 'chk', false], ['Mob', 'xp', 'XP when killed', 'num', 3, [0, 500, 1]], ['Mob', 'knock', 'Knockback resistance', 'num', 0, [0, 1, .05]], ['Mob', 'pushable', 'Can be pushed', 'chk', true], ['Mob', 'pushOthers', 'Pushes others', 'chk', true], ['Mob', 'boss', 'Boss bar', 'chk', false], ['Mob', 'glowEyes', 'Always bright (no dark sides)', 'chk', false],
   ['Moves', 'stroll', 'Walks around', 'chk', true], ['Moves', 'look', 'Looks at players', 'chk', true], ['Moves', 'lookAround', 'Looks around', 'chk', true], ['Moves', 'float', 'Swims up in water', 'chk', true], ['Moves', 'panic', 'Runs when hurt', 'chk', false], ['Moves', 'follow', 'Follows players', 'chk', false], ['Moves', 'tempt', 'Follows food in hand', 'chk', false], ['Moves', 'temptItem', 'Food item', 'txt', 'wheat'], ['Moves', 'jumpH', 'Jump power', 'num', .42, [0, 3, .01]], ['Moves', 'climb', 'Climbs walls', 'chk', false], ['Moves', 'fly', 'Flies', 'chk', false], ['Moves', 'swim', 'Lives in water', 'chk', false], ['Moves', 'water', 'Walks on water', 'chk', false], ['Moves', 'doors', 'Opens doors', 'chk', false], ['Moves', 'avoid', 'Avoids players', 'chk', false], ['Moves', 'sit', 'Sits when told (tamed)', 'chk', false], ['Moves', 'anim', 'Plays my 3D Animate moves', 'chk', true], ['Moves', 'animLoop', 'Moves loop', 'chk', true],
   ['Fight', 'attack', 'Attacks players', 'chk', false], ['Fight', 'dmg', 'Hit damage', 'num', 3, [0, 100, 1]], ['Fight', 'attackMobs', 'Attacks other mobs', 'chk', false], ['Fight', 'range', 'Sees players from (blocks)', 'num', 16, [2, 64, 1]], ['Fight', 'fireImmune', 'Fire and lava do not hurt it', 'chk', false], ['Fight', 'noFall', 'No fall damage', 'chk', true], ['Fight', 'sunBurn', 'Burns in sunlight', 'chk', false], ['Fight', 'breathWater', 'Breathes under water', 'chk', true], ['Fight', 'invul', 'Cannot be hurt at all', 'chk', false],
@@ -182,21 +121,24 @@ async function s3McDialog() {
       else if (kind === 'txt') { const i = h('input', { class: 'txt', value: O[k] }); i.addEventListener('input', () => O[k] = i.value); i.addEventListener('keydown', e => e.stopPropagation()); body.append(row(label, i)); }
       else if (kind === 'code') {
         const ta = h('textarea', { class: 'nxcode', spellcheck: 'false' }); ta.value = O[k]; const msg = h('div', { class: 'nxmsg' });
-        const check = async () => { const r = await nxCheck(ta.value); msg.innerHTML = ''; if (!r.errs.length && !r.skipped.length) msg.append(h('div', { class: 'ok' }, r.lines.length ? r.lines.length + ' rule' + (r.lines.length > 1 ? 's' : '') + ' ready for Minecraft' : 'No rules')); for (const e of r.errs) msg.append(h('div', { class: 'bad' }, e)); for (const e of r.skipped) msg.append(h('div', { class: 'warn' }, e)); };
+        const check = async () => { const r = await nxCheck(ta.value); msg.innerHTML = ''; const st = r.stats, n = st.same + st.near; if (!r.errs.length) msg.append(h('div', { class: 'ok' }, n ? `${n} command${n > 1 ? 's' : ''} ready for Minecraft: ${st.same} work the same, ${st.near} do the nearest thing` + (st.none ? `, ${st.none} skipped` : '') : 'No rules')); for (const e of r.errs) msg.append(h('div', { class: 'bad' }, e)); for (const e of r.skipped.slice(0, 40)) msg.append(h('div', { class: 'warn' }, e)); if (r.skipped.length > 40) msg.append(h('div', { class: 'warn' }, `and ${r.skipped.length - 40} more`)); };
         ta.addEventListener('input', () => { O[k] = ta.value; clearTimeout(ta._t); ta._t = setTimeout(check, 300); }); ta.addEventListener('keydown', e => e.stopPropagation());
         const add = h('button', { class: 'btn sm', onclick: () => s3NxPick(cmd => { ta.value += (ta.value && !ta.value.endsWith('\n') ? '\n' : '') + cmd; O[k] = ta.value; check(); }) }, 'Insert a NauticX command');
-        body.append(h('div', { class: 'hint' }, 'Write NauticX commands, one per line. Only real NauticX commands are allowed. They are the main rules of your mob: on touch (#if = toucher = touch = ...), on click (#on = click = ...), or when it appears.'), ta, h('div', { class: 'brow' }, add), msg); check();
+        const cov = h('div', { class: 'hint' }); nxCoverage().then(c => cov.textContent = `Every one of the ${c.same + c.near + c.none} NauticX commands is allowed. ${c.same} work the same in Minecraft, ${c.near} do the nearest thing Minecraft can do, ${c.none} have nothing like it and are skipped.`);
+        body.append(h('div', { class: 'hint' }, 'Write NauticX commands, one per line. Only real NauticX commands are allowed. They are the main rules of your mob: on touch (#if = toucher = touch = ...), on click (#on = click = ...), #on_timer = 5s ... #end, or when it appears. #repeat, #if, #wait and variables work too.'), cov, ta, h('div', { class: 'brow' }, add), msg); check();
       }
     }
   };
   show();
-  const m = modal('Export for Minecraft', h('div', { class: 'mcdlg' }, nav, body, h('div', { class: 'hint mchint' }, 'A Bedrock add-on (phone, tablet, Windows, console): open the file and Minecraft adds it, then turn the pack on in your world. Minecraft models are made of boxes, so smooth and low poly models become small boxes.')),
+  const m = modal('Export for Minecraft', h('div', { class: 'mcdlg' }, nav, body, h('div', { class: 'hint mchint' }, 'Bedrock: open the .mcaddon and turn the pack on in your world. Java: a data pack and a resource pack (1.21.5 or newer). Normal and Low poly keep their real shape in Bedrock; Java models are boxes.')),
     [{ l: 'Cancel' }, { l: 'Export', pri: 1, onClick: () => { s3McExport(O, packFile); } }], { width: 620 });
 }
 function s3NxPick(onPick) {
   nxCmds().then(C => {
     const box = h('div'), q = h('input', { class: 'txt', placeholder: 'Search NauticX commands' }), list = h('div', { class: 'nxlist' }); let m_;
-    const fill = () => { list.innerHTML = ''; const s = q.value.toLowerCase().trim(); let n = 0; const pri = Object.keys(MC_DO); const names = [...C.keys()].sort((a, b) => (pri.includes(b) - pri.includes(a)) || a.localeCompare(b)); for (const k of names) { if (s && !k.includes(s)) continue; if (n++ > 150) break; list.append(h('div', { class: 'opt', onclick: () => { m_.close(); onPick('#' + k + (MC_DO[k] ? '' : '')); } }, '#' + k, h('small', null, C.get(k) + (MC_DO[k] ? ' · works in Minecraft' : '')))); } };
+    const Q = new Map(); for (const k of C.keys()) { const op = nxOp(k, []); Q.set(k, !op || op.o === 'nop' && op.q === 'near' ? 0 : op.q === 'same' ? 2 : 1); }
+    const LBL = ['NauticX only', 'nearest in Minecraft', 'same in Minecraft'];
+    const fill = () => { list.innerHTML = ''; const s = q.value.toLowerCase().trim(); let n = 0; const names = [...C.keys()].sort((a, b) => (Q.get(b) - Q.get(a)) || a.localeCompare(b)); for (const k of names) { if (s && !k.includes(s)) continue; if (n++ > 150) break; list.append(h('div', { class: 'opt', onclick: () => { m_.close(); onPick('#' + k); } }, '#' + k, h('small', null, C.get(k) + ' · ' + LBL[Q.get(k)]))); } };
     q.addEventListener('input', fill); q.addEventListener('keydown', e => e.stopPropagation()); box.append(q, list); fill();
     m_ = modal('NauticX commands (' + C.size + ')', box, [{ l: 'Close' }], { width: 440 });
   }).catch(() => toast('Could not load the command list'));
@@ -208,19 +150,21 @@ async function s3McExport(O, packFile) {
   const rules = await nxCheck(O.rules); if (rules.errs.length) { toast(rules.errs[0]); return; }
   toast('Making the add-on…', 60000); await sleep(30);
   const ns = (O.ns || 'studio').toLowerCase().replace(/[^a-z0-9_]/g, '') || 'studio', idn = (O.name || 'mob').toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_|_$/g, '') || 'mob', ID = ns + ':' + idn;
-  const res = O.kind === 'block' ? 16 : O.res, groups = s3SceneBoxes(res);
+  const res = O.kind === 'block' ? 16 : O.res, MESH = O.kind !== 'block' && O.shape !== 'boxes' && s3Style() !== 'block', groups = MESH ? s3SceneMeshes() : s3SceneBoxes(res);
+  if (MESH) { const nt = groups.reduce((s, g) => s + g.tris.length, 0); if (nt > 40000) { toast(`That is ${nt} triangles, too many for Minecraft. Use Low poly or fewer details.`); return; } }
   // put the model on the ground, in the middle
   let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (const g of groups) for (const b of g.boxes) { mn = [Math.min(mn[0], b.x), Math.min(mn[1], b.y), Math.min(mn[2], b.z)]; mx = [Math.max(mx[0], b.x + b.w), Math.max(mx[1], b.y + b.h), Math.max(mx[2], b.z + b.d)]; }
   const cx = (mn[0] + mx[0]) / 2, cz = (mn[2] + mx[2]) / 2, PX = v => Math.round(v * res * 1000) / 1000;
   let fit = 1; if (O.kind === 'block') { const big = Math.max(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]) * res; if (big > 16) fit = 16 / big; }
   const total = groups.reduce((s, g) => s + g.boxes.length, 0); if (total > 6000) { toast(`That is ${total} boxes, too many for Minecraft. Lower Pixels per unit.`); return; } if (!total) { toast('Nothing to export'); return; }
   // texture: one little pixel tile per colour
-  const T = +O.texPx, colors = [...new Set(groups.flatMap(g => g.boxes.map(b => b.c)))], per = Math.ceil(Math.sqrt(colors.length)), TW = Math.max(16, per * T), tex = newLayerCanvas(TW, TW), tx = tex.getContext('2d'), r = rng(5), slot = new Map();
-  colors.forEach((c, i) => { const u = (i % per) * T, v = Math.floor(i / per) * T; slot.set(c, [u, v]); for (let a = 0; a < T; a++) for (let b2 = 0; b2 < T; b2++) { const k = 1 + (r() - .5) * O.noise / 50; tx.fillStyle = `rgb(${clamp255((c >> 16 & 255) * k)},${clamp255((c >> 8 & 255) * k)},${clamp255((c & 255) * k)})`; tx.fillRect(u + a, v + b2, 1, 1); } });
+  const T = MESH ? 3 : +O.texPx, colors = [...new Set(groups.flatMap(g => g.tc || g.boxes.map(b => b.c)))], per = Math.ceil(Math.sqrt(colors.length)), rows = Math.ceil(colors.length / per), nt = Math.max(per, MESH ? rows * 2 : rows, Math.ceil(16 / T)), TW = nt * T, tex = newLayerCanvas(TW, TW), tx = tex.getContext('2d'), r = rng(5), slot = new Map();
+  // smooth models read each colour from the middle of its tile; the tile is also drawn upside down so it reads right either way up
+  colors.forEach((c, i) => { const u = (i % per) * T, v = Math.floor(i / per) * T; slot.set(c, [u, v]); for (const vv of MESH ? [v, (nt - 1) * T - v] : [v]) for (let a = 0; a < T; a++) for (let b2 = 0; b2 < T; b2++) { const k = MESH ? 1 : 1 + (r() - .5) * O.noise / 50; tx.fillStyle = `rgb(${clamp255((c >> 16 & 255) * k)},${clamp255((c >> 8 & 255) * k)},${clamp255((c & 255) * k)})`; tx.fillRect(u + a, vv + b2, 1, 1); } });
   const png = new Uint8Array(await (await canvasBlob(tex)).arrayBuffer());
   const faces = c => { const [u, v] = slot.get(c), f = { uv: [u, v], uv_size: [T, T] }; return { north: f, south: f, east: f, west: f, up: f, down: f }; };
   // one bone per object (so 3D Animate moves can play), boxes in pixels, x is mirrored the way Bedrock draws models
-  const bones = groups.map((g, i) => { const o = g.o, piv = [-PX((o.pos[0] - cx) * fit), PX((o.pos[1] - mn[1]) * fit), PX((o.pos[2] - cz) * fit)]; return { name: 'b' + i + '_' + o.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 20), pivot: piv, cubes: g.boxes.map(b => ({ origin: [-PX((b.x + b.w - cx) * fit), PX((b.y - mn[1]) * fit), PX((b.z - cz) * fit)], size: [PX(b.w * fit), PX(b.h * fit), PX(b.d * fit)], uv: faces(b.c) })) }; });
+  const bones = groups.map((g, i) => { const o = g.o, piv = [-PX((o.pos[0] - cx) * fit), PX((o.pos[1] - mn[1]) * fit), PX((o.pos[2] - cz) * fit)]; const bn = 'b' + i + '_' + o.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 20); if (g.tris) return { name: bn, pivot: piv, poly_mesh: mcPolyMesh(g, p => [-PX((p[0] - cx) * fit), PX((p[1] - mn[1]) * fit), PX((p[2] - cz) * fit)], slot, TW) }; return { name: bn, pivot: piv, cubes: g.boxes.map(b => ({ origin: [-PX((b.x + b.w - cx) * fit), PX((b.y - mn[1]) * fit), PX((b.z - cz) * fit)], size: [PX(b.w * fit), PX(b.h * fit), PX(b.d * fit)], uv: faces(b.c) })) }; });
   const W = (mx[0] - mn[0]) * fit, H = (mx[1] - mn[1]) * fit, D = (mx[2] - mn[2]) * fit;
   const geoId = 'geometry.' + ns + '.' + idn, geo = { format_version: '1.12.0', 'minecraft:geometry': [{ description: { identifier: geoId, texture_width: TW, texture_height: TW, visible_bounds_width: Math.ceil(Math.max(W, D) * 1.5 + 1), visible_bounds_height: Math.ceil(H * 1.2 + 1), visible_bounds_offset: [0, H / 2, 0] }, bones }] };
   // 3D Animate keys become a Bedrock animation (moves are relative to where things stand)
@@ -242,15 +186,16 @@ async function s3McExport(O, packFile) {
     files.push({ name: RP + 'textures/terrain_texture.json', data: JSON.stringify({ resource_pack_name: ns, texture_name: 'atlas.terrain', texture_data: { [ns + '_' + idn]: { textures: tPath } } }), merge: 'terrain' });
     lang.push(`tile.${ID}.name=${O.name}`);
   } else {
-    const ce = { format_version: '1.10.0', 'minecraft:client_entity': { description: { identifier: ID, materials: { default: 'entity_alphatest' }, textures: { default: tPath }, geometry: { default: geoId }, render_controllers: ['controller.render.default'], spawn_egg: { base_color: O.egg1, overlay_color: O.egg2 } } } };
+    const TP = mcTintParts(ns, idn, O);
+    const ce = { format_version: '1.10.0', 'minecraft:client_entity': { description: { identifier: ID, materials: { default: 'entity_alphatest' }, textures: { default: tPath }, geometry: { default: geoId }, render_controllers: [TP.rcId], spawn_egg: { base_color: O.egg1, overlay_color: O.egg2 } } } };
     if (anim) { ce['minecraft:client_entity'].description.animations = { studio: 'animation.' + ns + '.' + idn + '.studio' }; ce['minecraft:client_entity'].description.scripts = { animate: ['studio'] }; files.push({ name: RP + 'animations/' + idn + '.animation.json', data: JSON.stringify(anim) }); }
-    files.push({ name: RP + 'entity/' + idn + '.entity.json', data: JSON.stringify(ce) });
-    files.push({ name: BP + 'entities/' + idn + '.json', data: JSON.stringify(mcEntity(ID, O, W, H, D)) });
+    files.push({ name: RP + 'entity/' + idn + '.entity.json', data: JSON.stringify(ce) }, { name: RP + 'render_controllers/' + idn + '.render_controllers.json', data: JSON.stringify(TP.rc) });
+    files.push({ name: BP + 'entities/' + idn + '.json', data: JSON.stringify(mcEntity(ID, O, W, H, D, TP)) });
     if (O.spawnNat && O.kind === 'mob') files.push({ name: BP + 'spawn_rules/' + idn + '.json', data: JSON.stringify(mcSpawn(ID, O)) });
     if (O.drop1 || O.drop2) files.push({ name: BP + 'loot_tables/entities/' + ns + '_' + idn + '.json', data: JSON.stringify(mcLoot(O)) });
     lang.push(`entity.${ID}.name=${O.name}`, `item.spawn_egg.entity.${ID}.name=${O.name} spawn egg`);
   }
-  if (rules.lines.length) files.push({ name: BP + 'scripts/' + idn + '.js', data: mcScript(ID, rules.lines, O), script: idn });
+  if (O.kind !== 'block' && Object.values(rules.prog).some(l => l.length)) files.push({ name: BP + 'scripts/' + idn + '.js', data: mcScript(ID, rules.prog, O), script: idn });
   files.push({ name: RP + 'texts/en_US.lang', data: lang.join('\n') + '\n', merge: 'lang' });
   // earlier models in "My Studio pack" come along
   let all = files;
@@ -259,7 +204,7 @@ async function s3McExport(O, packFile) {
   if (O.into === 'file' && packFile) out = await mcMergeInto(packFile, all, O, ns);
   else out = mcPack(all, O, ns);
   downloadBlob(out, (O.packName || 'pack').replace(/[\\/:*?"<>|]+/g, '').trim() + '.mcaddon');
-  toast(`Made ${total} boxes. Open the .mcaddon file to add it to Minecraft.`, 5000);
+  toast(MESH ? `Made a smooth model with ${groups.reduce((s, g) => s + g.tris.length, 0)} triangles. Open the .mcaddon file to add it to Minecraft.` : `Made ${total} boxes. Open the .mcaddon file to add it to Minecraft.`, 5000);
 }
 function mcMerge(files) { // the same file from several models (lang, terrain textures) becomes one
   const map = new Map(), out = [];
@@ -312,7 +257,7 @@ async function mcMergeInto(file, files, O, ns) {
   for (const m of [bpM, rpM]) if (m) { const v = m.j.header.version; if (Array.isArray(v)) v[2] = (v[2] || 0) + 1; out.set(m.f.name, JSON.stringify(m.j, null, 1)); }
   return zipMake([...out].map(([name, data]) => ({ name, data })));
 }
-function mcEntity(ID, O, W, H, D) {
+function mcEntity(ID, O, W, H, D, TP) {
   const c = {}, mob = O.kind === 'mob', fam = String(O.family || '').split(/[\s,]+/).filter(Boolean);
   c['minecraft:type_family'] = { family: fam.length ? fam : ['studio'] };
   c['minecraft:health'] = { value: O.health, max: O.health };
@@ -352,7 +297,10 @@ function mcEntity(ID, O, W, H, D) {
     if (O.breed) { c['minecraft:breedable'] = { require_tame: !!O.tame, breed_items: [O.breedItem], breeds_with: { mate_type: ID, baby_type: ID } }; c['minecraft:behavior.breed'] = { priority: 3 }; }
     if (O.trade) c['minecraft:interact'] = { interactions: [{ on_interact: { filters: { test: 'has_equipment', subject: 'other', domain: 'hand', value: O.temptItem } }, use_item: true, spawn_items: { table: 'loot_tables/entities/' + ID.replace(':', '_') + '_gift.json' }, interact_text: 'Feed' }] };
   } else { c['minecraft:movement'] = { value: 0 }; c['minecraft:knockback_resistance'] = { value: 1 }; c['minecraft:pushable'] = { is_pushable: false, is_pushable_by_piston: true }; }
-  return { format_version: '1.20.60', 'minecraft:entity': { description: { identifier: ID, is_spawnable: true, is_summonable: true, is_experimental: false }, components: c, events: { 'studio:tamed': {} } } };
+  const desc = { identifier: ID, is_spawnable: true, is_summonable: true, is_experimental: false }, groups = {}, events = { 'studio:tamed': {} };
+  if (TP) { desc.properties = TP.props; Object.assign(groups, TP.groups); Object.assign(events, TP.events); }
+  const e = { description: desc, components: c, events }; if (Object.keys(groups).length) e.component_groups = groups;
+  return { format_version: '1.20.60', 'minecraft:entity': e };
 }
 function mcSpawn(ID, O) {
   const cond = { 'minecraft:spawns_on_surface': {}, 'minecraft:weight': { default: O.weight }, 'minecraft:herd': { min_size: O.herdMin, max_size: Math.max(O.herdMin, O.herdMax) }, 'minecraft:density_limit': { surface: O.maxNear, underground: O.maxNear } };
