@@ -112,17 +112,17 @@ function s3SmoothNormals(g) {
   for (const list of map.values()) for (const i of list) { const f = fn[Math.floor(i / 3)]; let x = 0, y = 0, z = 0; for (const j of list) { const g2 = fn[Math.floor(j / 3)]; if (f[0] * g2[0] + f[1] * g2[1] + f[2] * g2[2] >= cosT) { x += g2[0]; y += g2[1]; z += g2[2]; } } const l = Math.hypot(x, y, z) || 1; n[i * 3] = x / l; n[i * 3 + 1] = y / l; n[i * 3 + 2] = z / l; }
   g.attributes.normal.needsUpdate = true;
 }
-function s3Tex(kind, img, bump) {
-  const key = kind + (bump ? ':b' : '') + (kind === 'picture' ? ':' + img : '');
+function s3Tex(kind, img, bump, ck) {
+  const keyed = kind === 'picture' && ck && ck.on, key = kind + (bump ? ':b' : '') + (kind === 'picture' ? ':' + img : '') + (keyed ? ':k' + ck.color + ck.sim + ck.soft : '');
   if (S3T.texCache.has(key)) return S3T.texCache.get(key);
-  let src; if (kind === 'picture') { const m = img && MEDIA[img]; if (!m || !m.el) return null; src = m.el; } else src = bump ? s3Bump(kind) : s3TexCanvas(kind);
+  let src; if (kind === 'picture') { const m = img && MEDIA[img]; if (!m || !m.el) return null; src = keyed ? chromaKeyCanvas(m.el, ck.color, ck.sim, ck.soft, 50) : m.el; } else src = bump ? s3Bump(kind) : s3TexCanvas(kind);
   const t = new THREE.CanvasTexture(src); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (!bump) t.encoding = THREE.sRGBEncoding;
   S3T.texCache.set(key, t); return t;
 }
 function s3Material(o) {
   const m = o.mat, M = new THREE.MeshStandardMaterial({ color: new THREE.Color(m.color), roughness: m.rough / 100, metalness: m.metal / 100, transparent: m.opacity < 100, opacity: m.opacity / 100, side: o.shape === 'Plane' || o.shape === 'Disc' || o.shape === 'Terrain' ? THREE.DoubleSide : THREE.FrontSide, flatShading: s3Flat(o) });
   if (m.glow > 0) { M.emissive = new THREE.Color(m.glowColor); M.emissiveIntensity = m.glow / 25; }
-  if (m.tex && m.tex !== 'none') { const t = s3Tex(m.tex, m.img); if (t) { t.repeat.set(m.texScale, m.texScale); M.map = t; if (m.tex !== 'picture') { const b = s3Tex(m.tex, null, true); b.repeat.set(m.texScale, m.texScale); M.bumpMap = b; M.bumpScale = .015; } } }
+  if (m.tex && m.tex !== 'none') { const t = s3Tex(m.tex, m.img, false, m.ck); if (t && m.tex === 'picture' && m.ck && m.ck.on) { M.transparent = true; M.alphaTest = .02; M.side = THREE.DoubleSide; } if (t) { t.repeat.set(m.texScale, m.texScale); M.map = t; if (m.tex !== 'picture') { const b = s3Tex(m.tex, null, true); b.repeat.set(m.texScale, m.texScale); M.bumpMap = b; M.bumpScale = .015; } } }
   return M;
 }
 function s3Build(o) {
@@ -278,6 +278,10 @@ function s3PMat(b, o) {
   b.append(grp('Glow', [rangeRow('Glow', { min: 0, max: 100, step: 1, value: m.glow, onInput: v => { m.glow = v; re(); } }), row('Glow color', colorBtn({ value: m.glowColor + 'ff', alpha: false, onInput: (v, f) => { m.glowColor = v.slice(0, 7); if (f) re(); } }))]));
   b.append(grp('Texture', [srow('Texture', Object.keys(S3_TEX).map(k => ({ v: k, l: S3_TEX[k] })), m.tex, v => { s3Snap(); m.tex = v; if (v === 'picture' && !m.img) { s3PickPicture(o); return; } re(true); }),
     m.tex === 'picture' ? h('button', { class: 'btn sm', onclick: () => s3PickPicture(o) }, 'Pick the picture') : null,
+    m.tex === 'picture' ? row('', checkBox('Chroma key (remove a color)', !!(m.ck && m.ck.on), v => { s3Snap(); m.ck = Object.assign({ color: '#00ff00', sim: 35, soft: 20 }, m.ck, { on: v }); re(true); })) : null,
+    m.tex === 'picture' && m.ck && m.ck.on ? row('Key color', colorBtn({ value: m.ck.color + 'ff', alpha: false, onInput: (v, f) => { m.ck.color = v.slice(0, 7); if (f) re(); } })) : null,
+    m.tex === 'picture' && m.ck && m.ck.on ? rangeRow('Key range', { min: 0, max: 100, step: 1, value: m.ck.sim, suf: '%', onInput: (v, f) => { m.ck.sim = v; if (f) re(); } }) : null,
+    m.tex === 'picture' && m.ck && m.ck.on ? rangeRow('Key softness', { min: 0, max: 100, step: 1, value: m.ck.soft, suf: '%', onInput: (v, f) => { m.ck.soft = v; if (f) re(); } }) : null,
     m.tex !== 'none' ? rangeRow('Tile size', { min: .1, max: 20, step: .1, value: m.texScale, dec: 1, onInput: v => { m.texScale = v; re(); } }) : null]));
 }
 function s3PickPicture(o) {
