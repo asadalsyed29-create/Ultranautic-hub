@@ -54,7 +54,7 @@ class Game {
     }
     this.ringM = this.ringModel('#48d6ac'); this.ringNext = this.ringModel('#ffc45a'); this.ringDone = this.ringModel('#8a93a8');
     this.water = this.waterModel(); this.shadow = this.shadowModel(); this.cursorM = this.cursorModel(); this.cloudM = buildCloudModels(this.gfx, this.T.N); this.cloudCells = new Map(); this.flash = 0; this.rain = 0;
-    this.fx = new Particles();
+    this.fx = new Particles(); this.owner = new OwnerScene(this);
     this.cam = { yaw: Math.PI * 0.75, pitch: 0.42, dist: 9, eye: [0, 0, 0], target: [0, 0, 0] };
     this.fov = 1.05; this.power = new Set(); this.anim = new Map();
     this.partChunks = new Map(); this.partDirty = new Set(); this.partModels = new Map(); this.wireMesh = null; this.wiresDirty = true;
@@ -177,7 +177,7 @@ class Game {
   // ---------- physics ----------
   newBody(p) { return { p: [...p], v: [0, 0, 0], R: [1, 0, 0, 0, 1, 0, 0, 0, 1], r: 0.45, grounded: false, ground: null, tpCool: 0, padCool: 0, boostT: 0 }; }
   step(b, input, dt, opts) {
-    const targetR = opts.big ? 0.8 : 0.45;
+    const targetR = (opts.big ? 0.8 : 0.45) * (opts.size || 1);
     if (b.r !== targetR) { const d = (targetR - b.r) * Math.min(1, dt * 6); b.r += d; if (d > 0) b.p[1] += d; if (Math.abs(b.r - targetR) < 0.005) b.r = targetR; }
     const v = b.v;
     // riding a shooting elevator: follow its path, fast, through everything
@@ -214,7 +214,7 @@ class Game {
       for (let s = 0; s < 3; s++) { const h = dt / 3; b.p[0] += v[0] * h; b.p[1] += v[1] * h; b.p[2] += v[2] * h; this.collide(b); }
       b.grounded = false; this.roll(b, dt); b.tpCool -= dt; return;
     }
-    v[1] -= (opts.inShip ? 24 : this.realm ? this.realm.grav : 24) * (md.gravity >= 0 && md.gravity != null ? md.gravity : 1) * dt;
+    v[1] -= (opts.inShip ? 24 : this.realm ? this.realm.grav : 24) * (md.gravity >= 0 && md.gravity != null ? md.gravity : 1) * (opts.ograv > 0 ? opts.ograv : 1) * dt;
     // gadgets that slow your fall: balloon floats, glider glides forward
     if (!b.grounded && input.up && !opts.fly) {
       if (gd.has('balloon') && v[1] < -2.2) v[1] += (-2.2 - v[1]) * Math.min(1, dt * 8);
@@ -550,6 +550,7 @@ class Game {
   stat(n) { if (!this.stats) return; const t = this.gfx.tris; this.stats[n] = Math.round(t - (this.statT || 0)); this.statT = t; }
   // ---------- drawing ----------
   render(players, me, o) {
+    players = players.filter(p => p === me ? !me.specHide : !(p.ow && p.ow.inv)); // the owner can be invisible, and is hidden while watching someone
     const gl = this.gfx.gl, G = this.gfx, c = this.cam, now = o.now, t = now / 1000;
     this.cave = this.caveAt(me.p) || (this.cave && me.p[1] < -150 ? this.cave : null);
     this.realm = this.realmAt(me.p); const RL = this.realm; this.under = !!(this.cave || RL);
@@ -773,6 +774,10 @@ class Game {
         continue;
       }
       const bp = p.p;
+      if (p.ow && p.ow.mo && CREATURES[p.ow.mo]) { // the owner turned into a creature
+        const C = CREATURES[p.ow.mo], k = r / 0.45 * 1.6 * (C.size || 1), st = { t, walk: p._walk, mv: p._mv, blink: (t * 0.37) % 4 < 0.13 ? 0.1 : 1, hop: C.hop && p._mv > 0.3 ? Math.abs(Math.sin(p._walk * 0.5)) : 0, hopv: 1, seed: 2, graze: 0, calm: 0, flap: 14 };
+        G.mat(1, 0.35, 0.45); drawRig(G, this.creatureFor(p.ow.mo), M4.model([bp[0], bp[1] - r, bp[2]], HR, k), st, true); continue;
+      }
       const M = M4.model(bp, p.R, r);
       if (CLEAR_SKINS.includes(sk)) clear.push([M, sk, A, B]); else G.ball(M, sk, A, B);
       G.ball(M, sk, A, B, 1, 0.045);
@@ -787,6 +792,7 @@ class Game {
       }
     }
     if (this.shipHook) this.shipHook.draw(G, t, c);
+    this.owner.draw(G, t);
     // the ship while it flies in or away (only on this screen)
     if (o.shipFx) this.drawShip(M4.model(o.shipFx.p, M4.mul3(M4.rotY(-o.shipFx.hd), M4.rotZ(o.shipFx.pitch || 0)), 1), o.shipFx.open || 0, o.shipFx.id);
     // lightning bolts (they glow)
@@ -860,6 +866,7 @@ class Game {
     if (this.mods) this.mods.overlay(g, (x, y, z) => this.project(x, y, z));
     if (this.waypoint && !this.cave && !this.realm) { const wp = this.waypoint, d = Math.hypot(wp.x - me.p[0], wp.z - me.p[2]); if (d < 25) this.waypoint = null; else if (d < 600) sign(wp.x, this.T.ground(wp.x, wp.z) + 4, wp.z, 'Waypoint ' + (d < 1000 ? Math.round(d / 5) * 5 + 'm' : (d / 1000).toFixed(1) + 'km'), '#ffe14a', 99999); }
     if (this.shipHook && this.shipHook.overlay) this.shipHook.overlay(g, (x, y, z) => this.project(x, y, z));
+    this.owner.overlay(g, (x, y, z) => this.project(x, y, z), o.now);
     if (this.editor) return;
     this.drawCompass(g, me);
     this.drawMinimap(g, players, me);
@@ -969,6 +976,8 @@ class Game {
   }
   label(g, x, y, p, now, dist) {
     const sc = Math.max(0.7, Math.min(1.1, 14 / dist)); g.save(); g.translate(x, y); g.scale(sc, sc);
+    const ttl = !p.badge && p.admin && p.ow && p.ow.ti ? p.ow.ti : '';
+    if (ttl) { g.font = '800 11px system-ui'; const bw = g.measureText(ttl).width + 14; g.fillStyle = 'rgba(0,0,0,.6)'; this.rr(g, -bw / 2, -30, bw, 17, 7); g.fill(); g.fillStyle = p.ow.tc || '#ffd27a'; g.fillText(ttl, 0, -18); }
     if (p.badge) { g.font = '800 11px system-ui'; const bw = g.measureText(p.badge.t).width + 14; g.fillStyle = p.badge.c; this.rr(g, -bw / 2, -30, bw, 17, 7); g.fill(); g.fillStyle = '#fff'; g.fillText(p.badge.t, 0, -18); }
     g.font = '600 12px system-ui'; const tag = p.name, sw = p.admin ? 14 : 0, w = g.measureText(tag).width + 26 + sw;
     g.fillStyle = p.admin ? 'rgba(120,80,0,.75)' : 'rgba(0,0,0,.5)'; this.rr(g, -w / 2, -9, w, 18, 7); g.fill();

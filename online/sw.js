@@ -1,10 +1,10 @@
 // Lets Nautic Online install and open even with a weak connection.
-const VERSION = '7.7.29';
+const VERSION = '7.7.30';
 const CACHE = 'hub-online-' + VERSION; // not 'funz-online-': the old /Funz-online/ helper deletes those
 // Cloudflare answers /x/index.html with a redirect to /x/; a saved redirect can't open a page, so keep a plain copy
 const clean = r => r && r.redirected ? r.blob().then(b => new Response(b, { status: r.status, statusText: r.statusText, headers: r.headers })) : Promise.resolve(r);
 const FILES = ['./', 'index.html', 'style.css', 'pb.css', 
-  'js/icons.js', 'js/device.js', 'js/gl.js', 'js/lib/three.min.js', 'js/lib/three-post.js', 'js/textures.js', 'js/gl3.js', 'js/isles.js', 'js/terrain.js', 'js/worlds.js', 'js/lands.js', 'js/structures.js', 'js/buildings.js', 'js/sky.js', 'js/realms.js', 'js/parts.js', 'js/custom.js', 'js/models.js', 'js/font5.js', 'js/ships.js', 'js/station.js', 'js/space.js', 'js/flight.js', 'js/fx.js', 'js/sound.js', 'js/chase.js', 'js/games.js', 'js/games2.js', 'js/regions.js', 'js/game.js', 'js/net.js', 'js/modkit.js', 'js/servers.js', 'js/bigmap.js', 'js/updates.js', 'js/talk.js', 'js/lorinix-lines.js', 'js/lorinix-sil.js', 'js/lorinix.js', 'js/cumulus.js', 'js/app.js',
+  'js/icons.js', 'js/device.js', 'js/gl.js', 'js/lib/three.min.js', 'js/lib/three-post.js', 'js/textures.js', 'js/gl3.js', 'js/isles.js', 'js/terrain.js', 'js/worlds.js', 'js/lands.js', 'js/structures.js', 'js/buildings.js', 'js/sky.js', 'js/realms.js', 'js/parts.js', 'js/custom.js', 'js/models.js', 'js/font5.js', 'js/ships.js', 'js/station.js', 'js/space.js', 'js/flight.js', 'js/fx.js', 'js/sound.js', 'js/chase.js', 'js/games.js', 'js/games2.js', 'js/regions.js', 'js/owner.js', 'js/game.js', 'js/net.js', 'js/modkit.js', 'js/servers.js', 'js/bigmap.js', 'js/updates.js', 'js/talk.js', 'js/lorinix-lines.js', 'js/lorinix-sil.js', 'js/lorinix.js', 'js/cumulus.js', 'js/app.js',
   'modmaker/', 'modmaker/index.html', 'modmaker/editor.js', 'modmaker/editor.css', 'modmaker/map.html', 'modmaker/map.js', 'js/nmap.js', 'js/nxmods.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png',
   'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];
