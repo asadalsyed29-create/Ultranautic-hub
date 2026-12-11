@@ -250,7 +250,7 @@ function dwToolUI() {
     o.append(rangeRow('Opacity', { min: 1, max: 100, step: 1, value: DW_PREF.op, suf: '%', onInput: v => { DW_PREF.op = v; savePref(); } }));
     o.append(colorRow());
   } else if (t === 'ruler') {
-    o.append(h('div', { class: 'dwo' }, h('label', null, 'Ruler'), segBox({ options: [{ v: 'off', l: 'Off' }, { v: 'line', l: 'Straight' }, { v: 'circle', l: 'Circle' }], value: DW_PREF.ruler, onChange: v => { DW_PREF.ruler = v; savePref(); dwRender(); } })));
+    o.append(h('div', { class: 'dwo' }, h('label', null, 'Ruler'), selectBox({ options: RULER_MODES.map(([v, l]) => ({ v, l })), value: DW_PREF.ruler, onChange: v => { DW_PREF.ruler = v; savePref(); dwToolUI(); dwRender(); } })));
     o.append(h('div', { class: 'dwo' }, h('label', null, ''), h('button', { class: 'btn sm', onclick: () => { dwRulerReset(); dwRender(); } }, 'Put it back in the middle')));
     o.append(h('div', { class: 'hint' }, 'Drag the ruler to move it. Drag its round handles to turn it, stretch it or change the circle size. Then pick a brush: strokes that start near the ruler follow it exactly.'));
   } else if (t === 'photo') photoUI(o);
@@ -354,7 +354,7 @@ function dwDraw() {
   phOverlay(x, d, v);
   if (DW.cursor) { const c = DW.cursor; x.strokeStyle = 'rgba(255,255,255,.8)'; x.beginPath(); x.arc(d * (v.x + c.x * v.z), d * (v.y + c.y * v.z), Math.max(2, c.r * v.z * d), 0, 7); x.stroke(); x.strokeStyle = 'rgba(0,0,0,.6)'; x.beginPath(); x.arc(d * (v.x + c.x * v.z), d * (v.y + c.y * v.z), Math.max(2, c.r * v.z * d) + 1, 0, 7); x.stroke(); }
 }
-function dwPt(e) { const r = DW.stageEl.getBoundingClientRect(); return { x: (e.clientX - r.left - DW.view.x) / DW.view.z, y: (e.clientY - r.top - DW.view.y) / DW.view.z }; }
+function dwPt(e) { const r = DW.stageEl.getBoundingClientRect(), q = dwUnrot(e.clientX, e.clientY); return { x: (q.x - r.left - DW.view.x) / DW.view.z, y: (q.y - r.top - DW.view.y) / DW.view.z }; }
 
 /* ---------- undo (per layer snapshots) ---------- */
 function dwSnap(L) { const c = newLayerCanvas(DW.w, DW.h); c.getContext('2d').drawImage(L.cv, 0, 0); DW.undo.push({ L, c }); phUndoTrim(); DW.redo = []; dirty(L); dwUndoUI(); }
@@ -428,7 +428,7 @@ function dwBindStage(stage) {
   const pts = new Map(); let st = null, pinch = null, sm = null, rd = null, phSt = null;
   stage.addEventListener('pointerdown', e => {
     e.preventDefault(); stage.setPointerCapture(e.pointerId);
-    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    pts.set(e.pointerId, dwUnrot(e.clientX, e.clientY));
     if (pts.size === 2) { // second finger: cancel the stroke and pan / zoom instead
       if (st) { dwCancelStroke(st); st = null; }
       if (phSt) { phSt.cancel ? phSt.cancel() : phSt.up && phSt.up(); phSt = null; }
@@ -450,7 +450,7 @@ function dwBindStage(stage) {
   });
   stage.addEventListener('pointermove', e => {
     if (!pts.has(e.pointerId)) { if (e.pointerType === 'mouse' && (PAINT[DW_PREF.tool] || (PH_H[DW_PREF.tool] && PH_H[DW_PREF.tool].brush))) { const p = dwPt(e); DW.cursor = { x: p.x, y: p.y, r: (PAINT[DW_PREF.tool] ? DW_PREF[PAINT[DW_PREF.tool].size] : DW_PREF.psize) / 2 }; dwRender(); } return; }
-    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    pts.set(e.pointerId, dwUnrot(e.clientX, e.clientY));
     if (pinch && pts.size === 2) {
       const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, r = stage.getBoundingClientRect();
       const z = clamp(pinch.z * d / Math.max(1, pinch.d), .05, 40);
