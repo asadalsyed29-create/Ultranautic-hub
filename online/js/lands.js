@@ -432,8 +432,6 @@ function buildLand(gl, st, T, I, idx) {
     }
     const f3 = fl[3], o3 = [f3.x - dx * 11 * DS, f3.y, f3.z - dz * 11 * DS];
     mb.push(o3, rot, DS); dmb.push(o3, rot, DS); buildPlace(mb, dmb, I.place, 22, 18, s, R, false); mb.pop(); dmb.reset();
-    // Tobin the balloon merchant: his hot air balloon is tied to the first isle, over its edge, bobbing (js/lorinix.js draws it)
-    { const f0 = fl[0]; s.merchant = balloonSpot(mb, f0.rim, f0.x, f0.z, I.dir * 1.57 + 2.2, C); }
     const hiF = fl[N - 1];
     s.spots.push({ kind: I.place, name: I.placeName, p: [f3.x, f3.y + 2, f3.z] }, { kind: 'summit', name: 'Highest isle', p: [hiF.x, hiF.y + 2, hiF.z] }, { kind: 'lift', name: 'Elevator', p: [cx + 6, base + 2, cz] });
     s.signs.push({ p: [f3.x, f3.y + 12, f3.z], t: I.placeName });

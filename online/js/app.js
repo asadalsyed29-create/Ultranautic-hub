@@ -257,7 +257,7 @@
     const travel = (id, wp) => {
       if (!G) return false; if (G.chase || G.mg || G.race) { showToast('You can travel when this game is over', 2000); return false; }
       const r = REGIONS[id]; if (!r || !r.built) return false;
-      if (r.pass && !isOwner() && !(window.Lorinix && Lorinix.hasPass())) { showToast('You need a pass to ' + r.planet + '. Tobin the balloon merchant sells them: look for his balloon at any Floating Isles.', 4000); return false; } const srv = G.server; leave('Travelling to ' + r.name + '…'); play(srv, id === 'berekor' ? null : id);
+      if (r.pass && !isOwner() && !(window.Lorinix && Lorinix.hasPass())) { showToast('You need a pass to ' + r.planet + '. Tobin the balloon merchant sells them: look for his balloon next to the main plaza.', 4000); return false; } const srv = G.server; leave('Travelling to ' + r.name + '…'); play(srv, id === 'berekor' ? null : id);
       if (wp) { let n = 0; const t = setInterval(() => { n++; if (G && G.game && G.body && ((G.region || 'berekor') === id)) { clearInterval(t); setTimeout(() => { if (!G || !G.game) return; const T = G.game.T; G.body.p = [wp.x, Math.max(T.ground(wp.x, wp.z), SEA) + 2.5, wp.z]; G.body.v = [0, 0, 0]; Sound.play('tp'); }, 1500); } else if (n > 80) clearInterval(t); }, 250); }
       return true;
     };
@@ -716,6 +716,9 @@
   function saveWorld() { if (G && G.server && G.role === 'guest') G.dirty = true; // guests keep a copy too, so the server lives on
     if (!G || !G.dirty) return; G.dirty = false; store.set(saveKey, JSON.stringify({ t: Date.now(), parts: G.B.list(), wires: [...G.B.wires], levers: [...G.circ.levers], bans: [...G.bans], board: G.board, names: [...G.names] })); }
   setInterval(saveWorld, 8000);
+  // the world's phone says 'still here' every second, even while its screen is off for a moment or it's busy loading,
+  // so visitors don't think it's gone and keep dropping out and joining again
+  setInterval(() => { if (G && G.role === 'keeper' && Net.count()) Net.toAll({ t: 'hb' }); }, 1000);
   addEventListener('pagehide', saveWorld);
   const defaultSpawn = () => [0, SPAWN_H + 1.5, 7];
 
@@ -1063,6 +1066,7 @@
   }
 
   function guestGot(m, self) {
+    if (m.t === 'hb') return;
     if (m.t === 'modev') { if (typeof m.p === 'string' && m.p !== G.myId) modRemote(m, m.p); return; }
     if (m.t === 'freeze') { G.frozen = !!m.on; showToast(m.on ? 'The admin froze you' : 'You can move again', 1800); return; }
     if (m.t === 'tp') { const v = vec(m.p); if (okVec(v)) { G.body.p = v; G.body.v = [0, 0, 0]; } return; }
@@ -2113,7 +2117,7 @@
 
     if (G.role === 'guest' && G.myId && now - G.lastSend > 66) {
       G.lastSend = now; Net.toKeeper({ t: 'pos', p: b.p.map(v => +v.toFixed(2)), fl: !!m.fly, big: m.big, gl: m.glow, sh: typeof m.ship === 'string' ? m.ship : !!m.ship });
-      if (now - G.lastHeard > 6000 && !G.welcomeWait) reconnect();
+      if (now - G.lastHeard > 12000 && !G.welcomeWait) reconnect();
     }
     // offline because the world couldn't be reached: quietly try again every minute
     if (G.role === 'offline' && !G.test && !G.reconnecting && G.offlineAt && now - G.offlineAt > 60000) reconnect(true);
