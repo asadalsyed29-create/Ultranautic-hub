@@ -21,7 +21,7 @@ var Cumulus = window.Cumulus = {
       { q: "What's the Storm Band?", a: [[23, "We're a band of storms. Congestus, Supercell, Hailstorm, Ball Lightning, Pi Storm, and me. We play songs. Loud ones, mostly. Not mine, though."]] },
       { q: 'Why are you black?', a: [[24, "I'm not really black. I'm a cutout. It's a style thing. Very artistic."]] },
       { q: 'Can you make rain?', a: [[25, "Me? No. I'm too small. If I tried really hard, maybe one drop. It would be a very sad drop."]] },
-      { q: 'Where is the rest of the band?', a: [[26, "Most of them went to Lorinix. A planet made of floating islands. You need a pass from Tobin, the balloon man. His balloon is tied up at the Floating Isles."]], beta: true },
+      { q: 'Where is the rest of the band?', a: [[26, "Most of them went to Lorinix. A planet made of floating islands. You need a pass from Tobin, the balloon man. His balloon is tied up next to the main plaza."]], beta: true },
       { q: 'Any tips?', a: [[27, "Shooting elevators are faster than climbing. And if the sky turns dark green, go inside. Trust me."]] },
       { q: 'What happens when you grow up?', a: [[28, "I become Congestus. Then maybe a big thunderstorm. But I'd rather stay like this. Small clouds have more fun."]] },
       { q: 'Are you scared of anything?', a: [[31, "The sun at noon. It shrinks me. And dry air. Dry air is the worst."]] },
@@ -41,7 +41,7 @@ var Cumulus = window.Cumulus = {
     if (typeof QUESTS !== 'undefined' && !QUESTS.find(q => q.id === 'cumulus')) QUESTS.push({ id: 'cumulus', name: "Cumulus's lost puffs", desc: 'Find 5 cloud puffs on the mountain tops for Cumulus', stat: 'cuPuffs', goal: 5, coins: 150 });
     this.tBtn = Talk.asker('Talk to Cumulus', () => this.talk());
     // who he is in the talking box: his own cutout as the picture, his own recorded voice
-    this.who = { name: 'Cumulus', title: 'Storm Band', voice: n => 'voice/cumulus/' + String(n).padStart(2, '0') + '.mp3?kal2', ttsVoice: /microsoft david|david|daniel|en-us-x-iom|en-gb-x-rjs/i, pitch: 0.95,
+    this.who = { name: 'Cumulus', title: 'Storm Band', voice: n => 'voice/cumulus/' + String(n).padStart(2, '0') + '.mp3?kal3', ttsVoice: /microsoft david|david|daniel|en-us-x-iom|en-gb-x-rjs/i, pitch: 0.95,
       draw: (g, S) => { const k = S * 0.095, ox = S / 2, oy = S * 0.7; g.fillStyle = '#151515'; g.beginPath(); g.moveTo(ox + CU_PROF[0][0] * k, oy - CU_PROF[0][2] * k); for (const q of CU_PROF) g.lineTo(ox + q[0] * k, oy - q[1] * k); for (let i = CU_PROF.length - 1; i >= 0; i--) g.lineTo(ox + CU_PROF[i][0] * k, oy - CU_PROF[i][2] * k); g.closePath(); g.fill(); } };
   },
   // ---------- his look: flat, 2D, exactly the black cutout from the Storm Band Rework (traced from its picture) ----------

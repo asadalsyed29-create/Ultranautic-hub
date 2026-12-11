@@ -75,6 +75,7 @@ const HubAccount = (() => {
     if (c === 'auth/too-many-requests') return 'Too many tries. Wait a minute and try again.';
     if (c === 'auth/network-request-failed' || c === 'unavailable') return 'No internet. Connect and try again.';
     if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') return '';
+    if (c === 'auth/unauthorized-domain') return 'Google sign-in is not switched on for this site yet. Use a username and password for now.';
     if (c === 'not-set-up') return 'Accounts are not connected yet.';
     return 'Something went wrong. Try again.';
   }

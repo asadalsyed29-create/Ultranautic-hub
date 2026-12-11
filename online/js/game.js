@@ -41,6 +41,7 @@ class Game {
       // sky islands, cannons, and the portals to the special worlds
       for (const isle of buildSkyIslands(this.gfx, this.St)) this.landmarks.push(isle);
       if (VOLCANO.on) this.landmarks.push(...buildLandIsles(this.gfx, this.St, this.T, 'berekor')); // owner only: every other island is a giant landmark
+      if (window.NAUTIC_BETA && typeof tobinPlaza === 'function') this.landmarks.push(tobinPlaza(this.gfx, this.T)); // Tobin's balloon by the main plaza
       this.cannons = cannonList(this.T); this.cannonM = cannonModel(this.gfx); // a cannon near the plaza shoots you up to the sky islands, and cannons hop you between them
       const T0 = this.T;
       this.portals = [
@@ -319,8 +320,8 @@ class Game {
     // cannons: roll in and fly along an arc to where it points
     if (!this.realm && !this.cave) for (const cn of this.cannons) {
       if (Math.hypot(b.p[0] - cn.p[0], b.p[1] - (cn.p[1] + 1), b.p[2] - cn.p[2]) > 1.7) continue;
-      const to = cn.to, d = Math.hypot(to[0] - b.p[0], to[1] - b.p[1], to[2] - b.p[2]), T = Math.max(1.6, Math.min(6.5, d / 80 + 1)), g = 24;
-      b.p = [cn.p[0], cn.p[1] + 2.5, cn.p[2]]; b.v = [(to[0] - b.p[0]) / T, (to[1] - b.p[1]) / T + 0.5 * g * T, (to[2] - b.p[2]) / T]; b.boostT = T; b.tpCool = 1; fx('cannon'); return;
+      const to = [cn.to[0], cn.to[1] + 6, cn.to[2]], d = Math.hypot(to[0] - b.p[0], to[1] - b.p[1], to[2] - b.p[2]), T = Math.max(1.6, Math.min(6.5, d / 80 + 1)), g = 24;
+      b.p = [cn.p[0], cn.p[1] + 2.5, cn.p[2]]; b.v = [(to[0] - b.p[0]) / T, (to[1] - b.p[1]) / T + 0.5 * g * T, (to[2] - b.p[2]) / T]; b.boostT = T; b.tpCool = 1; b.grounded = false; b.ground = null; fx('cannon'); return;
     }
     // portals to the special worlds, and the gold ring back
     if (this.realm) { const R = this.realm; if (Math.hypot(b.p[0] - R.exit[0], b.p[1] - R.exit[1], b.p[2] - R.exit[2]) < 2) { const pt = this.portals.find(q => q.kind === R.kind); b.p = [pt.p[0] + 5, pt.p[1] + 2, pt.p[2] + 1]; b.v = [0, 0, 0]; b.tpCool = 1.5; this.realm = null; fx('realm-out', R.kind); } return; }
@@ -578,6 +579,13 @@ class Game {
         if (s.plumes) for (const pl of s.plumes) if (pl.h > 60 || dx * dx + dz * dz < 900 * 900) near.push(plumePuffs(pl, t));
         if (s.ring) { s.ring.rot = t * 0.004; near.push(s.ring); } }
       for (const cl of this.extraClouds || []) if (Math.abs(cl.x - c.target[0]) < (cl.kind === 'supercell' ? 6000 : 2200) && Math.abs(cl.z - c.target[2]) < (cl.kind === 'supercell' ? 6000 : 2200)) near.push({ ...cl, x: cl.x + Math.sin(t * 0.012 + cl.ph) * 40 });
+      // weather the owner set (everywhere, on an island or in an area): its clouds sit over a grid around you, so it rains wherever you go
+      const WH = this.wxHere;
+      if (WH === 'clear') { for (let q = near.length - 1; q >= 0; q--) if (near[q].kind === 'nimbo' || STORM_KINDS[near[q].kind]) near.splice(q, 1); }
+      else if (WH === 'rain' || WH === 'storm' || WH === 'cloudy') {
+        const kind = WH === 'storm' ? 'cb' : WH === 'rain' ? 'nimbo' : 'strato', ms = this.cloudM[kind], GS = WH === 'storm' ? 300 : 520, gi = Math.round(c.target[0] / GS), gj = Math.round(c.target[2] / GS);
+        if (ms) for (let i = gi - 1; i <= gi + 1; i++) for (let j = gj - 1; j <= gj + 1; j++) { const h = this.T.N.hash(i, j, 977); near.push({ kind, v: 0, x: i * GS + (h - 0.5) * 120, y: WH === 'storm' ? 240 : WH === 'rain' ? 245 : 320, z: j * GS + (this.T.N.hash(j, i, 978) - 0.5) * 120, s: 1.15, rot: h * 6.28, ph: h * 100, puffs: ms[0], w: 0.8 }); }
+      }
     }
     // the cloud that just made lightning glows and flickers from inside
     const CF = this.cloudFlash;
