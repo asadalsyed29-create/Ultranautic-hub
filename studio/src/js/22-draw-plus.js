@@ -193,7 +193,7 @@ buildDrawUI = (orig => function () {
   orig.apply(this, arguments);
   // one top row: the sections sit next to Cancel, and Draw does not need the second row
   const top = $('.dwtop', DW.root), modes = $('.dwmodes', DW.root);
-  if (top && modes) { const seg = $('.seg', modes); if (seg) { seg.classList.add('dwsec'); top.children[0].after(seg); } if (DW.mode !== 'photo') modes.remove(); }
+  if (top && modes) { const seg = $('.secbtn', modes) || $('.seg', modes); if (seg) { seg.classList.add('dwsec'); top.children[0].after(seg); } if (DW.mode !== 'photo') modes.remove(); }
   bindTurn(DW.stageEl);
   if (DW.mode !== 'photo') buildIbBar();
   if (DW.mode !== 'photo' && DW_PREF.tl !== false) tlStart();

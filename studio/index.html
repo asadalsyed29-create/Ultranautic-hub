@@ -480,6 +480,93 @@ textarea.txt{height:76px;padding:6px 7px;resize:vertical;line-height:1.35}
 .lookgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:5px;margin-bottom:8px}
 .lookb{display:flex;flex-direction:column;gap:2px;background:var(--p2);border:1px solid var(--line);padding:3px;font-size:11px;color:var(--dim)}
 .lookb canvas{width:100%;height:auto;display:block}
+/* ---------- section button ---------- */
+.secbtn{display:flex;align-items:center;gap:6px;height:30px;padding:0 8px 0 7px;background:var(--p3);border:1px solid var(--line2);color:var(--tx);white-space:nowrap;flex:none}
+.secbtn svg.i{width:17px;height:17px;color:var(--acc)}
+.secbtn i{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--dim);margin-left:2px}
+.seclist .opt{display:flex;align-items:center;gap:8px;min-width:170px}
+.seclist .opt svg.i{width:17px;height:17px;color:var(--acc)}
+/* ---------- 3D ---------- */
+#s3d{position:fixed;inset:0;z-index:650;background:var(--bg);display:grid;grid-template-rows:44px minmax(0,1fr) auto;grid-template-columns:64px minmax(0,1fr) 300px;grid-template-areas:"top top top" "rail stage side" "tl tl tl"}
+.s3top{grid-area:top;display:flex;align-items:center;gap:4px;padding:0 6px;background:var(--p1);border-bottom:1px solid var(--line);min-width:0;overflow:hidden}
+.s3top .sp{flex:1}
+.s3style{display:flex;border:1px solid var(--line2);flex:none}
+.s3style button{display:flex;align-items:center;gap:5px;height:28px;padding:0 8px;color:var(--dim);border-right:1px solid var(--line2)}
+.s3style button:last-child{border-right:0}
+.s3style button.on{background:var(--p4);color:var(--tx)}
+.s3style svg.i{width:16px;height:16px}
+.s3rail{grid-area:rail;display:flex;flex-direction:column;gap:2px;padding:4px 3px;background:var(--p1);border-right:1px solid var(--line);overflow-y:auto}
+.s3rail button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 2px;color:var(--tx);font-size:10px;line-height:1.1;text-align:center}
+.s3rail button:hover{background:var(--p3)}
+.s3rail svg.i{width:20px;height:20px}
+.s3stage{grid-area:stage;position:relative;min-width:0;min-height:0;overflow:hidden;touch-action:none}
+.s3view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.s3tools{position:absolute;left:6px;top:6px;display:flex;gap:4px;flex-wrap:wrap;pointer-events:none}
+.s3tools>*{pointer-events:auto}
+.s3seg{display:flex;background:var(--p1);border:1px solid var(--line2)}
+.s3seg button{height:30px;min-width:30px;padding:0 7px;display:flex;align-items:center;justify-content:center;color:var(--dim)}
+.s3seg button.on{background:var(--p4);color:var(--tx)}
+.s3seg svg.i{width:17px;height:17px}
+.s3chip{height:32px;padding:0 10px;background:var(--p1);border:1px solid var(--line2);color:var(--dim)}
+.s3chip.on{color:var(--tx);border-color:var(--acc)}
+.s3side{grid-area:side;display:flex;flex-direction:column;background:var(--p1);border-left:1px solid var(--line);min-height:0}
+.s3tabs{display:flex;flex:none;border-bottom:1px solid var(--line);overflow-x:auto}
+.s3tabs button{height:36px;padding:0 10px;color:var(--dim);white-space:nowrap;border-bottom:2px solid transparent}
+.s3tabs button.on{color:var(--tx);border-bottom-color:var(--acc)}
+.s3tabs .s3x{margin-left:auto;display:none}
+.s3body{flex:1;overflow-y:auto;padding:8px}
+.s3grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:4px}
+.s3add{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;background:var(--p2);border:1px solid var(--line);color:var(--tx)}
+.s3add:hover{border-color:var(--line2)}
+.s3add svg.i{width:26px;height:26px;color:var(--acc)}
+.s3add small{font-size:10.5px;color:var(--dim);text-align:center;line-height:1.15}
+.s3vec{display:grid;grid-template-columns:62px repeat(3,minmax(0,1fr));gap:4px;align-items:center;margin-bottom:5px}
+.s3vec label{color:var(--dim);font-size:12px}
+.s3tool{border:1px solid var(--line);padding:6px;margin-bottom:5px;background:var(--p2)}
+.s3tool b{font-weight:600;font-size:12px}
+.s3tool .row{margin:2px 0}
+.s3tl{grid-area:tl;display:flex;align-items:center;gap:6px;padding:0 8px;background:var(--p1);border-top:1px solid var(--line)}
+#s3d.anim .s3tl{height:48px}
+.s3time{font-variant-numeric:tabular-nums;color:var(--dim);font-size:12px;min-width:86px}
+.s3lane{position:relative;flex:1;height:30px;background:var(--p2);border:1px solid var(--line);touch-action:none;cursor:pointer}
+.s3lane .kd{position:absolute;top:50%;width:11px;height:11px;margin:-6px 0 0 -6px;transform:rotate(45deg);background:#e8e8e8;border:1px solid #000}
+.s3lane .kd.cam{background:var(--acc);top:25%}
+.s3head{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:#ff4d4d;pointer-events:none}
+.s3tl .numw{width:72px;flex:none}
+.s3pad{width:100%;max-width:320px;aspect-ratio:1;display:block;margin:0 auto 6px;touch-action:none;border:1px solid var(--line2)}
+@media (max-height:520px) and (orientation:landscape){
+  #s3d{grid-template-columns:72px minmax(0,1fr);grid-template-areas:"top top" "rail stage" "tl tl"}
+  .s3side{position:fixed;right:0;top:44px;bottom:0;width:min(320px,46vw);z-index:5;display:none;border-left:1px solid var(--line2)}
+  #s3d.anim .s3side{bottom:48px}
+  .s3side.open{display:flex}
+  .s3tabs .s3x{display:flex;align-items:center}
+  .s3style span{display:none}
+  .s3top .hide-m{display:none}
+}
+@media (max-width:700px) and (orientation:portrait){
+  #s3d{grid-template-columns:minmax(0,1fr);grid-template-rows:44px minmax(0,1fr) auto 64px;grid-template-areas:"top" "stage" "tl" "rail"}
+  .s3rail{flex-direction:row;overflow-x:auto;border-right:0;border-top:1px solid var(--line)}
+  .s3rail button{min-width:58px}
+  .s3side{position:fixed;left:0;right:0;bottom:64px;height:55%;z-index:5;display:none}
+  .s3side.open{display:flex}
+  .s3tabs .s3x{display:flex;align-items:center}
+  .s3style span{display:none}
+}
+/* ---------- Music ---------- */
+#smusic{position:fixed;inset:0;z-index:650;background:var(--bg);display:flex;flex-direction:column}
+.musframe{flex:1;width:100%;border:0;display:block;background:var(--bg)}
+/* ---------- Minecraft and Nautic Online export ---------- */
+.mcdlg .s3tabs{margin:-4px 0 8px}
+.mcbody{max-height:52vh;overflow-y:auto;padding-right:4px}
+.nxcode{width:100%;min-height:120px;background:var(--p2);border:1px solid var(--line);color:var(--tx);font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;padding:7px;resize:vertical;outline:0;margin:6px 0}
+.nxmsg div{font-size:12px;padding:2px 0}
+.nxmsg .ok{color:#5abf7a}.nxmsg .bad{color:#ff6b5f}.nxmsg .warn{color:#e3b04a}
+.nxlist{max-height:46vh;overflow-y:auto;margin-top:6px}
+.nxlist .opt{display:flex;justify-content:space-between;gap:10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+.nxlist .opt small{font-family:system-ui,sans-serif;color:var(--dim)}
+.mcbody{max-height:calc(100vh - 250px);min-height:120px}
+.mchint{margin-top:6px;font-size:11.5px}
+@media (max-height:520px){.mcdlg .s3tabs button{height:30px;padding:0 8px}.modal:has(.mcdlg) .mb{padding:8px 12px}}
 </style></head><body>
 <div id="app">
   <header id="top">
@@ -1065,6 +1152,8 @@ function seekEl(v, t) {
 }
 async function prepVideo(m) {
   const v = await loadVideoEl(m.url);
+  // recordings made in the browser often say "endless": jump to the end once to learn the real length
+  if (!isFinite(v.duration)) { await new Promise(res => { const ok = () => { if (isFinite(v.duration)) { v.removeEventListener('durationchange', ok); res(); } }; v.addEventListener('durationchange', ok); try { v.currentTime = 1e7; } catch (e) { } setTimeout(res, 4000); }); try { await seekEl(v, 0); } catch (e) { } }
   m.w = v.videoWidth; m.h = v.videoHeight; m.dur = isFinite(v.duration) ? v.duration : 10;
   // thumbnails
   const th = 64, tw = Math.max(16, Math.round(th * m.w / m.h));
@@ -7011,7 +7100,7 @@ function editorStart(mode) {
 })();
 
 /* ================= Nautic Studio: shell (name, storage, tool rail) ================= */
-const STUDIO_VER = 1;
+const STUDIO_VER = 2;
 document.title = 'Nautic Studio';
 Object.assign(ICONS, {
   shape: 'M4 4h7v7H4zM17.5 4.5l3.5 6h-7zM17.5 20a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM4 14h7v6H4z',
@@ -7659,7 +7748,7 @@ buildDrawUI = (orig => function () {
   orig.apply(this, arguments);
   // one top row: the sections sit next to Cancel, and Draw does not need the second row
   const top = $('.dwtop', DW.root), modes = $('.dwmodes', DW.root);
-  if (top && modes) { const seg = $('.seg', modes); if (seg) { seg.classList.add('dwsec'); top.children[0].after(seg); } if (DW.mode !== 'photo') modes.remove(); }
+  if (top && modes) { const seg = $('.secbtn', modes) || $('.seg', modes); if (seg) { seg.classList.add('dwsec'); top.children[0].after(seg); } if (DW.mode !== 'photo') modes.remove(); }
   bindTurn(DW.stageEl);
   if (DW.mode !== 'photo') buildIbBar();
   if (DW.mode !== 'photo' && DW_PREF.tl !== false) tlStart();
@@ -8009,5 +8098,1248 @@ buildDrawUI = (orig => function () {
   }
 })(buildDrawUI);
 openDraw = (orig => async function () { DW.orig = null; DW.comparing = false; return orig.apply(this, arguments); })(openDraw);
+
+/* ================= 3D shapes and whole-mesh tools (from NauticX's mesh maker) ================= */
+const M3 = (function () {
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
+ cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],len=a=>Math.hypot(a[0],a[1],a[2]),norm=a=>{const l=len(a)||1;return [a[0]/l,a[1]/l,a[2]/l];},
+ lerp=(a,b,u)=>a+(b-a)*u,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),D2R=Math.PI/180;
+function cubeMesh(n){n=n||2;const v=[],t=[],key={};const P=(x,y,z)=>{const k=[x,y,z].map(a=>Math.round(a*1000)).join(',');if(key[k]==null){key[k]=v.length;v.push([x,y,z]);}return key[k];};
+ const faces=[[[1,0,0],[0,0,-1],[0,1,0]],[[-1,0,0],[0,0,1],[0,1,0]],[[0,1,0],[1,0,0],[0,0,-1]],[[0,-1,0],[1,0,0],[0,0,1]],[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[-1,0,0],[0,1,0]]];
+ faces.forEach(([N,U,V])=>{const id=[];for(let j=0;j<=n;j++){id.push([]);for(let i=0;i<=n;i++){const a=i/n-0.5,b=j/n-0.5;id[j].push(P(N[0]*0.5+U[0]*a+V[0]*b,N[1]*0.5+U[1]*a+V[1]*b,N[2]*0.5+U[2]*a+V[2]*b));}}
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){t.push([id[j][i],id[j][i+1],id[j+1][i+1]]);t.push([id[j][i],id[j+1][i+1],id[j+1][i]]);}});
+ return {v,t};}
+function subdivide(M){const v=M.v.map(p=>p.slice()),t=[],mid={};const md=(a,b)=>{const k=a<b?a+'_'+b:b+'_'+a;if(mid[k]==null){mid[k]=v.length;v.push([0,1,2].map(i=>(v[a][i]+v[b][i])/2));}return mid[k];};if(M.t.length>40000){toast('That mesh already has lots of points');return M;}M.t.forEach(([a,b,c])=>{const ab=md(a,b),bc=md(b,c),ca=md(c,a);t.push([a,ab,ca],[ab,b,bc],[ca,bc,c],[ab,bc,ca]);});return {v,t};}
+const API={cubeMesh,subdivide};
+const r3=x=>Math.round(x*1000)/1000;
+/* ---------- building blocks ---------- */
+function builder(){const v=[],t=[],key={};
+ const P=p=>{const k=p.map(a=>Math.round(a*10000)).join(',');if(key[k]==null){key[k]=v.length;v.push(p.map(r3));}return key[k];};
+ const T=(a,b,c,want)=>{if(a===b||b===c||a===c)return;if(want){const A=v[a],B=v[b],C=v[c];const n=cross(sub(B,A),sub(C,A));if(dot(n,want)<0){t.push([a,c,b]);return;}}t.push([a,b,c]);};
+ return {v,t,P,T,done:()=>({v,t,o:1})};}
+/* spin a profile around the up axis. pts = [[r,y],...] going counter-clockwise in (r,y) (bottom -> out -> up -> in). closed: the last point joins the first */
+function lathe(pts,sides,closed,a0){const B=builder();sides=Math.max(3,Math.round(sides));a0=a0||0;
+ const ring=pts.map(([r,y])=>{const row=[];for(let j=0;j<sides;j++){const a=a0+j/sides*Math.PI*2;row.push(B.P([r*Math.cos(a),y,r*Math.sin(a)]));}return row;});
+ const segs=closed?pts.length:pts.length-1;
+ for(let i=0;i<segs;i++){const i2=(i+1)%pts.length;const dr=pts[i2][0]-pts[i][0],dy=pts[i2][1]-pts[i][1];
+  for(let j=0;j<sides;j++){const j2=(j+1)%sides;const am=a0+(j+0.5)/sides*Math.PI*2;const want=[dy*Math.cos(am),-dr,dy*Math.sin(am)];
+   const a=ring[i][j],b=ring[i][j2],c=ring[i2][j2],d=ring[i2][j];B.T(a,b,c,want);B.T(a,c,d,want);}}
+ return B.done();}
+/* push a flat outline (counter-clockwise, x/y) out along z */
+function area(pl){let s=0;for(let i=0;i<pl.length;i++){const a=pl[i],b=pl[(i+1)%pl.length];s+=a[0]*b[1]-b[0]*a[1];}return s/2;}
+function earcut(pl){const idx=pl.map((_,i)=>i);const out=[];let guard=0;
+ const inside=(p,a,b,c)=>{const s=(u,v,w)=>(v[0]-u[0])*(w[1]-u[1])-(v[1]-u[1])*(w[0]-u[0]);const d1=s(p,a,b),d2=s(p,b,c),d3=s(p,c,a);return d1>=0&&d2>=0&&d3>=0;};
+ while(idx.length>3&&guard++<5000){let cut=false;for(let k=0;k<idx.length;k++){const i0=idx[(k+idx.length-1)%idx.length],i1=idx[k],i2=idx[(k+1)%idx.length];const a=pl[i0],b=pl[i1],c=pl[i2];
+   if((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])<=1e-9)continue;let ok=true;for(const j of idx){if(j===i0||j===i1||j===i2)continue;if(inside(pl[j],a,b,c)){ok=false;break;}}
+   if(ok){out.push([i0,i1,i2]);idx.splice(k,1);cut=true;break;}}if(!cut)break;}
+ if(idx.length===3)out.push([idx[0],idx[1],idx[2]]);return out;}
+function extrude(pl,depth,taper){pl=pl.slice();if(area(pl)<0)pl.reverse();const B=builder();const h=(depth||1)/2,tp=taper==null?1:taper;
+ const F=pl.map(p=>B.P([p[0]*tp,p[1]*tp,h])),K=pl.map(p=>B.P([p[0],p[1],-h]));
+ earcut(pl).forEach(([a,b,c])=>{B.T(F[a],F[b],F[c],[0,0,1]);B.T(K[a],K[c],K[b],[0,0,-1]);});
+ for(let i=0;i<pl.length;i++){const j=(i+1)%pl.length;const dx=pl[j][0]-pl[i][0],dy=pl[j][1]-pl[i][1];const w=[dy,-dx,0];B.T(K[i],K[j],F[j],w);B.T(K[i],F[j],F[i],w);}
+ return B.done();}
+/* a round tube that follows a path */
+function sweep(path,rad,sides,closed){const B=builder();const n=path.length;const T=path.map((p,i)=>{const a=path[closed?(i-1+n)%n:Math.max(0,i-1)],b=path[closed?(i+1)%n:Math.min(n-1,i+1)];return norm(sub(b,a));});
+ let N0=Math.abs(T[0][1])<0.9?norm(cross(T[0],[0,1,0])):norm(cross(T[0],[1,0,0]));const frames=[];let N=N0;
+ for(let i=0;i<n;i++){if(i>0){N=sub(N,mul(T[i],dot(N,T[i])));N=norm(N);}frames.push([N,cross(T[i],N)]);}
+ const rings=path.map((p,i)=>{const [N,Bn]=frames[i];const row=[];for(let j=0;j<sides;j++){const a=j/sides*Math.PI*2;row.push(B.P(add(p,add(mul(N,Math.cos(a)*rad),mul(Bn,Math.sin(a)*rad)))));}return row;});
+ const segs=closed?n:n-1;for(let i=0;i<segs;i++){const i2=(i+1)%n;for(let j=0;j<sides;j++){const j2=(j+1)%sides;const c=mul(add(path[i],path[i2]),0.5);
+   const q=[rings[i][j],rings[i][j2],rings[i2][j2],rings[i2][j]];const m=mul(add(B.v[q[0]],B.v[q[2]]),0.5);const want=sub(m,c);B.T(q[0],q[1],q[2],want);B.T(q[0],q[2],q[3],want);}}
+ if(!closed){[[0,-1],[n-1,1]].forEach(([i,s])=>{const c=B.P(path[i]);for(let j=0;j<sides;j++){const j2=(j+1)%sides;B.T(c,rings[i][j],rings[i][j2],mul(T[i],s));}});}
+ return B.done();}
+/* squeeze any mesh into the -0.5..0.5 box */
+function fit(M,keepRatio){const mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];M.v.forEach(p=>p.forEach((x,i)=>{mn[i]=Math.min(mn[i],x);mx[i]=Math.max(mx[i],x);}));
+ const sz=mx.map((x,i)=>Math.max(1e-6,x-mn[i]));const s=keepRatio?Math.max(...sz):null;M.v=M.v.map(p=>p.map((x,i)=>r3((x-(mn[i]+mx[i])/2)/(s||sz[i]))));return M;}
+const circ=(n,r,a0)=>{const o=[];for(let i=0;i<n;i++){const a=(a0||0)+i/n*Math.PI*2;o.push([Math.cos(a)*r,Math.sin(a)*r]);}return o;};
+const arcPts=(n,r,a,b,cx,cy)=>{const o=[];for(let i=0;i<=n;i++){const t=a+(b-a)*i/n;o.push([(cx||0)+Math.cos(t)*r,(cy||0)+Math.sin(t)*r]);}return o;};
+/* ---------- the shapes ---------- */
+const SHAPES={
+ Cube:{p:{Points:[2,1,6,1]},make:q=>{const M=API.cubeMesh(q.Points);return M;}},
+ Sphere:{p:{Detail:[16,6,40,1]},make:q=>{const n=q.Detail;const pr=[];for(let i=0;i<=Math.round(n/2);i++){const a=-Math.PI/2+i/Math.round(n/2)*Math.PI;pr.push([Math.cos(a)*0.5,Math.sin(a)*0.5]);}return lathe(pr,n);}},
+ Dome:{p:{Detail:[16,6,40,1],Height:[100,20,100,5]},make:q=>{const n=q.Detail,m=Math.max(2,Math.round(n/4));const pr=[[0,0]];for(let i=0;i<=m;i++){const a=i/m*Math.PI/2;pr.push([Math.cos(a)*0.5,Math.sin(a)*0.5*q.Height/100]);}return fit(lathe(pr,n));}},
+ Cylinder:{p:{Sides:[20,3,48,1],Rows:[1,1,10,1]},make:q=>{const pr=[[0,-0.5]];for(let i=0;i<=q.Rows;i++)pr.push([0.5,-0.5+i/q.Rows]);pr.push([0,0.5]);return lathe(pr,q.Sides);}},
+ Cone:{p:{Sides:[20,3,48,1],'Top size':[0,0,90,5]},make:q=>{const t=q['Top size']/100*0.5;return lathe(t>0?[[0,-0.5],[0.5,-0.5],[t,0.5],[0,0.5]]:[[0,-0.5],[0.5,-0.5],[0,0.5]],q.Sides);}},
+ Pyramid:{p:{Sides:[4,3,10,1]},make:q=>fit(lathe([[0,-0.5],[0.5,-0.5],[0,0.5]],q.Sides,false,Math.PI/q.Sides))},
+ Prism:{p:{Sides:[6,3,12,1]},make:q=>fit(lathe([[0,-0.5],[0.5,-0.5],[0.5,0.5],[0,0.5]],q.Sides,false,Math.PI/q.Sides))},
+ Capsule:{p:{Detail:[16,6,32,1],Middle:[40,0,80,5]},make:q=>{const n=q.Detail,m=Math.max(2,Math.round(n/4)),h=q.Middle/100/2;const pr=[];for(let i=0;i<=m;i++){const a=-Math.PI/2+i/m*Math.PI/2;pr.push([Math.cos(a)*0.5,Math.sin(a)*0.5-h]);}for(let i=0;i<=m;i++){const a=i/m*Math.PI/2;pr.push([Math.cos(a)*0.5,Math.sin(a)*0.5+h]);}return fit(lathe(pr,n));}},
+ Gem:{p:{Sides:[8,4,16,1],Top:[30,5,60,5]},make:q=>{const t=q.Top/100;return fit(lathe([[0,-0.5],[0.5,0.5-t-0.12],[0.36,0.5],[0,0.5]],q.Sides));}},
+ Donut:{p:{'Around':[28,6,64,1],'Tube sides':[16,4,40,1],Thickness:[35,8,48,1]},make:q=>{const r=q.Thickness/100*0.5,R=0.5-r;return fit(lathe(circ(q['Tube sides'],r).map(([a,b])=>[R+a,b]),q.Around,true),true);}},
+ Tube:{p:{Sides:[24,3,64,1],Hole:[60,5,95,5],Rows:[1,1,10,1]},make:q=>{const hi=q.Hole/100*0.5;const pr=[];for(let i=0;i<=q.Rows;i++)pr.push([0.5,-0.5+i/q.Rows]);for(let i=q.Rows;i>=0;i--)pr.push([hi,-0.5+i/q.Rows]);pr.unshift();return lathe([[hi,-0.5],...pr.slice(0,q.Rows+1),...pr.slice(q.Rows+1)].filter((p,i,a)=>i===0||p[0]!==a[i-1][0]||p[1]!==a[i-1][1]),q.Sides,true);}},
+ Bowl:{p:{Detail:[24,6,48,1],Wall:[12,4,30,1]},make:q=>{const n=q.Detail,m=Math.max(3,Math.round(n/4)),w=q.Wall/100;const o=[],i2=[];for(let i=0;i<=m;i++){const a=-Math.PI/2+i/m*Math.PI/2;o.push([Math.cos(a)*0.5,Math.sin(a)*0.5]);}for(let i=m;i>=0;i--){const a=-Math.PI/2+i/m*Math.PI/2;i2.push([Math.cos(a)*(0.5-w),Math.sin(a)*(0.5-w)]);}
+   return fit(lathe([...o,...i2],n,false));}},
+ Spring:{p:{Turns:[4,1,12,1],Thickness:[10,3,25,1],Sides:[10,4,24,1]},make:q=>{const path=[];const steps=q.Turns*24;for(let i=0;i<=steps;i++){const a=i/24*Math.PI*2;path.push([Math.cos(a)*0.5,-0.5+i/steps,Math.sin(a)*0.5]);}return fit(sweep(path,q.Thickness/100*0.5,q.Sides,false));}},
+ Knot:{p:{Loops:[3,2,7,1],Twists:[2,1,5,1],Thickness:[12,4,25,1]},make:q=>{let P=q.Loops,Q=q.Twists;if(P===Q)Q=P+1;const path=[];const n=160;for(let i=0;i<n;i++){const t=i/n*Math.PI*2;const r=0.32+0.16*Math.cos(Q*t);path.push([r*Math.cos(P*t),0.16*Math.sin(Q*t),r*Math.sin(P*t)]);}return fit(sweep(path,q.Thickness/100*0.4,10,true),true);}},
+ Star:{p:{Points:[5,3,12,1],Inner:[45,10,90,5]},make:q=>{const pl=[];for(let i=0;i<q.Points*2;i++){const a=Math.PI/2+i/(q.Points*2)*Math.PI*2;const r=i%2?0.5*q.Inner/100:0.5;pl.push([Math.cos(a)*r,Math.sin(a)*r]);}return fit(extrude(pl,1));}},
+ Heart:{p:{Detail:[24,8,48,1]},make:q=>{const pl=[];const n=q.Detail*2;for(let i=0;i<n;i++){const t=i/n*Math.PI*2;pl.push([16*Math.pow(Math.sin(t),3)/34,(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))/34]);}return fit(extrude(pl,1));}},
+ Arch:{p:{Thickness:[25,8,45,1],Detail:[16,4,32,1]},make:q=>{const w=q.Thickness/100;const o=arcPts(q.Detail,0.5,0,Math.PI),i2=arcPts(q.Detail,0.5-w,Math.PI,0);return fit(extrude([[0.5,-0.5],...o,[-0.5,-0.5],[-0.5+w,-0.5],...i2,[0.5-w,-0.5]].filter((p,i,a)=>i===0||Math.hypot(p[0]-a[i-1][0],p[1]-a[i-1][1])>1e-6),1));}},
+ Stairs:{p:{Steps:[5,2,16,1]},make:q=>{const n=q.Steps,pl=[[0.5,-0.5],[0.5,0.5]];for(let i=n;i>=1;i--){const x=0.5-(n-i+1)/n,y=-0.5+i/n;pl.push([x,y]);pl.push([x,y-1/n]);}pl.pop();pl.push([-0.5,-0.5]);
+   const c=[];pl.forEach(p=>{if(!c.length||Math.hypot(p[0]-c[c.length-1][0],p[1]-c[c.length-1][1])>1e-6)c.push(p);});return fit(extrude(c.map(([x,y])=>[x,y]),1));}},
+ Cross:{p:{Arms:[34,10,70,2]},make:q=>{const a=q.Arms/100/2;return extrude([[a,-0.5],[a,-a],[0.5,-a],[0.5,a],[a,a],[a,0.5],[-a,0.5],[-a,a],[-0.5,a],[-0.5,-a],[-a,-a],[-a,-0.5]],1);}},
+ Wedge:{p:{},make:q=>extrude([[-0.5,-0.5],[0.5,-0.5],[-0.5,0.5]],1)},
+ Outline:{p:{'Front size':[100,0,200,5]},pad:'outline',make:q=>{const pl=(q.pts&&q.pts.length>=3?q.pts:[[-0.4,-0.4],[0.4,-0.4],[0.45,0.1],[0,0.45],[-0.45,0.1]]);return fit(extrude(pl,1,Math.max(0.001,q['Front size']/100)));}},
+ Spin:{p:{Sides:[24,3,64,1]},pad:'profile',make:q=>{let pr=(q.pts&&q.pts.length>=2?q.pts:[[0.15,-0.5],[0.42,-0.3],[0.2,0.1],[0.3,0.5]]).map(([x,y])=>[Math.max(0,x),y]);pr=pr.slice().sort((a,b)=>a[1]-b[1]);
+   if(pr[0][0]>0.001)pr.unshift([0,pr[0][1]]);if(pr[pr.length-1][0]>0.001)pr.push([0,pr[pr.length-1][1]]);return fit(lathe(pr,q.Sides));}}
+};
+/* the "Tube" builder above is fiddly: make it plainly */
+SHAPES.Tube.make=q=>{const hi=q.Hole/100*0.5,n=q.Rows;const pr=[];for(let i=0;i<=n;i++)pr.push([0.5,-0.5+i/n]);for(let i=n;i>=0;i--)pr.push([hi,-0.5+i/n]);return lathe(pr,q.Sides,true);};
+const ICON={Cube:'<path d="M4 8l8-4 8 4v9l-8 4-8-4z M4 8l8 4 8-4 M12 12v9"/>',Sphere:'<circle cx="12" cy="12" r="8"/><ellipse cx="12" cy="12" rx="8" ry="3"/>',Dome:'<path d="M3 17a9 9 0 0 1 18 0z"/><ellipse cx="12" cy="17" rx="9" ry="2"/>',
+ Cylinder:'<ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v12a7 2.5 0 0 0 14 0V6"/>',Cone:'<path d="M12 3L5 18a7 2.5 0 0 0 14 0z"/>',Pyramid:'<path d="M12 3L3 17l9 4 9-4z M12 3v18"/>',Prism:'<path d="M7 4h10l4 4v9l-4 4H7l-4-4V8z"/>',
+ Capsule:'<rect x="7" y="2" width="10" height="20" rx="5"/>',Gem:'<path d="M6 4h12l4 5-10 12L2 9z M2 9h20 M9 4l3 5 3-5"/>',Donut:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/>',Tube:'<ellipse cx="12" cy="6" rx="7" ry="2.5"/><ellipse cx="12" cy="6" rx="3.5" ry="1.2"/><path d="M5 6v12a7 2.5 0 0 0 14 0V6"/>',
+ Bowl:'<path d="M3 9h18a9 9 0 0 1-18 0z"/>',Spring:'<path d="M6 4c12 0 12 3 0 3s-12 3 0 3 12 3 0 3-12 3 0 3 12 3 0 3"/>',Knot:'<path d="M12 4c5 0 7 6 3 9s-9 2-9-2 5-6 9-2 1 9-3 9-7-4-3-8"/>',Star:'<path d="M12 2l3 7 7 .5-5.5 4.5 2 7-6.5-4-6.5 4 2-7L2 9.5 9 9z"/>',
+ Heart:'<path d="M12 20S3 14 3 8.5A4.5 4.5 0 0 1 12 6a4.5 4.5 0 0 1 9 2.5C21 14 12 20 12 20z"/>',Arch:'<path d="M3 20V11a9 9 0 0 1 18 0v9h-5v-9a4 4 0 0 0-8 0v9z"/>',Stairs:'<path d="M3 20h18V4h-5v4h-4v4H8v4H3z"/>',Cross:'<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
+ Wedge:'<path d="M3 20h18L3 6z"/>',Outline:'<path d="M4 19l2-11 7-4 7 6-3 9z"/><circle cx="4" cy="19" r="1.5"/><circle cx="6" cy="8" r="1.5"/><circle cx="13" cy="4" r="1.5"/>',Spin:'<path d="M12 2v20"/><path d="M12 4c4 0 6 3 4 7s1 6 2 9h-6"/><path d="M6 13a6 2 0 0 0 12 0" stroke-dasharray="2 2"/>'};
+const NAMES={Outline:'Your outline',Spin:'Your spin shape'};
+/* ---------- whole-mesh tools ---------- */
+function normals(M){const N=M.v.map(()=>[0,0,0]);const mn=[0,1,2].map(i=>Math.min(...M.v.map(p=>p[i]))),mx=[0,1,2].map(i=>Math.max(...M.v.map(p=>p[i])));const mid=mn.map((x,i)=>(x+mx[i])/2);
+ M.t.forEach(([a,b,c])=>{const A=M.v[a],B=M.v[b],C=M.v[c];let n=cross(sub(B,A),sub(C,A));if(!M.o){const ctr=mul(add(add(A,B),C),1/3);if(dot(n,sub(ctr,mid))<0)n=mul(n,-1);}[a,b,c].forEach(i=>{N[i]=add(N[i],n);});});return N.map(n=>len(n)>1e-9?norm(n):[0,1,0]);}
+function nbrs(M){const S=M.v.map(()=>new Set());M.t.forEach(t=>t.forEach(a=>t.forEach(b=>{if(a!==b)S[a].add(b);})));return S;}
+const TOOLS={
+ Twist:{amt:[90,-360,360,5,'°'],fn:(M,a)=>{M.v=M.v.map(([x,y,z])=>{const t=a*Math.PI/180*(y+0.5);return [x*Math.cos(t)-z*Math.sin(t),y,x*Math.sin(t)+z*Math.cos(t)];});}},
+ Taper:{amt:[50,0,200,5,'% at top'],fn:(M,a)=>{M.v=M.v.map(([x,y,z])=>{const s=1+(a/100-1)*(y+0.5);return [x*s,y,z*s];});}},
+ Bend:{amt:[90,-270,270,5,'°'],fn:(M,a)=>{const k=a*Math.PI/180;if(Math.abs(k)<1e-3)return;const R=1/k;M.v=M.v.map(([x,y,z])=>{const t=(y+0.5)*k;return [R-(R-x)*Math.cos(t),(R-x)*Math.sin(t),z];});}},
+ 'Puff out':{amt:[15,-50,50,1,'%'],fn:(M,a)=>{const N=normals(M);M.v=M.v.map((p,i)=>add(p,mul(N[i],a/100*0.5)));}},
+ Smooth:{amt:[2,1,10,1,' times'],fn:(M,a)=>{const S=nbrs(M);for(let k=0;k<a;k++){M.v=M.v.map((p,i)=>{if(!S[i].size)return p;let s=[0,0,0];S[i].forEach(j=>{s=add(s,M.v[j]);});s=mul(s,1/S[i].size);return add(mul(p,0.5),mul(s,0.5));});}}},
+ Roughen:{amt:[20,1,100,1,'%'],fn:(M,a)=>{const N=normals(M);M.v=M.v.map((p,i)=>add(p,mul(N[i],(Math.random()-0.5)*a/100*0.25)));}},
+ Wave:{amt:[3,1,10,1,' waves'],fn:(M,a)=>{M.v=M.v.map(([x,y,z])=>[x+Math.sin((y+0.5)*a*Math.PI*2)*0.08,y,z]);}}
+};
+const ONE={
+ 'Mirror left-right':M=>{M.v=M.v.map(([x,y,z])=>[-x,y,z]);M.t=M.t.map(([a,b,c])=>[a,c,b]);},
+ 'Mirror up-down':M=>{M.v=M.v.map(([x,y,z])=>[x,-y,z]);M.t=M.t.map(([a,b,c])=>[a,c,b]);},
+ 'Mirror front-back':M=>{M.v=M.v.map(([x,y,z])=>[x,y,-z]);M.t=M.t.map(([a,b,c])=>[a,c,b]);},
+ 'Make left = right':M=>{/* copy the right half (x>0) onto the left */const keep=M.v.map(p=>p[0]>=-1e-6);const map={};M.v.forEach((p,i)=>{if(keep[i])return;let bj=-1,bd=1e9;M.v.forEach((q,j)=>{if(!keep[j])return;const d=Math.hypot(q[0]+p[0],q[1]-p[1],q[2]-p[2]);if(d<bd){bd=d;bj=j;}});if(bj>=0)M.v[i]=[-M.v[bj][0],M.v[bj][1],M.v[bj][2]];});},
+ 'Turn 90° sideways':M=>{M.v=M.v.map(([x,y,z])=>[-z,y,x]);},
+ 'Lay it down':M=>{M.v=M.v.map(([x,y,z])=>[x,-z,y]);},
+ 'Inside out':M=>{M.t=M.t.map(([a,b,c])=>[a,c,b]);M.o=1;},
+ 'More points':M=>{const S=API.subdivide(M);M.v=S.v;M.t=S.t;},
+ 'Fill the box':M=>{fit(M);}
+};
+return {SHAPES,ICON,NAMES,TOOLS,ONE,fit,lathe,extrude,sweep,cubeMesh,subdivide,normals};
+})();
+
+/* ================= Nautic Studio: 3D Model and 3D Animate ================= */
+/* one shared scene: build it in 3D Model, move it over time in 3D Animate. Everything stays on this device. */
+const S3 = { on: false, mode: 'model', scene: null, sel: null, tool: 'move', axis: 'free', snap: false, undo: [], redo: [], t: 0, playing: false, pts: false, soft: 30 };
+function s3New() { return { v: 1, objs: [], cam: { tx: 0, ty: .6, tz: 0, yaw: .7, pitch: .45, dist: 7, fov: 50 }, camKf: [], dur: 6, fps: 30, sky: 'day', ground: true, sun: 60, sunAng: 40 }; }
+function s3Obj(shape, q) {
+  const id = uid();
+  return { id, name: (M3.NAMES[shape] || shape), shape, q: q || s3Defaults(shape), mesh: null, pos: [0, .5, 0], rot: [0, 0, 0], scl: [1, 1, 1], mat: { color: '#c9ccd2', rough: 55, metal: 0, opacity: 100, glow: 0, glowColor: '#ffffff', tex: 'none', texScale: 1, flat: false, img: null }, vis: true, lock: false, group: null, kf: {} };
+}
+function s3Defaults(shape) { const s = M3.SHAPES[shape], q = {}; if (s) for (const k in s.p) q[k] = s.p[k][0]; return q; }
+// extra starting shapes made here
+Object.assign(M3.SHAPES, {
+  Plane: { p: { Points: [8, 1, 64, 1] }, make: q => { const n = q.Points, v = [], t = []; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) v.push([i / n - .5, 0, j / n - .5]); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i; t.push([a, a + n + 1, a + 1], [a + 1, a + n + 1, a + n + 2]); } return { v, t, o: 1 }; } },
+  Disc: { p: { Sides: [32, 3, 96, 1] }, make: q => { const v = [[0, 0, 0]], t = [], n = q.Sides; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; v.push([Math.cos(a) * .5, 0, Math.sin(a) * .5]); } for (let i = 0; i < n; i++) t.push([0, 1 + (i + 1) % n, 1 + i]); return { v, t, o: 1 }; } },
+  'Corner wedge': { p: {}, make: () => ({ v: [[-.5, -.5, -.5], [.5, -.5, -.5], [.5, -.5, .5], [-.5, -.5, .5], [.5, .5, -.5]], t: [[0, 2, 1], [0, 3, 2], [0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]] }) },
+  Rock: { p: { Detail: [2, 1, 3, 1], Bumps: [25, 0, 60, 1], Seed: [1, 1, 99, 1] }, make: q => { let M = M3.cubeMesh(2); for (let i = 0; i < q.Detail + 1; i++) M = M3.subdivide(M); const r = rng(q.Seed * 131), W = Array.from({ length: 7 }, (_, k) => [r() * 2 - 1, r() * 2 - 1, r() * 2 - 1, 1.5 + k * .9, r() * 6]); M.v = M.v.map(p => { const l = Math.hypot(...p) || 1, d = p.map(x => x / l); let b = 0; W.forEach(([a, b2, c, f, ph], k) => b += Math.sin((d[0] * a + d[1] * b2 + d[2] * c) * f + ph) / (k + 1)); const n = .5 * (1 + b * q.Bumps / 160); return [d[0] * n, d[1] * n * .8, d[2] * n]; }); return M3.fit(M, true); } },
+  Terrain: { p: { Points: [40, 8, 96, 1], Hills: [30, 0, 100, 1], Seed: [1, 1, 99, 1] }, make: q => { const n = q.Points, v = [], t = [], r = rng(q.Seed * 71), ph = Array.from({ length: 8 }, () => [r() * 6, r() * 6, 1 + r() * 4]); for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = i / n - .5, z = j / n - .5; let y = 0; ph.forEach(([a, b, f], k) => y += Math.sin(x * f * 6 + a) * Math.cos(z * f * 6 + b) / (k + 1)); v.push([x, y * q.Hills / 400, z]); } for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i; t.push([a, a + n + 1, a + 1], [a + 1, a + n + 1, a + n + 2]); } return { v, t, o: 1 }; } },
+  Icosphere: { p: { Detail: [2, 0, 4, 1] }, make: q => { const g = (1 + Math.sqrt(5)) / 2; let v = [[-1, g, 0], [1, g, 0], [-1, -g, 0], [1, -g, 0], [0, -1, g], [0, 1, g], [0, -1, -g], [0, 1, -g], [g, 0, -1], [g, 0, 1], [-g, 0, -1], [-g, 0, 1]], t = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]]; let M = { v, t }; for (let i = 0; i < q.Detail; i++) M = M3.subdivide(M); M.v = M.v.map(p => { const l = Math.hypot(...p); return p.map(x => x / l * .5); }); return M; } }
+});
+Object.assign(M3.ICON, { Plane: '<path d="M2 16l10-6 10 6-10 6z"/>', Disc: '<ellipse cx="12" cy="13" rx="9" ry="4"/>', 'Corner wedge': '<path d="M4 19h16v-6L20 5z M4 19L20 5"/>', Rock: '<path d="M4 16l3-8 6-3 6 4 1 7-8 4z"/>', Terrain: '<path d="M2 18l5-7 4 4 4-7 7 10z"/>', Icosphere: '<path d="M12 3l8 5v8l-8 5-8-5V8z M4 8l8 4 8-4 M12 12v9"/>' });
+const S3_ORDER = ['Cube', 'Wedge', 'Corner wedge', 'Cylinder', 'Sphere', 'Icosphere', 'Cone', 'Plane', 'Disc', 'Pyramid', 'Prism', 'Capsule', 'Dome', 'Gem', 'Donut', 'Tube', 'Bowl', 'Spring', 'Knot', 'Star', 'Heart', 'Arch', 'Stairs', 'Cross', 'Rock', 'Terrain', 'Outline', 'Spin'];
+
+/* ---------- textures (painted in code, tile seamlessly) ---------- */
+const S3_TEX = { none: 'Plain', wood: 'Wood', planks: 'Planks', bricks: 'Bricks', stone: 'Stone tiles', marble: 'Marble', concrete: 'Concrete', metal: 'Brushed metal', plate: 'Metal plate', rust: 'Rust', grass: 'Grass', sand: 'Sand', fabric: 'Fabric', tiles: 'Bathroom tiles', carbon: 'Carbon fiber', lava: 'Lava', ice: 'Ice', checker: 'Checks', picture: 'Your picture' };
+const S3_TEXC = {};
+function s3Noise(seed) { const r = rng(seed), g = Array.from({ length: 64 * 64 }, () => r()); const at = (x, y) => g[((y & 63) * 64) + (x & 63)]; return (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy); return lerp(lerp(at(xi, yi), at(xi + 1, yi), sx), lerp(at(xi, yi + 1), at(xi + 1, yi + 1), sx), sy); }; }
+function s3Fbm(n, x, y, o) { let v = 0, a = .5, f = 1; for (let i = 0; i < (o || 5); i++) { v += n(x * f, y * f) * a; a *= .5; f *= 2; } return v; }
+function s3TexCanvas(kind) {
+  if (S3_TEXC[kind]) return S3_TEXC[kind];
+  const S = 512, c = newLayerCanvas(S, S), x = c.getContext('2d'), img = x.createImageData(S, S), d = img.data, n = s3Noise(kind.length * 97 + 3), n2 = s3Noise(kind.length * 31 + 11);
+  const put = (i, r, g, b) => { d[i] = clamp255(r); d[i + 1] = clamp255(g); d[i + 2] = clamp255(b); d[i + 3] = 255; };
+  const tile = 8, k = tile / S; // noise repeats every 64 cells; sample on a wrapped grid so it tiles
+  for (let y = 0; y < S; y++) for (let X = 0; X < S; X++) {
+    const i = (y * S + X) * 4, u = X * k, v = y * k, f = s3Fbm(n, u, v), f2 = s3Fbm(n2, u * 4, v * 4, 3);
+    switch (kind) {
+      case 'wood': { const ring = Math.sin((v * 3 + f * 6) * Math.PI * 1.2) * .5 + .5, gr = f2 * .25; const t = ring * .55 + gr; put(i, 120 + t * 70, 72 + t * 45, 38 + t * 22); break; }
+      case 'planks': { const row = Math.floor(v / 1.5), off = (row * 37 % 7) / 7 * 8, pu = (u + off) % 8, seam = (v % 1.5 < .04 || pu % 4 < .03) ? .45 : 1; const ring = Math.sin((u * .5 + f * 4 + row) * Math.PI * 2) * .5 + .5, t = (ring * .4 + f2 * .3 + (row * 13 % 5) / 20) * seam; put(i, (130 + t * 70) * seam, (84 + t * 45) * seam, (46 + t * 25) * seam); break; }
+      case 'bricks': { const bh = 1, bw = 2, row = Math.floor(v / bh), bu = (u + (row % 2) * bw / 2) % bw, mort = (v % bh < .1 || bu < .1); const tone = (Math.floor((u + (row % 2)) / bw) * 7 + row * 13) % 5 / 5; if (mort) put(i, 170 + f2 * 30, 165 + f2 * 30, 155 + f2 * 30); else put(i, 140 + tone * 30 + f2 * 40 - f * 30, 60 + tone * 15 + f2 * 20, 45 + f2 * 18); break; }
+      case 'stone': { const cu = u % 2, cv = v % 2, edge = Math.min(cu, cv, 2 - cu, 2 - cv) < .06; const t = f * .6 + f2 * .3; put(i, edge ? 70 : 120 + t * 80, edge ? 70 : 118 + t * 78, edge ? 72 : 112 + t * 72); break; }
+      case 'marble': { const vein = Math.abs(Math.sin((u + v + f * 8) * 1.3)); const t = Math.pow(vein, .25); put(i, 200 + t * 50 - f2 * 20, 198 + t * 50 - f2 * 20, 195 + t * 52 - f2 * 18); break; }
+      case 'concrete': { const t = f * .5 + f2 * .4 + (n2(u * 30, v * 30) > .93 ? -.3 : 0); put(i, 125 + t * 70, 125 + t * 70, 122 + t * 68); break; }
+      case 'metal': { const s = s3Fbm(n2, u * .2, v * 30, 3); put(i, 150 + s * 70, 152 + s * 70, 158 + s * 70); break; }
+      case 'plate': { const cu = u % 4, cv = v % 4, seam = Math.min(cu, cv) < .05, bolt = Math.hypot(cu - .3, cv - .3) < .12; const t = f2 * .3 + f * .2; put(i, seam ? 70 : bolt ? 190 : 130 + t * 60, seam ? 72 : bolt ? 190 : 134 + t * 60, seam ? 76 : bolt ? 195 : 140 + t * 60); break; }
+      case 'rust': { const t = f * .7 + f2 * .3, rs = smooth01(.45, .6, f); put(i, lerp(120, 150, rs) + t * 50, lerp(122, 70, rs) + t * 25, lerp(126, 35, rs) + t * 10); break; }
+      case 'grass': { const bl = n2(u * 20, v * 6), t = f * .5 + bl * .5; put(i, 50 + t * 50, 95 + t * 80, 30 + t * 30); break; }
+      case 'sand': { const rip = Math.sin((v * 2 + f * 3) * Math.PI) * .15, t = f2 * .5 + rip + n2(u * 40, v * 40) * .2; put(i, 200 + t * 40, 175 + t * 38, 125 + t * 30); break; }
+      case 'fabric': { const wv = ((X >> 2) + (y >> 2)) % 2 ? Math.sin(X * .8) : Math.sin(y * .8), t = wv * .1 + f2 * .2; put(i, 80 + t * 60, 92 + t * 60, 130 + t * 60); break; }
+      case 'tiles': { const cu = u % 1, cv = v % 1, gr = cu < .05 || cv < .05; const t = f2 * .1; put(i, gr ? 180 : 225 + t * 30, gr ? 182 : 232 + t * 25, gr ? 185 : 236 + t * 20); break; }
+      case 'carbon': { const cu = Math.floor(X / 8), cv = Math.floor(y / 8), dir = (cu + cv) % 2, s = dir ? Math.sin((X % 8) / 8 * Math.PI) : Math.sin((y % 8) / 8 * Math.PI); put(i, 25 + s * 40, 27 + s * 40, 30 + s * 42); break; }
+      case 'lava': { const cr = smooth01(.42, .5, f), glow = 1 - cr; put(i, 40 + glow * 215, 20 + glow * 110 * (f2 + .3), 15 + glow * 20); break; }
+      case 'ice': { const t = f * .6 + f2 * .4, cr = Math.abs(n2(u * 3, v * 3) - .5) < .02; put(i, cr ? 240 : 170 + t * 60, cr ? 250 : 210 + t * 40, cr ? 255 : 235 + t * 20); break; }
+      case 'checker': { const ch = (Math.floor(u) + Math.floor(v)) % 2; put(i, ch ? 230 : 40, ch ? 230 : 40, ch ? 230 : 44); break; }
+      default: put(i, 255, 255, 255);
+    }
+  }
+  x.putImageData(img, 0, 0); S3_TEXC[kind] = c; return c;
+}
+function s3Bump(kind) { const key = kind + ':bump'; if (S3_TEXC[key]) return S3_TEXC[key]; const s = s3TexCanvas(kind), c = newLayerCanvas(s.width, s.height), x = c.getContext('2d'); x.filter = 'grayscale(1) contrast(1.3)'; x.drawImage(s, 0, 0); S3_TEXC[key] = c; return c; }
+
+/* ---------- three.js setup ---------- */
+function s3Load() {
+  if (window.THREE) return Promise.resolve();
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'lib/three.min.js'; s.onload = res; s.onerror = () => rej(new Error('Could not load the 3D engine')); document.head.append(s); });
+}
+const S3T = { meshes: new Map(), texCache: new Map() };
+function s3InitGL(canvas) {
+  THREE.ColorManagement.legacyMode = false;
+  const R = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, alpha: false });
+  R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .95;
+  R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.physicallyCorrectLights = false;
+  const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, .05, 2000);
+  const hemi = new THREE.HemisphereLight(0xdfeaff, 0x404038, .55); sc.add(hemi);
+  const sun = new THREE.DirectionalLight(0xfff2dc, 1.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02; const sh = sun.shadow.camera; sh.left = -12; sh.right = 12; sh.top = 12; sh.bottom = -12; sh.near = .5; sh.far = 80; sc.add(sun, sun.target);
+  // reflections: a soft studio made of a sky dome and a few bright panels
+  const pm = new THREE.PMREMGenerator(R), envS = new THREE.Scene(), dome = new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: {}, vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 p;void main(){float y=p.y*.5+.5;vec3 c=mix(vec3(.18,.17,.16),vec3(.75,.82,.95),smoothstep(.35,.75,y));gl_FragColor=vec4(c,1.);}' }));
+  envS.add(dome); for (const [x, y, z, s] of [[8, 9, 4, 6], [-9, 6, -5, 4], [0, 12, -9, 5]]) { const pnl = new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.6, 1.6), side: THREE.DoubleSide })); pnl.position.set(x, y, z); pnl.lookAt(0, 0, 0); envS.add(pnl); }
+  sc.environment = pm.fromScene(envS, .04).texture;
+  // ground and grid
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0x5f646b, roughness: .95 }); const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 64), groundMat); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.name = '~ground'; sc.add(ground);
+  const grid = new THREE.GridHelper(40, 40, 0x5a6068, 0x6c7178); grid.position.y = .002; grid.material.transparent = true; grid.material.opacity = .5; sc.add(grid);
+  // selection outline box and point dots
+  const box = new THREE.BoxHelper(undefined, 0x4c9dff); box.visible = false; sc.add(box);
+  const dots = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xffffff, size: 9, sizeAttenuation: false, depthTest: false })); dots.renderOrder = 10; dots.visible = false; sc.add(dots);
+  Object.assign(S3T, { R, sc, cam, hemi, sun, ground, grid, box, dots, pm });
+}
+function s3Sky() {
+  const sky = S3.scene.sky, cols = { day: [0x9cc7f0, 0xdfeaff, 0x404038, 1.25, 0xfff2dc], sunset: [0xe8a07a, 0xffd2b0, 0x3a2a30, 1.3, 0xffb27a], night: [0x0b1226, 0x6a7cb8, 0x101018, .5, 0x9fb4ff], studio: [0x2a2c30, 0xffffff, 0x303030, 1.4, 0xffffff], white: [0xf4f5f7, 0xffffff, 0xb0b0b0, 1.2, 0xffffff] }[sky] || [0x9cc7f0, 0xdfeaff, 0x404038, 1.6, 0xfff2dc];
+  S3T.sc.background = new THREE.Color(cols[0]); S3T.sc.fog = sky === 'studio' || sky === 'white' ? null : new THREE.Fog(cols[0], 30, 90);
+  S3T.hemi.color.setHex(cols[1]); S3T.hemi.groundColor.setHex(cols[2]); S3T.hemi.intensity = .45; S3T.sun.intensity = cols[3] * (S3.scene.sun / 60); S3T.sun.color.setHex(cols[4]);
+  const a = S3.scene.sunAng * Math.PI / 180; S3T.sun.position.set(Math.cos(a) * 10, 6 + Math.sin(a) * 8, Math.sin(a) * 6 + 6);
+  S3T.ground.visible = S3T.grid.visible = !!S3.scene.ground; S3T.ground.material.color.setHex(sky === 'white' ? 0xc8c9cc : sky === 'night' ? 0x1a1c22 : sky === 'studio' ? 0x3a3c40 : 0x5f646b);
+}
+function s3BaseMesh(o) { return o.mesh || (M3.SHAPES[o.shape] ? M3.SHAPES[o.shape].make(o.q) : M3.cubeMesh(2)); }
+function s3MeshFor(o) { return s3BaseMesh(o); }
+function s3Flat(o) { return !!o.mat.flat; }
+function s3Geom(o) {
+  const M = s3MeshFor(o);
+  const g = new THREE.BufferGeometry(), pos = new Float32Array(M.t.length * 9), uv = new Float32Array(M.t.length * 6);
+  let k = 0, u = 0;
+  for (const [a, b, c] of M.t) for (const i of [a, b, c]) { const p = M.v[i]; pos[k++] = p[0]; pos[k++] = p[1]; pos[k++] = p[2]; }
+  // box projection for the textures
+  for (let t = 0; t < M.t.length; t++) { const [a, b, c] = M.t[t].map(i => M.v[i]); const n = [(b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])].map(Math.abs); const ax = n[0] > n[1] && n[0] > n[2] ? 0 : n[1] > n[2] ? 1 : 2; for (const p of [a, b, c]) { const [s_, t_] = ax === 0 ? [p[2], p[1]] : ax === 1 ? [p[0], p[2]] : [p[0], p[1]]; uv[u++] = s_ + .5; uv[u++] = t_ + .5; } }
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.computeVertexNormals(); if (!s3Flat(o)) s3SmoothNormals(g);
+  return g;
+}
+// smooth shading: average normals of points that sit in the same place, unless the edge is sharp
+function s3SmoothNormals(g) {
+  const p = g.attributes.position.array, n = g.attributes.normal.array, map = new Map(), N = p.length / 3, fn = [];
+  for (let t = 0; t < N; t += 3) { const ax = p[t * 3 + 3] - p[t * 3], ay = p[t * 3 + 4] - p[t * 3 + 1], az = p[t * 3 + 5] - p[t * 3 + 2], bx = p[t * 3 + 6] - p[t * 3], by = p[t * 3 + 7] - p[t * 3 + 1], bz = p[t * 3 + 8] - p[t * 3 + 2]; let x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx; const l = Math.hypot(x, y, z) || 1; fn.push([x / l, y / l, z / l]); }
+  for (let i = 0; i < N; i++) { const k = Math.round(p[i * 3] * 1e4) + ',' + Math.round(p[i * 3 + 1] * 1e4) + ',' + Math.round(p[i * 3 + 2] * 1e4); if (!map.has(k)) map.set(k, []); map.get(k).push(i); }
+  const cosT = Math.cos(50 * Math.PI / 180);
+  for (const list of map.values()) for (const i of list) { const f = fn[Math.floor(i / 3)]; let x = 0, y = 0, z = 0; for (const j of list) { const g2 = fn[Math.floor(j / 3)]; if (f[0] * g2[0] + f[1] * g2[1] + f[2] * g2[2] >= cosT) { x += g2[0]; y += g2[1]; z += g2[2]; } } const l = Math.hypot(x, y, z) || 1; n[i * 3] = x / l; n[i * 3 + 1] = y / l; n[i * 3 + 2] = z / l; }
+  g.attributes.normal.needsUpdate = true;
+}
+function s3Tex(kind, img, bump) {
+  const key = kind + (bump ? ':b' : '') + (kind === 'picture' ? ':' + img : '');
+  if (S3T.texCache.has(key)) return S3T.texCache.get(key);
+  let src; if (kind === 'picture') { const m = img && MEDIA[img]; if (!m || !m.el) return null; src = m.el; } else src = bump ? s3Bump(kind) : s3TexCanvas(kind);
+  const t = new THREE.CanvasTexture(src); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (!bump) t.encoding = THREE.sRGBEncoding;
+  S3T.texCache.set(key, t); return t;
+}
+function s3Material(o) {
+  const m = o.mat, M = new THREE.MeshStandardMaterial({ color: new THREE.Color(m.color), roughness: m.rough / 100, metalness: m.metal / 100, transparent: m.opacity < 100, opacity: m.opacity / 100, side: o.shape === 'Plane' || o.shape === 'Disc' || o.shape === 'Terrain' ? THREE.DoubleSide : THREE.FrontSide, flatShading: s3Flat(o) });
+  if (m.glow > 0) { M.emissive = new THREE.Color(m.glowColor); M.emissiveIntensity = m.glow / 25; }
+  if (m.tex && m.tex !== 'none') { const t = s3Tex(m.tex, m.img); if (t) { t.repeat.set(m.texScale, m.texScale); M.map = t; if (m.tex !== 'picture') { const b = s3Tex(m.tex, null, true); b.repeat.set(m.texScale, m.texScale); M.bumpMap = b; M.bumpScale = .015; } } }
+  return M;
+}
+function s3Build(o) {
+  const old = S3T.meshes.get(o.id); if (old) { S3T.sc.remove(old); old.geometry.dispose(); old.material.dispose(); }
+  const me = new THREE.Mesh(s3Geom(o), s3Material(o)); me.castShadow = me.receiveShadow = true; me.userData.id = o.id;
+  S3T.sc.add(me); S3T.meshes.set(o.id, me); s3Place(o); return me;
+}
+function s3Place(o, vals) {
+  const me = S3T.meshes.get(o.id); if (!me) return; const v = vals || o;
+  me.position.set(...v.pos); me.rotation.set(...v.rot.map(a => a * Math.PI / 180)); me.scale.set(...v.scl); me.visible = o.vis !== false;
+  if (vals && vals.opacity != null) { me.material.opacity = vals.opacity / 100; me.material.transparent = vals.opacity < 100; }
+  if (vals && vals.color) me.material.color.set(vals.color);
+}
+function s3RebuildAll() { for (const [id, me] of S3T.meshes) { S3T.sc.remove(me); me.geometry.dispose(); me.material.dispose(); } S3T.meshes.clear(); for (const o of S3.scene.objs) s3Build(o); s3Sky(); s3SelBox(); }
+function s3ObjById(id) { return S3.scene.objs.find(o => o.id === id); }
+function s3SelObj() { return S3.sel ? s3ObjById(S3.sel) : null; }
+
+/* ---------- camera ---------- */
+function s3CamApply(c) {
+  c = c || S3.scene.cam; const cam = S3T.cam;
+  cam.fov = c.fov; const cp = Math.cos(c.pitch), x = c.tx + Math.sin(c.yaw) * cp * c.dist, y = c.ty + Math.sin(c.pitch) * c.dist, z = c.tz + Math.cos(c.yaw) * cp * c.dist;
+  cam.position.set(x, y, z); cam.lookAt(c.tx, c.ty, c.tz); cam.updateProjectionMatrix();
+}
+function s3Size() { const r = S3.stage.getBoundingClientRect(); S3T.R.setSize(Math.max(1, r.width), Math.max(1, r.height), false); S3T.cam.aspect = r.width / Math.max(1, r.height); S3T.cam.updateProjectionMatrix(); s3Render(); }
+let s3Raf = 0;
+function s3Render() { if (s3Raf || !S3.on) return; s3Raf = requestAnimationFrame(() => { s3Raf = 0; s3Draw(); }); }
+function s3Draw() {
+  if (!S3T.R) return;
+  if (S3.mode === 'anim') s3ApplyTime(S3.t); else { for (const o of S3.scene.objs) s3Place(o); s3CamApply(); }
+  S3T.box.visible = false; const so = s3SelObj(); if (so && S3T.meshes.get(so.id)) { S3T.box.setFromObject(S3T.meshes.get(so.id)); S3T.box.visible = !S3.rendering; }
+  S3T.dots.visible = !!(S3.pts && so && !S3.rendering); if (S3T.dots.visible) s3Dots(so);
+  S3T.R.render(S3T.sc, S3T.cam);
+}
+function s3SelBox() { s3Render(); }
+
+/* ---------- undo ---------- */
+function s3Commit() { S3.undo.push(JSON.stringify(S3.scene)); if (S3.undo.length > 80) S3.undo.shift(); S3.redo = []; s3Save(); s3UndoUI(); }
+function s3Undo() { if (!S3.undo.length) return; S3.redo.push(JSON.stringify(S3.scene)); s3Restore(S3.undo.pop()); }
+function s3Redo() { if (!S3.redo.length) return; S3.undo.push(JSON.stringify(S3.scene)); s3Restore(S3.redo.pop()); }
+function s3Restore(s) { S3.scene = JSON.parse(s); if (S3.sel && !s3ObjById(S3.sel)) S3.sel = null; s3RebuildAll(); s3Panel(); s3UndoUI(); s3Save(); }
+function s3UndoUI() { const u = $('#s3Undo'), r = $('#s3Redo'); if (u) u.disabled = !S3.undo.length; if (r) r.disabled = !S3.redo.length; }
+let s3SaveT = 0;
+function s3Save() { clearTimeout(s3SaveT); s3SaveT = setTimeout(() => dbPut('kv', 'scene3d', JSON.stringify(S3.scene)).catch(() => { }), 500); }
+function s3Snap() { S3.undo.push(JSON.stringify(S3.scene)); if (S3.undo.length > 80) S3.undo.shift(); S3.redo = []; s3UndoUI(); }
+
+/* ---------- open / close ---------- */
+async function open3D(mode) {
+  if (PLAY.on) pause();
+  try { await s3Load(); } catch (e) { toast(e.message); return; }
+  if (DW.on) await closeDraw(true);
+  closeMusic();
+  if (!S3.scene) { try { const s = await dbGet('kv', 'scene3d'); S3.scene = s ? JSON.parse(s) : null; } catch (e) { } if (!S3.scene) { S3.scene = s3New(); const o = s3Obj('Cube'); o.mat.color = '#d8a04a'; S3.scene.objs.push(o); } }
+  S3.mode = mode || 'model';
+  if (!S3.root) s3BuildUI();
+  S3.root.style.display = ''; S3.on = true; S3.root.classList.toggle('anim', S3.mode === 'anim');
+  $$('.s3sec button', S3.root).forEach(b => b.classList.toggle('on', b.dataset.s === S3.mode));
+  s3RebuildAll(); s3Size(); s3Rail(); s3Panel(); s3TL(); s3UndoUI(); studioMark();
+}
+function close3D() { if (!S3.root || !S3.on) return; S3.on = false; S3.playing = false; S3.root.style.display = 'none'; studioMark(); }
+
+/* ---------- UI ---------- */
+function s3BuildUI() {
+  const root = h('div', { id: 's3d' });
+  const top = h('div', { class: 's3top' }, studioSections(),
+    h('button', { class: 'tb', id: 's3Undo', title: 'Undo', html: icon('undo'), onclick: s3Undo }), h('button', { class: 'tb', id: 's3Redo', title: 'Redo', html: icon('redo'), onclick: s3Redo }),
+    h('div', { class: 'sp' }),
+    h('button', { class: 'tb', title: 'Look at the picked object', html: icon('fit'), onclick: s3Focus }),
+    h('button', { class: 'tb', title: 'File', html: icon('folder'), onclick: e => s3FileMenu(e.currentTarget) }, h('span', { class: 'hide-m' }, 'File')),
+    h('button', { class: 'btn pri', onclick: s3SendMenu }, 'Send'));
+  const rail = h('nav', { class: 's3rail' }), stage = h('div', { class: 's3stage' }), cv = h('canvas', { class: 's3view' }), tbar = h('div', { class: 's3tools' });
+  stage.append(cv, tbar);
+  const side = h('aside', { class: 's3side' }, h('nav', { class: 's3tabs' }), h('div', { class: 's3body' }));
+  const tl = h('div', { class: 's3tl' });
+  root.append(top, rail, stage, side, tl); document.body.append(root);
+  S3.root = root; S3.stage = stage; S3.cv = cv; S3.side = side; S3.tlEl = tl;
+  s3InitGL(cv);
+  new ResizeObserver(() => S3.on && s3Size()).observe(stage);
+  s3Bind(stage);
+  s3ToolBar();
+}
+function s3ToolBar() {
+  const tb = $('.s3tools', S3.root); tb.innerHTML = '';
+  const seg = (opts, val, on) => { const s = h('div', { class: 's3seg' }); for (const [v, l, ic] of opts) s.append(h('button', { class: v === val ? 'on' : '', html: ic ? icon(ic) : '', title: l, onclick: () => { on(v); s3ToolBar(); s3Render(); } }, ic ? '' : l)); return s; };
+  tb.append(seg([['orbit', 'Look around', 'trot'], ['move', 'Move', 'tmove'], ['turn', 'Turn', 'rot90'], ['size', 'Size', 'tsize']], S3.tool, v => S3.tool = v),
+    seg([['free', 'Free'], ['x', 'X'], ['y', 'Y'], ['z', 'Z']], S3.axis, v => S3.axis = v),
+    h('button', { class: 's3chip' + (S3.snap ? ' on' : ''), onclick: () => { S3.snap = !S3.snap; s3ToolBar(); } }, 'Snap'),
+    h('button', { class: 's3chip' + (S3.pts ? ' on' : ''), onclick: () => { S3.pts = !S3.pts; if (S3.pts && !s3SelObj()) toast('Pick an object first'); s3ToolBar(); s3Render(); } }, 'Points'));
+}
+function s3Rail() {
+  const r = $('.s3rail', S3.root); r.innerHTML = '';
+  const B = (l, ic, f) => r.append(h('button', { html: icon(ic), title: l, onclick: f }, h('span', null, l)));
+  const o = s3SelObj();
+  B('Add', 'plus', () => s3Tab('add'));
+  if (o) { B('Shape', 'shape', () => s3Tab('obj')); B('Material', 'looks', () => s3Tab('mat')); B('Mesh tools', 'sliders', () => s3Tab('tools')); B('Copy', 'dup', s3Dup); B('Mirror copy', 'flipH', () => s3Dup(true)); B('Row of copies', 'grid', s3Array); B('To ground', 'bottom', s3Ground); B(o.vis === false ? 'Show' : 'Hide', o.vis === false ? 'eye' : 'eyeoff', () => { s3Snap(); o.vis = o.vis === false; s3Render(); s3Rail(); s3Save(); }); B('Delete', 'trash', s3Del); }
+  B('Scene', 'layers', () => s3Tab('scene')); B('World', 'sky', () => s3Tab('world'));
+  if (S3.mode === 'anim') { B('Key', 'key', s3KeyAll); B('Camera key', 'cam', s3KeyCam); }
+}
+let S3TAB = 'add';
+function s3Tab(t) { S3TAB = t; s3Panel(); S3.side.classList.add('open'); }
+function s3Panel() {
+  if (!S3.side) return;
+  const tabs = $('.s3tabs', S3.side), b = $('.s3body', S3.side), o = s3SelObj();
+  const list = [['add', 'Add'], o ? ['obj', 'Object'] : null, o ? ['mat', 'Material'] : null, o ? ['tools', 'Mesh'] : null, ['scene', 'Scene'], ['world', 'World']].filter(Boolean);
+  if (!list.some(x => x[0] === S3TAB)) S3TAB = 'add';
+  tabs.innerHTML = ''; for (const [id, n] of list) tabs.append(h('button', { class: id === S3TAB ? 'on' : '', onclick: () => s3Tab(id) }, n));
+  tabs.append(h('button', { class: 's3x', html: icon('close'), onclick: () => S3.side.classList.remove('open') }));
+  const st = b.scrollTop; b.innerHTML = '';
+  ({ add: s3PAdd, obj: s3PObj, mat: s3PMat, tools: s3PTools, scene: s3PScene, world: s3PWorld })[S3TAB](b, o);
+  b.scrollTop = st; s3Rail();
+}
+function s3Ico(name) { return `<svg class="i" viewBox="0 0 24 24">${M3.ICON[name] || '<path d="M4 4h16v16H4z"/>'}</svg>`; }
+function s3PAdd(b) {
+  b.append(h('div', { class: 'sect' }, 'Shapes and meshes'));
+  const g = h('div', { class: 's3grid' });
+  for (const k of S3_ORDER) if (M3.SHAPES[k]) g.append(h('button', { class: 's3add', onclick: () => s3Add(k) }, h('span', { html: s3Ico(k) }), h('small', null, M3.NAMES[k] || k)));
+  b.append(g);
+  b.append(h('div', { class: 'note', style: { marginTop: '8px' } }, 'Every shape has settings (sides, detail, turns…). Mesh tools bend, twist, smooth and reshape them. Points lets you drag single points.'));
+}
+function s3Add(shape) {
+  s3Snap(); const o = s3Obj(shape); const n = S3.scene.objs.length, c = S3.scene.cam; let x = c.tx, z = c.tz; for (let k = 0; k < 40 && S3.scene.objs.some(q => Math.hypot(q.pos[0] - x, q.pos[2] - z) < 1.1); k++) { x = c.tx + Math.cos(k * 2.4) * (1.2 + k * .15); z = c.tz + Math.sin(k * 2.4) * (1.2 + k * .15); } o.pos = [Math.round(x * 4) / 4, .5, Math.round(z * 4) / 4];
+  if (shape === 'Plane' || shape === 'Terrain') { o.scl = [6, 1, 6]; o.pos = [0, .01, 0]; o.mat.color = '#7a9a5a'; }
+  if (shape === 'Disc') o.pos = [0, .01, 0];
+  o.mat.color = o.mat.color === '#c9ccd2' ? ['#d8a04a', '#4c9dff', '#e05a4f', '#5abf7a', '#c9ccd2', '#a77be0'][n % 6] : o.mat.color;
+  S3.scene.objs.push(o); s3Build(o); S3.sel = o.id; s3Save(); S3TAB = 'obj'; s3Panel(); s3Render(); s3TL();
+}
+function s3Num(label, get, set, o = {}) { return row(label, numField({ value: get(), min: o.min ?? -1e4, max: o.max ?? 1e4, step: o.step || .05, dec: o.dec ?? 2, suf: o.suf || '', onInput: (v, f) => { if (f) s3Snap(); set(v); s3Render(); if (f) s3Save(); } })); }
+function s3Vec(label, o, key, opts) { const r = h('div', { class: 's3vec' }, h('label', null, label)); ['X', 'Y', 'Z'].forEach((ax, i) => r.append(numField({ value: o[key][i], min: opts.min ?? -1e4, max: opts.max ?? 1e4, step: opts.step || .05, dec: opts.dec ?? 2, onInput: (v, f) => { if (f) s3Snap(); o[key][i] = v; s3Render(); if (f) { s3Save(); s3Panel(); } } }))); return r; }
+function s3PObj(b, o) {
+  b.append(row('Name', (() => { const i = h('input', { class: 'txt', value: o.name }); i.addEventListener('change', () => { o.name = i.value; s3Save(); }); i.addEventListener('keydown', e => e.stopPropagation()); return i; })()));
+  b.append(s3Vec('Place', o, 'pos', {}), s3Vec('Turn', o, 'rot', { step: 1, dec: 1 }), s3Vec('Size', o, 'scl', { min: .001, step: .05 }));
+  b.append(row('', h('button', { class: 'btn sm', onclick: () => { s3Snap(); const s = (o.scl[0] + o.scl[1] + o.scl[2]) / 3; o.scl = [s, s, s]; s3Render(); s3Panel(); s3Save(); } }, 'Even size'), h('button', { class: 'btn sm', onclick: () => { s3Snap(); o.rot = [0, 0, 0]; s3Render(); s3Panel(); s3Save(); } }, 'Reset turn')));
+  const S = M3.SHAPES[o.shape];
+  if (o.mesh) b.append(grp('Shape', [h('div', { class: 'hint' }, 'This mesh was reshaped, so its starting settings are locked.'), h('button', { class: 'btn sm', onclick: () => { s3Snap(); o.mesh = null; s3Build(o); s3Panel(); s3Save(); } }, 'Go back to the plain ' + (M3.NAMES[o.shape] || o.shape))]));
+  else if (S && Object.keys(S.p).length) b.append(grp((M3.NAMES[o.shape] || o.shape) + ' settings', Object.keys(S.p).map(k => { const [, mn, mx, st] = S.p[k]; return rangeRow(k, { min: mn, max: mx, step: st, value: o.q[k], onInput: (v, f) => { o.q[k] = v; s3Build(o); s3Render(); if (f) s3Save(); } }); })));
+  if (S && S.pad) b.append(h('div', { class: 'hint' }, S.pad === 'outline' ? 'Draw your own outline: tap Draw it, then drag on the pad.' : 'Draw half of a side view: it spins around to make a vase, bottle or lamp.'), h('button', { class: 'btn sm', onclick: () => s3Pad(o) }, 'Draw it'));
+}
+function s3Pad(o) {
+  const cv = h('canvas', { class: 's3pad' }); cv.width = 320; cv.height = 320; let pts = (o.q.pts || []).map(p => p.slice()); const spin = M3.SHAPES[o.shape].pad === 'profile';
+  const draw = () => { const x = cv.getContext('2d'); x.fillStyle = '#1b1d22'; x.fillRect(0, 0, 320, 320); x.strokeStyle = '#333'; for (let i = 1; i < 8; i++) { x.beginPath(); x.moveTo(i * 40, 0); x.lineTo(i * 40, 320); x.moveTo(0, i * 40); x.lineTo(320, i * 40); x.stroke(); } if (spin) { x.strokeStyle = '#4c9dff'; x.beginPath(); x.moveTo(160, 0); x.lineTo(160, 320); x.stroke(); } x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); pts.forEach(([a, b2], i) => { const X = spin ? 160 + a * 320 : 160 + a * 320, Y = 160 - b2 * 320; i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); if (!spin) x.closePath(); x.stroke(); };
+  let down = false; const at = e => { const r = cv.getBoundingClientRect(); let a = ((e.clientX - r.left) / r.width * 320 - 160) / 320, b2 = (160 - (e.clientY - r.top) / r.height * 320) / 320; if (spin) a = Math.max(0, a); return [clamp(a, -.5, .5), clamp(b2, -.5, .5)]; };
+  cv.addEventListener('pointerdown', e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); down = true; pts = [at(e)]; draw(); });
+  cv.addEventListener('pointermove', e => { if (!down) return; const p = at(e), l = pts[pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > .02) { pts.push(p); draw(); } });
+  cv.addEventListener('pointerup', () => down = false); draw();
+  modal(spin ? 'Draw a side view' : 'Draw an outline', h('div', null, cv, h('div', { class: 'hint' }, spin ? 'Draw from the bottom up, right of the blue line.' : 'Draw one closed shape.')), [{ l: 'Cancel' }, { l: 'Use it', pri: 1, onClick: () => { if (pts.length < 3) return; s3Snap(); o.q.pts = pts; o.mesh = null; s3Build(o); s3Render(); s3Save(); } }], { width: 380 });
+}
+function s3PMat(b, o) {
+  const m = o.mat, re = (rb) => { s3Build(o); s3Render(); s3Save(); if (rb) s3Panel(); };
+  const PRE = [['Plastic', { rough: 40, metal: 0, tex: 'none' }], ['Shiny metal', { rough: 15, metal: 100, tex: 'none', color: '#cfd3d8' }], ['Gold', { rough: 22, metal: 100, color: '#e3b04a', tex: 'none' }], ['Copper', { rough: 30, metal: 100, color: '#c27a4a', tex: 'none' }], ['Glass', { rough: 4, metal: 0, opacity: 35, color: '#cfe6ff', tex: 'none' }], ['Rubber', { rough: 95, metal: 0, tex: 'none' }], ['Neon', { glow: 60, glowColor: m.color, rough: 40 }], ['Wood', { tex: 'wood', rough: 70, metal: 0, color: '#ffffff' }], ['Bricks', { tex: 'bricks', rough: 90, metal: 0, color: '#ffffff' }], ['Stone', { tex: 'stone', rough: 85, color: '#ffffff' }], ['Marble', { tex: 'marble', rough: 20, color: '#ffffff' }], ['Steel plate', { tex: 'plate', rough: 35, metal: 80, color: '#ffffff' }]];
+  const pg = h('div', { class: 'brow', style: { marginBottom: '8px' } }); for (const [n, v] of PRE) pg.append(h('button', { class: 'btn sm', onclick: () => { s3Snap(); Object.assign(m, { glow: 0, opacity: 100 }, v); re(true); } }, n)); b.append(grp('Quick materials', [pg]));
+  b.append(grp('Surface', [row('Color', colorBtn({ value: m.color + 'ff', alpha: false, onInput: (v, f) => { m.color = v.slice(0, 7); const me = S3T.meshes.get(o.id); if (me) me.material.color.set(m.color); s3Render(); if (f) s3Save(); } })),
+    rangeRow('Rough', { min: 0, max: 100, step: 1, value: m.rough, suf: '%', onInput: (v, f) => { m.rough = v; re(); } }), rangeRow('Metal', { min: 0, max: 100, step: 1, value: m.metal, suf: '%', onInput: v => { m.metal = v; re(); } }),
+    rangeRow('See-through', { min: 0, max: 100, step: 1, value: 100 - m.opacity, suf: '%', onInput: v => { m.opacity = 100 - v; re(); } }), row('', checkBox('Flat faces (low poly look)', m.flat, v => { s3Snap(); m.flat = v; re(); }))]));
+  b.append(grp('Glow', [rangeRow('Glow', { min: 0, max: 100, step: 1, value: m.glow, onInput: v => { m.glow = v; re(); } }), row('Glow color', colorBtn({ value: m.glowColor + 'ff', alpha: false, onInput: (v, f) => { m.glowColor = v.slice(0, 7); if (f) re(); } }))]));
+  b.append(grp('Texture', [srow('Texture', Object.keys(S3_TEX).map(k => ({ v: k, l: S3_TEX[k] })), m.tex, v => { s3Snap(); m.tex = v; if (v === 'picture' && !m.img) { s3PickPicture(o); return; } re(true); }),
+    m.tex === 'picture' ? h('button', { class: 'btn sm', onclick: () => s3PickPicture(o) }, 'Pick the picture') : null,
+    m.tex !== 'none' ? rangeRow('Tile size', { min: .1, max: 20, step: .1, value: m.texScale, dec: 1, onInput: v => { m.texScale = v; re(); } }) : null]));
+}
+function s3PickPicture(o) {
+  const pics = allClips().filter(c => c.type === 'image' && MEDIA[c.media]), body = h('div'); let m_;
+  body.append(h('button', { class: 'btn', onclick: () => { m_.close(); phPickFile(async f => { const md = await addMedia(f, f.name); if (md) { o.mat.img = md.id; o.mat.tex = 'picture'; s3Build(o); s3Render(); s3Save(); s3Panel(); } }, 'image/*'); } }, 'From your device'));
+  if (pics.length) { body.append(h('div', { class: 'sect' }, 'Drawings and pictures in this project')); const g = h('div', { class: 'grid' }); for (const c of pics) { const md = MEDIA[c.media]; g.append(h('div', { class: 'tile media', onclick: () => { m_.close(); o.mat.img = md.id; o.mat.tex = 'picture'; s3Build(o); s3Render(); s3Save(); s3Panel(); } }, h('img', { src: md.url }), h('div', { class: 'nm' }, clipLabel(c)))); } body.append(g); }
+  m_ = modal('Use a picture as texture', body, [{ l: 'Cancel' }], { width: 480 });
+}
+function s3Mesh(o) { if (!o.mesh) { const M = M3.SHAPES[o.shape].make(o.q); o.mesh = { v: M.v.map(p => p.slice()), t: M.t.map(t => t.slice()), o: M.o }; } return o.mesh; }
+function s3PTools(b, o) {
+  for (const k in M3.TOOLS) { const T_ = M3.TOOLS[k], [def, mn, mx, st, suf] = T_.amt; let amt = def; b.append(h('div', { class: 's3tool' }, h('b', null, k), rangeRow('', { min: mn, max: mx, step: st, value: amt, suf: suf, onInput: v => amt = v }), h('button', { class: 'btn sm', onclick: () => { s3Snap(); const M = s3Mesh(o); T_.fn(M, amt); s3Build(o); s3Render(); s3Save(); s3Panel(); } }, 'Do it'))); }
+  const g = h('div', { class: 'brow', style: { marginTop: '8px' } }); for (const k in M3.ONE) g.append(h('button', { class: 'btn sm', onclick: () => { s3Snap(); const M = s3Mesh(o); M3.ONE[k](M); s3Build(o); s3Render(); s3Save(); s3Panel(); } }, k)); b.append(grp('One tap', [g]));
+  b.append(grp('Points', [h('div', { class: 'hint' }, 'Turn on Points above the picture, then drag a point. Nearby points follow softly.'), rangeRow('Soft reach', { min: 0, max: 100, step: 1, value: S3.soft, suf: '%', onInput: v => S3.soft = v })]));
+  b.append(h('div', { class: 'note' }, (o.mesh ? o.mesh.t.length : (M3.SHAPES[o.shape].make(o.q).t.length)) + ' triangles'));
+}
+function s3PScene(b) {
+  if (!S3.scene.objs.length) b.append(h('div', { class: 'note' }, 'Nothing here yet. Add a shape.'));
+  for (const o of S3.scene.objs) b.append(h('div', { class: 'lrow' + (o.id === S3.sel ? ' on' : ''), onclick: () => { S3.sel = o.id; s3Panel(); s3Render(); } }, h('span', { html: s3Ico(o.shape) }), h('div', { class: 'lname' }, o.name, h('small', null, (M3.NAMES[o.shape] || o.shape) + (o.vis === false ? ' · hidden' : '') + (Object.keys(o.kf || {}).length ? ' · animated' : '')))));
+  b.append(h('div', { class: 'brow', style: { marginTop: '8px' } }, h('button', { class: 'btn sm', onclick: s3Merge }, 'Join all into one mesh'), h('button', { class: 'btn sm', onclick: async () => { if (await confirmBox('Start a new empty scene?', 'New scene')) { s3Snap(); S3.scene = s3New(); S3.sel = null; s3RebuildAll(); s3Panel(); s3TL(); s3Save(); } } }, 'New scene')));
+}
+function s3PWorld(b) {
+  const s = S3.scene, re = () => { s3Sky(); s3Render(); s3Save(); };
+  b.append(srow('Sky', [['day', 'Day'], ['sunset', 'Sunset'], ['night', 'Night'], ['studio', 'Dark studio'], ['white', 'White studio']].map(([v, l]) => ({ v, l })), s.sky, v => { s.sky = v; re(); }));
+  b.append(rangeRow('Sun', { min: 0, max: 150, step: 1, value: s.sun, suf: '%', onInput: v => { s.sun = v; re(); } }), rangeRow('Sun angle', { min: -180, max: 180, step: 1, value: s.sunAng, suf: '°', onInput: v => { s.sunAng = v; re(); } }));
+  b.append(row('', checkBox('Ground and grid', s.ground, v => { s.ground = v; re(); })));
+  b.append(rangeRow('Lens', { min: 15, max: 100, step: 1, value: s.cam.fov, suf: '°', onInput: v => { s.cam.fov = v; s3Render(); s3Save(); } }));
+}
+
+/* ---------- picking and dragging ---------- */
+function s3Ray(e) { const r = S3.cv.getBoundingClientRect(), v = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(v, S3T.cam); return rc; }
+function s3Pick(e) { const rc = s3Ray(e), hits = rc.intersectObjects([...S3T.meshes.values()].filter(m => m.visible), false); return hits.length ? hits[0] : null; }
+function s3PlaneHit(e, normal, point) { const rc = s3Ray(e), pl = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, point), out = new THREE.Vector3(); return rc.ray.intersectPlane(pl, out) ? out : null; }
+function s3Bind(stage) {
+  const pts = new Map(); let drag = null, pinch = null, moved = false;
+  stage.addEventListener('pointerdown', e => {
+    if (e.target !== S3.cv) return; e.preventDefault(); S3.cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = false;
+    const c = S3.scene.cam;
+    if (pts.size === 2) { if (drag && drag.snapped) { s3Undo(); S3.redo = []; } drag = null; const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, dist: c.dist, tx: c.tx, ty: c.ty, tz: c.tz }; return; }
+    const o = s3SelObj();
+    if (S3.pts && o) { const pi = s3PointAt(e, o); if (pi >= 0) { s3Snap(); const M = s3Mesh(o); drag = { kind: 'pt', o, i: pi, start: M.v.map(p => p.slice()), sx: e.clientX, sy: e.clientY }; return; } }
+    const hit = s3Pick(e);
+    if (hit && S3.tool !== 'orbit') { const id = hit.object.userData.id, ob = s3ObjById(id); if (S3.sel !== id) { S3.sel = id; s3Panel(); } if (ob.lock) { drag = { kind: 'orbit', x: e.clientX, y: e.clientY, yaw: c.yaw, pitch: c.pitch }; return; } s3Snap(); drag = { kind: S3.tool, o: ob, x: e.clientX, y: e.clientY, pos: ob.pos.slice(), rot: ob.rot.slice(), scl: ob.scl.slice(), hit: hit.point.clone(), snapped: true }; s3Render(); return; }
+    drag = { kind: 'orbit', x: e.clientX, y: e.clientY, yaw: c.yaw, pitch: c.pitch, tapHit: hit };
+  });
+  stage.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const c = S3.scene.cam;
+    if (pinch && pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; c.dist = clamp(pinch.dist * pinch.d / Math.max(1, d), .3, 300); const k = c.dist / 600, dx = (mx - pinch.mx) * k, dy = (my - pinch.my) * k; c.tx = pinch.tx - Math.cos(c.yaw) * dx; c.tz = pinch.tz + Math.sin(c.yaw) * dx; c.ty = pinch.ty + dy; s3Render(); return; }
+    if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 4) moved = true;
+    if (drag.kind === 'orbit') { c.yaw = drag.yaw - dx * .008; c.pitch = clamp(drag.pitch + dy * .006, -1.45, 1.45); s3Render(); return; }
+    if (drag.kind === 'pt') { s3DragPoint(drag, e); return; }
+    const o = drag.o;
+    if (drag.kind === 'move') {
+      let p;
+      if (S3.axis === 'y') { const n = new THREE.Vector3().subVectors(S3T.cam.position, drag.hit); n.y = 0; n.normalize(); const q = s3PlaneHit(e, n, drag.hit); if (q) p = [drag.pos[0], drag.pos[1] + (q.y - drag.hit.y), drag.pos[2]]; }
+      else { const q = s3PlaneHit(e, new THREE.Vector3(0, 1, 0), drag.hit); if (q) { p = [drag.pos[0] + q.x - drag.hit.x, drag.pos[1], drag.pos[2] + q.z - drag.hit.z]; if (S3.axis === 'x') p[2] = drag.pos[2]; if (S3.axis === 'z') p[0] = drag.pos[0]; } }
+      if (p) { if (S3.snap) p = p.map(v => Math.round(v * 4) / 4); o.pos = p; }
+    } else if (drag.kind === 'turn') { const ax = S3.axis === 'x' ? 0 : S3.axis === 'z' ? 2 : 1, r = drag.rot.slice(); r[ax] = drag.rot[ax] + (ax === 1 ? dx : dy) * .6; if (S3.snap) r[ax] = Math.round(r[ax] / 15) * 15; o.rot = r; }
+    else if (drag.kind === 'size') { const f = Math.exp(-dy * .006 + dx * .002); let s = drag.scl.map(v => v * f); if (S3.axis !== 'free') { s = drag.scl.slice(); const ax = { x: 0, y: 1, z: 2 }[S3.axis]; s[ax] = drag.scl[ax] * f; } if (S3.snap) s = s.map(v => Math.max(.25, Math.round(v * 4) / 4)); o.scl = s; }
+    s3Render();
+  });
+  const up = e => {
+    pts.delete(e.pointerId); if (pinch) { if (pts.size < 2) { pinch = null; s3Save(); } drag = null; return; }
+    if (drag && drag.kind === 'orbit' && !moved) { const hit = drag.tapHit; S3.sel = hit ? hit.object.userData.id : null; s3Panel(); s3Render(); }
+    else if (drag && drag.kind !== 'orbit') { if (!moved && drag.snapped) { S3.undo.pop(); s3UndoUI(); } else { if (S3.mode === 'anim' && drag.o) s3AutoKey(drag.o); s3Save(); s3Panel(); } }
+    else s3Save();
+    drag = null;
+  };
+  stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  stage.addEventListener('wheel', e => { e.preventDefault(); const c = S3.scene.cam; c.dist = clamp(c.dist * Math.exp(e.deltaY * .001), .3, 300); s3Render(); }, { passive: false });
+}
+function s3Focus() { const o = s3SelObj(), c = S3.scene.cam; if (o) { c.tx = o.pos[0]; c.ty = o.pos[1]; c.tz = o.pos[2]; c.dist = Math.max(1.5, Math.max(...o.scl) * 3); } else { c.tx = 0; c.ty = .6; c.tz = 0; c.dist = 7; } s3Render(); s3Save(); }
+// point editing
+function s3Dots(o) { const me = S3T.meshes.get(o.id), M = o.mesh || M3.SHAPES[o.shape].make(o.q), arr = new Float32Array(M.v.length * 3); M.v.forEach((p, i) => { arr[i * 3] = p[0]; arr[i * 3 + 1] = p[1]; arr[i * 3 + 2] = p[2]; }); S3T.dots.geometry.setAttribute('position', new THREE.BufferAttribute(arr, 3)); S3T.dots.geometry.computeBoundingSphere(); if (me) { me.updateMatrixWorld(); S3T.dots.matrixAutoUpdate = false; S3T.dots.matrix.copy(me.matrixWorld); } }
+function s3PointAt(e, o) { const me = S3T.meshes.get(o.id); if (!me) return -1; const M = o.mesh || M3.SHAPES[o.shape].make(o.q), r = S3.cv.getBoundingClientRect(); me.updateMatrixWorld(); let best = -1, bd = 26; const v = new THREE.Vector3(); M.v.forEach((p, i) => { v.set(...p).applyMatrix4(me.matrixWorld).project(S3T.cam); const sx = (v.x + 1) / 2 * r.width + r.left, sy = (1 - v.y) / 2 * r.height + r.top, d = Math.hypot(sx - e.clientX, sy - e.clientY); if (d < bd && v.z < 1) { bd = d; best = i; } }); return best; }
+function s3DragPoint(d, e) {
+  const o = d.o, me = S3T.meshes.get(o.id), M = o.mesh; me.updateMatrixWorld(); const inv = new THREE.Matrix4().copy(me.matrixWorld).invert();
+  const p0 = new THREE.Vector3(...d.start[d.i]).applyMatrix4(me.matrixWorld), n = new THREE.Vector3(); S3T.cam.getWorldDirection(n);
+  const q = s3PlaneHit(e, n, p0); if (!q) return; const local = q.clone().applyMatrix4(inv), dl = [local.x - d.start[d.i][0], local.y - d.start[d.i][1], local.z - d.start[d.i][2]];
+  const reach = S3.soft / 100 * .8;
+  M.v = d.start.map((p, i) => { const dist = Math.hypot(p[0] - d.start[d.i][0], p[1] - d.start[d.i][1], p[2] - d.start[d.i][2]); const w = i === d.i ? 1 : reach > 0 ? Math.max(0, 1 - dist / reach) : 0; const ww = w * w * (3 - 2 * w); return [p[0] + dl[0] * ww, p[1] + dl[1] * ww, p[2] + dl[2] * ww]; });
+  me.geometry.dispose(); me.geometry = s3Geom(o); s3Render();
+}
+
+/* ---------- object actions ---------- */
+function s3Dup(mirror) { const o = s3SelObj(); if (!o) return; s3Snap(); const c = JSON.parse(JSON.stringify(o)); c.id = uid(); c.name = o.name + (mirror ? ' mirror' : ' copy'); if (mirror === true) { c.pos[0] = -o.pos[0] || o.pos[0] + 1; c.rot[1] = -o.rot[1]; c.rot[2] = -o.rot[2]; c.scl[0] = o.scl[0]; if (c.mesh || o.shape) { const M = s3Mesh(c); M3.ONE['Mirror left-right'](M); } } else c.pos[0] += .3; S3.scene.objs.push(c); s3Build(c); S3.sel = c.id; s3Save(); s3Panel(); s3Render(); s3TL(); }
+function s3Del() { const o = s3SelObj(); if (!o) return; s3Snap(); S3.scene.objs = S3.scene.objs.filter(x => x !== o); const me = S3T.meshes.get(o.id); if (me) { S3T.sc.remove(me); me.geometry.dispose(); } S3T.meshes.delete(o.id); S3.sel = null; s3Save(); s3Panel(); s3Render(); s3TL(); }
+function s3Ground() { const o = s3SelObj(); if (!o) return; s3Snap(); const me = S3T.meshes.get(o.id); me.updateMatrixWorld(); const bb = new THREE.Box3().setFromObject(me); o.pos[1] -= bb.min.y; s3Render(); s3Save(); s3Panel(); }
+function s3Array() {
+  const o = s3SelObj(); if (!o) return; let n = 5, gap = 1.2, kind = 'row';
+  phDialog('Row of copies', [row('Kind', segBox({ options: [{ v: 'row', l: 'Row' }, { v: 'circle', l: 'Circle' }, { v: 'grid', l: 'Grid' }], value: kind, onChange: v => kind = v })), rangeRow('Copies', { min: 2, max: 60, step: 1, value: n, onInput: v => n = v }), rangeRow('Spacing', { min: .1, max: 10, step: .1, value: gap, dec: 1, onInput: v => gap = v })], () => {
+    s3Snap(); const side = Math.ceil(Math.sqrt(n));
+    for (let i = 1; i < n; i++) { const c = JSON.parse(JSON.stringify(o)); c.id = uid(); c.name = o.name + ' ' + (i + 1); if (kind === 'row') c.pos[0] = o.pos[0] + i * gap; else if (kind === 'grid') { c.pos[0] = o.pos[0] + (i % side) * gap; c.pos[2] = o.pos[2] + Math.floor(i / side) * gap; } else { const a = i / n * Math.PI * 2, R = gap * n / (Math.PI * 2); c.pos[0] = o.pos[0] + Math.sin(a) * R; c.pos[2] = o.pos[2] + (Math.cos(a) - 1) * R; c.rot[1] = o.rot[1] + a * 180 / Math.PI; } S3.scene.objs.push(c); s3Build(c); }
+    s3Save(); s3Panel(); s3Render(); s3TL();
+  }, 'Make copies');
+}
+function s3Merge() {
+  const objs = S3.scene.objs.filter(o => o.vis !== false); if (objs.length < 2) { toast('Add at least two shapes first'); return; } s3Snap();
+  const v = [], t = []; for (const o of objs) { const me = S3T.meshes.get(o.id); me.updateMatrixWorld(); const M = o.mesh || M3.SHAPES[o.shape].make(o.q), base = v.length, w = new THREE.Vector3(); for (const p of M.v) { w.set(...p).applyMatrix4(me.matrixWorld); v.push([w.x, w.y, w.z]); } for (const tr of M.t) t.push(tr.map(i => i + base)); }
+  const nw = s3Obj('Cube'); nw.name = 'Joined mesh'; nw.mesh = { v, t, o: 1 }; nw.pos = [0, 0, 0]; nw.mat = JSON.parse(JSON.stringify(objs[0].mat));
+  for (const o of objs) { const me = S3T.meshes.get(o.id); S3T.sc.remove(me); S3T.meshes.delete(o.id); }
+  S3.scene.objs = S3.scene.objs.filter(o => !objs.includes(o)).concat([nw]); s3Build(nw); S3.sel = nw.id; s3Save(); s3Panel(); s3Render(); s3TL();
+}
+
+/* ---------- file: OBJ / STL out, OBJ in, scene file ---------- */
+function s3FileMenu(anchor) {
+  const list = h('div', { class: 'phmenu' }), it = (l, f) => list.append(h('div', { class: 'opt', onclick: () => { closePop(); f(); } }, l));
+  it('Save model as OBJ', () => s3Export('obj')); it('Save model as STL (3D printing)', () => s3Export('stl')); it('Open an OBJ model', s3ImportObj);
+  it('Save scene file (.n3d)', () => downloadBlob(new Blob([JSON.stringify(S3.scene)], { type: 'application/json' }), 'scene.n3d'));
+  it('Open scene file (.n3d)', () => phPickFile(async f => { try { s3Snap(); S3.scene = JSON.parse(await f.text()); S3.sel = null; s3RebuildAll(); s3Panel(); s3TL(); s3Save(); } catch (e) { toast('That file did not open'); } }, '.n3d,application/json'));
+  openPop(anchor, list);
+}
+function s3World(o) { const me = S3T.meshes.get(o.id); me.updateMatrixWorld(); const M = o.mesh || M3.SHAPES[o.shape].make(o.q), w = new THREE.Vector3(); return { v: M.v.map(p => { w.set(...p).applyMatrix4(me.matrixWorld); return [w.x, w.y, w.z]; }), t: M.t }; }
+function s3Export(kind) {
+  const objs = S3.scene.objs.filter(o => o.vis !== false); if (!objs.length) return toast('Nothing to save');
+  if (kind === 'obj') { let s = '# Nautic Studio\n', base = 1; for (const o of objs) { const W = s3World(o); s += 'o ' + o.name.replace(/\s+/g, '_') + '\n'; for (const p of W.v) s += 'v ' + p.map(x => x.toFixed(5)).join(' ') + '\n'; for (const t of W.t) s += 'f ' + t.map(i => i + base).join(' ') + '\n'; base += W.v.length; } downloadBlob(new Blob([s], { type: 'text/plain' }), 'model.obj'); }
+  else { let n = 0; const tris = []; for (const o of objs) { const W = s3World(o); for (const t of W.t) tris.push(t.map(i => W.v[i])); } const buf = new ArrayBuffer(84 + tris.length * 50), dv = new DataView(buf); dv.setUint32(80, tris.length, true); let off = 84; for (const [a, b, c] of tris) { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; for (const f of [nx / l, -nz / l, ny / l, a[0], -a[2], a[1], b[0], -b[2], b[1], c[0], -c[2], c[1]]) { dv.setFloat32(off, f, true); off += 4; } off += 2; } downloadBlob(new Blob([buf], { type: 'model/stl' }), 'model.stl'); }
+  toast('Saved');
+}
+function s3ImportObj() {
+  phPickFile(async f => {
+    const txt = await f.text(), v = [], t = []; for (const line of txt.split('\n')) { const p = line.trim().split(/\s+/); if (p[0] === 'v') v.push([+p[1], +p[2], +p[3]]); else if (p[0] === 'f') { const ix = p.slice(1).map(s => { const i = parseInt(s.split('/')[0], 10); return i < 0 ? v.length + i : i - 1; }); for (let k = 1; k < ix.length - 1; k++) t.push([ix[0], ix[k], ix[k + 1]]); } }
+    if (!t.length) return toast('No model found in that file'); if (t.length > 300000) return toast('That model is too big for a phone');
+    s3Snap(); const M = M3.fit({ v, t, o: 1 }, true); const o = s3Obj('Cube'); o.name = f.name.replace(/\.obj$/i, ''); o.mesh = M; S3.scene.objs.push(o); s3Build(o); S3.sel = o.id; s3Ground(); s3Save(); s3Panel(); s3Render(); toast('Model opened: ' + t.length + ' triangles');
+  }, '.obj');
+}
+
+/* ---------- 3D Animate: keyframes per object and for the camera ---------- */
+const S3_KP = ['pos', 'rot', 'scl'];
+function s3Ease(f, e) { if (e === 'linear') return f; if (e === 'in') return f * f; if (e === 'out') return 1 - (1 - f) * (1 - f); if (e === 'bounce') { const n = 7.5625, d = 2.75; let x = f; if (x < 1 / d) return n * x * x; if (x < 2 / d) return n * (x -= 1.5 / d) * x + .75; if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + .9375; return n * (x -= 2.625 / d) * x + .984375; } if (e === 'back') { const c = 1.70158; return 1 + (c + 1) * Math.pow(f - 1, 3) + c * Math.pow(f - 1, 2); } return f * f * (3 - 2 * f); }
+function s3KfAt(list, t) {
+  if (!list || !list.length) return null; if (t <= list[0].t) return list[0].v; const L = list[list.length - 1]; if (t >= L.t) return L.v;
+  let i = 0; while (list[i + 1].t < t) i++; const a = list[i], b = list[i + 1], f = s3Ease((t - a.t) / Math.max(1e-6, b.t - a.t), a.e || 'smooth');
+  if (typeof a.v === 'string') return f < .5 ? a.v : b.v; if (typeof a.v === 'number') return lerp(a.v, b.v, f);
+  if (Array.isArray(a.v)) return a.v.map((x, k) => lerp(x, b.v[k], f)); const o = {}; for (const k in a.v) o[k] = lerp(a.v[k], b.v[k], f); return o;
+}
+function s3ApplyTime(t) {
+  for (const o of S3.scene.objs) { const v = { pos: o.pos, rot: o.rot, scl: o.scl }; for (const p of S3_KP) { const k = s3KfAt(o.kf[p], t); if (k) v[p] = k; } const op = s3KfAt(o.kf.opacity, t); if (op != null) v.opacity = op; s3Place(o, v); }
+  const ck = s3KfAt(S3.scene.camKf, t); s3CamApply(ck ? Object.assign({}, S3.scene.cam, ck) : S3.scene.cam);
+}
+function s3SetKey(list, t, v) { const fr = 1 / S3.scene.fps / 2, i = list.findIndex(k => Math.abs(k.t - t) < fr); if (i >= 0) list[i].v = v; else { list.push({ t: round(t, 4), v, e: 'smooth' }); list.sort((a, b) => a.t - b.t); } }
+function s3AutoKey(o) { for (const p of S3_KP) { o.kf[p] = o.kf[p] || []; s3SetKey(o.kf[p], S3.t, o[p].slice()); } s3TL(); }
+function s3KeyAll() { const o = s3SelObj(); if (!o) { toast('Pick an object, or use Camera key'); return; } s3Snap(); s3AutoKey(o); s3Save(); toast('Key at ' + S3.t.toFixed(2) + 's'); }
+function s3KeyCam() { s3Snap(); const c = S3.scene.cam; s3SetKey(S3.scene.camKf, S3.t, { tx: c.tx, ty: c.ty, tz: c.tz, yaw: c.yaw, pitch: c.pitch, dist: c.dist, fov: c.fov }); s3Save(); s3TL(); toast('Camera key at ' + S3.t.toFixed(2) + 's'); }
+function s3Seek(t) {
+  S3.t = clamp(t, 0, S3.scene.dur);
+  // between keys the object shows its animated place; editing then snaps the stored values to it
+  for (const o of S3.scene.objs) for (const p of S3_KP) { const k = s3KfAt(o.kf[p], S3.t); if (k) o[p] = k.slice(); }
+  const ck = s3KfAt(S3.scene.camKf, S3.t); if (ck) Object.assign(S3.scene.cam, ck);
+  s3Render(); s3TLHead();
+}
+function s3TL() {
+  const el = S3.tlEl; if (!el) return; el.innerHTML = ''; if (S3.mode !== 'anim') return;
+  const play = h('button', { class: 'tb', id: 's3Play', html: icon(S3.playing ? 'pause' : 'play'), onclick: s3PlayToggle });
+  const time = h('span', { class: 's3time', id: 's3Time' }, S3.t.toFixed(2) + ' / ' + S3.scene.dur.toFixed(1) + 's');
+  const lane = h('div', { class: 's3lane', id: 's3Lane' });
+  const o = s3SelObj(), keys = new Set(); if (o) for (const p in o.kf) for (const k of o.kf[p]) keys.add(k.t); const ck = new Set(S3.scene.camKf.map(k => k.t));
+  for (const t of keys) lane.append(h('i', { class: 'kd', style: { left: (t / S3.scene.dur * 100) + '%' }, title: 'Key ' + t.toFixed(2) + 's (tap to go there)', onclick: ev => { ev.stopPropagation(); s3Seek(t); } }));
+  for (const t of ck) lane.append(h('i', { class: 'kd cam', style: { left: (t / S3.scene.dur * 100) + '%' }, onclick: ev => { ev.stopPropagation(); s3Seek(t); } }));
+  lane.append(h('div', { class: 's3head', id: 's3Head', style: { left: (S3.t / S3.scene.dur * 100) + '%' } }));
+  const at = e => { const r = lane.getBoundingClientRect(); s3Seek((e.clientX - r.left) / r.width * S3.scene.dur); };
+  lane.addEventListener('pointerdown', e => { lane.setPointerCapture(e.pointerId); at(e); }); lane.addEventListener('pointermove', e => { if (lane.hasPointerCapture(e.pointerId)) at(e); });
+  const eas = o ? h('button', { class: 'btn sm', onclick: () => s3EaseMenu(o) }, 'Ease') : '';
+  const del = o ? h('button', { class: 'btn sm', onclick: () => { s3Snap(); const fr = 1 / S3.scene.fps; for (const p in o.kf) o.kf[p] = o.kf[p].filter(k => Math.abs(k.t - S3.t) > fr); s3TL(); s3Save(); } }, 'Delete key') : '';
+  el.append(play, time, lane, h('button', { class: 'btn sm', onclick: s3KeyAll }, 'Key'), eas, del, numField({ value: S3.scene.dur, min: .5, max: 600, step: .5, dec: 1, suf: 's', onInput: (v, f) => { if (f) { S3.scene.dur = v; s3TL(); s3Save(); } } }));
+}
+function s3TLHead() { const hd = $('#s3Head'), tm = $('#s3Time'); if (hd) hd.style.left = (S3.t / S3.scene.dur * 100) + '%'; if (tm) tm.textContent = S3.t.toFixed(2) + ' / ' + S3.scene.dur.toFixed(1) + 's'; }
+function s3EaseMenu(o) { const opts = [['smooth', 'Smooth'], ['linear', 'Even'], ['in', 'Speed up'], ['out', 'Slow down'], ['bounce', 'Bounce'], ['back', 'Overshoot']]; const body = h('div'); let m_; for (const [v, l] of opts) body.append(h('div', { class: 'opt', onclick: () => { s3Snap(); for (const p in o.kf) for (const k of o.kf[p]) if (k.t <= S3.t + 1e-4) k.e = v; m_.close(); s3Save(); } }, l)); m_ = modal('How the move goes (keys up to here)', body, [{ l: 'Cancel' }], { width: 360 }); }
+function s3PlayToggle() {
+  if (S3.playing) { S3.playing = false; s3TL(); return; }
+  S3.playing = true; if (S3.t >= S3.scene.dur - 1e-3) S3.t = 0; const t0 = performance.now(), s0 = S3.t; s3TL();
+  const step = () => { if (!S3.playing || !S3.on) return; S3.t = s0 + (performance.now() - t0) / 1000; if (S3.t >= S3.scene.dur) { S3.t = S3.scene.dur; S3.playing = false; s3TL(); } s3ApplyTime(S3.t); S3T.R.render(S3T.sc, S3T.cam); s3TLHead(); if (S3.playing) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+
+/* ---------- sending: a picture to Photo or Animate, the animation as a video ---------- */
+function s3Shot(w, hh) { const R = S3T.R, old = new THREE.Vector2(); R.getSize(old); S3.rendering = true; R.setSize(w, hh, false); S3T.cam.aspect = w / hh; S3T.cam.updateProjectionMatrix(); s3Draw(); const c = newLayerCanvas(w, hh); c.getContext('2d').drawImage(S3.cv, 0, 0, w, hh); S3.rendering = false; R.setSize(old.x, old.y, false); S3T.cam.aspect = old.x / old.y; S3T.cam.updateProjectionMatrix(); s3Draw(); return c; }
+function s3SendMenu() {
+  const body = h('div', { class: 'ebigs' }); let m_;
+  const big = (ic, l, sub, f) => h('button', { class: 'ebig', onclick: () => { m_.close(); f(); } }, h('span', { html: icon(ic) }), h('b', null, l), h('small', null, sub));
+  body.append(big('image', 'Picture to Photo', 'Edit the render with photo tools', () => { const c = s3Shot(P.w, P.h); close3D(); openDraw(null, { mode: 'photo', src: c, name: '3D render' }); studioMark('photo'); }),
+    big('dbrush', 'Picture to Draw', 'Paint over the render', () => { const c = s3Shot(P.w, P.h); close3D(); openDraw(null, { mode: 'draw', src: c, name: '3D render' }); studioMark('draw'); }),
+    big('video', 'Picture to Animate', 'Put it on the video timeline', async () => { const c = s3Shot(P.w, P.h); const m = await addMedia(await canvasBlob(c), '3D render.png'); close3D(); studioGo('animate'); if (m) addMediaClip(m, true); }),
+    big('transition', 'Animation to Animate', S3.scene.dur.toFixed(1) + ' s video, put on the timeline', () => s3RenderVideo('clip')),
+    big('download', 'Save animation video', 'To your device', () => s3RenderVideo('save')),
+    big('camera', 'Save picture', 'PNG to your device', async () => downloadBlob(await canvasBlob(s3Shot(P.w, P.h)), '3d-render.png')));
+  m_ = modal('Send', body, [{ l: 'Close' }], { width: 560 });
+}
+// frame-exact: every frame is drawn and encoded in order (no matter how slow the phone is), then put in an MP4
+async function s3RenderExact(w, hh) {
+  const fps = S3.scene.fps, vc = await pickVideoCodec(w, hh, fps, 12e6); if (!vc || typeof MUX === 'undefined') return null;
+  const vTrack = { kind: 'video', codec: vc.kind, w, h: hh, timescale: fps * 1000, samples: [], desc: null, vp: { profile: 0, level: parseInt((vc.cfg.codec.split('.')[2]) || '50', 10), bitDepth: 8 } };
+  let err = null; const enc = new VideoEncoder({ output: (chunk, meta) => { const d = new Uint8Array(chunk.byteLength); chunk.copyTo(d); const dc = meta && meta.decoderConfig && meta.decoderConfig.description; if (dc && !vTrack.desc) vTrack.desc = new Uint8Array(dc.buffer ? dc.buffer.slice(dc.byteOffset || 0, (dc.byteOffset || 0) + dc.byteLength) : dc); vTrack.samples.push({ data: d, ts: chunk.timestamp, dur: chunk.duration || 1e6 / fps, key: chunk.type === 'key' }); }, error: e => err = e });
+  enc.configure(vc.cfg);
+  const R = S3T.R, old = new THREE.Vector2(); R.getSize(old); S3.rendering = true; S3.playing = false; R.setSize(w, hh, false); S3T.cam.aspect = w / hh; S3T.cam.updateProjectionMatrix();
+  const out = newLayerCanvas(w, hh), ox = out.getContext('2d', { alpha: false }), n = Math.ceil(S3.scene.dur * fps);
+  try {
+    for (let i = 0; i <= n; i++) {
+      if (err) throw err; s3ApplyTime(Math.min(S3.scene.dur, i / fps)); S3T.box.visible = false; S3T.dots.visible = false; R.render(S3T.sc, S3T.cam); ox.drawImage(S3.cv, 0, 0, w, hh);
+      const vf = new VideoFrame(out, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) }); enc.encode(vf, { keyFrame: i % (fps * 2) === 0 }); vf.close();
+      while (enc.encodeQueueSize > 4) await sleep(2); if (i % 10 === 0) { toast('Making the video… ' + Math.round(i / n * 100) + '%', 600000); await sleep(0); }
+    }
+    await enc.flush(); if (err) throw err;
+  } finally { try { enc.close(); } catch (e) { } S3.rendering = false; R.setSize(old.x, old.y, false); S3T.cam.aspect = old.x / old.y; S3T.cam.updateProjectionMatrix(); s3Seek(S3.t); }
+  return { blob: MUX.build([vTrack]), ext: 'mp4' };
+}
+async function s3RenderVideo(how) {
+  let ex = null; try { ex = await s3RenderExact(Math.min(1920, P.w) & ~1, Math.round(Math.min(1920, P.w) * P.h / P.w / 2) * 2); } catch (e) { ex = null; }
+  if (ex) return s3VideoDone(how, ex.blob, ex.ext);
+  const w = Math.min(1280, P.w), hh = Math.round(w * P.h / P.w / 2) * 2, R = S3T.R, old = new THREE.Vector2(); R.getSize(old);
+  const types = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4;codecs=avc1', 'video/mp4'], type = types.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)); if (!type) return toast('This browser cannot record video');
+  const out = newLayerCanvas(w, hh), ox = out.getContext('2d'), stream = out.captureStream(S3.scene.fps), track = stream.getVideoTracks()[0], rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 12e6 }), parts = [];
+  rec.ondataavailable = e => e.data.size && parts.push(e.data); const done = new Promise(r => rec.onstop = r);
+  S3.rendering = true; S3.playing = false; R.setSize(w, hh, false); S3T.cam.aspect = w / hh; S3T.cam.updateProjectionMatrix();
+  toast('Making the video…', 600000); ox.drawImage(S3.cv, 0, 0, w, hh); rec.start(250);
+  const fps = S3.scene.fps, n = Math.ceil(S3.scene.dur * fps), t0 = performance.now();
+  for (let i = 0; i <= n; i++) { s3ApplyTime(i / fps); S3T.box.visible = false; S3T.dots.visible = false; R.render(S3T.sc, S3T.cam); ox.drawImage(S3.cv, 0, 0, w, hh); const due = t0 + (i + 1) * 1000 / fps, wait = due - performance.now(); await sleep(Math.max(1, wait)); }
+  rec.stop(); await done; S3.rendering = false; R.setSize(old.x, old.y, false); S3T.cam.aspect = old.x / old.y; S3T.cam.updateProjectionMatrix(); s3Seek(S3.t);
+  const blob = new Blob(parts, { type: type.split(';')[0] }), ext = type.includes('mp4') ? 'mp4' : 'webm';
+  return s3VideoDone(how, blob, ext);
+}
+async function s3VideoDone(how, blob, ext) {
+  if (how === 'save') { downloadBlob(blob, '3d-animation.' + ext); toast('Video saved'); }
+  else { let m = null; try { m = await addMedia(blob, '3D animation.' + ext); } catch (e) { toast('The video could not be opened here, so it was saved to your device'); downloadBlob(blob, '3d-animation.' + ext); return; } close3D(); studioGo('animate'); if (m) addMediaClip(m, false); toast('The 3D animation is on the timeline'); }
+}
+
+/* ================= Nautic Studio: sections (Animate, Draw, Photo, 3D Model, 3D Animate, Music) ================= */
+const STUDIO_SECS = [['animate', 'Animate', 'video'], ['draw', 'Draw', 'dbrush'], ['photo', 'Photo', 'image'], ['model', '3D Model', 'cube3'], ['anim3d', '3D Animate', 'orbit3'], ['music', 'Music', 'audio']];
+Object.assign(ICONS, {
+  cube3: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
+  orbit3: 'M12 8l4 2.3v4.4L12 17l-4-2.3v-4.4zM8 10.3l4 2.3 4-2.3M12 12.6V17M3 12a9 4 0 0018 0M3 12a9 4 0 0118 0',
+  blocky: 'M4 4h8v8H4zM12 12h8v8h-8zM12 4h8v8h-8zM4 12h8v8H4z',
+  lowpoly: 'M12 3l8 6-3 11H7L4 9zM4 9l8 4 8-4M12 13l-5 7M12 13l5 7M12 3v10',
+  mc: 'M4 4h16v16H4zM8 8h3v3H8zM13 8h3v3h-3zM10 12h4v5h-1.5v-2h-1v2H10z'
+});
+function studioCur() { if (S3.on) return S3.mode === 'anim' ? 'anim3d' : 'model'; if (MUS.on) return 'music'; if (DW.on) return DW.mode; return 'animate'; }
+// one button that shows where you are and opens the list of sections
+function studioSections(cur) {
+  const b = h('button', { class: 'secbtn', type: 'button' }), lab = () => { const c = cur || studioCur(), s = STUDIO_SECS.find(x => x[0] === c) || STUDIO_SECS[0]; b.innerHTML = icon(s[2]) + '<span>' + s[1] + '</span><i></i>'; };
+  lab(); b.set = v => { cur = v; lab(); };
+  b.addEventListener('click', () => {
+    if (curPop && curPop.anchor === b) { closePop(); return; }
+    const list = h('div', { class: 'seclist' }), now = cur || studioCur();
+    for (const [id, l, ic] of STUDIO_SECS) list.append(h('div', { class: 'opt' + (id === now ? ' on' : ''), html: icon(ic) + '<span>' + l + '</span>', onclick: () => { closePop(); studioGo(id); } }));
+    b.classList.add('open'); openPop(b, list, () => b.classList.remove('open'));
+  });
+  return b;
+}
+function studioMark() { $$('.secbtn').forEach(b => b.set && b.set(null)); }
+async function studioGo(id) {
+  if (id === studioCur()) return;
+  if (id === 'model' || id === 'anim3d') { await open3D(id === 'anim3d' ? 'anim' : 'model'); return; }
+  if (id === 'music') { await openMusic(); return; }
+  close3D(); closeMusic();
+  if (id === 'animate') { if (DW.on) await closeDraw(true); studioMark(); return; }
+  if (DW.on) { phSetMode(id); return; }
+  editorStart(id);
+}
+// header: replace the old Animate/Draw/Photo switch with the section button
+(function () {
+  const go = () => { const old = $('#edsw'); const btn = studioSections('animate'); btn.id = 'secMain'; if (old) old.replaceWith(btn); else { const br = $('#top .brand'); if (br) br.after(btn); } };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(go, 0)); else setTimeout(go, 0);
+})();
+// inside Draw and Photo: the same button in place of the three-way switch
+phModeRow = (orig => function () { const r = orig.apply(this, arguments), seg = $('.seg', r); if (seg) seg.replaceWith(studioSections(DW.mode)); return r; })(phModeRow);
+phSetMode = (orig => function (m) { if (m === 'model' || m === 'anim3d' || m === 'music') return studioGo(m); return orig.apply(this, arguments); })(phSetMode);
+
+/* ---------- Music section: Nautic Music lives here now ---------- */
+const MUS = { on: false, root: null, frame: null };
+async function openMusic() {
+  if (PLAY.on) pause();
+  if (DW.on) await closeDraw(true);
+  close3D();
+  if (!MUS.root) {
+    const top = h('div', { class: 's3top' }, studioSections('music'), h('div', { class: 'sp' }),
+      h('button', { class: 'btn', onclick: () => musicToAnimate(false) }, 'Song to Animate'),
+      h('button', { class: 'btn', onclick: () => musicToAnimate(true) }, 'Loop part to Animate'));
+    const fr = h('iframe', { class: 'musframe', src: '../music/?studio=1', allow: 'autoplay; microphone' });
+    MUS.root = h('div', { id: 'smusic' }, top, fr); MUS.frame = fr; document.body.append(MUS.root);
+  }
+  MUS.root.style.display = ''; MUS.on = true; studioMark();
+}
+function closeMusic() { if (!MUS.root || !MUS.on) return; MUS.on = false; MUS.root.style.display = 'none'; try { const w = MUS.frame.contentWindow; if (w.T && w.T.playing) w.stop(false); } catch (e) { } studioMark(); }
+// renders the song in Nautic Music (real instrument samples) and puts it on the Animate timeline
+async function musicToAnimate(loop) {
+  const w = MUS.frame && MUS.frame.contentWindow; if (!w || !w.runExport || !w.Exp) { toast('Music is still opening'); return; }
+  if (w.songEnd() <= 0) { toast('Add some notes or sounds first'); return; }
+  const keep = { fmt: w.Exp.fmt, range: w.Exp.range, stems: w.Exp.stems, bits: w.Exp.bits, sr: w.Exp.sr }, dl = w.download; let got = null;
+  Object.assign(w.Exp, { fmt: 'wav', range: loop ? 'loop' : 'song', stems: false, bits: 16, sr: 48000 });
+  w.download = (blob, name) => { got = { blob, name }; };
+  try { await w.runExport(); } finally { w.download = dl; Object.assign(w.Exp, keep); }
+  if (!got) return;
+  const m = await addMedia(new File([got.blob], got.name, { type: 'audio/wav' }), got.name);
+  closeMusic();
+  if (m) { addAudioClip(m); toast('The song is on the timeline'); }
+}
+
+/* ================= 3D: three ways to show a model (Normal, Low poly, Blocky) ================= */
+const S3_STYLES = [['normal', 'Normal', 'cube3'], ['low', 'Low poly', 'lowpoly'], ['block', 'Blocky', 'blocky']];
+function s3Style() { return (S3.scene && S3.scene.style) || 'normal'; }
+
+/* ---------- low poly: points close together melt into one, every face stays flat ---------- */
+function s3LowMesh(M, cells) {
+  let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (const p of M.v) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p[k]); mx[k] = Math.max(mx[k], p[k]); }
+  const big = Math.max(1e-6, ...mx.map((v, k) => v - mn[k])), n = mx.map((v, k) => Math.max(1, Math.round((v - mn[k]) / big * cells)));
+  const key = p => p.map((v, k) => Math.min(n[k], Math.round((v - mn[k]) / Math.max(1e-6, mx[k] - mn[k]) * n[k]))).join(',');
+  const ids = new Map(), sum = [], cnt = [], map = M.v.map(p => { const k = key(p); let i = ids.get(k); if (i == null) { i = sum.length; ids.set(k, i); sum.push([0, 0, 0]); cnt.push(0); } sum[i][0] += p[0]; sum[i][1] += p[1]; sum[i][2] += p[2]; cnt[i]++; return i; });
+  const v = sum.map((s, i) => s.map(x => x / cnt[i])), seen = new Set(), t = [];
+  for (const tr of M.t) { const [a, b, c] = tr.map(i => map[i]); if (a === b || b === c || a === c) continue; const k = [a, b, c].slice().sort((x, y) => x - y).join(','); if (seen.has(k)) continue; seen.add(k); t.push([a, b, c]); }
+  return t.length ? { v, t, o: M.o } : M;
+}
+s3MeshFor = (orig => function (o) { const M = orig.apply(this, arguments); if (s3Style() !== 'low') return M; return s3LowMesh(M, S3.scene.low || 6); })(s3MeshFor);
+s3Flat = (orig => function (o) { return s3Style() === 'low' || orig.apply(this, arguments); })(s3Flat);
+
+/* ---------- blocky: the model is filled with little cubes, each with a pixel texture ---------- */
+// colour lookup for a triangle: the material colour times the texture at that spot
+function s3Painter(o, M) {
+  const base = new THREE.Color(o.mat.color), b = [Math.round(base.r * 255), Math.round(base.g * 255), Math.round(base.b * 255)];
+  // THREE.Color keeps linear values; turn back to sRGB bytes
+  const lin = new THREE.Color(o.mat.color).convertLinearToSRGB(); b[0] = Math.round(lin.r * 255); b[1] = Math.round(lin.g * 255); b[2] = Math.round(lin.b * 255);
+  const kind = o.mat.tex; let img = null, W = 0, H = 0;
+  try { if (kind && kind !== 'none') { let src = null; if (kind === 'picture') { const m = MEDIA[o.mat.img]; src = m && m.el; } else src = s3TexCanvas(kind); if (src) { W = 128; H = 128; const c = newLayerCanvas(W, H); c.getContext('2d').drawImage(src, 0, 0, W, H); img = c.getContext('2d').getImageData(0, 0, W, H).data; } } } catch (e) { img = null; }
+  const ts = o.mat.texScale || 1;
+  return (tri, wa, wb, wc) => {
+    if (!img) return b;
+    const [A, B, C] = M.t[tri].map(i => M.v[i]);
+    const n = [(B[1] - A[1]) * (C[2] - A[2]) - (B[2] - A[2]) * (C[1] - A[1]), (B[2] - A[2]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[2] - A[2]), (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0])].map(Math.abs);
+    const ax = n[0] > n[1] && n[0] > n[2] ? 0 : n[1] > n[2] ? 1 : 2, p = [0, 1, 2].map(k => A[k] * wa + B[k] * wb + C[k] * wc);
+    const [s_, t_] = ax === 0 ? [p[2], p[1]] : ax === 1 ? [p[0], p[2]] : [p[0], p[1]];
+    let u = ((s_ + .5) * ts) % 1, v = ((t_ + .5) * ts) % 1; if (u < 0) u += 1; if (v < 0) v += 1;
+    const i = ((Math.floor((1 - v) * H) % H) * W + Math.floor(u * W) % W) * 4;
+    return [img[i] * b[0] / 255 | 0, img[i + 1] * b[1] / 255 | 0, img[i + 2] * b[2] / 255 | 0];
+  };
+}
+// fills a grid of cubes from triangles (V are the points already in the space we want)
+function s3Voxelize(V, T, cell, paint, maxCells) {
+  let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (const p of V) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p[k]); mx[k] = Math.max(mx[k], p[k]); }
+  maxCells = maxCells || 160;
+  const span = Math.max(...mx.map((v, k) => v - mn[k])); if (span / cell > maxCells) cell = span / maxCells;
+  const g0 = mn.map(v => Math.floor(v / cell + 1e-6) * cell), N = mx.map((v, k) => Math.max(1, Math.ceil((v - g0[k]) / cell - 1e-6)));
+  const [nx, ny, nz] = N, fill = new Uint8Array(nx * ny * nz), col = new Uint32Array(nx * ny * nz), I = (x, y, z) => (y * nz + z) * nx + x;
+  const pack = c => (c[0] << 16) | (c[1] << 8) | c[2];
+  // surface: walk over each triangle in small steps and colour the cubes it passes
+  for (let t = 0; t < T.length; t++) {
+    const [A, B, C] = T[t].map(i => V[i]), l = Math.max(Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]), Math.hypot(C[0] - A[0], C[1] - A[1], C[2] - A[2]), Math.hypot(C[0] - B[0], C[1] - B[1], C[2] - B[2]));
+    const s = Math.max(1, Math.ceil(l / cell * 2));
+    for (let i = 0; i <= s; i++) for (let j = 0; j <= s - i; j++) {
+      const wb = i / s, wc = j / s, wa = 1 - wb - wc, p = [0, 1, 2].map(k => A[k] * wa + B[k] * wb + C[k] * wc);
+      const x = Math.min(nx - 1, Math.max(0, Math.floor((p[0] - g0[0]) / cell))), y = Math.min(ny - 1, Math.max(0, Math.floor((p[1] - g0[1]) / cell))), z = Math.min(nz - 1, Math.max(0, Math.floor((p[2] - g0[2]) / cell)));
+      const k = I(x, y, z); if (!fill[k]) { fill[k] = 2; col[k] = pack(paint(t, wa, wb, wc)); }
+    }
+  }
+  // inside: a line along x through each cube row; between crossings it is inside
+  const rows = new Map();
+  for (let t = 0; t < T.length; t++) {
+    const [A, B, C] = T[t].map(i => V[i]), y0 = Math.min(A[1], B[1], C[1]), y1 = Math.max(A[1], B[1], C[1]), z0 = Math.min(A[2], B[2], C[2]), z1 = Math.max(A[2], B[2], C[2]);
+    const d = (B[1] - A[1]) * (C[2] - A[2]) - (C[1] - A[1]) * (B[2] - A[2]); if (Math.abs(d) < 1e-12) continue;
+    for (let y = Math.max(0, Math.floor((y0 - g0[1]) / cell)); y <= Math.min(ny - 1, Math.floor((y1 - g0[1]) / cell)); y++) for (let z = Math.max(0, Math.floor((z0 - g0[2]) / cell)); z <= Math.min(nz - 1, Math.floor((z1 - g0[2]) / cell)); z++) {
+      const py = g0[1] + (y + .5137) * cell, pz = g0[2] + (z + .4931) * cell;
+      const wb = ((py - A[1]) * (C[2] - A[2]) - (C[1] - A[1]) * (pz - A[2])) / d, wc = ((B[1] - A[1]) * (pz - A[2]) - (py - A[1]) * (B[2] - A[2])) / d, wa = 1 - wb - wc;
+      if (wa < 0 || wb < 0 || wc < 0) continue;
+      const x = A[0] * wa + B[0] * wb + C[0] * wc, key = y * nz + z; if (!rows.has(key)) rows.set(key, []); rows.get(key).push(x);
+    }
+  }
+  for (const [key, xs] of rows) {
+    if (xs.length < 2) continue; xs.sort((a, b) => a - b); const y = Math.floor(key / nz), z = key % nz;
+    for (let i = 0; i + 1 < xs.length; i += 2) { const a = Math.max(0, Math.ceil((xs[i] - g0[0]) / cell - .5)), b = Math.min(nx - 1, Math.floor((xs[i + 1] - g0[0]) / cell - .5)); for (let x = a; x <= b; x++) { const k = I(x, y, z); if (!fill[k]) fill[k] = 1; } }
+  }
+  // inside cubes take the colour of a nearby surface cube
+  for (let k = 0; k < fill.length; k++) if (fill[k] === 1) { const x = k % nx, z = Math.floor(k / nx) % nz, y = Math.floor(k / nx / nz); let c = 0; for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const X = x + dx, Y = y + dy, Z = z + dz; if (X >= 0 && Y >= 0 && Z >= 0 && X < nx && Y < ny && Z < nz && fill[I(X, Y, Z)] === 2) { c = col[I(X, Y, Z)]; break; } } col[k] = c || col.find((v, i) => fill[i] === 2) || 0x999999; }
+  return { fill, col, N, g0, cell, I };
+}
+function s3PixelTex() {
+  if (S3T.pixTex) return S3T.pixTex;
+  const c = newLayerCanvas(16, 16), x = c.getContext('2d'), r = rng(77);
+  for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) { const v = 205 + Math.floor(r() * 50) - (i === 0 || j === 0 ? 18 : 0); x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(i, j, 1, 1); }
+  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.encoding = THREE.sRGBEncoding; t.generateMipmaps = false;
+  return S3T.pixTex = t;
+}
+function s3VoxOf(o) {
+  const M = s3BaseMesh(o), s = o.scl, V = M.v.map(p => [p[0] * s[0], p[1] * s[1], p[2] * s[2]]);
+  return s3Voxelize(V, M.t, 1 / (S3.scene.vox || 16), s3Painter(o, M), 96);
+}
+function s3BuildVox(o) {
+  const old = S3T.meshes.get(o.id); if (old) { S3T.sc.remove(old); old.geometry.dispose(); if (old.material.dispose) old.material.dispose(); }
+  const G = s3VoxOf(o), { fill, col, N, g0, cell, I } = G, [nx, ny, nz] = N, list = [];
+  const open = (x, y, z) => x < 0 || y < 0 || z < 0 || x >= nx || y >= ny || z >= nz || !fill[I(x, y, z)];
+  for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) { const k = I(x, y, z); if (fill[k] && (open(x + 1, y, z) || open(x - 1, y, z) || open(x, y + 1, z) || open(x, y - 1, z) || open(x, y, z + 1) || open(x, y, z - 1))) list.push(k); }
+  const mat = new THREE.MeshStandardMaterial({ map: s3PixelTex(), roughness: .85, metalness: o.mat.metal / 100 * .6, transparent: o.mat.opacity < 100, opacity: o.mat.opacity / 100 });
+  if (o.mat.glow > 0) { mat.emissive = new THREE.Color(o.mat.glowColor); mat.emissiveIntensity = o.mat.glow / 40; }
+  const me = new THREE.InstancedMesh(new THREE.BoxGeometry(cell, cell, cell), mat, Math.max(1, list.length)), m4 = new THREE.Matrix4(), c3 = new THREE.Color();
+  list.forEach((k, i) => { const x = k % nx, z = Math.floor(k / nx) % nz, y = Math.floor(k / nx / nz); m4.makeTranslation(g0[0] + (x + .5) * cell, g0[1] + (y + .5) * cell, g0[2] + (z + .5) * cell); me.setMatrixAt(i, m4); const v = col[k]; c3.setRGB((v >> 16 & 255) / 255, (v >> 8 & 255) / 255, (v & 255) / 255).convertSRGBToLinear(); me.setColorAt(i, c3); });
+  me.count = list.length; me.instanceMatrix.needsUpdate = true; if (me.instanceColor) me.instanceColor.needsUpdate = true;
+  me.castShadow = me.receiveShadow = true; me.userData.id = o.id; me.userData.vox = true; me.userData.scl = o.scl.slice();
+  // an unseen box the size of the model, so framing, picking outlines and "To ground" know how big it is
+  const bw = nx * cell, bh = ny * cell, bd = nz * cell, hull = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), new THREE.MeshBasicMaterial()); hull.position.set(g0[0] + bw / 2, g0[1] + bh / 2, g0[2] + bd / 2); hull.visible = false; me.add(hull);
+  me.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(g0[0] + bw / 2, g0[1] + bh / 2, g0[2] + bd / 2), Math.hypot(bw, bh, bd) / 2 + cell);
+  S3T.sc.add(me); S3T.meshes.set(o.id, me); s3Place(o); return me;
+}
+s3Build = (orig => function (o) { return s3Style() === 'block' ? s3BuildVox(o) : orig.apply(this, arguments); })(s3Build);
+s3Place = (orig => function (o, vals) { orig.apply(this, arguments); const me = S3T.meshes.get(o.id); if (me && me.userData.vox) { const v = vals || o; me.scale.set(...v.scl.map((x, k) => x / (me.userData.scl[k] || 1))); } })(s3Place);
+// moving a point or resizing in Blocky rebuilds the cubes once the finger lifts
+let s3VoxT = 0;
+function s3VoxLater(o) { if (s3Style() !== 'block') return; clearTimeout(s3VoxT); s3VoxT = setTimeout(() => { s3Build(o); s3Render(); }, 120); }
+s3Save = (orig => function () { orig.apply(this, arguments); if (s3Style() === 'block' && S3.mode !== 'anim') for (const o of S3.scene.objs) { const me = S3T.meshes.get(o.id); if (me && me.userData.vox && me.userData.scl.join() !== o.scl.join()) s3VoxLater(o); } })(s3Save);
+
+function s3SetStyle(st) {
+  if (st === s3Style()) return; s3Snap(); S3.scene.style = st; if (st === 'block') S3.pts = false;
+  toast(st === 'block' ? 'Blocky: everything is made of little cubes' : st === 'low' ? 'Low poly: flat faces, fewer points' : 'Normal: smooth shapes');
+  s3RebuildAll(); s3StyleBar(); s3ToolBar(); s3Panel(); s3Save();
+}
+function s3StyleBar() {
+  const el = $('.s3style', S3.root); if (!el) return; el.innerHTML = '';
+  for (const [v, l, ic] of S3_STYLES) el.append(h('button', { class: v === s3Style() ? 'on' : '', title: l, html: icon(ic) + '<span>' + l + '</span>', onclick: () => s3SetStyle(v) }));
+}
+s3BuildUI = (orig => function () { orig.apply(this, arguments); const top = $('.s3top', S3.root), sec = $('.secbtn', top); const st = h('div', { class: 's3style' }); sec.after(st); s3StyleBar(); })(s3BuildUI);
+open3D = (orig => async function () { await orig.apply(this, arguments); if (S3.root) s3StyleBar(); })(open3D);
+// settings for the look, in the World tab
+s3PWorld = (orig => function (b) {
+  b.append(grp('Look', [row('Style', segBox({ options: S3_STYLES.map(([v, l]) => ({ v, l })), value: s3Style(), onChange: s3SetStyle })),
+    s3Style() === 'low' ? rangeRow('Detail', { min: 2, max: 20, step: 1, value: S3.scene.low || 6, onInput: (v, f) => { S3.scene.low = v; if (f) { s3RebuildAll(); s3Save(); } } }) : null,
+    s3Style() === 'block' ? rangeRow('Cubes per unit', { min: 4, max: 48, step: 1, value: S3.scene.vox || 16, onInput: (v, f) => { S3.scene.vox = v; if (f) { s3RebuildAll(); s3Save(); } } }) : null,
+    s3Style() === 'block' ? h('div', { class: 'hint' }, '16 cubes per unit is like Minecraft pixels: a 1 unit cube becomes 16 x 16 x 16.') : null]));
+  orig.apply(this, arguments);
+})(s3PWorld);
+// Points work on smooth and low poly shapes
+s3ToolBar = (orig => function () { orig.apply(this, arguments); if (s3Style() === 'block') { const b = [...$$('.s3chip', S3.root)].find(x => x.textContent === 'Points'); if (b) b.remove(); } })(s3ToolBar);
+
+/* ================= 3D: send models to Minecraft (Bedrock add-on) and to Nautic Online ================= */
+/* ---------- zip files (made and opened on the phone) ---------- */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipMake(files) { // files: [{name, data: Uint8Array|string}]
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  for (const f of files) {
+    const nm = enc.encode(f.name), d = typeof f.data === 'string' ? enc.encode(f.data) : f.data, crc = crc32(d), lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true); lh.setUint32(14, crc, true); lh.setUint32(18, d.length, true); lh.setUint32(22, d.length, true); lh.setUint16(26, nm.length, true);
+    parts.push(new Uint8Array(lh.buffer), nm, d);
+    const ch = new DataView(new ArrayBuffer(46)); ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint32(16, crc, true); ch.setUint32(20, d.length, true); ch.setUint32(24, d.length, true); ch.setUint16(28, nm.length, true); ch.setUint32(42, off, true);
+    cen.push(new Uint8Array(ch.buffer), nm); off += 30 + nm.length + d.length;
+  }
+  const csize = cen.reduce((s, a) => s + a.length, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, csize, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, new Uint8Array(end.buffer)], { type: 'application/zip' });
+}
+async function zipRead(blob) {
+  const b = new Uint8Array(await blob.arrayBuffer()), dv = new DataView(b.buffer), out = []; let e = b.length - 22;
+  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('Not a zip file');
+  let p = dv.getUint32(e + 16, true); const n = dv.getUint16(e + 10, true), dec = new TextDecoder();
+  for (let i = 0; i < n; i++) {
+    const meth = dv.getUint16(p + 10, true), cs = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true), name = dec.decode(b.subarray(p + 46, p + 46 + nl));
+    const ds = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), raw = b.subarray(ds, ds + cs);
+    let data = raw; if (meth === 8) data = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    if (!name.endsWith('/')) out.push({ name, data }); p += 46 + nl + xl + cl;
+  }
+  return out;
+}
+function b64of(u8) { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s); }
+function uuid4() { const r = crypto.getRandomValues(new Uint8Array(16)); r[6] = r[6] & 15 | 64; r[8] = r[8] & 63 | 128; const x = [...r].map(v => v.toString(16).padStart(2, '0')).join(''); return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`; }
+
+/* ---------- the scene as blocks (for Minecraft and the Blocky Nautic Online export) ---------- */
+// each visible object becomes cubes in world space; same-colour cubes are joined into bigger boxes
+function s3SceneBoxes(res) {
+  const out = [];
+  for (const o of S3.scene.objs) {
+    if (o.vis === false) continue; const me = S3T.meshes.get(o.id); if (!me) continue;
+    const M = s3BaseMesh(o), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...o.rot.map(a => a * Math.PI / 180))), v3 = new THREE.Vector3();
+    const V = M.v.map(p => { v3.set(p[0] * o.scl[0], p[1] * o.scl[1], p[2] * o.scl[2]).applyQuaternion(q); return [v3.x + o.pos[0], v3.y + o.pos[1], v3.z + o.pos[2]]; });
+    const G = s3Voxelize(V, M.t, 1 / res, s3Painter(o, M), 256);
+    out.push({ o, boxes: s3Greedy(G), G });
+  }
+  return out;
+}
+function s3Greedy(G) {
+  const { fill, col, N, g0, cell, I } = G, [nx, ny, nz] = N, used = new Uint8Array(fill.length), boxes = [];
+  const ok = (x, y, z, c) => { const k = I(x, y, z); return fill[k] && !used[k] && col[k] === c; };
+  for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
+    const k = I(x, y, z); if (!fill[k] || used[k]) continue; const c = col[k];
+    let w = 1; while (x + w < nx && ok(x + w, y, z, c)) w++;
+    let d = 1; grow: while (z + d < nz) { for (let i = 0; i < w; i++) if (!ok(x + i, y, z + d, c)) break grow; d++; }
+    let hh = 1; up: while (y + hh < ny) { for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) if (!ok(x + i, y + hh, z + j, c)) break up; hh++; }
+    for (let a = 0; a < hh; a++) for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) used[I(x + i, y + a, z + j)] = 1;
+    boxes.push({ x: g0[0] + x * cell, y: g0[1] + y * cell, z: g0[2] + z * cell, w: w * cell, h: hh * cell, d: d * cell, c });
+  }
+  return boxes;
+}
+
+/* ---------- NauticX rules (only real NauticX commands) ---------- */
+let NX_CMDS = null;
+async function nxCmds() { if (NX_CMDS) return NX_CMDS; const r = await fetch('lib/nx-cmds.json'); const d = await r.json(); NX_CMDS = new Map(); for (const cat in d) for (const n of d[cat]) NX_CMDS.set(n, cat); return NX_CMDS; }
+// what each command does inside Minecraft (the rest still runs in NauticX and Nautic Online)
+const MC_DO = {
+  kill: 'kill', damage: 'damage', heal: 'heal', say: 'say', chat: 'say', message: 'title', announce: 'title', explode: 'explode', teleport: 'teleport', launch: 'launch', fling: 'launch', push: 'launch', jump: 'jump',
+  speed: 'speed', walk_speed: 'speed', freeze: 'freeze', unfreeze: 'unfreeze', shield: 'shield', ghost: 'ghost', fire: 'fire', coins: 'coins', give: 'give', win: 'win', lose: 'lose', respawn: 'respawn',
+  sound: 'sound', destroy: 'destroy', jump_power: 'jumpboost', wait: 'wait'
+};
+const NX_WHO = { toucher: 'who', touched: 'who', who: 'who', them: 'who', clicker: 'who', user: 'who', self: 'self', this: 'self', it: 'self', player_main: 'all', player: 'all', me: 'all', everyone: 'all', all: 'all', everybody: 'all', players: 'all', all_players: 'all' };
+// reads the lines; every command name is checked against NauticX's own list
+async function nxCheck(text) {
+  const C = await nxCmds(), lines = [], errs = [], skipped = [];
+  String(text || '').split('\n').forEach((raw, i) => {
+    const s = raw.trim(); if (!s || s.startsWith('--') || s.startsWith('//')) return;
+    if (!s.startsWith('#')) { errs.push(`Line ${i + 1}: starts without #`); return; }
+    const p = s.slice(1).split('=').map(x => x.trim()), name = p[0].toLowerCase().replace(/\s+/g, '_');
+    if (!C.has(name) && !/^line\d+$/.test(name)) { errs.push(`Line ${i + 1}: #${p[0]} is not a NauticX command`); return; }
+    let on = 'spawn', cmd = name, args = p.slice(1), to = 'all';
+    if (name === 'if' && p.length >= 4) { const cond = (p[2] || '').toLowerCase(); if (!/touch/.test(cond)) { skipped.push(`Line ${i + 1}: only "touch" checks work in Minecraft`); return; } on = 'touch'; cmd = (p[3] || '').toLowerCase(); args = p.slice(4); const last = (args[args.length - 1] || '').toLowerCase(); if (NX_WHO[last]) { to = NX_WHO[last]; args = args.slice(0, -1); } else to = 'who'; if (!C.has(cmd)) { errs.push(`Line ${i + 1}: #${cmd} is not a NauticX command`); return; } }
+    else if (name === 'on' && (p[1] || '').toLowerCase() === 'click') { on = 'click'; cmd = (p[2] || '').toLowerCase(); args = p.slice(3); to = 'who'; if (!C.has(cmd)) { errs.push(`Line ${i + 1}: #${cmd} is not a NauticX command`); return; } }
+    else {
+      const low = args.map(a => a.toLowerCase()), j = low.indexOf('if'), k = low.indexOf('on');
+      if (j >= 0 && /touch/.test(low[j + 1] || '')) { on = 'touch'; args = args.slice(0, j); to = 'who'; }
+      else if (k >= 0 && low[k + 1] === 'click') { on = 'click'; args = args.slice(0, k); to = 'who'; }
+      const first = (args[0] || '').toLowerCase(); if (NX_WHO[first]) { to = NX_WHO[first] === 'all' && on !== 'spawn' ? 'who' : NX_WHO[first]; args = args.slice(1); }
+    }
+    if (['if', 'on', 'once', 'once_ever', 'end', 'unless', 'repeat', 'loop', 'forever', 'while', 'else'].includes(cmd) && cmd === name && name !== 'wait') { skipped.push(`Line ${i + 1}: #${name} blocks only work in NauticX and Nautic Online`); return; }
+    if (!MC_DO[cmd]) { skipped.push(`Line ${i + 1}: #${cmd} works in NauticX and Nautic Online, Minecraft has nothing like it`); return; }
+    lines.push({ on, c: MC_DO[cmd], a: args, to, src: s });
+  });
+  return { lines, errs, skipped };
+}
+function mcScript(id, lines, o) {
+  const rules = { spawn: [], touch: [], click: [] };
+  for (const l of lines) { const a = l.a; let x = { c: l.c, to: l.to }; const num = (s, d) => { const v = parseFloat(s); return isFinite(v) ? v : d; }, vec = s => String(s || '').split(/[\s,]+/).map(Number).filter(isFinite);
+    if (l.c === 'wait') { const m = String(a[0] || '1s').match(/^([\d.]+)\s*(ms|s|m)?/); x.t = Math.round((m ? parseFloat(m[1]) * (m[2] === 'ms' ? .001 : m[2] === 'm' ? 60 : 1) : 1) * 20); }
+    else if (['damage', 'heal', 'coins', 'speed', 'jump', 'jumpboost'].includes(l.c)) x.n = num(a[0], l.c === 'coins' ? 1 : l.c === 'speed' ? 30 : l.c === 'jump' ? 60 : 25);
+    else if (['freeze', 'shield', 'ghost'].includes(l.c)) x.n = Math.round(num(String(a[0] || '3').replace(/s$/, ''), 3) * 20);
+    else if (l.c === 'teleport' || l.c === 'launch') x.v = vec(a[0]);
+    else if (['say', 'title', 'give', 'sound'].includes(l.c)) x.s = a.join(' = ').slice(0, 200);
+    rules[l.on].push(x); }
+  return `// Made in Nautic Studio. These rules came from NauticX commands.
+import { world, system } from "@minecraft/server";
+const ID = ${JSON.stringify(id)}, NAME = ${JSON.stringify(o.name)}, RULES = ${JSON.stringify(rules)}, REACH = ${o.reach}, GRIEF = ${!!o.grief};
+const hp = n => n / ${o.hpScale};
+function who(a, mob, p) { if (a.to === "self") return [mob]; if (a.to === "who") return p ? [p] : []; return world.getPlayers(); }
+function fx(t, name, ticks, amp) { try { t.addEffect(name, ticks, { amplifier: amp, showParticles: true }); } catch (e) { } }
+function act(a, mob, p) {
+  for (const t of who(a, mob, p)) { try {
+    switch (a.c) {
+      case "kill": t.kill(); break;
+      case "damage": t.applyDamage(hp(a.n)); break;
+      case "heal": { const h = t.getComponent("minecraft:health"); if (h) h.setCurrentValue(Math.min(h.effectiveMax, h.currentValue + hp(a.n))); break; }
+      case "say": world.sendMessage("<" + NAME + "> " + a.s); break;
+      case "title": if (t.onScreenDisplay) t.onScreenDisplay.setTitle(a.s); break;
+      case "explode": t.dimension.createExplosion(t.location, 3, { breaksBlocks: GRIEF, causesFire: false }); break;
+      case "teleport": if (a.v.length >= 3) t.teleport({ x: a.v[0], y: a.v[1], z: a.v[2] }); break;
+      case "launch": { const v = a.v.length >= 3 ? a.v : [0, 60, 40], l = Math.hypot(v[0], v[2]) || 1; t.applyKnockback(v[0] / l, v[2] / l, l / 40, v[1] / 80); break; }
+      case "jump": t.applyKnockback(0, 0, 0, a.n / 80); break;
+      case "speed": if (a.n >= 16) fx(t, "speed", 600, Math.min(5, Math.round((a.n - 16) / 8))); else fx(t, "slowness", 600, Math.min(5, Math.round((16 - a.n) / 4))); break;
+      case "jumpboost": fx(t, "jump_boost", 600, Math.max(0, Math.min(5, Math.round((a.n - 50) / 15)))); break;
+      case "freeze": fx(t, "slowness", a.n, 255); break;
+      case "unfreeze": t.removeEffect("slowness"); break;
+      case "shield": fx(t, "resistance", a.n, 4); break;
+      case "ghost": fx(t, "invisibility", a.n, 0); break;
+      case "fire": t.setOnFire(5, true); break;
+      case "coins": { const sb = world.scoreboard; const ob = sb.getObjective("coins") || sb.addObjective("coins", "Coins"); ob.addScore(t, a.n); break; }
+      case "give": { const it = a.s.toLowerCase().trim().replace(/\\s+/g, "_"); t.runCommandAsync("give @s " + (it.includes(":") ? it : "minecraft:" + it)); break; }
+      case "win": if (t.onScreenDisplay) t.onScreenDisplay.setTitle("You win!"); break;
+      case "lose": if (t.onScreenDisplay) t.onScreenDisplay.setTitle("You lose"); break;
+      case "respawn": t.teleport(world.getDefaultSpawnLocation()); break;
+      case "sound": t.dimension.playSound("random.orb", t.location); break;
+      case "destroy": t.remove(); break;
+    }
+  } catch (e) { } }
+}
+function run(list, mob, p) { let wait = 0; for (const a of list) { if (a.c === "wait") { wait += a.t; continue; } if (wait) system.runTimeout(() => act(a, mob, p), wait); else act(a, mob, p); } }
+world.afterEvents.entitySpawn.subscribe(e => { if (RULES.spawn.length && e.entity.typeId === ID) run(RULES.spawn, e.entity, null); });
+if (RULES.click.length) {
+  const ev = world.afterEvents.playerInteractWithEntity; if (ev) ev.subscribe(e => { if (e.target.typeId === ID) run(RULES.click, e.target, e.player); });
+  world.afterEvents.entityHitEntity.subscribe(e => { if (e.hitEntity.typeId === ID && e.damagingEntity.typeId === "minecraft:player") run(RULES.click, e.hitEntity, e.damagingEntity); });
+}
+if (RULES.touch.length) {
+  const last = new Map();
+  system.runInterval(() => { for (const p of world.getPlayers()) { let near = []; try { near = p.dimension.getEntities({ type: ID, location: p.location, maxDistance: REACH }); } catch (e) { } for (const m of near) { const k = m.id + "|" + p.id; if ((last.get(k) || 0) > system.currentTick) continue; last.set(k, system.currentTick + 20); run(RULES.touch, m, p); } } }, 4);
+}
+`;
+}
+
+/* ---------- the export settings (a lot of them) ---------- */
+const MC_OPT = [
+  // tab, key, label, kind, default, extra
+  ['Pack', 'packName', 'Pack name', 'txt', 'My Studio pack'], ['Pack', 'packDesc', 'Description', 'txt', 'Made in Nautic Studio'], ['Pack', 'ns', 'Short name (letters only)', 'txt', 'studio'], ['Pack', 'ver', 'Version', 'txt', '1.0.0'],
+  ['Pack', 'into', 'Put it in', 'sel', 'new', [['new', 'A new pack'], ['mine', 'My Studio pack (keeps earlier models)'], ['file', 'A pack I already have (.mcaddon / .mcpack / .zip)']]],
+  ['Pack', 'kind', 'Make it a', 'sel', 'mob', [['mob', 'Mob (moves, has health, spawn egg)'], ['thing', 'Thing that stands still (statue, prop)'], ['block', 'Block you can place']]],
+  ['Size', 'res', 'Pixels per unit', 'num', 16, [4, 32, 1]], ['Size', 'scale', 'Scale in game', 'num', 1, [.1, 8, .05]], ['Size', 'texPx', 'Pixel texture size', 'sel', '16', [['4', '4 x 4'], ['8', '8 x 8'], ['16', '16 x 16 (Minecraft look)']]], ['Size', 'noise', 'Pixel texture roughness', 'num', 20, [0, 60, 1]], ['Size', 'boxW', 'Hit box width (blocks)', 'num', 0, [0, 10, .1]], ['Size', 'boxH', 'Hit box height (blocks, 0 = from model)', 'num', 0, [0, 20, .1]], ['Size', 'shadow', 'Shadow under it', 'chk', true],
+  ['Mob', 'name', 'Name in game', 'txt', 'Studio mob'], ['Mob', 'health', 'Health', 'num', 20, [1, 1000, 1]], ['Mob', 'speed', 'Walk speed', 'num', .25, [0, 1.5, .01]], ['Mob', 'egg1', 'Spawn egg color', 'col', '#4c9dff'], ['Mob', 'egg2', 'Spawn egg spots', 'col', '#ffffff'], ['Mob', 'family', 'Family tags', 'txt', 'studio, mob'], ['Mob', 'nameable', 'Name tags work', 'chk', true], ['Mob', 'leash', 'Can be leashed', 'chk', true], ['Mob', 'persist', 'Never despawns', 'chk', true], ['Mob', 'baby', 'Is a baby (smaller)', 'chk', false], ['Mob', 'xp', 'XP when killed', 'num', 3, [0, 500, 1]], ['Mob', 'knock', 'Knockback resistance', 'num', 0, [0, 1, .05]], ['Mob', 'pushable', 'Can be pushed', 'chk', true], ['Mob', 'pushOthers', 'Pushes others', 'chk', true], ['Mob', 'boss', 'Boss bar', 'chk', false], ['Mob', 'glowEyes', 'Always bright (no dark sides)', 'chk', false],
+  ['Moves', 'stroll', 'Walks around', 'chk', true], ['Moves', 'look', 'Looks at players', 'chk', true], ['Moves', 'lookAround', 'Looks around', 'chk', true], ['Moves', 'float', 'Swims up in water', 'chk', true], ['Moves', 'panic', 'Runs when hurt', 'chk', false], ['Moves', 'follow', 'Follows players', 'chk', false], ['Moves', 'tempt', 'Follows food in hand', 'chk', false], ['Moves', 'temptItem', 'Food item', 'txt', 'wheat'], ['Moves', 'jumpH', 'Jump power', 'num', .42, [0, 3, .01]], ['Moves', 'climb', 'Climbs walls', 'chk', false], ['Moves', 'fly', 'Flies', 'chk', false], ['Moves', 'swim', 'Lives in water', 'chk', false], ['Moves', 'water', 'Walks on water', 'chk', false], ['Moves', 'doors', 'Opens doors', 'chk', false], ['Moves', 'avoid', 'Avoids players', 'chk', false], ['Moves', 'sit', 'Sits when told (tamed)', 'chk', false], ['Moves', 'anim', 'Plays my 3D Animate moves', 'chk', true], ['Moves', 'animLoop', 'Moves loop', 'chk', true],
+  ['Fight', 'attack', 'Attacks players', 'chk', false], ['Fight', 'dmg', 'Hit damage', 'num', 3, [0, 100, 1]], ['Fight', 'attackMobs', 'Attacks other mobs', 'chk', false], ['Fight', 'range', 'Sees players from (blocks)', 'num', 16, [2, 64, 1]], ['Fight', 'fireImmune', 'Fire and lava do not hurt it', 'chk', false], ['Fight', 'noFall', 'No fall damage', 'chk', true], ['Fight', 'sunBurn', 'Burns in sunlight', 'chk', false], ['Fight', 'breathWater', 'Breathes under water', 'chk', true], ['Fight', 'invul', 'Cannot be hurt at all', 'chk', false],
+  ['Friends', 'tame', 'Can be tamed', 'chk', false], ['Friends', 'tameItem', 'Tame with', 'txt', 'bone'], ['Friends', 'tameChance', 'Tame chance', 'num', .33, [.01, 1, .01]], ['Friends', 'ride', 'Can be ridden', 'chk', false], ['Friends', 'seats', 'Seats', 'num', 1, [1, 6, 1]], ['Friends', 'steer', 'Rider steers it', 'chk', true], ['Friends', 'breed', 'Can have babies', 'chk', false], ['Friends', 'breedItem', 'Breed with', 'txt', 'wheat'], ['Friends', 'trade', 'Gives an item when fed', 'chk', false], ['Friends', 'tradeGive', 'Gives', 'txt', 'emerald'],
+  ['Spawning', 'spawnNat', 'Shows up in the world by itself', 'chk', false], ['Spawning', 'biomes', 'Where', 'sel', 'any', [['any', 'Anywhere'], ['plains', 'Plains'], ['forest', 'Forests'], ['desert', 'Deserts'], ['ocean', 'Oceans'], ['taiga', 'Snowy places'], ['jungle', 'Jungles'], ['mountain', 'Mountains'], ['nether', 'The Nether'], ['the_end', 'The End']]], ['Spawning', 'when', 'When', 'sel', 'any', [['any', 'Day and night'], ['day', 'Day only'], ['night', 'Night only']]], ['Spawning', 'weight', 'How often', 'num', 10, [1, 100, 1]], ['Spawning', 'herdMin', 'Group size from', 'num', 1, [1, 10, 1]], ['Spawning', 'herdMax', 'Group size to', 'num', 3, [1, 16, 1]], ['Spawning', 'maxNear', 'Most at once nearby', 'num', 8, [1, 64, 1]], ['Spawning', 'under', 'Also underground', 'chk', false],
+  ['Drops', 'drop1', 'Drops', 'txt', ''], ['Drops', 'drop1n', 'How many', 'num', 1, [1, 64, 1]], ['Drops', 'drop2', 'Also drops', 'txt', ''], ['Drops', 'drop2n', 'How many', 'num', 1, [1, 64, 1]], ['Drops', 'dropChance', 'Chance of the second drop', 'num', .5, [0, 1, .05]],
+  ['Block', 'bHard', 'Seconds to mine', 'num', 1, [0, 60, .1]], ['Block', 'bLight', 'Gives light', 'num', 0, [0, 15, 1]], ['Block', 'bSlip', 'Slippery (friction)', 'num', .4, [0, .9, .05]], ['Block', 'bSolid', 'Solid (you bump into it)', 'chk', true], ['Block', 'bExplode', 'Explosion resistance', 'num', 3, [0, 1200, 1]], ['Block', 'bMap', 'Map color', 'col', '#808080'], ['Block', 'bTab', 'Creative tab', 'sel', 'construction', [['construction', 'Construction'], ['nature', 'Nature'], ['equipment', 'Equipment'], ['items', 'Items']]],
+  ['Rules', 'rules', 'NauticX commands', 'code', '#if = toucher = touch = coins = 1 = toucher'], ['Rules', 'reach', 'Touch reach (blocks)', 'num', 1.6, [.5, 6, .1]], ['Rules', 'hpScale', 'NauticX health per heart', 'num', 5, [1, 20, 1]], ['Rules', 'grief', 'Explosions break blocks', 'chk', false]
+];
+function mcDefaults() { const o = {}; for (const [, k, , , d] of MC_OPT) o[k] = d; return o; }
+async function s3McDialog() {
+  if (!S3.scene.objs.some(o => o.vis !== false)) { toast('Add a shape first'); return; }
+  let saved = null; try { saved = JSON.parse(await dbGet('kv', 'mcopts') || 'null'); } catch (e) { }
+  const O = Object.assign(mcDefaults(), saved || {}); if (!saved) O.name = (s3SelObj() || S3.scene.objs[0]).name;
+  const tabs = [...new Set(MC_OPT.map(x => x[0]))], nav = h('nav', { class: 's3tabs' }), body = h('div', { class: 'mcbody' }), info = h('div', { class: 'note' });
+  let cur = 'Pack', packFile = null;
+  const show = () => {
+    nav.innerHTML = ''; for (const t of tabs) nav.append(h('button', { class: t === cur ? 'on' : '', onclick: () => { cur = t; show(); } }, t));
+    body.innerHTML = '';
+    for (const [tab, k, label, kind, , ex] of MC_OPT) {
+      if (tab !== cur) continue;
+      if (kind === 'chk') body.append(row('', checkBox(label, O[k], v => O[k] = v)));
+      else if (kind === 'num') body.append(rangeRow(label, { min: ex[0], max: ex[1], step: ex[2], value: O[k], dec: ex[2] < 1 ? 2 : 0, onInput: v => O[k] = v }));
+      else if (kind === 'sel') body.append(srow(label, ex.map(([v, l]) => ({ v, l })), O[k], v => { O[k] = v; if (k === 'into' && v === 'file') phPickFile(f => { packFile = f; toast('Will add to ' + f.name); }, '.mcaddon,.mcpack,.zip'); }));
+      else if (kind === 'col') body.append(row(label, colorBtn({ value: O[k] + 'ff', alpha: false, onInput: v => O[k] = v.slice(0, 7) })));
+      else if (kind === 'txt') { const i = h('input', { class: 'txt', value: O[k] }); i.addEventListener('input', () => O[k] = i.value); i.addEventListener('keydown', e => e.stopPropagation()); body.append(row(label, i)); }
+      else if (kind === 'code') {
+        const ta = h('textarea', { class: 'nxcode', spellcheck: 'false' }); ta.value = O[k]; const msg = h('div', { class: 'nxmsg' });
+        const check = async () => { const r = await nxCheck(ta.value); msg.innerHTML = ''; if (!r.errs.length && !r.skipped.length) msg.append(h('div', { class: 'ok' }, r.lines.length ? r.lines.length + ' rule' + (r.lines.length > 1 ? 's' : '') + ' ready for Minecraft' : 'No rules')); for (const e of r.errs) msg.append(h('div', { class: 'bad' }, e)); for (const e of r.skipped) msg.append(h('div', { class: 'warn' }, e)); };
+        ta.addEventListener('input', () => { O[k] = ta.value; clearTimeout(ta._t); ta._t = setTimeout(check, 300); }); ta.addEventListener('keydown', e => e.stopPropagation());
+        const add = h('button', { class: 'btn sm', onclick: () => s3NxPick(cmd => { ta.value += (ta.value && !ta.value.endsWith('\n') ? '\n' : '') + cmd; O[k] = ta.value; check(); }) }, 'Insert a NauticX command');
+        body.append(h('div', { class: 'hint' }, 'Write NauticX commands, one per line. Only real NauticX commands are allowed. They are the main rules of your mob: on touch (#if = toucher = touch = ...), on click (#on = click = ...), or when it appears.'), ta, h('div', { class: 'brow' }, add), msg); check();
+      }
+    }
+  };
+  show();
+  const m = modal('Export for Minecraft', h('div', { class: 'mcdlg' }, nav, body, h('div', { class: 'hint mchint' }, 'A Bedrock add-on (phone, tablet, Windows, console): open the file and Minecraft adds it, then turn the pack on in your world. Minecraft models are made of boxes, so smooth and low poly models become small boxes.')),
+    [{ l: 'Cancel' }, { l: 'Export', pri: 1, onClick: () => { s3McExport(O, packFile); } }], { width: 620 });
+}
+function s3NxPick(onPick) {
+  nxCmds().then(C => {
+    const box = h('div'), q = h('input', { class: 'txt', placeholder: 'Search NauticX commands' }), list = h('div', { class: 'nxlist' }); let m_;
+    const fill = () => { list.innerHTML = ''; const s = q.value.toLowerCase().trim(); let n = 0; const pri = Object.keys(MC_DO); const names = [...C.keys()].sort((a, b) => (pri.includes(b) - pri.includes(a)) || a.localeCompare(b)); for (const k of names) { if (s && !k.includes(s)) continue; if (n++ > 150) break; list.append(h('div', { class: 'opt', onclick: () => { m_.close(); onPick('#' + k + (MC_DO[k] ? '' : '')); } }, '#' + k, h('small', null, C.get(k) + (MC_DO[k] ? ' · works in Minecraft' : '')))); } };
+    q.addEventListener('input', fill); q.addEventListener('keydown', e => e.stopPropagation()); box.append(q, list); fill();
+    m_ = modal('NauticX commands (' + C.size + ')', box, [{ l: 'Close' }], { width: 440 });
+  }).catch(() => toast('Could not load the command list'));
+}
+
+/* ---------- making the add-on ---------- */
+async function s3McExport(O, packFile) {
+  try { await dbPut('kv', 'mcopts', JSON.stringify(O)); } catch (e) { }
+  const rules = await nxCheck(O.rules); if (rules.errs.length) { toast(rules.errs[0]); return; }
+  toast('Making the add-on…', 60000); await sleep(30);
+  const ns = (O.ns || 'studio').toLowerCase().replace(/[^a-z0-9_]/g, '') || 'studio', idn = (O.name || 'mob').toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_|_$/g, '') || 'mob', ID = ns + ':' + idn;
+  const res = O.kind === 'block' ? 16 : O.res, groups = s3SceneBoxes(res);
+  // put the model on the ground, in the middle
+  let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (const g of groups) for (const b of g.boxes) { mn = [Math.min(mn[0], b.x), Math.min(mn[1], b.y), Math.min(mn[2], b.z)]; mx = [Math.max(mx[0], b.x + b.w), Math.max(mx[1], b.y + b.h), Math.max(mx[2], b.z + b.d)]; }
+  const cx = (mn[0] + mx[0]) / 2, cz = (mn[2] + mx[2]) / 2, PX = v => Math.round(v * res * 1000) / 1000;
+  let fit = 1; if (O.kind === 'block') { const big = Math.max(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]) * res; if (big > 16) fit = 16 / big; }
+  const total = groups.reduce((s, g) => s + g.boxes.length, 0); if (total > 6000) { toast(`That is ${total} boxes, too many for Minecraft. Lower Pixels per unit.`); return; } if (!total) { toast('Nothing to export'); return; }
+  // texture: one little pixel tile per colour
+  const T = +O.texPx, colors = [...new Set(groups.flatMap(g => g.boxes.map(b => b.c)))], per = Math.ceil(Math.sqrt(colors.length)), TW = Math.max(16, per * T), tex = newLayerCanvas(TW, TW), tx = tex.getContext('2d'), r = rng(5), slot = new Map();
+  colors.forEach((c, i) => { const u = (i % per) * T, v = Math.floor(i / per) * T; slot.set(c, [u, v]); for (let a = 0; a < T; a++) for (let b2 = 0; b2 < T; b2++) { const k = 1 + (r() - .5) * O.noise / 50; tx.fillStyle = `rgb(${clamp255((c >> 16 & 255) * k)},${clamp255((c >> 8 & 255) * k)},${clamp255((c & 255) * k)})`; tx.fillRect(u + a, v + b2, 1, 1); } });
+  const png = new Uint8Array(await (await canvasBlob(tex)).arrayBuffer());
+  const faces = c => { const [u, v] = slot.get(c), f = { uv: [u, v], uv_size: [T, T] }; return { north: f, south: f, east: f, west: f, up: f, down: f }; };
+  // one bone per object (so 3D Animate moves can play), boxes in pixels, x is mirrored the way Bedrock draws models
+  const bones = groups.map((g, i) => { const o = g.o, piv = [-PX((o.pos[0] - cx) * fit), PX((o.pos[1] - mn[1]) * fit), PX((o.pos[2] - cz) * fit)]; return { name: 'b' + i + '_' + o.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 20), pivot: piv, cubes: g.boxes.map(b => ({ origin: [-PX((b.x + b.w - cx) * fit), PX((b.y - mn[1]) * fit), PX((b.z - cz) * fit)], size: [PX(b.w * fit), PX(b.h * fit), PX(b.d * fit)], uv: faces(b.c) })) }; });
+  const W = (mx[0] - mn[0]) * fit, H = (mx[1] - mn[1]) * fit, D = (mx[2] - mn[2]) * fit;
+  const geoId = 'geometry.' + ns + '.' + idn, geo = { format_version: '1.12.0', 'minecraft:geometry': [{ description: { identifier: geoId, texture_width: TW, texture_height: TW, visible_bounds_width: Math.ceil(Math.max(W, D) * 1.5 + 1), visible_bounds_height: Math.ceil(H * 1.2 + 1), visible_bounds_offset: [0, H / 2, 0] }, bones }] };
+  // 3D Animate keys become a Bedrock animation (moves are relative to where things stand)
+  let anim = null;
+  if (O.anim && O.kind !== 'block' && groups.some(g => Object.keys(g.o.kf || {}).some(k => (g.o.kf[k] || []).length > 1))) {
+    const bAnim = {};
+    groups.forEach((g, i) => { const o = g.o, b = {}, kf = o.kf || {};
+      if (kf.pos && kf.pos.length) { b.position = {}; for (const k of kf.pos) b.position[k.t.toFixed(3)] = [-PX((k.v[0] - o.pos[0]) * fit), PX((k.v[1] - o.pos[1]) * fit), PX((k.v[2] - o.pos[2]) * fit)]; }
+      if (kf.rot && kf.rot.length) { b.rotation = {}; for (const k of kf.rot) b.rotation[k.t.toFixed(3)] = [-(k.v[0] - o.rot[0]), -(k.v[1] - o.rot[1]), k.v[2] - o.rot[2]]; }
+      if (kf.scl && kf.scl.length) { b.scale = {}; for (const k of kf.scl) b.scale[k.t.toFixed(3)] = k.v.map((x, j) => x / (o.scl[j] || 1)); }
+      if (Object.keys(b).length) bAnim[bones[i].name] = b; });
+    anim = { format_version: '1.8.0', animations: { ['animation.' + ns + '.' + idn + '.studio']: { loop: !!O.animLoop, animation_length: S3.scene.dur, bones: bAnim } } };
+  }
+  const files = [], RP = 'RP_' + ns + '/', BP = 'BP_' + ns + '/', tPath = (O.kind === 'block' ? 'textures/blocks/' : 'textures/entity/') + ns + '_' + idn;
+  files.push({ name: RP + 'models/' + (O.kind === 'block' ? 'blocks/' : 'entity/') + idn + '.geo.json', data: JSON.stringify(geo) }, { name: RP + tPath + '.png', data: png });
+  const lang = [];
+  if (O.kind === 'block') {
+    files.push({ name: BP + 'blocks/' + idn + '.json', data: JSON.stringify(mcBlock(ID, geoId, ns, idn, O, W, H, D)) });
+    files.push({ name: RP + 'textures/terrain_texture.json', data: JSON.stringify({ resource_pack_name: ns, texture_name: 'atlas.terrain', texture_data: { [ns + '_' + idn]: { textures: tPath } } }), merge: 'terrain' });
+    lang.push(`tile.${ID}.name=${O.name}`);
+  } else {
+    const ce = { format_version: '1.10.0', 'minecraft:client_entity': { description: { identifier: ID, materials: { default: 'entity_alphatest' }, textures: { default: tPath }, geometry: { default: geoId }, render_controllers: ['controller.render.default'], spawn_egg: { base_color: O.egg1, overlay_color: O.egg2 } } } };
+    if (anim) { ce['minecraft:client_entity'].description.animations = { studio: 'animation.' + ns + '.' + idn + '.studio' }; ce['minecraft:client_entity'].description.scripts = { animate: ['studio'] }; files.push({ name: RP + 'animations/' + idn + '.animation.json', data: JSON.stringify(anim) }); }
+    files.push({ name: RP + 'entity/' + idn + '.entity.json', data: JSON.stringify(ce) });
+    files.push({ name: BP + 'entities/' + idn + '.json', data: JSON.stringify(mcEntity(ID, O, W, H, D)) });
+    if (O.spawnNat && O.kind === 'mob') files.push({ name: BP + 'spawn_rules/' + idn + '.json', data: JSON.stringify(mcSpawn(ID, O)) });
+    if (O.drop1 || O.drop2) files.push({ name: BP + 'loot_tables/entities/' + ns + '_' + idn + '.json', data: JSON.stringify(mcLoot(O)) });
+    lang.push(`entity.${ID}.name=${O.name}`, `item.spawn_egg.entity.${ID}.name=${O.name} spawn egg`);
+  }
+  if (rules.lines.length) files.push({ name: BP + 'scripts/' + idn + '.js', data: mcScript(ID, rules.lines, O), script: idn });
+  files.push({ name: RP + 'texts/en_US.lang', data: lang.join('\n') + '\n', merge: 'lang' });
+  // earlier models in "My Studio pack" come along
+  let all = files;
+  if (O.into === 'mine') { let prev = []; try { prev = JSON.parse(await dbGet('kv', 'mcpack') || '[]'); } catch (e) { } prev = prev.filter(p => p.id !== ID); prev.push({ id: ID, files: files.map(f => ({ ...f, data: typeof f.data === 'string' ? f.data : 'b64:' + b64of(f.data) })) }); try { await dbPut('kv', 'mcpack', JSON.stringify(prev)); } catch (e) { } all = prev.flatMap(p => p.files.map(f => ({ ...f, data: typeof f.data === 'string' && f.data.startsWith('b64:') ? Uint8Array.from(atob(f.data.slice(4)), ch => ch.charCodeAt(0)) : f.data }))); }
+  let out;
+  if (O.into === 'file' && packFile) out = await mcMergeInto(packFile, all, O, ns);
+  else out = mcPack(all, O, ns);
+  downloadBlob(out, (O.packName || 'pack').replace(/[\\/:*?"<>|]+/g, '').trim() + '.mcaddon');
+  toast(`Made ${total} boxes. Open the .mcaddon file to add it to Minecraft.`, 5000);
+}
+function mcMerge(files) { // the same file from several models (lang, terrain textures) becomes one
+  const map = new Map(), out = [];
+  for (const f of files) { if (!f.merge) { out.push(f); continue; } const prev = map.get(f.name); if (!prev) { const c = { ...f }; map.set(f.name, c); out.push(c); continue; } if (f.merge === 'lang') prev.data = prev.data + f.data; else { const a = JSON.parse(prev.data), b = JSON.parse(f.data); Object.assign(a.texture_data, b.texture_data); prev.data = JSON.stringify(a); } }
+  return out;
+}
+function mcManifests(O, ns, scripts, bpU, rpU) {
+  const v = String(O.ver || '1.0.0').split('.').map(n => parseInt(n, 10) || 0).concat([0, 0, 0]).slice(0, 3), me = [1, 21, 40];
+  const rp = { format_version: 2, header: { name: O.packName + ' (looks)', description: O.packDesc, uuid: rpU[0], version: v, min_engine_version: me }, modules: [{ type: 'resources', uuid: rpU[1], version: v }] };
+  const bp = { format_version: 2, header: { name: O.packName, description: O.packDesc, uuid: bpU[0], version: v, min_engine_version: me }, modules: [{ type: 'data', uuid: bpU[1], version: v }], dependencies: [{ uuid: rpU[0], version: v }] };
+  if (scripts.length) { bp.modules.push({ type: 'script', language: 'javascript', uuid: bpU[2], version: v, entry: 'scripts/main.js' }); bp.dependencies.push({ module_name: '@minecraft/server', version: '1.16.0' }); }
+  return { rp, bp };
+}
+async function mcIds(ns) { let ids = null; try { ids = JSON.parse(await dbGet('kv', 'mcids-' + ns) || 'null'); } catch (e) { } if (!ids) { ids = { bp: [uuid4(), uuid4(), uuid4()], rp: [uuid4(), uuid4()] }; try { await dbPut('kv', 'mcids-' + ns, JSON.stringify(ids)); } catch (e) { } } return ids; }
+function mcMain(scripts) { return scripts.map(s => `import "./${s}.js";`).join('\n') + '\n'; }
+let MC_IDS = null;
+function mcPack(files, O, ns) {
+  files = mcMerge(files); const scripts = files.filter(f => f.script).map(f => f.script), ids = MC_IDS;
+  const { rp, bp } = mcManifests(O, ns, scripts, ids.bp, ids.rp), RP = 'RP_' + ns + '/', BP = 'BP_' + ns + '/';
+  const icon = s3PackIcon(); const all = files.map(f => ({ name: f.name, data: f.data }));
+  all.push({ name: RP + 'manifest.json', data: JSON.stringify(rp, null, 1) }, { name: BP + 'manifest.json', data: JSON.stringify(bp, null, 1) }, { name: RP + 'pack_icon.png', data: icon }, { name: BP + 'pack_icon.png', data: icon });
+  if (scripts.length) all.push({ name: BP + 'scripts/main.js', data: mcMain(scripts) });
+  return zipMake(all);
+}
+s3McExport = (orig => async function (O) { MC_IDS = await mcIds((O.ns || 'studio').toLowerCase().replace(/[^a-z0-9_]/g, '') || 'studio'); S3.iconPng = await s3IconPng(); return orig.apply(this, arguments); })(s3McExport);
+async function s3IconPng() { const c = s3Shot(256, 256); return new Uint8Array(await (await canvasBlob(c)).arrayBuffer()); }
+function s3PackIcon() { return S3.iconPng; }
+// adds the new files to a pack the player already has (keeps its own ids and files)
+async function mcMergeInto(file, files, O, ns) {
+  let have; try { have = await zipRead(file); } catch (e) { toast('That pack could not be opened, so a new one was made'); return mcPack(files, O, ns); }
+  const dec = new TextDecoder(), mans = have.filter(f => /(^|\/)manifest\.json$/i.test(f.name)).map(f => { let j = null; try { j = JSON.parse(dec.decode(f.data).replace(/\/\/.*$/gm, '')); } catch (e) { } return { f, j, dir: f.name.replace(/manifest\.json$/i, '') }; }).filter(x => x.j);
+  const bpM = mans.find(x => (x.j.modules || []).some(m => m.type === 'data' || m.type === 'script')), rpM = mans.find(x => (x.j.modules || []).some(m => m.type === 'resources'));
+  if (!bpM && !rpM) { toast('No Minecraft pack found in that file, so a new one was made'); return mcPack(files, O, ns); }
+  files = mcMerge(files); const out = new Map(have.map(f => [f.name, f.data])), scripts = [];
+  for (const f of files) {
+    const isRP = f.name.startsWith('RP_'), m = isRP ? rpM : bpM; if (!m) continue; const name = m.dir + f.name.replace(/^(RP|BP)_[^/]+\//, '');
+    if (f.merge && out.has(name)) { const old = dec.decode(out.get(name)); if (f.merge === 'lang') out.set(name, old.replace(/\n?$/, '\n') + f.data); else { try { const a = JSON.parse(old), b = JSON.parse(f.data); a.texture_data = Object.assign(a.texture_data || {}, b.texture_data); out.set(name, JSON.stringify(a)); } catch (e) { out.set(name, f.data); } } }
+    else out.set(name, f.data);
+    if (f.script) scripts.push(f.script);
+  }
+  if (bpM && scripts.length) {
+    const j = bpM.j; let sm = (j.modules || []).find(m => m.type === 'script');
+    if (!sm) { sm = { type: 'script', language: 'javascript', uuid: uuid4(), version: j.header.version, entry: 'scripts/main.js' }; j.modules.push(sm); j.dependencies = (j.dependencies || []).concat([{ module_name: '@minecraft/server', version: '1.16.0' }]); }
+    const entry = bpM.dir + sm.entry, old = out.has(entry) ? dec.decode(out.get(entry)) : '', rel = sm.entry.split('/').slice(0, -1).length;
+    const add = scripts.map(s => `import "${'../'.repeat(Math.max(0, rel - 1)) || './'}${s}.js";`).filter(l => !old.includes(l)).join('\n');
+    out.set(entry, old + (old && !old.endsWith('\n') ? '\n' : '') + add + '\n');
+    out.set(bpM.f.name, JSON.stringify(j, null, 1));
+  }
+  // a newer version number so Minecraft takes the update
+  for (const m of [bpM, rpM]) if (m) { const v = m.j.header.version; if (Array.isArray(v)) v[2] = (v[2] || 0) + 1; out.set(m.f.name, JSON.stringify(m.j, null, 1)); }
+  return zipMake([...out].map(([name, data]) => ({ name, data })));
+}
+function mcEntity(ID, O, W, H, D) {
+  const c = {}, mob = O.kind === 'mob', fam = String(O.family || '').split(/[\s,]+/).filter(Boolean);
+  c['minecraft:type_family'] = { family: fam.length ? fam : ['studio'] };
+  c['minecraft:health'] = { value: O.health, max: O.health };
+  c['minecraft:collision_box'] = { width: +(O.boxW || Math.max(.2, Math.min(W, D) * O.scale)).toFixed(2), height: +(O.boxH || Math.max(.2, H * O.scale)).toFixed(2) };
+  c['minecraft:physics'] = {}; if (O.scale !== 1) c['minecraft:scale'] = { value: O.scale };
+  if (O.pushable) c['minecraft:pushable'] = { is_pushable: true, is_pushable_by_piston: true };
+  if (O.nameable) c['minecraft:nameable'] = {}; if (O.persist) c['minecraft:persistent'] = {}; if (O.baby) c['minecraft:is_baby'] = {};
+  if (O.knock) c['minecraft:knockback_resistance'] = { value: O.knock };
+  if (O.xp) c['minecraft:experience_reward'] = { on_death: String(O.xp) };
+  if (O.boss) c['minecraft:boss'] = { should_darken_sky: false, hud_range: 55, name: O.name };
+  if (O.fireImmune) c['minecraft:fire_immune'] = true;
+  if (O.sunBurn) c['minecraft:burns_in_daylight'] = {};
+  c['minecraft:breathable'] = O.swim ? { breathes_water: true, breathes_air: false, generates_bubbles: false } : { total_supply: 15, suffocate_time: 0, breathes_water: !!O.breathWater };
+  const dmg = []; if (O.noFall) dmg.push({ cause: 'fall', deals_damage: false }); if (O.invul) dmg.push({ cause: 'all', deals_damage: false }); if (dmg.length) c['minecraft:damage_sensor'] = { triggers: dmg };
+  if (O.drop1 || O.drop2) c['minecraft:loot'] = { table: 'loot_tables/entities/' + ID.replace(':', '_') + '.json' };
+  if (O.leash) c['minecraft:leashable'] = { soft_distance: 4, hard_distance: 6, max_distance: 10 };
+  if (mob) {
+    c['minecraft:movement'] = { value: O.speed }; c['minecraft:jump.static'] = { jump_power: O.jumpH };
+    if (O.fly) { c['minecraft:navigation.fly'] = { can_path_over_water: true, can_path_from_air: true }; c['minecraft:movement.fly'] = {}; c['minecraft:can_fly'] = {}; c['minecraft:behavior.random_fly'] = { priority: 6, xz_dist: 12, y_dist: 6 }; }
+    else if (O.swim) { c['minecraft:navigation.generic'] = { can_path_over_water: false, can_swim: true, can_walk: false, can_breach: true }; c['minecraft:movement.sway'] = {}; c['minecraft:underwater_movement'] = { value: O.speed }; c['minecraft:behavior.random_swim'] = { priority: 6, speed_multiplier: 1, xz_dist: 12, y_dist: 6 }; }
+    else { c['minecraft:navigation.walk'] = { can_path_over_water: true, avoid_water: !O.water, can_open_doors: !!O.doors, can_walk_in_lava: !!O.fireImmune }; c['minecraft:movement.basic'] = {}; c['minecraft:jump.static'] = { jump_power: O.jumpH }; if (O.stroll) c['minecraft:behavior.random_stroll'] = { priority: 6, speed_multiplier: 1 }; }
+    if (O.climb) c['minecraft:can_climb'] = {}; if (O.water) c['minecraft:walk_on_water'] = true; if (O.doors) c['minecraft:annotation.open_door'] = {};
+    if (O.float && !O.swim) c['minecraft:behavior.float'] = { priority: 0 };
+    if (O.panic) c['minecraft:behavior.panic'] = { priority: 1, speed_multiplier: 1.4 };
+    if (O.look) c['minecraft:behavior.look_at_player'] = { priority: 7, look_distance: 6, probability: .02 };
+    if (O.lookAround) c['minecraft:behavior.random_look_around'] = { priority: 8 };
+    if (O.tempt) c['minecraft:behavior.tempt'] = { priority: 4, speed_multiplier: 1.2, items: [O.temptItem] };
+    if (O.follow) c['minecraft:behavior.follow_mob'] = { priority: 5, speed_multiplier: 1, stop_distance: 3, search_range: O.range };
+    if (O.avoid) c['minecraft:behavior.avoid_mob_type'] = { priority: 3, entity_types: [{ filters: { test: 'is_family', subject: 'other', value: 'player' }, max_dist: 8, walk_speed_multiplier: 1, sprint_speed_multiplier: 1.4 }] };
+    if (O.attack || O.attackMobs) {
+      c['minecraft:attack'] = { damage: O.dmg }; c['minecraft:behavior.melee_attack'] = { priority: 2, speed_multiplier: 1.2, track_target: true };
+      const t = []; if (O.attack) t.push({ filters: { test: 'is_family', subject: 'other', value: 'player' }, max_dist: O.range }); if (O.attackMobs) t.push({ filters: { all_of: [{ test: 'is_family', subject: 'other', value: 'mob' }, { test: 'is_family', subject: 'other', operator: '!=', value: fam[0] || 'studio' }] }, max_dist: O.range });
+      c['minecraft:behavior.nearest_attackable_target'] = { priority: 2, must_see: true, reselect_targets: true, entity_types: t }; c['minecraft:behavior.hurt_by_target'] = { priority: 1 };
+    }
+    if (O.tame) { c['minecraft:tameable'] = { probability: O.tameChance, tame_items: O.tameItem, tame_event: { event: 'studio:tamed', target: 'self' } }; c['minecraft:behavior.follow_owner'] = { priority: 4, speed_multiplier: 1, start_distance: 10, stop_distance: 2 }; if (O.sit) { c['minecraft:sittable'] = {}; c['minecraft:behavior.stay_while_sitting'] = { priority: 3 }; } }
+    if (O.ride) { c['minecraft:rideable'] = { seat_count: O.seats, family_types: ['player'], interact_text: 'action.interact.ride.horse', seats: Array.from({ length: O.seats }, (_, i) => ({ position: [0, +(H * O.scale * .9).toFixed(2), +(-i * .6).toFixed(2)] })) }; if (O.steer) { c['minecraft:input_ground_controlled'] = {}; c['minecraft:behavior.player_ride_tamed'] = {}; } }
+    if (O.breed) { c['minecraft:breedable'] = { require_tame: !!O.tame, breed_items: [O.breedItem], breeds_with: { mate_type: ID, baby_type: ID } }; c['minecraft:behavior.breed'] = { priority: 3 }; }
+    if (O.trade) c['minecraft:interact'] = { interactions: [{ on_interact: { filters: { test: 'has_equipment', subject: 'other', domain: 'hand', value: O.temptItem } }, use_item: true, spawn_items: { table: 'loot_tables/entities/' + ID.replace(':', '_') + '_gift.json' }, interact_text: 'Feed' }] };
+  } else { c['minecraft:movement'] = { value: 0 }; c['minecraft:knockback_resistance'] = { value: 1 }; c['minecraft:pushable'] = { is_pushable: false, is_pushable_by_piston: true }; }
+  return { format_version: '1.20.60', 'minecraft:entity': { description: { identifier: ID, is_spawnable: true, is_summonable: true, is_experimental: false }, components: c, events: { 'studio:tamed': {} } } };
+}
+function mcSpawn(ID, O) {
+  const cond = { 'minecraft:spawns_on_surface': {}, 'minecraft:weight': { default: O.weight }, 'minecraft:herd': { min_size: O.herdMin, max_size: Math.max(O.herdMin, O.herdMax) }, 'minecraft:density_limit': { surface: O.maxNear, underground: O.maxNear } };
+  if (O.under) cond['minecraft:spawns_underground'] = {};
+  if (O.biomes !== 'any') cond['minecraft:biome_filter'] = { test: 'has_biome_tag', value: O.biomes };
+  if (O.when === 'night') cond['minecraft:brightness_filter'] = { min: 0, max: 7, adjust_for_weather: true }; else if (O.when === 'day') cond['minecraft:brightness_filter'] = { min: 8, max: 15, adjust_for_weather: true };
+  return { format_version: '1.8.0', 'minecraft:spawn_rules': { description: { identifier: ID, population_control: 'animal' }, conditions: [cond] } };
+}
+function mcLoot(O) {
+  const it = s => s.includes(':') ? s : 'minecraft:' + s.trim().toLowerCase().replace(/\s+/g, '_'), pools = [];
+  if (O.drop1) pools.push({ rolls: 1, entries: [{ type: 'item', name: it(O.drop1), weight: 1, functions: [{ function: 'set_count', count: O.drop1n }] }] });
+  if (O.drop2) pools.push({ rolls: 1, conditions: [{ condition: 'random_chance', chance: O.dropChance }], entries: [{ type: 'item', name: it(O.drop2), weight: 1, functions: [{ function: 'set_count', count: O.drop2n }] }] });
+  return { pools };
+}
+function mcBlock(ID, geoId, ns, idn, O, W, H, D) {
+  const c = { 'minecraft:geometry': geoId, 'minecraft:material_instances': { '*': { texture: ns + '_' + idn, render_method: 'alpha_test' } }, 'minecraft:destructible_by_mining': { seconds_to_destroy: O.bHard }, 'minecraft:destructible_by_explosion': { explosion_resistance: O.bExplode }, 'minecraft:friction': O.bSlip, 'minecraft:map_color': O.bMap };
+  if (O.bLight) c['minecraft:light_emission'] = O.bLight;
+  c['minecraft:collision_box'] = O.bSolid ? true : false;
+  return { format_version: '1.21.40', 'minecraft:block': { description: { identifier: ID, menu_category: { category: O.bTab } }, components: c } };
+}
+
+/* ---------- Nautic Online: the model becomes a NauticX mod, which Nautic Online runs ---------- */
+async function s3OnlineExport() {
+  const objs = S3.scene.objs.filter(o => o.vis !== false); if (!objs.length) { toast('Add a shape first'); return; }
+  let code = ''; try { code = (JSON.parse(await dbGet('kv', 'mcopts') || '{}').rules) || ''; } catch (e) { }
+  let name = (s3SelObj() || objs[0]).name, U = 4;
+  const ta = h('textarea', { class: 'nxcode', spellcheck: 'false' }); ta.value = code; ta.addEventListener('keydown', e => e.stopPropagation());
+  const msg = h('div', { class: 'nxmsg' }), check = async () => { const r = await nxCheck(ta.value); msg.innerHTML = ''; for (const e of r.errs) msg.append(h('div', { class: 'bad' }, e)); if (!r.errs.length) msg.append(h('div', { class: 'ok' }, 'All commands are real NauticX commands')); };
+  ta.addEventListener('input', () => { clearTimeout(ta._t); ta._t = setTimeout(check, 300); }); check();
+  const ni = h('input', { class: 'txt', value: name }); ni.addEventListener('input', () => name = ni.value); ni.addEventListener('keydown', e => e.stopPropagation());
+  modal('Make it a Nautic Online model', h('div', null, row('Name', ni), rangeRow('Studs per unit', { min: 1, max: 20, step: .5, value: U, dec: 1, onInput: v => U = v }),
+    h('div', { class: 'hint' }, 'NauticX code for the model (every command is checked). It runs in Nautic Online and NauticX.'), ta, h('div', { class: 'brow' }, h('button', { class: 'btn sm', onclick: () => s3NxPick(c => { ta.value += (ta.value && !ta.value.endsWith('\n') ? '\n' : '') + c; check(); }) }, 'Insert a NauticX command')), msg,
+    h('div', { class: 'hint' }, 'It is saved to My Mods, so you can turn it on in Nautic Online (and open it in NauticX). Blocky models become block parts, Normal and Low poly models become mesh parts.')),
+    [{ l: 'Cancel' }, { l: 'Save to My Mods', pri: 1, onClick: async () => { const r = await nxCheck(ta.value); if (r.errs.length) { toast(r.errs[0]); return; } s3OnlineSave(name, U, ta.value); } }], { width: 520 });
+}
+function s3OnlineSave(name, U, code) {
+  let nid = 1; const items = [], model = { id: nid++, cls: 'Model', name: name || 'Model', parent: 'Workspace', props: {}, code: code || '' }; items.push(model);
+  const base = { Anchored: true, CanCollide: true, CanTouch: true, Locked: false, Transparency: 0, Reflectance: 0, Material: 'Plastic', Density: .7, Friction: .3, Elasticity: .5 };
+  let minY = Infinity;
+  if (s3Style() === 'block') {
+    for (const g of s3SceneBoxes(S3.scene.vox || 16)) for (const b of g.boxes) { minY = Math.min(minY, b.y); items.push({ id: nid++, cls: 'Part', name: g.o.name, parent: model.id, props: Object.assign({}, base, { Shape: 'Block', Position: [(b.x + b.w / 2) * U, (b.y + b.h / 2) * U, (b.z + b.d / 2) * U], Size: [b.w * U, b.h * U, b.d * U], Orientation: [0, 0, 0], Color: '#' + b.c.toString(16).padStart(6, '0') }), code: '' }); }
+    if (items.length > 3001) { toast('Too many blocks for Nautic Online. Lower Cubes per unit in World.'); return; }
+  } else {
+    for (const o of S3.scene.objs) {
+      if (o.vis === false) continue; const M = s3MeshFor(o); let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (const p of M.v) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p[k]); mx[k] = Math.max(mx[k], p[k]); }
+      const sz = mx.map((v, k) => Math.max(1e-4, v - mn[k])), mid = mx.map((v, k) => (v + mn[k]) / 2), r3 = x => Math.round(x * 1e4) / 1e4;
+      const me = S3T.meshes.get(o.id); me.updateMatrixWorld(); const wc = new THREE.Vector3(...mid).applyMatrix4(me.matrixWorld), bb = new THREE.Box3().setFromObject(me); minY = Math.min(minY, bb.min.y);
+      const size = sz.map((v, k) => v * o.scl[k] * U);
+      items.push({ id: nid++, cls: 'Part', name: o.name, parent: model.id, props: Object.assign({}, base, { Shape: 'Mesh', Mesh: { v: M.v.map(p => p.map((x, k) => r3((x - mid[k]) / sz[k]))), t: M.t, o: M.o ? 1 : undefined }, MeshRef: size.slice(), Position: [wc.x * U, wc.y * U, wc.z * U], Size: size, Orientation: o.rot.slice(), Color: o.mat.color, Transparency: 1 - o.mat.opacity / 100, Material: o.mat.metal > 50 ? 'Metal' : o.mat.tex === 'wood' || o.mat.tex === 'planks' ? 'Wood' : o.mat.tex === 'bricks' ? 'Brick' : 'Plastic' }), code: '' });
+    }
+  }
+  for (const it of items) if (it.cls === 'Part') it.props.Position[1] -= minY * U - .01;
+  const S = { items, lighting: { ClockTime: 14, Brightness: 1, Ambient: '#8a8f99', SunColor: '#fff8ea', FogStart: 300, FogEnd: 1400, FogColor: '', Sky: 'Day' }, workspace: { Gravity: 196.2, RespawnTime: 3, FallenPartsDestroyHeight: -500 }, startergui: { ShowHealth: true, ShowLeaderboard: true }, nextId: nid, gameName: name };
+  const id = 'g' + Date.now().toString(36); S.gameId = id;
+  let L = []; try { L = JSON.parse(localStorage.getItem('nauticx-mod-library') || '[]'); } catch (e) { }
+  const thumb = (() => { try { const c = s3Shot(320, 180); return c.toDataURL('image/jpeg', .62); } catch (e) { return ''; } })();
+  L.unshift({ id, name: name || 'Model', date: Date.now(), thumb, data: JSON.stringify({ S, nextId: nid }), parts: items.length - 1, bots: 0 });
+  try { localStorage.setItem('nauticx-mod-library', JSON.stringify(L)); toast('Saved to My Mods. Turn it on in Nautic Online.', 4000); } catch (e) { toast('Not enough space on this device to save it'); }
+}
+// File menu gets the new choices
+s3FileMenu = (orig => function (anchor) { orig.apply(this, arguments); const list = $('.phmenu', curPop && curPop.el || document); if (!list) return; const it = (l, f) => list.prepend(h('div', { class: 'opt', onclick: () => { closePop(); f(); } }, l)); it('Make it a Nautic Online model', s3OnlineExport); it('Export for Minecraft', s3McDialog); })(s3FileMenu);
+s3SendMenu = (orig => function () { orig.apply(this, arguments); const g = $('.modal:last-of-type .ebigs') || [...$$('.modal .ebigs')].pop(); if (!g) return; const big = (ic, l, sub, f) => h('button', { class: 'ebig', onclick: () => { const bg = g.closest('.modal-bg'); if (bg) bg.remove(); f(); } }, h('span', { html: icon(ic) }), h('b', null, l), h('small', null, sub)); g.append(big('mc', 'Minecraft', 'Mob, prop or block add-on', s3McDialog), big('cube3', 'Nautic Online', 'As a model in My Mods', s3OnlineExport)); })(s3SendMenu);
 
 </script></body></html>

@@ -161,6 +161,8 @@ function seekEl(v, t) {
 }
 async function prepVideo(m) {
   const v = await loadVideoEl(m.url);
+  // recordings made in the browser often say "endless": jump to the end once to learn the real length
+  if (!isFinite(v.duration)) { await new Promise(res => { const ok = () => { if (isFinite(v.duration)) { v.removeEventListener('durationchange', ok); res(); } }; v.addEventListener('durationchange', ok); try { v.currentTime = 1e7; } catch (e) { } setTimeout(res, 4000); }); try { await seekEl(v, 0); } catch (e) { } }
   m.w = v.videoWidth; m.h = v.videoHeight; m.dur = isFinite(v.duration) ? v.duration : 10;
   // thumbnails
   const th = 64, tw = Math.max(16, Math.round(th * m.w / m.h));

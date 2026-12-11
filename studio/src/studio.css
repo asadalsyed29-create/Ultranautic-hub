@@ -106,3 +106,90 @@
 .lookgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:5px;margin-bottom:8px}
 .lookb{display:flex;flex-direction:column;gap:2px;background:var(--p2);border:1px solid var(--line);padding:3px;font-size:11px;color:var(--dim)}
 .lookb canvas{width:100%;height:auto;display:block}
+/* ---------- section button ---------- */
+.secbtn{display:flex;align-items:center;gap:6px;height:30px;padding:0 8px 0 7px;background:var(--p3);border:1px solid var(--line2);color:var(--tx);white-space:nowrap;flex:none}
+.secbtn svg.i{width:17px;height:17px;color:var(--acc)}
+.secbtn i{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--dim);margin-left:2px}
+.seclist .opt{display:flex;align-items:center;gap:8px;min-width:170px}
+.seclist .opt svg.i{width:17px;height:17px;color:var(--acc)}
+/* ---------- 3D ---------- */
+#s3d{position:fixed;inset:0;z-index:650;background:var(--bg);display:grid;grid-template-rows:44px minmax(0,1fr) auto;grid-template-columns:64px minmax(0,1fr) 300px;grid-template-areas:"top top top" "rail stage side" "tl tl tl"}
+.s3top{grid-area:top;display:flex;align-items:center;gap:4px;padding:0 6px;background:var(--p1);border-bottom:1px solid var(--line);min-width:0;overflow:hidden}
+.s3top .sp{flex:1}
+.s3style{display:flex;border:1px solid var(--line2);flex:none}
+.s3style button{display:flex;align-items:center;gap:5px;height:28px;padding:0 8px;color:var(--dim);border-right:1px solid var(--line2)}
+.s3style button:last-child{border-right:0}
+.s3style button.on{background:var(--p4);color:var(--tx)}
+.s3style svg.i{width:16px;height:16px}
+.s3rail{grid-area:rail;display:flex;flex-direction:column;gap:2px;padding:4px 3px;background:var(--p1);border-right:1px solid var(--line);overflow-y:auto}
+.s3rail button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 2px;color:var(--tx);font-size:10px;line-height:1.1;text-align:center}
+.s3rail button:hover{background:var(--p3)}
+.s3rail svg.i{width:20px;height:20px}
+.s3stage{grid-area:stage;position:relative;min-width:0;min-height:0;overflow:hidden;touch-action:none}
+.s3view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.s3tools{position:absolute;left:6px;top:6px;display:flex;gap:4px;flex-wrap:wrap;pointer-events:none}
+.s3tools>*{pointer-events:auto}
+.s3seg{display:flex;background:var(--p1);border:1px solid var(--line2)}
+.s3seg button{height:30px;min-width:30px;padding:0 7px;display:flex;align-items:center;justify-content:center;color:var(--dim)}
+.s3seg button.on{background:var(--p4);color:var(--tx)}
+.s3seg svg.i{width:17px;height:17px}
+.s3chip{height:32px;padding:0 10px;background:var(--p1);border:1px solid var(--line2);color:var(--dim)}
+.s3chip.on{color:var(--tx);border-color:var(--acc)}
+.s3side{grid-area:side;display:flex;flex-direction:column;background:var(--p1);border-left:1px solid var(--line);min-height:0}
+.s3tabs{display:flex;flex:none;border-bottom:1px solid var(--line);overflow-x:auto}
+.s3tabs button{height:36px;padding:0 10px;color:var(--dim);white-space:nowrap;border-bottom:2px solid transparent}
+.s3tabs button.on{color:var(--tx);border-bottom-color:var(--acc)}
+.s3tabs .s3x{margin-left:auto;display:none}
+.s3body{flex:1;overflow-y:auto;padding:8px}
+.s3grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:4px}
+.s3add{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;background:var(--p2);border:1px solid var(--line);color:var(--tx)}
+.s3add:hover{border-color:var(--line2)}
+.s3add svg.i{width:26px;height:26px;color:var(--acc)}
+.s3add small{font-size:10.5px;color:var(--dim);text-align:center;line-height:1.15}
+.s3vec{display:grid;grid-template-columns:62px repeat(3,minmax(0,1fr));gap:4px;align-items:center;margin-bottom:5px}
+.s3vec label{color:var(--dim);font-size:12px}
+.s3tool{border:1px solid var(--line);padding:6px;margin-bottom:5px;background:var(--p2)}
+.s3tool b{font-weight:600;font-size:12px}
+.s3tool .row{margin:2px 0}
+.s3tl{grid-area:tl;display:flex;align-items:center;gap:6px;padding:0 8px;background:var(--p1);border-top:1px solid var(--line)}
+#s3d.anim .s3tl{height:48px}
+.s3time{font-variant-numeric:tabular-nums;color:var(--dim);font-size:12px;min-width:86px}
+.s3lane{position:relative;flex:1;height:30px;background:var(--p2);border:1px solid var(--line);touch-action:none;cursor:pointer}
+.s3lane .kd{position:absolute;top:50%;width:11px;height:11px;margin:-6px 0 0 -6px;transform:rotate(45deg);background:#e8e8e8;border:1px solid #000}
+.s3lane .kd.cam{background:var(--acc);top:25%}
+.s3head{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:#ff4d4d;pointer-events:none}
+.s3tl .numw{width:72px;flex:none}
+.s3pad{width:100%;max-width:320px;aspect-ratio:1;display:block;margin:0 auto 6px;touch-action:none;border:1px solid var(--line2)}
+@media (max-height:520px) and (orientation:landscape){
+  #s3d{grid-template-columns:72px minmax(0,1fr);grid-template-areas:"top top" "rail stage" "tl tl"}
+  .s3side{position:fixed;right:0;top:44px;bottom:0;width:min(320px,46vw);z-index:5;display:none;border-left:1px solid var(--line2)}
+  #s3d.anim .s3side{bottom:48px}
+  .s3side.open{display:flex}
+  .s3tabs .s3x{display:flex;align-items:center}
+  .s3style span{display:none}
+  .s3top .hide-m{display:none}
+}
+@media (max-width:700px) and (orientation:portrait){
+  #s3d{grid-template-columns:minmax(0,1fr);grid-template-rows:44px minmax(0,1fr) auto 64px;grid-template-areas:"top" "stage" "tl" "rail"}
+  .s3rail{flex-direction:row;overflow-x:auto;border-right:0;border-top:1px solid var(--line)}
+  .s3rail button{min-width:58px}
+  .s3side{position:fixed;left:0;right:0;bottom:64px;height:55%;z-index:5;display:none}
+  .s3side.open{display:flex}
+  .s3tabs .s3x{display:flex;align-items:center}
+  .s3style span{display:none}
+}
+/* ---------- Music ---------- */
+#smusic{position:fixed;inset:0;z-index:650;background:var(--bg);display:flex;flex-direction:column}
+.musframe{flex:1;width:100%;border:0;display:block;background:var(--bg)}
+/* ---------- Minecraft and Nautic Online export ---------- */
+.mcdlg .s3tabs{margin:-4px 0 8px}
+.mcbody{max-height:52vh;overflow-y:auto;padding-right:4px}
+.nxcode{width:100%;min-height:120px;background:var(--p2);border:1px solid var(--line);color:var(--tx);font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;padding:7px;resize:vertical;outline:0;margin:6px 0}
+.nxmsg div{font-size:12px;padding:2px 0}
+.nxmsg .ok{color:#5abf7a}.nxmsg .bad{color:#ff6b5f}.nxmsg .warn{color:#e3b04a}
+.nxlist{max-height:46vh;overflow-y:auto;margin-top:6px}
+.nxlist .opt{display:flex;justify-content:space-between;gap:10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+.nxlist .opt small{font-family:system-ui,sans-serif;color:var(--dim)}
+.mcbody{max-height:calc(100vh - 250px);min-height:120px}
+.mchint{margin-top:6px;font-size:11.5px}
+@media (max-height:520px){.mcdlg .s3tabs button{height:30px;padding:0 8px}.modal:has(.mcdlg) .mb{padding:8px 12px}}
