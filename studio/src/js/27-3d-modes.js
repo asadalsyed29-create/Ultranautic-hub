@@ -123,7 +123,7 @@ s3PWorld = (orig => function (b) {
   b.append(grp('Look', [row('Style', segBox({ options: S3_STYLES.map(([v, l]) => ({ v, l })), value: s3Style(), onChange: s3SetStyle })),
     s3Style() === 'low' ? rangeRow('Detail', { min: 2, max: 20, step: 1, value: S3.scene.low || 6, onInput: (v, f) => { S3.scene.low = v; if (f) { s3RebuildAll(); s3Save(); } } }) : null,
     s3Style() === 'block' ? rangeRow('Cubes per unit', { min: 4, max: 48, step: 1, value: S3.scene.vox || 16, onInput: (v, f) => { S3.scene.vox = v; if (f) { s3RebuildAll(); s3Save(); } } }) : null,
-    s3Style() === 'block' ? h('div', { class: 'hint' }, '16 cubes per unit is like Minecraft pixels: a 1 unit cube becomes 16 x 16 x 16.') : null]));
+    s3Style() === 'block' ? h('div', { class: 'hint' }, '16 cubes per unit: a 1 unit cube becomes 16 x 16 x 16.') : null]));
   orig.apply(this, arguments);
 })(s3PWorld);
 // Points work on smooth and low poly shapes

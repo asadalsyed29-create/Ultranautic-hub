@@ -181,15 +181,10 @@
 /* ---------- Music ---------- */
 #smusic{position:fixed;inset:0;z-index:650;background:var(--bg);display:flex;flex-direction:column}
 .musframe{flex:1;width:100%;border:0;display:block;background:var(--bg)}
-/* ---------- Minecraft and Nautic Online export ---------- */
-.mcdlg .s3tabs{margin:-4px 0 8px}
-.mcbody{max-height:52vh;overflow-y:auto;padding-right:4px}
+/* ---------- Nautic Online export ---------- */
 .nxcode{width:100%;min-height:120px;background:var(--p2);border:1px solid var(--line);color:var(--tx);font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;padding:7px;resize:vertical;outline:0;margin:6px 0}
 .nxmsg div{font-size:12px;padding:2px 0}
 .nxmsg .ok{color:#5abf7a}.nxmsg .bad{color:#ff6b5f}.nxmsg .warn{color:#e3b04a}
 .nxlist{max-height:46vh;overflow-y:auto;margin-top:6px}
 .nxlist .opt{display:flex;justify-content:space-between;gap:10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
 .nxlist .opt small{font-family:system-ui,sans-serif;color:var(--dim)}
-.mcbody{max-height:calc(100vh - 250px);min-height:120px}
-.mchint{margin-top:6px;font-size:11.5px}
-@media (max-height:520px){.mcdlg .s3tabs button{height:30px;padding:0 8px}.modal:has(.mcdlg) .mb{padding:8px 12px}}
