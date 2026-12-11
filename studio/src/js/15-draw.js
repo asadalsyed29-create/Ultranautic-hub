@@ -669,7 +669,7 @@ function photoUI(o) {
   const sl = def[2] === def[3] ? null : rangeRow('Strength', { min: def[2], max: def[3], step: 1, value: val, onInput: v => { val = v; prev(); } });
   o.append(h('div', { class: 'dwo' }, h('label', null, 'Tool'), selectBox({ options: PHOTO_OPS.map(p => ({ v: p[0], l: p[1] })), value: op, onChange: v => { DW.photoOp = v; DW.live = null; dwToolUI(); } })));
   if (sl) o.append(sl);
-  if (/outline|shadow|glow|removeColor/.test(op)) o.append(h('div', { class: 'dwo' }, h('label', null, 'Color'), colorBtn({ value: DW_PREF.color, onInput: v => { DW_PREF.color = v; savePref(); prev(); } })));
+  if (/outline|shadow|glow|removeColor|chroma/.test(op)) o.append(h('div', { class: 'dwo' }, h('label', null, 'Color'), colorBtn({ value: DW_PREF.color, onInput: v => { DW_PREF.color = v; savePref(); prev(); } })));
   o.append(h('div', { class: 'dwo' }, h('label', null, ''), h('button', { class: 'btn pri sm', onclick: () => { dwSnap(L); const r = photoApply(L.cv, op, val), x = L.cv.getContext('2d'); x.clearRect(0, 0, DW.w, DW.h); x.drawImage(r, 0, 0); DW.live = null; dwRender(); toast('Applied to ' + L.name); dwToolUI(); } }, 'Apply'), h('button', { class: 'btn sm', onclick: () => { DW.live = null; dwRender(); dwToolUI(); } }, 'Reset')));
   o.append(h('div', { class: 'hint' }, 'Changes the layer "' + L.name + '". The picture shows the result before you apply it.'));
   prev();
