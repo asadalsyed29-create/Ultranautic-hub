@@ -112,10 +112,10 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
 
   <div class="page on" id="p-apps">
   <div class="apps">
-    <section class="app">
-      <div class="top"><img src="icons/nautic.png" alt=""><div><div class="kind">Video, drawing and photo</div><h2>Nautic Editor</h2></div></div>
-      <p>Edit videos with keyframes and effects, draw with 200 brushes, and edit photos with layers, masks and filters. Export up to 4K.</p>
-      <div class="row"><button class="pri" data-open="nautic/" data-name="Nautic Editor">Open</button></div>
+    <section class="app" id="nauticApp">
+      <div class="top"><img src="icons/nautic.png" alt=""><div><div class="kind">Video, drawing and photo</div><h2 id="nauticName">Nautic Editor</h2></div></div>
+      <p id="nauticDesc">Edit videos with keyframes and effects, draw with 200 brushes, and edit photos with layers, masks and filters. Export up to 4K.</p>
+      <div class="row"><button class="pri" id="nauticOpen" data-open="nautic/" data-name="Nautic Editor">Open</button></div>
     </section>
     <section class="app">
       <div class="top"><img src="icons/nautic-music.png" alt=""><div><div class="kind">Music maker</div><h2>Nautic Music</h2></div></div>
@@ -243,10 +243,15 @@ const CARRIER_OPEN = Date.UTC(2027, 0, 25, 21, 0, 0);
 function carrierShown() { let a = null; try { a = JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { } return Date.now() >= CARRIER_OPEN || (!!a && String(a.name || '').toLowerCase() === 'outernautica'); }
 function showCarrier() { const on = carrierShown(); $('carrierApp').style.display = on ? '' : 'none'; if (on && !APPS.some(a => a[1] === 'carrier/')) APPS.push(['carrier/sw.js', 'carrier/']); }
 showCarrier(); addEventListener('storage', showCarrier); setInterval(showCarrier, 60000);
+// Nautic Studio (the reworked Nautic Editor): beta for Outernautica only; everyone else keeps Nautic Editor
+function studioShown() { let a = null; try { a = JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { } return !!a && String(a.name || '').toLowerCase() === 'outernautica'; }
+function showStudio() { const on = studioShown(), b = $('nauticOpen'); $('nauticName').textContent = on ? 'Nautic Studio' : 'Nautic Editor'; b.dataset.open = on ? 'studio/' : 'nautic/'; b.dataset.name = on ? 'Nautic Studio' : 'Nautic Editor'; $('nauticDesc').textContent = on ? 'Animate, draw and edit photos: video editing with keyframes, shapes and motion, painting with rulers and symmetry, and pro photo tools. Beta.' : 'Edit videos with keyframes and effects, draw with 200 brushes, and edit photos with layers, masks and filters. Export up to 4K.'; if (on && !APPS.some(a => a[1] === 'studio/')) APPS.push(['studio/sw.js', 'studio/']); }
+showStudio(); addEventListener('storage', showStudio); setInterval(showStudio, 60000);
 // opening an app: it runs inside the hub, full screen; the phone's back button (or the Hub tab) comes back here
 function openApp(u) { const f = document.createElement('iframe'); f.src = u; f.allow = 'fullscreen; autoplay; clipboard-read; clipboard-write; gamepad; camera; microphone; screen-wake-lock'; f.setAttribute('allowfullscreen', ''); $('run').appendChild(f); $('run').classList.add('on'); history.pushState({ app: u }, ''); }
 function closeApp() { const r = $('run'); r.querySelectorAll('iframe').forEach(f => f.remove()); r.classList.remove('on'); }
 document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openApp(b.dataset.open));
+
 $('back').onclick = () => history.back();
 addEventListener('popstate', () => { if ($('run').classList.contains('on')) closeApp(); });
 // downloading the hub also downloads every app inside it, so they all open with no internet
@@ -279,7 +284,7 @@ function confirmBox(q) { return new Promise(res => { show(q, ''); $('dlgNo').sty
 HubSocial.init({ tab: goTab });
 // the Mods tab shows once the Mod Editor is online
 fetch('online/modmaker/', { method: 'HEAD', cache: 'no-store' }).then(r => { if (r.ok) $('modsTab').style.display = ''; }).catch(() => { });
-HubAccount.init(() => { showCarrier(); fromHash(); addEventListener('hashchange', fromHash); });
+HubAccount.init(() => { showCarrier(); showStudio(); fromHash(); addEventListener('hashchange', fromHash); });
 // an app asks the hub to show one of its tabs
 addEventListener('message', e => { if (e.origin !== location.origin || !e.data || e.data.t !== 'ultranautic') return; if ($('run').classList.contains('on')) history.back(); if (e.data.tab) { tab(e.data.tab); } });
 // when a new version of the hub has downloaded, reload once so new apps show right away
