@@ -1,7 +1,7 @@
 // Planet Lorinix (beta): no ground, only islands floating over a sea of cloud. Part 1 is the Floating Plaza region:
 // the huge plaza island in the middle, the Home Islands (houses, windmills, waterfalls off the edges) to the east,
 // and the Floating Rocks (huge snowy chunks climbing up) to the west. The Storm Band stand on the plaza with quests.
-// Also Tobin, the balloon merchant: his hot air balloon is tied to every Floating Isles landmark. He sells the pass.
+// Also Tobin, the balloon merchant: his hot air balloon is tied up by the main plaza in Berekor and at the Floating Plaza. He sells the pass.
 
 _lands.lorinix = []; // no random landmarks: Lorinix is laid out by hand (LOR in js/worlds.js)
 
@@ -140,9 +140,9 @@ function buildLorinix(gl, st, T, game) {
       if (Math.abs(Math.sin(a)) < 0.12 || Math.hypot(x - 0, z + 175) < 30) continue; // keep the way to the elevators and the balloon clear
       if (t % 3) { dmb.cyl(x, gy, z, 0.32 * sc, 0.24 * sc, 3.3 * sc, 6, C('#6a4a32')); for (let q = 0; q < 3; q++) { const b = q * 2.1 + t; dmb.ico(x + Math.cos(b) * 0.9 * sc, gy + (3.7 + R(q, t) * 0.8) * sc, z + Math.sin(b) * 0.9 * sc, (1.5 + R(t, q + 3) * 0.6) * sc, 1, () => shadeC(C('#5f8f45'), 0.75 + R(q, t + 7) * 0.2)); } }
       else for (let f = 0; f < 9; f++) dmb.ico(x + (R(f, t) - 0.5) * 5, gy + 0.25, z + (R(f, t + 1) - 0.5) * 5, 0.32, 0, () => C(['#e8506a', '#f0c040', '#ffffff', '#b070d0', '#ff8a4a'][(f + t) % 5])); }
-    // the Storm Band, each on a low round stage
-    const band = [['congestus', -2.25, 4.6], ['supercell', -0.85, 5.2], ['balllightning', 0.55, 3.0], ['pistorm', 1.75, 3.4], ['hailstorm', 2.75, 5.2]];
-    for (const [who, a, h] of band) { const x = Math.cos(a) * 52, z = Math.sin(a) * 52; mb.cyl(x, y0, z, 3.4, 3.2, 0.45, 20, C('#5a5e6a')); dmb.tor([x, y0 + 0.45, z], 3.25, 0.1, 20, 4, C('#e8b84a')); lor.band.push({ who, p: [x, y0 + 0.45, z], h, yaw: Math.atan2(-x, -z) }); }
+    // the Storm Band, spread about the plaza, each hovering in its own spot
+    const band = [['congestus', -2.45, 74, 4.6], ['supercell', -0.7, 96, 5.2], ['balllightning', 0.85, 36, 3.0], ['pistorm', 2.05, 82, 3.4], ['hailstorm', 2.95, 58, 5.2]];
+    for (const [who, a, d, h] of band) { const x = Math.cos(a) * d, z = Math.sin(a) * d; lor.band.push({ who, p: [x, y0 + 2.4, z], h }); }
     // the elevators: east to the Home Islands, west to the Floating Rocks
     const pe = [188, y0, 0], he = [H0.x - H0.r * 0.6, H0.top + 1.5, H0.z], pw = [-188, y0, 0], k0 = [K[0].x, K[0].top + 1.5, K[0].z];
     Hp.pad(pe, 0, 'Shooting elevator: to the Home Islands'); Hp.lift(pe, [[pe[0], pe[1] + 2, pe[2]], [pe[0], pe[1] + 30, pe[2]], ...Hp.arc([pe[0], pe[1] + 30, pe[2]], [he[0], he[1] + 6, he[2]], 60), he]);
@@ -228,6 +228,14 @@ function buildLorinix(gl, st, T, game) {
 }
 
 // ---------- Tobin, the Storm Band, the quests and the cloud sea (each frame) ----------
+// Tobin's balloon in Berekor: tied to a post on the grass just north of the main plaza
+function tobinPlaza(gl, T) {
+  const mb = new MeshBuilder().collect(), C = hex, ax = 0, az = -38, gy = T.ground(ax, az), s = { key: 'tobin-plaza', items: [], lights: [], triggers: [], label: null, x: ax, z: az, far: 2500, rad: 20 };
+  mb.cyl(ax, gy - 0.3, az, 0.35, 0.3, 1.9, 8, C('#6a4a32')); mb.cyl(ax, gy + 1.4, az, 0.42, 0.42, 0.25, 8, C('#4a3424'));
+  const p = [ax + 1.5, gy + 3.2, az - 5];
+  s.merchant = { p, anchor: [ax, gy + 1.5, az], yaw: Math.atan2(-p[0], -p[2]) };
+  s.mesh = mb.build(gl); return s;
+}
 const Lorinix = window.Lorinix = {
   on: false, h: null, t: 0, safe: [], safeAt: 0, near: null,
   st() { try { return JSON.parse(localStorage.getItem('nautic.lor') || '{}'); } catch (e) { return {}; } },
@@ -330,9 +338,8 @@ const Lorinix = window.Lorinix = {
       const wk = hex('#8a6438'), wk2 = hex('#6f4e2a'); mb.box(-1.3, 0, -1.3, 1.3, 1.3, 1.3, wk); for (let b = 0; b < 4; b++) mb.box(-1.32, 0.15 + b * 0.3, -1.32, 1.32, 0.25 + b * 0.3, 1.32, wk2, true, true); mb.box(-1.38, 1.22, -1.38, 1.38, 1.42, 1.38, shadeC(wk2, 0.8));
       for (const [x, z] of [[-1.5, 0.5], [1.5, -0.3]]) mb.sph([x, 0.9, z], [0.25, 0.4, 0.25], 8, hex('#c8b890'), 0.2); // sandbags
       M.balloon = mb.build(gl); }
-    // Tobin: a round merchant with a wide hat, goggles on it and a red scarf
-    { const mb = new MeshBuilder(); mb.sph([0, 0, 0], 0.75, 16, hex('#d9a066'), 0.25); for (const sx of [-0.26, 0.26]) mb.sph([sx, 0.18, 0.68], 0.075, 6, hex('#151515'), 0);
-      mb.tor([0, -0.32, 0], 0.66, 0.15, 18, 6, hex('#b8382c')); mb.box(0.2, -0.75, 0.55, 0.45, -0.3, 0.68, hex('#a8302a'));
+    // Tobin: a round merchant with a wide hat and goggles on it
+    { const mb = new MeshBuilder(); mb.sph([0, 0, 0], 0.75, 16, hex('#d9a066'), 0.25);
       mb.cyl(0, 0.58, 0, 1.0, 1.0, 0.07, 18, hex('#4a3426')); mb.cyl(0, 0.62, 0, 0.56, 0.5, 0.52, 16, hex('#4a3426')); mb.cyl(0, 0.66, 0, 0.565, 0.56, 0.12, 16, hex('#b8382c'), false);
       for (const sx of [-0.2, 0.2]) { mb.push([sx, 0.95, 0.42], M4.rotX(0.3)); mb.tor([0, 0, 0], 0.13, 0.04, 10, 4, hex('#8a7a5a')); mb.pop(); mb.sph([sx, 0.95, 0.43], 0.1, 6, [0.6, 0.8, 0.9, 0.9], 0); }
       M.tobin = mb.build(gl); }
@@ -377,8 +384,9 @@ const Lorinix = window.Lorinix = {
       const ax = m.anchor[0] - P0[0], az = m.anchor[2] - P0[2], al = Math.hypot(ax, az) || 1, k = [P0[0] + ax / al * 1.3, y + 0.4, P0[2] + az / al * 1.3], d = [k[0] - m.anchor[0], k[1] - m.anchor[1], k[2] - m.anchor[2]], L = Math.hypot(...d); G.draw(M.rope, M4.model(m.anchor, M4.aim(d), [0.045, L, 0.045])); }
     const lor = game.lor; if (!lor) return;
     this.drawSea(game, G, game.cam); G.mat(0, 0, 0); G.tex(0);
-    // the Storm Band, turned to face you, gently bobbing
-    for (const n of lor.band) if (vis(n.p[0], n.p[2], 900, 8)) G.draw(M.band[n.who], M4.model([n.p[0], n.p[1] + 0.15 + Math.sin(t * 1.3 + n.p[0]) * 0.12, n.p[2]], M4.rotY(face(n.p)), n.h));
+    // the Storm Band, turned to face you, hovering and drifting slowly round their spot
+    for (const n of lor.band) if (vis(n.p[0], n.p[2], 900, 8)) { const ph = n.p[0] * 0.37, q = [n.p[0] + Math.cos(t * 0.21 + ph) * 2.4, n.p[1] + Math.sin(t * 0.9 + ph) * 0.45, n.p[2] + Math.sin(t * 0.17 + ph) * 2.4];
+      G.draw(M.band[n.who], M4.model(q, M4.mul3(M4.rotY(face(q)), M4.rotZ(Math.sin(t * 0.7 + ph) * 0.05)), n.h)); }
     // windmill sails
     for (const m of lor.mills) if (vis(m.hub[0], m.hub[2], 2500, 10)) G.draw(M.sails, M4.model(m.hub, M4.mul3(M4.rotY(m.yaw), M4.rotZ(t * m.spin)), 1));
     // foam tumbling down the waterfalls
