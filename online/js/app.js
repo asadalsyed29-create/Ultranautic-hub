@@ -1240,6 +1240,8 @@
     setBossView(o.boss);
   }
   function setSrvOw(ch) { G.ow = cleanSrvOw(Object.assign({}, G.ow, ch)); G.wxEff = null; Net.toAll({ t: 'ow', ow: G.ow }); renderAdmin(); }
+  // weather in an area: the smallest area you're in
+  function zoneWx() { let best = null; for (const z of G.ow.wz) { const d = Math.hypot(G.body.p[0] - z.x, G.body.p[2] - z.z); if (d < z.r && (!best || z.r < best.r)) best = z; } return best ? best.m : null; }
   function owSet(p, ch) { p.ow = cleanOw(Object.assign({}, p.ow || {}, ch), p.admin); Net.toAll({ t: 'roster', roster: roster() }); renderPeople(); renderAdmin(); }
   // the island you're on (for weather on one island)
   function isleHere() {
@@ -1300,8 +1302,8 @@
     G.game.owner.update(dt, m, worldT());
     // weather: the island's own, or the world's
     if (now - (G.isleAt || 0) > 500) { G.isleAt = now; G.isle = isleHere(); }
-    const eff = (G.isle && G.ow.isle[G.isle.key]) || G.wx;
-    if (eff !== G.wxEff) { G.wxEff = eff; G.game.setWeather(WX[eff] ?? null); }
+    const eff = (G.isle && G.ow.isle[G.isle.key]) || zoneWx() || G.wx;
+    if (eff !== G.wxEff) { G.wxEff = eff; G.game.setWeather(WX[eff] ?? null); G.game.wxHere = eff === 'auto' ? null : eff; }
     // the countdown everyone sees
     const cd = $('owCd'), left = G.ow.cd ? G.ow.cd.end - worldT() : -1;
     if (left > 0) { const t = (G.ow.cd.t ? G.ow.cd.t + '  ' : '') + Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0'); if (cd.textContent !== t) cd.textContent = t; cd.classList.remove('hidden'); }
@@ -1356,8 +1358,7 @@
         }
         syncDrops(); Net.toAll({ t: 'drop', add }); reply('Spawned ' + add.length + ' × ' + ITEMS[type].name); break; }
       case 'weather': { const mode = ['auto', 'clear', 'cloudy', 'rain', 'storm'].includes(o.mode) ? o.mode : 'auto'; setWeather(mode); Net.toAll({ t: 'wx', mode });
-        // rain and storms come with their real clouds, right above the admin
-        if (mode === 'storm' || mode === 'rain') { const at = admin.tp, add = [{ kind: mode === 'storm' ? 'supercell' : 'nimbo', v: Math.floor(Math.random() * 2), x: Math.round(at[0] - (mode === 'storm' ? 450 : -20)), y: mode === 'storm' ? 200 : 240, z: Math.round(at[2] - 10), s: mode === 'storm' ? 1.1 : 1.1, rot: mode === 'storm' ? 0 : +(Math.random() * 6.28).toFixed(2), ph: +(Math.random() * 6.28).toFixed(2), wind: 0 }]; G.game.addClouds(add); Net.toAll({ t: 'clouds', add }); }
+        // the weather follows every player (rain and storm clouds stay over them), see game.wxHere
         both('The admin made the weather ' + (mode === 'auto' ? 'normal again' : mode)); break; }
       case 'clouds': { // put real clouds of one kind in the sky around the admin
         const kind = CLOUD_KINDS[o.kind] ? o.kind : 'cumulus', n = Math.max(1, Math.min(10, o.n | 0 || 1)), at = admin.tp, H = { supercell: 200, cumulus: 340, congestus: 300, cb: 230, stratus: 280, strato: 330, alto: 700, cirrus: 1100, nimbo: 240, lens: 480 }, add = [];
@@ -1382,7 +1383,10 @@
       case 'lock': setSrvOw({ lock: !!o.on }); reply(o.on ? 'Server locked: nobody new can join' : 'Server open again'); break;
       case 'countdown': { const sec = Math.max(0, Math.min(3600, o.sec | 0)); setSrvOw({ cd: sec ? { end: worldT() + sec, t: cleanText(o.text).slice(0, 40) } : null }); break; }
       case 'islewx': { const key = typeof o.key === 'string' ? o.key.slice(0, 60) : '', isle = Object.assign({}, G.ow.isle); if (!key) break; if (['clear', 'cloudy', 'rain', 'storm'].includes(o.mode)) isle[key] = o.mode; else delete isle[key]; setSrvOw({ isle }); break; }
-      case 'islereset': setSrvOw({ isle: {} }); reply('Every island has the normal weather again'); break;
+      case 'islereset': setSrvOw({ isle: {}, wz: [] }); reply('Every island and area has the normal weather again'); break;
+      case 'wzset': { if (![o.x, o.z, o.r].every(v => typeof v === 'number' && isFinite(v))) break; const L = G.ow.wz.filter(z => Math.hypot(z.x - o.x, z.z - o.z) > Math.max(z.r, o.r) * 0.5);
+        if (OWNER_WX.includes(o.m)) L.push({ x: o.x, z: o.z, r: o.r, m: o.m }); setSrvOw({ wz: L.slice(-40) }); break; }
+      case 'wzclear': { if (![o.x, o.z].every(v => typeof v === 'number' && isFinite(v))) break; setSrvOw({ wz: G.ow.wz.filter(z => Math.hypot(z.x - o.x, z.z - o.z) > z.r) }); break; }
       case 'event': { if (!OWNER_EVENTS[o.kind]) break; const at = admin.tp.map(v => +v.toFixed(1)), t0 = worldT();
         if (o.stop) { G.game.owner.stop(o.kind); Net.toAll({ t: 'oev', kind: o.kind, stop: 1 }); break; }
         G.game.owner.start(o.kind, at, t0); Net.toAll({ t: 'oev', kind: o.kind, at, t0 });
@@ -1573,10 +1577,19 @@
     { const gw = sec('coin', 'Give everyone'); const r = document.createElement('div'); r.className = 'aRow'; const gc = document.createElement('input'); gc.type = 'number'; gc.min = 1; gc.placeholder = 'Coins'; gc.value = 100;
       r.append(gc, btn('coin', 'Give coins', () => runAdmin({ cmd: 'giveall', coins: Math.max(1, +gc.value | 0) }))); box.appendChild(r);
       const hs = sec('star', 'Give everyone a hat'); for (const [k, h] of Object.entries(HATS)) if (k !== 'none' && !ownerOnly('hat', k)) hs.append(tbtn(h.name, () => runAdmin({ cmd: 'giveall', hat: k }))); void gw; }
-    { const isle = G.isle, iw = sec('sun', isle ? 'Weather on ' + isle.name + ' only' : 'Weather on one island (stand on an island)');
-      if (isle) for (const [m, n] of [['', 'Same as everywhere'], ['clear', 'Clear'], ['cloudy', 'Cloudy'], ['rain', 'Rain'], ['storm', 'Storm']]) iw.append(tbtn(n, () => runAdmin({ cmd: 'islewx', key: isle.key, mode: m }), (G.ow.isle[isle.key] || '') === m));
-      if (Object.keys(G.ow.isle).length) iw.append(tbtn('Reset every island', () => runAdmin({ cmd: 'islereset' }))); }
-    { const bt = sec('clear', 'Builds near you'); const r = document.createElement('div'); r.className = 'aRow'; const rr = document.createElement('input'); rr.type = 'number'; rr.min = 2; rr.max = 16; rr.value = G.grabR || 6; rr.placeholder = 'How far'; rr.oninput = () => { G.grabR = rr.value; };
+    { // weather in one place: this island, or an area around you, anywhere
+      const isle = G.isle, here = G.body.p, zone = G.ow.wz.find(z => Math.hypot(here[0] - z.x, here[2] - z.z) < z.r);
+      if (!G.wzR) G.wzR = isle ? 'isle' : 300;
+      const ar = sec('sun', 'Weather in one place: pick the size');
+      if (isle) ar.append(tbtn(isle.name, () => { G.wzR = 'isle'; renderAdmin(); }, G.wzR === 'isle'));
+      for (const [r, n] of [[120, 'Small area'], [300, 'Medium area'], [800, 'Big area'], [2500, 'Huge area']]) ar.append(tbtn(n, () => { G.wzR = r; renderAdmin(); }, G.wzR === r));
+      const useIsle = G.wzR === 'isle' && isle;
+      const iw = sec('sun', 'Then pick its weather' + (useIsle ? ' (' + isle.name + ')' : ' (' + (G.wzR === 'isle' ? 300 : G.wzR) + ' m around you)'));
+      const cur = useIsle ? (G.ow.isle[isle.key] || '') : zone ? zone.m : '';
+      for (const [m, n] of [['', 'Same as everywhere'], ['clear', 'Clear'], ['cloudy', 'Cloudy'], ['rain', 'Rain'], ['storm', 'Storm']])
+        iw.append(tbtn(n, () => { if (useIsle) runAdmin({ cmd: 'islewx', key: isle.key, mode: m }); else if (m) runAdmin({ cmd: 'wzset', x: Math.round(here[0]), z: Math.round(here[2]), r: G.wzR === 'isle' ? 300 : G.wzR, m }); else runAdmin({ cmd: 'wzclear', x: here[0], z: here[2] }); setTimeout(renderAdmin, 300); }, cur === m));
+      if (Object.keys(G.ow.isle).length || G.ow.wz.length) iw.append(tbtn('Reset every place', () => runAdmin({ cmd: 'islereset' }))); }
+    { const bt = sec('clear', 'Blocks players built near you'); const r = document.createElement('div'); r.className = 'aRow'; const rr = document.createElement('input'); rr.type = 'number'; rr.min = 2; rr.max = 16; rr.value = G.grabR || 6; rr.placeholder = 'How far'; rr.oninput = () => { G.grabR = rr.value; };
       const R = () => Math.max(2, Math.min(16, +rr.value | 0));
       r.append(rr, btn('bring', 'Pick up', () => runAdmin({ cmd: 'grab', r: R() })), btn('check', 'Put them here', () => runAdmin({ cmd: 'drop' })), btn('clear', 'Delete', () => runAdmin({ cmd: 'cleararea', r: R() }))); box.appendChild(r); void bt; }
     // spawn: 1. pick one thing  2. for clouds, pick the kind of cloud  3. type how many

@@ -28,7 +28,14 @@ function cleanSrvOw(o) {
   const isle = {};
   if (o.isle && typeof o.isle === 'object') for (const [k, v] of Object.entries(o.isle).slice(0, 80)) if (typeof k === 'string' && k.length < 60 && ['clear', 'cloudy', 'rain', 'storm'].includes(v)) isle[k] = v;
   const cd = o.cd && isFinite(o.cd.end) ? { end: +o.cd.end, t: typeof o.cd.t === 'string' ? o.cd.t.replace(/[<>]/g, '').slice(0, 40) : '' } : null;
-  return { grav: OWNER_GRAVS[o.grav] ? o.grav : 'normal', tf: isFinite(o.tf) && o.tf !== null ? Math.max(0, Math.min(1, +o.tf)) : null, lock: !!o.lock, isle, cd };
+  return { grav: OWNER_GRAVS[o.grav] ? o.grav : 'normal', tf: isFinite(o.tf) && o.tf !== null ? Math.max(0, Math.min(1, +o.tf)) : null, lock: !!o.lock, isle, cd, wz: cleanWz(o.wz) };
+}
+const OWNER_WX = ['clear', 'cloudy', 'rain', 'storm'];
+// weather for one area anywhere: a circle with its own weather
+function cleanWz(L) {
+  const out = []; if (!Array.isArray(L)) return out;
+  for (const z of L.slice(0, 40)) { if (!z || ![z.x, z.z, z.r].every(v => typeof v === 'number' && isFinite(v)) || !OWNER_WX.includes(z.m)) continue; out.push({ x: Math.round(z.x), z: Math.round(z.z), r: Math.max(20, Math.min(4000, Math.round(z.r))), m: z.m }); }
+  return out;
 }
 
 class OwnerScene {
@@ -82,6 +89,7 @@ class OwnerScene {
     drawRig(G, this.game.creatureFor(B.type), M4.model(B.p, M4.rotY(-(B.yaw || 0)), B.s * (B.hitT > 0 ? 1.06 : 1)), st, true);
   }
   overlay(g, project, now) {
+    if (this.gizmo) this.gizmo(g, project);
     const B = this.boss;
     if (B) { // the boss health bar, above it
       const s = project(B.p[0], B.p[1] + B.s * 1.6 + 2, B.p[2]);

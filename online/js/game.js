@@ -578,6 +578,13 @@ class Game {
         if (s.plumes) for (const pl of s.plumes) if (pl.h > 60 || dx * dx + dz * dz < 900 * 900) near.push(plumePuffs(pl, t));
         if (s.ring) { s.ring.rot = t * 0.004; near.push(s.ring); } }
       for (const cl of this.extraClouds || []) if (Math.abs(cl.x - c.target[0]) < (cl.kind === 'supercell' ? 6000 : 2200) && Math.abs(cl.z - c.target[2]) < (cl.kind === 'supercell' ? 6000 : 2200)) near.push({ ...cl, x: cl.x + Math.sin(t * 0.012 + cl.ph) * 40 });
+      // weather the owner set (everywhere, on an island or in an area): its clouds sit over a grid around you, so it rains wherever you go
+      const WH = this.wxHere;
+      if (WH === 'clear') { for (let q = near.length - 1; q >= 0; q--) if (near[q].kind === 'nimbo' || STORM_KINDS[near[q].kind]) near.splice(q, 1); }
+      else if (WH === 'rain' || WH === 'storm' || WH === 'cloudy') {
+        const kind = WH === 'storm' ? 'cb' : WH === 'rain' ? 'nimbo' : 'strato', ms = this.cloudM[kind], GS = WH === 'storm' ? 300 : 520, gi = Math.round(c.target[0] / GS), gj = Math.round(c.target[2] / GS);
+        if (ms) for (let i = gi - 1; i <= gi + 1; i++) for (let j = gj - 1; j <= gj + 1; j++) { const h = this.T.N.hash(i, j, 977); near.push({ kind, v: 0, x: i * GS + (h - 0.5) * 120, y: WH === 'storm' ? 240 : WH === 'rain' ? 245 : 320, z: j * GS + (this.T.N.hash(j, i, 978) - 0.5) * 120, s: 1.15, rot: h * 6.28, ph: h * 100, puffs: ms[0], w: 0.8 }); }
+      }
     }
     // the cloud that just made lightning glows and flickers from inside
     const CF = this.cloudFlash;
