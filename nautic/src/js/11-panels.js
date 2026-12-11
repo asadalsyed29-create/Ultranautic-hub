@@ -36,9 +36,12 @@ function mediaTile(m, onAdd, extra) {
   return t;
 }
 function panelMedia(b) {
-  b.append(importBtn('Videos and pictures: MP4, WebM, MOV, PNG, JPG, SVG, GIF', 'video/*,image/*,.svg,.gif,.webp,.apng'));
+  b.append(importBtn('Videos, pictures, music and sound', '*/*'));
   const list = Object.values(MEDIA).filter(m => m.kind !== 'audio' && m.name[0] !== '~');
-  if (!list.length) { b.append(h('div', { class: 'note' }, 'Nothing imported yet. Files stay on this device; nothing is uploaded.')); return; }
+  const songs = Object.values(MEDIA).filter(m => m.kind === 'audio');
+  if (!list.length && !songs.length) { b.append(h('div', { class: 'note' }, 'Nothing imported yet. Files stay on this device; nothing is uploaded.')); return; }
+  if (songs.length) { b.append(h('div', { class: 'sect' }, 'Music and sound')); const g = h('div', { class: 'grid' }); for (const m of songs) { if (!m.thumbs.length) m.thumbs = [waveThumb(m)]; g.append(mediaTile(m, () => addAudioClip(m))); } b.append(g); }
+  if (!list.length) return;
   b.append(h('div', { class: 'sect' }, 'In this project'));
   const g = h('div', { class: 'grid' });
   for (const m of list) {
@@ -49,7 +52,7 @@ function panelMedia(b) {
   b.append(h('div', { class: 'note', style: { marginTop: '10px' } }, 'Tap a file to add it to the main track. The layers button puts it on top of the video at the playhead.'));
 }
 function panelAudio(b) {
-  b.append(importBtn('Music and sound: MP3, WAV, M4A, OGG, FLAC', 'audio/*'));
+  b.append(importBtn('Music and sound: MP3, WAV, M4A, OGG, FLAC', 'audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac,.opus'));
   b.append(h('button', { class: 'btn wide', style: { marginBottom: '10px' }, onclick: opRecord, html: icon('mic') + ' Record voiceover' }));
   const list = Object.values(MEDIA).filter(m => m.kind === 'audio');
   if (list.length) {

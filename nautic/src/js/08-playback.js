@@ -21,7 +21,8 @@ const VP = {
   drop(id) { const e = this.els.get(id); if (!e) return; try { e.el.pause(); e.el.removeAttribute('src'); e.el.load(); if (e.node) e.node.disconnect(); } catch (x) { } this.els.delete(id); },
   wire(e) {
     // route element audio through Web Audio so volume above 100% and fades work
-    if (e.gain || !AC) return;
+    // only through Web Audio when it is really running; a stuck (suspended) context would make the sound silent, so then play the element itself
+    if (e.gain || !AC || AC.state !== 'running') return;
     try { e.node = AC.createMediaElementSource(e.el); e.gain = AC.createGain(); e.node.connect(e.gain).connect(AC.destination); e.el.muted = false; } catch (x) { }
   }
 };
