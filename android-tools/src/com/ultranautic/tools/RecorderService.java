@@ -72,7 +72,7 @@ public class RecorderService extends Service {
     MediaMuxer muxer;
     File outFile;
     String mode;
-    boolean wantVideo, wantAudio;
+    boolean wantVideo, wantAudio, wantMic;
     final Object muxLock = new Object();
     int videoTrack = -1, audioTrack = -1, tracksNeeded = 0, tracksAdded = 0;
     boolean muxStarted = false, sawKeyFrame = false, wroteAny = false;
@@ -102,6 +102,7 @@ public class RecorderService extends Service {
         if (mode == null) mode = "both";
         wantVideo = !mode.equals("audio");
         wantAudio = !mode.equals("video");
+        wantMic = wantAudio && intent.getBooleanExtra("mic", true);
         int type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION | (wantAudio ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE : 0);
         startForeground(1, notification(), type);
         try {
@@ -221,11 +222,13 @@ public class RecorderService extends Service {
             phoneRec = new AudioRecord.Builder().setAudioFormat(stereo).setBufferSizeInBytes(Math.max(min, 8192) * 4).setAudioPlaybackCaptureConfig(cfg).build();
             if (phoneRec.getState() != AudioRecord.STATE_INITIALIZED) { phoneRec.release(); phoneRec = null; }
         } catch (Exception e) { phoneRec = null; }
+        if (wantMic) {
         int mmin = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
         try {
             micRec = new AudioRecord(MediaRecorder.AudioSource.MIC, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(mmin, 4096) * 4);
             if (micRec.getState() != AudioRecord.STATE_INITIALIZED) { micRec.release(); micRec = null; }
         } catch (Exception e) { micRec = null; }
+        }
         if (phoneRec == null && micRec == null) throw new Exception("no sound source");
 
         MediaFormat f = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, RATE, 2);

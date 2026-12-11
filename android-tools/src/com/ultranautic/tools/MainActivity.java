@@ -30,7 +30,8 @@ public class MainActivity extends Activity implements RecorderService.Listener {
 
     String mode = "both";
     boolean fromHub = false, pendingStart = false, waitingOverlay = false;
-    Switch toggle;
+    Switch toggle, micToggle;
+    boolean mic = true;
     Button[] modeBtns = new Button[3];
     static final String[] MODES = {"video", "audio", "both"};
     static final String[] MODE_NAMES = {"Video", "Audio", "Both"};
@@ -47,6 +48,7 @@ public class MainActivity extends Activity implements RecorderService.Listener {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         mode = prefs().getString("mode", "both");
+        mic = prefs().getBoolean("mic", true);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
 
@@ -94,6 +96,16 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
         sp.topMargin = dp(12);
         box.addView(seg, sp);
+
+        LinearLayout mrow = new LinearLayout(this);
+        mrow.setGravity(Gravity.CENTER_VERTICAL);
+        mrow.addView(text("Microphone", 16, TX, false), new LinearLayout.LayoutParams(0, -2, 1));
+        micToggle = new Switch(this);
+        micToggle.setOnCheckedChangeListener((v, on) -> { if (settingSwitch) return; mic = on; prefs().edit().putBoolean("mic", mic).apply(); paint(); });
+        mrow.addView(micToggle);
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, -2);
+        mp.topMargin = dp(12);
+        box.addView(mrow, mp);
 
         status = text("", 14, DIM, false);
         LinearLayout.LayoutParams stp = new LinearLayout.LayoutParams(-1, -2);
@@ -145,6 +157,8 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         boolean rec = RecorderService.running;
         settingSwitch = true;
         toggle.setChecked(rec || pendingStart);
+        micToggle.setChecked(mic);
+        micToggle.setEnabled(!rec && !mode.equals("video"));
         settingSwitch = false;
         for (int i = 0; i < 3; i++) {
             boolean on = MODES[i].equals(mode);
@@ -154,7 +168,7 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         }
         if (rec) status.setText("Recording. Tap the floating stop button to stop.");
         else if (RecorderService.lastSaved != null) status.setText("Saved to " + RecorderService.lastSaved);
-        else status.setText(mode.equals("video") ? "Records the screen, with no sound." : mode.equals("audio") ? "Records the phone's sound and your microphone, with no picture." : "Records the screen, the phone's sound and your microphone.");
+        else { String snd = mic ? "the phone's sound and your microphone" : "the phone's sound"; status.setText(mode.equals("video") ? "Records the screen, with no sound." : mode.equals("audio") ? "Records " + snd + ", with no picture." : (mic ? "Records the screen, " : "Records the screen and ") + snd + "."); }
     }
 
     @Override
@@ -167,6 +181,8 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         fromHub = true;
         String m = u.getQueryParameter("mode");
         if (m != null && (m.equals("video") || m.equals("audio") || m.equals("both"))) { mode = m; prefs().edit().putString("mode", mode).apply(); }
+        String mc = u.getQueryParameter("mic");
+        if (mc != null) { mic = !"0".equals(mc); prefs().edit().putBoolean("mic", mic).apply(); }
         if ("0".equals(u.getQueryParameter("on"))) { RecorderService.stop(this); paint(); backToHub(); return; }
         paint();
         if (!RecorderService.running) begin();
@@ -238,6 +254,7 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         s.putExtra("code", res);
         s.putExtra("data", data);
         s.putExtra("mode", mode);
+        s.putExtra("mic", mic);
         startForegroundService(s);
         pendingStart = false;
         RecorderService.lastSaved = null;
