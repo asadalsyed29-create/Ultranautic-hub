@@ -1,0 +1,216 @@
+// Chat, friends and profiles for UltraNautic Hub, kept in one Durable Object (free plan, SQLite inside).
+// Everything runs over one WebSocket per open hub. The socket "hibernates": the object sleeps between messages,
+// pings are answered without waking it, and incoming messages count 20 to 1 against the free daily requests.
+// Messages are saved in groups (one row per chat every few seconds), so the free daily row writes go a long way.
+// The Worker (worker.js) checks the Firebase sign-in first and passes x-uid and x-admin.
+import { DurableObject } from 'cloudflare:workers';
+
+const PROJECT = 'ultranautic-a5f48', OWNER = 'outernautica';
+// no caps on messages, friends or search; MAX_TEXT only keeps one message inside a database row (rows hold up to 2 MB)
+const MAX_TEXT = 100000, PAGE = 50, FLUSH_MS = 4000, BATCH = 200, BATCH_BYTES = 1000000;
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+const roomOf = (a, b) => b === 'all' ? 'all' : 'dm:' + [a, b].sort().join(':');
+const okPhoto = p => typeof p === 'string' && p.length <= 30000 && (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p) || /^https:\/\/lh\d\.googleusercontent\.com\/[^\s"'()<>]+$/.test(p));
+
+// "@name", "youtube.com/@name" or "youtube.com/channel/UC..." -> "@name" or "channel/UC..."; '' clears it; null = can't be read
+export function cleanYouTube(s) {
+  s = String(s || '').trim();
+  if (!s) return '';
+  s = s.replace(/^https?:\/\//i, '').replace(/^(www\.|m\.)/i, '').replace(/[?#].*$/, '').replace(/\/+$/, '');
+  let m = s.match(/^(?:youtube\.com\/)?@([A-Za-z0-9._-]{3,30})(?:\/.*)?$/i);
+  if (m) return '@' + m[1];
+  m = s.match(/^youtube\.com\/channel\/(UC[A-Za-z0-9_-]{22})(?:\/.*)?$/i);
+  if (m) return 'channel/' + m[1];
+  return null;
+}
+
+export class SocialStore extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS people (uid TEXT PRIMARY KEY, name TEXT, low TEXT, photo TEXT, yt TEXT, admin INTEGER)`);
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS people_low ON people (low)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS friends (a TEXT, b TEXT, state TEXT, at INTEGER, PRIMARY KEY (a, b)) WITHOUT ROWID`);
+    // one row holds a group of messages of one chat (first..last are message ids)
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS batches (room TEXT, last INTEGER, first INTEGER, msgs TEXT, PRIMARY KEY (room, last)) WITHOUT ROWID`);
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+    this.pending = new Map(); // room -> messages not saved yet
+    this.seq = 0;
+  }
+  rows(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
+  person(uid) { return this.rows(`SELECT uid, name, photo, yt, admin FROM people WHERE uid = ?`, uid)[0] || null; }
+
+  // a player's username: known here already, or read once from the hub's public Firestore users/{uid}
+  async nameOf(uid) {
+    const p = this.person(uid); if (p) return p.name;
+    const r = await fetch('https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databases/(default)/documents/users/' + encodeURIComponent(uid));
+    if (!r.ok) return null;
+    const f = (await r.json()).fields || {};
+    return (f.shown && f.shown.stringValue) || (f.name && f.name.stringValue) || null;
+  }
+  // keeps a person's row up to date (writes only when something changed)
+  meet(uid, name, admin, photo) {
+    const p = this.person(uid);
+    const ph = okPhoto(photo) ? photo : photo === '' ? '' : (p ? p.photo : '');
+    if (!p) this.sql.exec(`INSERT INTO people VALUES (?, ?, ?, ?, '', ?)`, uid, name, name.toLowerCase(), ph, admin ? 1 : 0);
+    else if (p.name !== name || p.photo !== ph || !!p.admin !== admin) this.sql.exec(`UPDATE people SET name = ?, low = ?, photo = ?, admin = ? WHERE uid = ?`, name, name.toLowerCase(), ph, admin ? 1 : 0, uid);
+    return this.person(uid);
+  }
+  state(me, them) {
+    const f = this.rows(`SELECT a, state FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)`, me, them, them, me);
+    if (f.some(r => r.state === 'yes')) return 'friend';
+    if (f.some(r => r.a === me)) return 'asked';     // I asked them
+    if (f.some(r => r.a === them)) return 'asks-me';  // they asked me
+    return '';
+  }
+  card(p, me) { return p && { uid: p.uid, name: p.name, photo: p.photo || '', yt: p.yt || '', admin: !!p.admin, owner: p.name.toLowerCase() === OWNER, state: p.uid === me ? 'me' : this.state(me, p.uid) }; }
+  // sends to every open hub of these people
+  push(uids, o) { const s = JSON.stringify(o); for (const u of new Set(uids)) for (const ws of this.ctx.getWebSockets(u)) { try { ws.send(s); } catch (e) { } } }
+  everyone(o) { const s = JSON.stringify(o); for (const ws of this.ctx.getWebSockets()) { try { ws.send(s); } catch (e) { } } }
+
+  // ---------- saving messages in groups ----------
+  async flush() {
+    for (const [room, list] of this.pending) {
+      if (!list.length) continue;
+      this.sql.exec(`INSERT OR REPLACE INTO batches VALUES (?, ?, ?, ?)`, room, list[list.length - 1].id, list[0].id, JSON.stringify(list));
+    }
+    this.pending.clear();
+  }
+  async alarm() { await this.flush(); }
+  async add(room, msg) {
+    const list = this.pending.get(room) || []; list.push(msg); this.pending.set(room, list);
+    list.bytes = (list.bytes || 0) + msg.text.length * 3 + 200;
+    if (list.length >= BATCH || list.bytes >= BATCH_BYTES) { this.sql.exec(`INSERT OR REPLACE INTO batches VALUES (?, ?, ?, ?)`, room, list[list.length - 1].id, list[0].id, JSON.stringify(list)); this.pending.delete(room); }
+    else if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + FLUSH_MS);
+  }
+  history(room, before) {
+    let out = (this.pending.get(room) || []).filter(m => m.id < before);
+    for (const r of this.rows(`SELECT msgs FROM batches WHERE room = ? AND first < ? ORDER BY last DESC`, room, before)) {
+      if (out.length >= PAGE) break;
+      out = JSON.parse(r.msgs).filter(m => m.id < before).concat(out);
+    }
+    return out.slice(-PAGE);
+  }
+  removeMsg(room, id) {
+    const p = this.pending.get(room); if (p && p.some(m => m.id === id)) { this.pending.set(room, p.filter(m => m.id !== id)); return true; }
+    const r = this.rows(`SELECT last, msgs FROM batches WHERE room = ? AND first <= ? AND last >= ?`, room, id, id)[0]; if (!r) return false;
+    const left = JSON.parse(r.msgs).filter(m => m.id !== id);
+    if (left.length === JSON.parse(r.msgs).length) return false;
+    this.sql.exec(`DELETE FROM batches WHERE room = ? AND last = ?`, room, r.last);
+    if (left.length) this.sql.exec(`INSERT OR REPLACE INTO batches VALUES (?, ?, ?, ?)`, room, left[left.length - 1].id, left[0].id, JSON.stringify(left));
+    return true;
+  }
+
+  // ---------- HTTP: opening the live connection, and the hello that puts you in search ----------
+  async fetch(req) {
+    const uid = req.headers.get('x-uid'), admin = req.headers.get('x-admin') === '1';
+    if (!uid) return json({ error: 'Sign in first.' }, 401);
+    const name = await this.nameOf(uid);
+    if (!name) return json({ error: 'Your account has no username yet.' }, 401);
+    const what = new URL(req.url).pathname.replace(/^\/api\/social\//, '').split('/')[0];
+    if (what === 'ws') {
+      if (req.headers.get('upgrade') !== 'websocket') return json({ error: 'Use a WebSocket.' }, 426);
+      this.meet(uid, name, admin);
+      const [client, server] = Object.values(new WebSocketPair());
+      this.ctx.acceptWebSocket(server, [uid]);
+      server.serializeAttachment({ uid, name, admin });
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    if (what === 'hello' && req.method === 'POST') {
+      let b = {}; try { b = JSON.parse(await req.text() || '{}'); } catch (e) { }
+      return json({ me: this.card(this.meet(uid, name, admin, b.photo), uid) });
+    }
+    return json({ error: 'Not found' }, 404);
+  }
+
+  // ---------- everything else arrives over the live connection ----------
+  async webSocketMessage(ws, data) {
+    const me = ws.deserializeAttachment() || {};
+    let m; try { m = JSON.parse(data); } catch (e) { return; }
+    if (!m || !me.uid) return;
+    const re = o => { try { ws.send(JSON.stringify(Object.assign({ t: 're', tag: m.tag }, o))); } catch (e) { } };
+    const uid = me.uid, owner = String(me.name).toLowerCase() === OWNER;
+    try {
+      switch (m.t) {
+        case 'hello': return re({ me: this.card(this.meet(uid, me.name, !!me.admin, m.photo), uid) });
+
+        // find players by the start of their username
+        case 'search': {
+          const q = String(m.q || '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20);
+          if (!q) return re({ people: [] });
+          // 50 at a time; "Show more" asks for the next 50 after the last name shown
+          const after = String(m.after || '');
+          const L = this.rows(`SELECT uid, name, photo, yt, admin, low FROM people WHERE low >= ? AND low > ? AND low < ? AND uid != ? ORDER BY low LIMIT 51`, q, after, q + '\uffff', uid);
+          return re({ people: L.slice(0, 50).map(p => this.card(p, uid)), more: L.length > 50 ? L[49].low : '' });
+        }
+        case 'profile': { const p = this.person(String(m.uid || '')); return p ? re({ person: this.card(p, uid) }) : re({ error: 'That player was not found.' }); }
+
+        // your friends, the requests sent to you, and the ones you sent
+        case 'friends': {
+          const pick = (q, ...a) => this.rows(`SELECT p.uid, p.name, p.photo, p.yt, p.admin FROM friends f JOIN people p ON p.uid = ${q} ORDER BY p.low`, ...a).map(p => this.card(p, uid));
+          return re({ friends: pick(`f.b WHERE f.a = ? AND f.state = 'yes'`, uid), asks: pick(`f.a WHERE f.b = ? AND f.state = 'ask'`, uid), sent: pick(`f.b WHERE f.a = ? AND f.state = 'ask'`, uid) });
+        }
+        case 'ask': case 'accept': case 'decline': case 'remove': {
+          const them = String(m.uid || ''), p = this.person(them);
+          if (!p || them === uid) return re({ error: 'That player was not found.' });
+          const st = this.state(uid, them);
+          if (m.t === 'ask' || m.t === 'accept') {
+            if (st === 'friend' || st === 'asked') return re({ state: st });
+            if (st === 'asks-me') {
+              this.sql.exec(`DELETE FROM friends WHERE a = ? AND b = ?`, them, uid);
+              this.sql.exec(`INSERT OR REPLACE INTO friends VALUES (?, ?, 'yes', ?), (?, ?, 'yes', ?)`, uid, them, Date.now(), them, uid, Date.now());
+              this.push([them], { t: 'friends', news: me.name + ' is your friend now.' }); this.push([uid], { t: 'friends' });
+              return re({ state: 'friend' });
+            }
+            if (m.t === 'accept') return re({ error: 'That friend request is gone.' });
+            this.sql.exec(`INSERT OR REPLACE INTO friends VALUES (?, ?, 'ask', ?)`, uid, them, Date.now());
+            this.push([them], { t: 'friends', news: me.name + ' sent you a friend request.' });
+            this.push([uid], { t: 'friends' });
+            return re({ state: 'asked' });
+          }
+          // decline a request, take back your own, or stop being friends
+          this.sql.exec(`DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)`, uid, them, them, uid);
+          this.push([them, uid], { t: 'friends' });
+          return re({ state: '' });
+        }
+
+        // your YouTube channel on your profile (optional)
+        case 'youtube': {
+          const yt = cleanYouTube(m.yt);
+          if (yt === null) return re({ error: 'Type your channel like @YourName, or paste your channel link.' });
+          if (/^@outernautica/i.test(yt) && !owner && !me.admin) return re({ error: 'That channel belongs to someone else.' });
+          this.meet(uid, me.name, !!me.admin);
+          this.sql.exec(`UPDATE people SET yt = ? WHERE uid = ?`, yt, uid);
+          return re({ yt });
+        }
+
+        // the messages of a chat ("all" = everyone, or a friend's uid), newest last
+        case 'room': {
+          const to = String(m.to || 'all');
+          if (to !== 'all' && this.state(uid, to) !== 'friend') return re({ error: 'You can only chat with friends.' });
+          return re({ msgs: this.history(roomOf(uid, to), +m.before || 9e18) });
+        }
+        case 'say': {
+          const to = String(m.to || 'all'), text = String(m.text || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, MAX_TEXT);
+          if (!text) return re({});
+          if (to !== 'all' && this.state(uid, to) !== 'friend') return re({ error: 'You can only chat with friends.' });
+          const now = Date.now();
+          const msg = { id: now * 1000 + (this.seq = (this.seq + 1) % 1000), uid, name: me.name, admin: !!me.admin, owner, text, at: now };
+          await this.add(roomOf(uid, to), msg);
+          if (to === 'all') this.everyone({ t: 'msg', to: 'all', msg });
+          else { this.push([to], { t: 'msg', to: uid, msg }); this.push([uid], { t: 'msg', to, msg }); }
+          return re({ id: msg.id });
+        }
+        // Outernautica and admins can take a message out of the Everyone chat
+        case 'delete': {
+          if (!(owner || me.admin)) return re({ error: 'Only Outernautica and admins can do that.' });
+          const id = +m.id || 0;
+          if (this.removeMsg('all', id)) this.everyone({ t: 'del', to: 'all', id });
+          return re({});
+        }
+      }
+    } catch (e) { console.log('social', e && e.stack); return re({ error: 'Something went wrong. Try again.' }); }
+  }
+  async webSocketClose(ws, code) { try { ws.close(code === 1005 || code === 1006 ? 1000 : code, 'bye'); } catch (e) { } }
+  async webSocketError() { }
+}

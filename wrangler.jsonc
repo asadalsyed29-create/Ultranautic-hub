@@ -1,9 +1,9 @@
-// The hub's Cloudflare Worker: the files are served as they are, /api/mods/ runs worker/worker.js
+// The hub's Cloudflare Worker: the files are served as they are, /api/mods/ and /api/social/ run worker/worker.js
 {
   "name": "ultranautic",
   "main": "worker/worker.js",
   "compatibility_date": "2025-09-01",
   "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
-  "durable_objects": { "bindings": [{ "name": "MODS", "class_name": "ModStore" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ModStore"] }]
+  "durable_objects": { "bindings": [{ "name": "MODS", "class_name": "ModStore" }, { "name": "SOCIAL", "class_name": "SocialStore" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ModStore"] }, { "tag": "v2", "new_sqlite_classes": ["SocialStore"] }]
 }

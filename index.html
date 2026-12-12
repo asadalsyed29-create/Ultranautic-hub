@@ -10,6 +10,7 @@
 <link rel="icon" href="icons/v2/hub2-64.png">
 <link rel="apple-touch-icon" href="icons/v2/hub2-touch.png">
 <link rel="stylesheet" href="hub/social.css">
+<link rel="stylesheet" href="hub/chat.css">
 <style>
 :root{--bg:#071a33;--panel:#0d2442;--line:#21406a;--tx:#eef4fb;--dim:#a9bcd3;--acc:#3fd6c0;--acc2:#04201b}
 *{box-sizing:border-box}
@@ -108,7 +109,7 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
   </header>
   <div id="meShade"></div>
   <div id="dlState"></div>
-  <nav id="tabs"><button data-tab="apps" class="on">Apps</button><button data-tab="mods" id="modsTab" style="display:none">Mods</button><button data-tab="updates">Updates</button><button data-tab="help">Help</button></nav>
+  <nav id="tabs"><button data-tab="apps" class="on">Apps</button><button data-tab="chat">Chat</button><button data-tab="friends">Friends</button><button data-tab="mods" id="modsTab" style="display:none">Mods</button><button data-tab="updates">Updates</button><button data-tab="help">Help</button></nav>
 
   <div class="page on" id="p-apps">
   <div class="apps">
@@ -142,6 +143,11 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
   </div>
 
   <div class="page" id="p-updates"><div class="log">
+    <section><div class="d">12 December 2026</div><h3>Chat and friends</h3><ul>
+      <li>New <b>Chat</b> tab: talk with everyone in the hub, or with your friends.</li>
+      <li>New <b>Friends</b> tab: search for a username, tap Add friend, and accept the requests sent to you.</li>
+      <li>Tap a name to see that player's profile. Add your <b>YouTube channel</b> to your profile in Settings if you want to.</li>
+    </ul></section>
     <section><div class="d">12 December 2026</div><h3>Mods: Mod Gallery</h3><ul>
       <li>The <b>Mods</b> tab has My Mods, Mod Gallery and Downloaded mods. Tap New mod to make one in the mod maker.</li>
       <li>Tap <b>Send to review</b> on a mod you made. If Outernautica accepts it, it shows in the Mod Gallery, and anyone can download it for their servers.</li>
@@ -196,6 +202,7 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
 
   <div class="page" id="p-help"><div class="log">
     <section><h3>Your account</h3><ul><li>Type a username and a password, then tap Make account. Next time, tap Log in with the same username and password.</li><li>Or tap Sign in with Google, then pick a username.</li><li>Nobody else can take your username. To change account, tap Sign out at the top.</li></ul></section>
+    <section><h3>Chat and friends</h3><ul><li>Open Friends, type a username and tap Add friend. When they accept, they show in your Chat tab.</li><li>The Everyone chat is for everyone in the hub. Chats with friends are only for the two of you.</li><li>To add your YouTube channel, tap your picture, then Settings.</li></ul></section>
     <section><h3>Download the hub</h3><ul><li>Tap Download at the top. On iPhone use Safari, tap Share, then “Add to Home Screen”.</li><li>After that every app opens from the hub, even with no internet.</li></ul></section>
     <section><h3>Go back to the hub</h3><ul><li>Use your phone's back button, or tap the small “Hub” tab at the top of the screen.</li></ul></section>
     <section><h3>Servers in Nautic Online</h3><ul><li>Open Nautic Online and tap Servers. Public servers show in the list for everyone. Link only servers need the link. Private servers need the link and the password.</li><li>When everyone leaves, the server pauses. It carries on from the same spot when someone joins.</li></ul></section>
@@ -225,6 +232,8 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
   <label>Profile picture</label><div id="setPic"></div>
   <div class="bar"><button id="setUpload">Pick a picture</button><button id="setGoogle" style="display:none">Use my Google picture</button><button id="setNone">No picture</button></div>
   <input type="file" id="setFile" accept="image/*" hidden>
+  <label for="setYt">YouTube channel (you can leave this empty)</label><input id="setYt" maxlength="120" placeholder="@YourChannel" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="check" style="margin-top:4px">It shows on your profile, so other players can find your channel.</div>
   <div class="check bad" id="setMsg"></div>
   <div style="margin-top:26px"><button id="setOut">Sign out</button></div>
 </div></div>
@@ -238,6 +247,7 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
 <script src="hub/move.js"></script>
 <script src="hub/tools.js"></script>
 <script src="hub/modreview.js"></script>
+<script src="hub/chat.js"></script>
 <script>
 let evt = null;
 const $ = id => document.getElementById(id);
@@ -282,13 +292,13 @@ $('hubInstall').onclick = async () => {
 };
 // tabs: Apps, Updates, Help (the address remembers the tab, like #help)
 try { localStorage.removeItem('ultranautic.mods'); } catch (e) { }
-function tab(t) { if (!document.getElementById('p-' + t)) t = 'apps'; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + t)); HubSocial.shown(t); if (t === 'mods') HubModReview.shown(); }
+function tab(t) { if (!document.getElementById('p-' + t)) t = 'apps'; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + t)); HubSocial.shown(t); HubChat.shown(t); if (t === 'mods') HubModReview.shown(); }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { tab(b.dataset.tab); history.replaceState(null, '', b.dataset.tab === 'apps' ? location.pathname : '#' + b.dataset.tab); });
 // a Nautic Online server link (…/Ultranautic-hub/#online=abc123.xyz) opens that server
 function fromHash() { const h = location.hash.slice(1); const m = h.match(/^online=([a-z0-9]{6,16}(?:\.[A-Za-z0-9_-]+)?)$/), c = h.match(/^carrier=([a-z0-9]{6,16})$/); if (m) { history.replaceState(null, '', location.pathname); openApp('online/?app=1&server=' + m[1]); } else if (c && carrierShown()) { history.replaceState(null, '', location.pathname); openApp('carrier/?app=1&server=' + c[1]); } else tab(h); }
 function goTab(t) { tab(t); history.replaceState(null, '', t === 'apps' ? location.pathname : '#' + t); }
 function confirmBox(q) { return new Promise(res => { show(q, ''); $('dlgNo').style.display = ''; const end = v => { $('dlg').classList.remove('on'); $('dlgNo').style.display = 'none'; $('dlgOk').onclick = () => $('dlg').classList.remove('on'); $('dlgNo').onclick = null; res(v); }; $('dlgOk').onclick = () => end(true); $('dlgNo').onclick = () => end(false); }); }
-HubSocial.init({ tab: goTab });
+HubSocial.init({ tab: goTab }); HubChat.init();
 // the Mods tab shows once the Mod Editor is online
 fetch('online/modmaker/', { method: 'HEAD', cache: 'no-store' }).then(r => { if (r.ok) $('modsTab').style.display = ''; }).catch(() => { });
 HubTools.check(); addEventListener('storage', HubTools.check); setInterval(HubTools.check, 60000);

@@ -1,0 +1,35 @@
+/* UltraNautic Hub: Chat, Friends and profiles */
+.tag{display:inline-block;margin-left:6px;padding:0 5px;font:700 11px/16px system-ui,sans-serif;letter-spacing:.3px;color:#04201b;background:var(--acc);vertical-align:1px}
+#tabs button.dot:after{content:"";display:inline-block;width:7px;height:7px;margin-left:6px;background:#ff7a5c;border-radius:50%;vertical-align:2px}
+.bar input{flex:1;min-width:180px;font:15px system-ui,sans-serif;background:#061428;color:var(--tx);border:1px solid var(--line);padding:10px;min-height:44px}
+h3.sub{margin:20px 0 8px;font-size:15px;color:var(--dim)}
+.plist{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+#frLists .plist{margin-top:0}
+.prow{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);padding:6px 8px}
+.prow.new{border-color:var(--acc)}
+.prow.new .pwho b:after{content:"New";margin-left:8px;font:600 11px system-ui,sans-serif;color:var(--acc)}
+.pwho{flex:1;justify-content:flex-start;border:0;padding:4px;min-height:48px;text-align:left;gap:12px;min-width:0}
+.pwho span{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.pwho span b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.pwho span .tag{margin:2px 0 0}
+.pwho small{color:var(--dim);font-size:12.5px;font-weight:400}
+.pbtns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.pbtns button{min-height:38px;padding:6px 12px;font-size:14px}
+#chatOv,#profOv{z-index:16}
+#profOv{z-index:17}
+#chatOv .bd{padding-bottom:12px}
+#chatOv .hd h3 .tag{font-size:11px}
+#chatOlder{display:block;margin:0 auto 10px;min-height:36px;font-size:13.5px}
+.msg{padding:6px 2px 8px;border-bottom:1px solid rgba(33,64,106,.5)}
+.msg .mh{display:flex;align-items:center;gap:2px;flex-wrap:wrap}
+.msg .mn{border:0;padding:0;min-height:0;font-size:14px;color:#9fe7dc}
+.msg.mine .mn{color:var(--tx)}
+.msg .mt{margin-left:8px;color:var(--dim);font-size:12px}
+.msg .mdel{margin-left:auto;min-height:0;padding:2px 8px;font-size:12px;font-weight:500;color:var(--dim)}
+.msg .mx{white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere;margin-top:2px}
+.chatIn{display:flex;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--panel)}
+.ov .chatIn textarea{flex:1;resize:none;font:15px/1.4 system-ui,sans-serif;background:#061428;color:var(--tx);border:1px solid var(--line);padding:10px;min-height:44px;height:44px;max-height:120px}
+.prof{display:flex;align-items:center;gap:16px;margin:8px 0 14px}
+.prof h2{margin:0;font-size:22px;display:inline}
+.yt{display:inline-flex;align-items:center;gap:8px;color:var(--tx);font-weight:600;text-decoration:none;border:1px solid var(--line);padding:8px 14px}
+#frMore{display:block;margin:4px auto 0;min-height:38px}
