@@ -1,5 +1,5 @@
 /* ================= Nautic Studio: shell (name, storage, tool rail) ================= */
-const STUDIO_VER = 5;
+const STUDIO_VER = 6;
 document.title = 'Nautic Studio';
 Object.assign(ICONS, {
   shape: 'M4 4h7v7H4zM17.5 4.5l3.5 6h-7zM17.5 20a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM4 14h7v6H4z',
@@ -101,12 +101,12 @@ function railTools() {
   if (c.type === 'camera') out.push(T_('cam', 'Camera', 'cam', ins('camera')));
   out.push(T_('split', 'Split', 'split', opSplit));
   if (med || c.type === 'audio') out.push(T_('speed', 'Speed', 'speed', ins(c.type === 'audio' ? 'audio' : 'clip', 'Timing')));
-  if (c.type === 'video' || c.type === 'audio') out.push(T_('vol', 'Volume', 'vol', ins('audio')), T_('vfx', 'Voice effects', 'voice', ins('audio', 'Voice effects')), T_('beats', 'Beats', 'beat', () => beatsFor(c)));
+  if (c.type === 'video' || c.type === 'audio') out.push(T_('vol', 'Volume', 'vol', ins('audio')), T_('vfx', 'Voice effects', 'voice', ins('audio', 'Voice effects')), T_('beats', 'Beats', 'beat', () => beatsFor(c)), T_('caps', 'Captions', 'text', () => capDialog(c)));
   if (vis || c.type === 'camera') out.push(T_('key', 'Keyframe', 'key', opKey));
   if (vis) out.push(T_('anim', 'Animation', 'transition', ins('anim')), T_('fx', 'Effects', 'effect', () => { APPLY_TO = 'clip'; lib('effects')(); }));
   if (med) out.push(T_('filt', 'Filters', 'filter', ins('adjust', 'Filter')), T_('adj', 'Adjust', 'adjust', ins('adjust', 'Adjust')), T_('mask', 'Mask', 'matte', ins('mask')), T_('chroma', 'Chroma key', 'chroma', ins('adjust', 'Chroma key')), T_('crop', 'Crop', 'crop', ins('clip', 'Crop')));
   if (vis) out.push(T_('mirror', 'Mirror', 'flipH', () => { c.flipH = !c.flipH; chg(true); renderInspector(); }), T_('rot90', 'Rotate', 'rot90', () => { setProp(c, 'rot', Math.round((propsAt(c, clamp(T - c.start, 0, c.dur)).rot + 90) / 90) * 90); chg(true); refreshInspectorValues(); }),
-    T_('opac', 'Opacity', 'opacity', ins('clip', 'Transform')), T_('blend', 'Blend', 'blend', ins('clip', 'Transform')), T_('mblur', 'Motion blur', 'mblur', ins('motion', 'Motion blur')), T_('parent', 'Follow', 'parent', ins('motion', 'Follow another layer')), T_('matte', 'Use as mask', 'matte', ins('motion', 'Mask the layer below')));
+    T_('opac', 'Opacity', 'opacity', ins('clip', 'Transform')), T_('blend', 'Blend', 'blend', ins('clip', 'Transform')), T_('mblur', 'Motion blur', 'mblur', ins('motion', 'Motion blur')), T_('parent', 'Follow', 'parent', ins('motion', 'Follow another layer')), T_('track', 'Track', 'track', () => trackDialog(c)), T_('matte', 'Use as mask', 'matte', ins('motion', 'Mask the layer below')));
   if (c.type === 'image') out.push(T_('draw', 'Draw on it', 'dbrush', () => openDraw(c, { mode: 'draw' })), T_('photo', 'Photo edit', 'image', () => openDraw(c, { mode: 'photo' })));
   if (c.type === 'video') out.push(T_('freeze', 'Freeze', 'freeze', opFreeze), T_('detach', 'Extract audio', 'detach', opDetach));
   if (['effect', 'filter', 'adjust'].includes(c.type)) out.push(T_('lay', 'Settings', 'sliders', ins('layer')));

@@ -563,6 +563,7 @@ textarea.txt{height:76px;padding:6px 7px;resize:vertical;line-height:1.35}
 .nxlist .opt{display:flex;justify-content:space-between;gap:10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
 .nxlist .opt small{font-family:system-ui,sans-serif;color:var(--dim)}
 .fxcat{margin:10px 0 6px;font-size:12px;color:var(--dim);text-transform:none}
+.dwanim{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:var(--bg2,#1b1d22);border:1px solid var(--ln,#33363d);padding:4px 6px;z-index:5;white-space:nowrap}.dwanim .dwfnum{font-size:12px;min-width:44px;text-align:center;color:var(--dim)}
 </style></head><body>
 <div id="app">
   <header id="top">
@@ -2186,7 +2187,7 @@ function clipMatrix(c, lt, withAnim) {
 function sourceFor(c, lt) {
   const m = MEDIA[c.media]; if (!m || !m.ready) return null;
   if (m.kind === 'video') { const f = EXPORT_FRAMES.get(c.id); if (f) return { src: f, sw: f.width, sh: f.height }; const v = VP.peek(c.id); if (!v || v.readyState < 2 || !v.videoWidth) return null; return { src: v, sw: v.videoWidth, sh: v.videoHeight }; }
-  if (m.animated) return { src: mediaFrame(m, lt * (c.speed || 1)), sw: m.w, sh: m.h };
+  if (m.animated) return { src: mediaFrame(m, clipSrc(c, lt) - (c.in || 0)), sw: m.w, sh: m.h };
   if (m.el) return { src: m.el, sw: m.w, sh: m.h };
   return null;
 }
@@ -2407,8 +2408,8 @@ function syncMedia(t, playing) {
   }
   for (const [id, w] of want) {
     const c = w.c, e = VP.ensure(c); if (!e) continue;
-    const el = e.el, spd = c.speed || 1;
-    const target = clamp(c.in + w.lt * spd, 0, (MEDIA[c.media] && MEDIA[c.media].dur) || 1e9);
+    const el = e.el, spd = clipRate(c, w.lt);
+    const target = clamp(clipSrc(c, w.lt), 0, (MEDIA[c.media] && MEDIA[c.media].dur) || 1e9);
     const tr = w.tr || trackOf(c);
     const hasSound = !w.frozen && (c.type === 'audio' || c.type === 'video');
     if (playing && hasSound) {
@@ -3878,8 +3879,8 @@ function speedRow(c) {
   return nrow('Speed', {
     value: c.speed || 1, min: 0.05, max: 100, dec: 3, suf: 'x', step: 0.05, onInput: (v, f) => {
       if (!f) return;
-      const old = c.speed || 1, srcLen = c.dur * old; c.speed = v;
-      let nd = srcLen / v; const md = mediaDur(c); if (isFinite(md)) nd = Math.min(nd, (md - c.in) / v);
+      const srcLen = clipSrcLen(c); c.speed = v;
+      let nd = srcLen / (v * (hasRamp(c) ? rampTable(c.ramp).mean : 1)); const md = mediaDur(c); if (isFinite(md)) nd = Math.min(nd, (md - c.in) / v);
       const r = nd / c.dur; for (const p of kfProps(c)) for (const k of c.kf[p]) k.t *= r;
       c.dur = Math.max(1 / P.fps, nd);
       if (trackOf(c).main && TL.magnet) packMain();
@@ -4351,7 +4352,7 @@ async function runExport(mbps) {
         for (let i = 0; i < n; i++) curve[i] = audioGainAt(c, i / (n - 1) * c.dur, null);
         g.gain.setValueCurveAtTime(curve, t0, Math.max(0.001, c.dur));
         src.connect(g); voiceChain(oc, c.vfx, g).connect(oc.destination);
-        src.start(t0, c.in, c.dur * (c.speed || 1));
+        if (hasRamp(c)) { const rn = Math.max(2, Math.ceil(c.dur * 100) + 1), rc = new Float32Array(rn); for (let i = 0; i < rn; i++) rc[i] = clipRate(c, i / (rn - 1) * c.dur); src.playbackRate.setValueCurveAtTime(rc, t0, Math.max(0.001, c.dur)); src.start(t0, c.in); src.stop(t0 + c.dur); } else src.start(t0, c.in, c.dur * (c.speed || 1));
       }
       mix = await oc.startRendering();
     }
@@ -4398,7 +4399,7 @@ async function runExport(mbps) {
         if (encErr) throw encErr;
         let t = Math.min(dur, (performance.now() - start) / 1000);
         // follow the playing video so pictures and sound stay in step
-        const lead = visibleAt(t).find(v => v.c.type === 'video' && !v.frozen && VP.peek(v.c.id) && !VP.peek(v.c.id).paused && VP.peek(v.c.id).readyState >= 2);
+        const lead = visibleAt(t).find(v => v.c.type === 'video' && !hasRamp(v.c) && !v.frozen && VP.peek(v.c.id) && !VP.peek(v.c.id).paused && VP.peek(v.c.id).readyState >= 2);
         if (lead) { const el = VP.peek(lead.c.id), vt = lead.c.start + (el.currentTime - lead.c.in) / (lead.c.speed || 1); if (Math.abs(vt - t) < .5 && vt >= (last + 1) / fps - 1 / fps) { t = Math.min(dur, Math.max(0, vt)); start = performance.now() - t * 1000; } }
         const i = Math.min(N - 1, Math.floor(t * fps + 1e-6));
         if (i > last) {
@@ -4478,7 +4479,7 @@ async function prepFrame(t) {
     const e = VP.ensure(v.c); if (!e) continue;
     const el = e.el, m = MEDIA[v.c.media];
     if (!el.paused) el.pause();
-    const target = clamp(v.c.in + v.lt * (v.c.speed || 1), 0, Math.max(0, (m.dur || 0) - 0.001));
+    const target = clamp(clipSrc(v.c, v.lt), 0, Math.max(0, (m.dur || 0) - 0.001));
     if (el.readyState < 2) jobs.push(new Promise(r => { const f = () => { el.removeEventListener('loadeddata', f); r(); }; el.addEventListener('loadeddata', f); setTimeout(r, 4000); }).then(() => seekEl(el, target + 0.0005)));
     else if (Math.abs(el.currentTime - target - 0.0005) > 0.25 / 120) jobs.push(seekEl(el, target + 0.0005));
   }
@@ -4635,7 +4636,7 @@ async function prepFrameFast(t, decs) {
   for (const v of visibleAt(t)) {
     if (v.c.type !== 'video') continue;
     const m = MEDIA[v.c.media]; if (!m) continue;
-    const target = clamp(v.c.in + v.lt * (v.c.speed || 1), 0, Math.max(0, (m.dur || 0) - 0.001));
+    const target = clamp(clipSrc(v.c, v.lt), 0, Math.max(0, (m.dur || 0) - 0.001));
     let d = decs.get(v.c.id);
     if (d === undefined) { d = await ClipDecoder.make(m); decs.set(v.c.id, d); }
     if (d) { try { const cv = await d.frameAt(target); if (cv) { EXPORT_FRAMES.set(v.c.id, cv); continue; } } catch (e) { console.warn('decoder fallback', e); d.close(); decs.set(v.c.id, null); } }
@@ -4963,7 +4964,7 @@ async function openDraw(c, opts = {}) {
     w = m.w; hh = m.h; DW.w = w; DW.h = hh;
     const photo = dwLayer('Photo'); photo.cv.getContext('2d').drawImage(m.el, 0, 0, w, hh); layers.push(photo, dwLayer('Layer 1'));
   } else { DW.w = w; DW.h = hh; layers.push(dwLayer('Layer 1')); }
-  DW.layers = layers; DW.cur = layers.length - 1; DW.undo = []; DW.redo = [];
+  DW.layers = layers; DW.anim = c && c.draw && c.draw.anim ? Object.assign({}, c.draw.anim) : null; DW.cur = layers.length - 1; DW.undo = []; DW.redo = [];
   DW.stroke = newLayerCanvas(w, hh); DW.view = { z: 1, x: 0, y: 0, fit: true };
   DW.ref = null;
   if (!opts.src && !opts.blank && (!c || (c && c.draw && c.draw.w === P.w && c.draw.h === P.h))) { // the video frame behind, as a guide
@@ -5406,12 +5407,12 @@ async function closeDraw(save) {
   for (const L of DW.layers) {
     const m = L.kind === 'adj' ? null : await addMedia(await canvasBlob(L.cv), '~draw-layer.png');
     const mm = L.mask ? await addMedia(await canvasBlob(L.mask), '~draw-mask.png') : null;
-    metas.push({ id: L.id, name: L.name, vis: L.vis, op: L.op, blend: L.blend, lock: L.lock, media: m ? m.id : null, kind: L.kind, adj: L.adj, text: L.text, fx: L.fx, clip: L.clip, maskOff: L.maskOff, maskMedia: mm ? mm.id : null });
+    metas.push({ id: L.id, name: L.name, vis: L.vis, op: L.op, blend: L.blend, lock: L.lock, media: m ? m.id : null, kind: L.kind, adj: L.adj, text: L.text, fx: L.fx, clip: L.clip, hold: L.hold, maskOff: L.maskOff, maskMedia: mm ? mm.id : null });
   }
   const comp = await addMedia(await canvasBlob(dwComposite()), '~drawing.png');
   let c = DW.clip;
   if (!c) { addMediaClip(comp, true, 1); c = allClips().find(x => x.media === comp.id); if (c) c.name = DW.mode === 'photo' ? (DW.name || 'Photo') : 'Drawing'; }
-  if (c) { c.media = comp.id; c.draw = { w: DW.w, h: DW.h, layers: metas, mode: DW.mode }; }
+  if (c) { c.media = comp.id; c.draw = { w: DW.w, h: DW.h, layers: metas, mode: DW.mode, anim: DW.anim && DW.anim.on ? { on: true, fps: DW.anim.fps, loop: DW.anim.loop } : null }; }
   DW.on = false; DW.root.remove();
   commit(); refreshAll(); toast(DW.mode === 'photo' ? 'Photo sent to Animate' : 'Drawing sent to Animate');
 }
@@ -7096,7 +7097,7 @@ function editorStart(mode) {
 })();
 
 /* ================= Nautic Studio: shell (name, storage, tool rail) ================= */
-const STUDIO_VER = 5;
+const STUDIO_VER = 6;
 document.title = 'Nautic Studio';
 Object.assign(ICONS, {
   shape: 'M4 4h7v7H4zM17.5 4.5l3.5 6h-7zM17.5 20a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM4 14h7v6H4z',
@@ -7198,12 +7199,12 @@ function railTools() {
   if (c.type === 'camera') out.push(T_('cam', 'Camera', 'cam', ins('camera')));
   out.push(T_('split', 'Split', 'split', opSplit));
   if (med || c.type === 'audio') out.push(T_('speed', 'Speed', 'speed', ins(c.type === 'audio' ? 'audio' : 'clip', 'Timing')));
-  if (c.type === 'video' || c.type === 'audio') out.push(T_('vol', 'Volume', 'vol', ins('audio')), T_('vfx', 'Voice effects', 'voice', ins('audio', 'Voice effects')), T_('beats', 'Beats', 'beat', () => beatsFor(c)));
+  if (c.type === 'video' || c.type === 'audio') out.push(T_('vol', 'Volume', 'vol', ins('audio')), T_('vfx', 'Voice effects', 'voice', ins('audio', 'Voice effects')), T_('beats', 'Beats', 'beat', () => beatsFor(c)), T_('caps', 'Captions', 'text', () => capDialog(c)));
   if (vis || c.type === 'camera') out.push(T_('key', 'Keyframe', 'key', opKey));
   if (vis) out.push(T_('anim', 'Animation', 'transition', ins('anim')), T_('fx', 'Effects', 'effect', () => { APPLY_TO = 'clip'; lib('effects')(); }));
   if (med) out.push(T_('filt', 'Filters', 'filter', ins('adjust', 'Filter')), T_('adj', 'Adjust', 'adjust', ins('adjust', 'Adjust')), T_('mask', 'Mask', 'matte', ins('mask')), T_('chroma', 'Chroma key', 'chroma', ins('adjust', 'Chroma key')), T_('crop', 'Crop', 'crop', ins('clip', 'Crop')));
   if (vis) out.push(T_('mirror', 'Mirror', 'flipH', () => { c.flipH = !c.flipH; chg(true); renderInspector(); }), T_('rot90', 'Rotate', 'rot90', () => { setProp(c, 'rot', Math.round((propsAt(c, clamp(T - c.start, 0, c.dur)).rot + 90) / 90) * 90); chg(true); refreshInspectorValues(); }),
-    T_('opac', 'Opacity', 'opacity', ins('clip', 'Transform')), T_('blend', 'Blend', 'blend', ins('clip', 'Transform')), T_('mblur', 'Motion blur', 'mblur', ins('motion', 'Motion blur')), T_('parent', 'Follow', 'parent', ins('motion', 'Follow another layer')), T_('matte', 'Use as mask', 'matte', ins('motion', 'Mask the layer below')));
+    T_('opac', 'Opacity', 'opacity', ins('clip', 'Transform')), T_('blend', 'Blend', 'blend', ins('clip', 'Transform')), T_('mblur', 'Motion blur', 'mblur', ins('motion', 'Motion blur')), T_('parent', 'Follow', 'parent', ins('motion', 'Follow another layer')), T_('track', 'Track', 'track', () => trackDialog(c)), T_('matte', 'Use as mask', 'matte', ins('motion', 'Mask the layer below')));
   if (c.type === 'image') out.push(T_('draw', 'Draw on it', 'dbrush', () => openDraw(c, { mode: 'draw' })), T_('photo', 'Photo edit', 'image', () => openDraw(c, { mode: 'photo' })));
   if (c.type === 'video') out.push(T_('freeze', 'Freeze', 'freeze', opFreeze), T_('detach', 'Extract audio', 'detach', opDetach));
   if (['effect', 'filter', 'adjust'].includes(c.type)) out.push(T_('lay', 'Settings', 'sliders', ins('layer')));
@@ -8593,7 +8594,7 @@ function s3Array() {
   }, 'Make copies');
 }
 function s3Merge() {
-  const objs = S3.scene.objs.filter(o => o.vis !== false); if (objs.length < 2) { toast('Add at least two shapes first'); return; } s3Snap();
+  const objs = S3.scene.objs.filter(o => o.vis !== false && !s3IsHelper(o)); if (objs.length < 2) { toast('Add at least two shapes first'); return; } s3Snap();
   const v = [], t = []; for (const o of objs) { const me = S3T.meshes.get(o.id); me.updateMatrixWorld(); const M = o.mesh || M3.SHAPES[o.shape].make(o.q), base = v.length, w = new THREE.Vector3(); for (const p of M.v) { w.set(...p).applyMatrix4(me.matrixWorld); v.push([w.x, w.y, w.z]); } for (const tr of M.t) t.push(tr.map(i => i + base)); }
   const nw = s3Obj('Cube'); nw.name = 'Joined mesh'; nw.mesh = { v, t, o: 1 }; nw.pos = [0, 0, 0]; nw.mat = JSON.parse(JSON.stringify(objs[0].mat));
   for (const o of objs) { const me = S3T.meshes.get(o.id); S3T.sc.remove(me); S3T.meshes.delete(o.id); }
@@ -8610,7 +8611,7 @@ function s3FileMenu(anchor) {
 }
 function s3World(o) { const me = S3T.meshes.get(o.id); me.updateMatrixWorld(); const M = o.mesh || M3.SHAPES[o.shape].make(o.q), w = new THREE.Vector3(); return { v: M.v.map(p => { w.set(...p).applyMatrix4(me.matrixWorld); return [w.x, w.y, w.z]; }), t: M.t }; }
 function s3Export(kind) {
-  const objs = S3.scene.objs.filter(o => o.vis !== false); if (!objs.length) return toast('Nothing to save');
+  const objs = S3.scene.objs.filter(o => o.vis !== false && !s3IsHelper(o)); if (!objs.length) return toast('Nothing to save');
   if (kind === 'obj') { let s = '# Nautic Studio\n', base = 1; for (const o of objs) { const W = s3World(o); s += 'o ' + o.name.replace(/\s+/g, '_') + '\n'; for (const p of W.v) s += 'v ' + p.map(x => x.toFixed(5)).join(' ') + '\n'; for (const t of W.t) s += 'f ' + t.map(i => i + base).join(' ') + '\n'; base += W.v.length; } downloadBlob(new Blob([s], { type: 'text/plain' }), 'model.obj'); }
   else { let n = 0; const tris = []; for (const o of objs) { const W = s3World(o); for (const t of W.t) tris.push(t.map(i => W.v[i])); } const buf = new ArrayBuffer(84 + tris.length * 50), dv = new DataView(buf); dv.setUint32(80, tris.length, true); let off = 84; for (const [a, b, c] of tris) { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; for (const f of [nx / l, -nz / l, ny / l, a[0], -a[2], a[1], b[0], -b[2], b[1], c[0], -c[2], c[1]]) { dv.setFloat32(off, f, true); off += 4; } off += 2; } downloadBlob(new Blob([buf], { type: 'model/stl' }), 'model.stl'); }
   toast('Saved');
@@ -8895,7 +8896,7 @@ function s3BuildVox(o) {
   me.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(g0[0] + bw / 2, g0[1] + bh / 2, g0[2] + bd / 2), Math.hypot(bw, bh, bd) / 2 + cell);
   S3T.sc.add(me); S3T.meshes.set(o.id, me); s3Place(o); return me;
 }
-s3Build = (orig => function (o) { return s3Style() === 'block' ? s3BuildVox(o) : orig.apply(this, arguments); })(s3Build);
+s3Build = (orig => function (o) { return s3Style() === 'block' && !s3IsHelper(o) ? s3BuildVox(o) : orig.apply(this, arguments); })(s3Build);
 s3Place = (orig => function (o, vals) { orig.apply(this, arguments); const me = S3T.meshes.get(o.id); if (me && me.userData.vox) { const v = vals || o; me.scale.set(...v.scl.map((x, k) => x / (me.userData.scl[k] || 1))); } })(s3Place);
 // moving a point or resizing in Blocky rebuilds the cubes once the finger lifts
 let s3VoxT = 0;
@@ -8946,9 +8947,9 @@ async function nxCheck(text) {
 function s3SceneBoxes(res) {
   const out = [];
   for (const o of S3.scene.objs) {
-    if (o.vis === false) continue; const me = S3T.meshes.get(o.id); if (!me) continue;
-    const M = s3BaseMesh(o), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...o.rot.map(a => a * Math.PI / 180))), v3 = new THREE.Vector3();
-    const V = M.v.map(p => { v3.set(p[0] * o.scl[0], p[1] * o.scl[1], p[2] * o.scl[2]).applyQuaternion(q); return [v3.x + o.pos[0], v3.y + o.pos[1], v3.z + o.pos[2]]; });
+    if (o.vis === false || s3IsHelper(o)) continue; const me = S3T.meshes.get(o.id); if (!me) continue;
+    const M = s3BaseMesh(o), v3 = new THREE.Vector3(); s3Place(o); me.updateMatrixWorld(true); const Mw = me.matrixWorld.clone(); if (me.userData.vox) Mw.multiply(new THREE.Matrix4().makeScale(...me.userData.scl));
+    const V = M.v.map(p => { v3.set(p[0], p[1], p[2]).applyMatrix4(Mw); return [v3.x, v3.y, v3.z]; });
     const G = s3Voxelize(V, M.t, 1 / res, s3Painter(o, M), 256);
     out.push({ o, boxes: s3Greedy(G), G });
   }
@@ -8979,7 +8980,7 @@ function s3NxPick(onPick) {
 
 /* ---------- Nautic Online: the model becomes a NauticX mod, which Nautic Online runs ---------- */
 async function s3OnlineExport() {
-  const objs = S3.scene.objs.filter(o => o.vis !== false); if (!objs.length) { toast('Add a shape first'); return; }
+  const objs = S3.scene.objs.filter(o => o.vis !== false && !s3IsHelper(o)); if (!objs.length) { toast('Add a shape first'); return; }
   let code = ''; try { code = (JSON.parse(await dbGet('kv', 'mcopts') || '{}').rules) || ''; } catch (e) { }
   let name = (s3SelObj() || objs[0]).name, U = 4;
   const ta = h('textarea', { class: 'nxcode', spellcheck: 'false' }); ta.value = code; ta.addEventListener('keydown', e => e.stopPropagation());
@@ -9000,7 +9001,7 @@ function s3OnlineSave(name, U, code) {
     if (items.length > 3001) { toast('Too many blocks for Nautic Online. Lower Cubes per unit in World.'); return; }
   } else {
     for (const o of S3.scene.objs) {
-      if (o.vis === false) continue; const M = s3MeshFor(o); let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (const p of M.v) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p[k]); mx[k] = Math.max(mx[k], p[k]); }
+      if (o.vis === false || s3IsHelper(o)) continue; const M = s3MeshFor(o); let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (const p of M.v) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p[k]); mx[k] = Math.max(mx[k], p[k]); }
       const sz = mx.map((v, k) => Math.max(1e-4, v - mn[k])), mid = mx.map((v, k) => (v + mn[k]) / 2), r3 = x => Math.round(x * 1e4) / 1e4;
       const me = S3T.meshes.get(o.id); me.updateMatrixWorld(); const wc = new THREE.Vector3(...mid).applyMatrix4(me.matrixWorld), bb = new THREE.Box3().setFromObject(me); minY = Math.min(minY, bb.min.y);
       const size = sz.map((v, k) => v * o.scl[k] * U);
@@ -9394,5 +9395,706 @@ PHOTO_OPS.splice(PHOTO_OPS.findIndex(p => p[0] === 'removeColor') + 1, 0, ['chro
 photoApply = (orig => function (src, op, v) { if (op === 'chroma') return chromaKeyCanvas(src, DW_PREF.color, v, 20, 50); return orig.apply(this, arguments); })(photoApply);
 // Photo: a filter
 FILT.chroma = { g: 'Other', n: 'Chroma key', ps: [PC('col', 'Color to remove', '#00ff00'), P_('sim', 'Range', 0, 100, 35, '%'), P_('soft', 'Edge softness', 0, 100, 20, '%'), P_('spill', 'Clean colored edges', 0, 100, 50, '%')], c: (cv, p) => chromaKeyCanvas(cv, p.col, p.sim, p.soft, p.spill) };
+
+/* ================= Nautic Studio: 3D lights and particles ================= */
+/* lights (bulb and spot) and particle makers are scene objects with no faces of their own: exports, joins and the
+   blocky look skip them; a small marker shows where they are while editing and hides in pictures and videos */
+
+const S3_EMPTY = () => ({ v: [], t: [], o: 1 });
+Object.assign(M3.SHAPES, { Light: { p: {}, make: S3_EMPTY }, Spotlight: { p: {}, make: S3_EMPTY }, Particles: { p: {}, make: S3_EMPTY } });
+Object.assign(M3.NAMES, { Light: 'Bulb light', Spotlight: 'Spotlight', Particles: 'Particles' });
+Object.assign(M3.ICON, {
+  Light: '<circle cx="12" cy="10" r="6"/><path d="M9 16v3h6v-3M10 21h4"/>',
+  Spotlight: '<path d="M8 3h8l3 9H5z"/><path d="M7 15l-3 6M12 15v6M17 15l3 6"/>',
+  Particles: '<circle cx="6" cy="17" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="17" cy="6" r="1.6"/><circle cx="17" cy="16" r="1.2"/><circle cx="8" cy="7" r="1.2"/><circle cx="12" cy="20" r="1"/>'
+});
+const S3_LIGHT_KINDS = ['Light', 'Spotlight'], s3IsLight = o => S3_LIGHT_KINDS.includes(o.shape), s3IsFx = o => o.shape === 'Particles', s3IsHelper = o => s3IsLight(o) || s3IsFx(o);
+
+/* ---------- particle kinds ---------- */
+const PFX = {
+  fire: { n: 'Fire', rate: 70, life: 1.1, speed: .9, spread: .22, size: .45, size2: .05, grav: -.7, c1: '#ffd88a', c2: '#ff3a0a', a: .9, glow: true, area: 0, sway: .15 },
+  smoke: { n: 'Smoke', rate: 14, life: 4, speed: .55, spread: .3, size: .45, size2: 1.8, grav: -.05, c1: '#5e5e60', c2: '#b9b9bb', a: .45, glow: false, area: 0, sway: .35 },
+  sparks: { n: 'Sparks', rate: 90, life: .9, speed: 3.2, spread: 1, size: .08, size2: .02, grav: 5, c1: '#fff4b0', c2: '#ff7a00', a: 1, glow: true, area: 0, sway: 0 },
+  magic: { n: 'Magic dust', rate: 45, life: 2.2, speed: .45, spread: 1, size: .12, size2: 0, grav: -.1, c1: '#a6ecff', c2: '#d07bff', a: 1, glow: true, area: 0, sway: .5, twinkle: 1 },
+  snow: { n: 'Snow', rate: 60, life: 7, speed: .45, spread: .1, size: .09, size2: .09, grav: 0, c1: '#ffffff', c2: '#e8f0ff', a: .95, glow: false, area: 8, down: 1, sway: .4 },
+  rain: { n: 'Rain', rate: 380, life: 1, speed: 9, spread: .02, size: .045, size2: .045, grav: 0, c1: '#b9d2ee', c2: '#9fbbdd', a: .6, glow: false, area: 8, down: 1, sway: 0 },
+  bubbles: { n: 'Bubbles', rate: 10, life: 4, speed: .6, spread: .25, size: .16, size2: .22, grav: -.1, c1: '#d6f3ff', c2: '#ffffff', a: .5, glow: false, area: 0, sway: .4, ring: 1 },
+  confetti: { n: 'Confetti', rate: 60, life: 3, speed: 3.4, spread: .55, size: .11, size2: .11, grav: 3, c1: '#ff4d6d', c2: '#3ac7ff', a: 1, glow: false, area: 0, sway: .6, rainbow: 1 },
+  dust: { n: 'Floating dust', rate: 22, life: 6, speed: .06, spread: 1, size: .045, size2: .045, grav: 0, c1: '#fff8e8', c2: '#ffffff', a: .4, glow: true, area: 6, sway: .2, twinkle: 1 },
+  fountain: { n: 'Water fountain', rate: 160, life: 1.6, speed: 4, spread: .12, size: .07, size2: .05, grav: 5, c1: '#d8f0ff', c2: '#6fb4ea', a: .75, glow: false, area: 0, sway: 0 }
+};
+function s3DefFx(kind) { const k = PFX[kind] || PFX.fire; return { kind, rate: k.rate, life: k.life, speed: k.speed, spread: k.spread, size: k.size, size2: k.size2, grav: k.grav, c1: k.c1, c2: k.c2, a: k.a, glow: k.glow, area: k.area, sway: k.sway, full: true, seed: 1 + Math.floor(Math.random() * 999) }; }
+function s3DefLight(shape) { return shape === 'Spotlight' ? { color: '#fff1d6', power: 60, range: 18, cone: 30, soft: 40, shadow: true } : { color: '#ffd9a0', power: 40, range: 10, shadow: false }; }
+
+/* ---------- adding ---------- */
+s3PAdd = (orig => function (b) {
+  orig.apply(this, arguments);
+  b.append(h('div', { class: 'sect', style: { marginTop: '12px' } }, 'Lights and effects'));
+  const g = h('div', { class: 's3grid' });
+  for (const [k, l, f] of [['Light', 'Bulb light', () => s3AddHelper('Light')], ['Spotlight', 'Spotlight', () => s3AddHelper('Spotlight')], ...Object.keys(PFX).map(id => ['Particles', PFX[id].n, () => s3AddHelper('Particles', id)])])
+    g.append(h('button', { class: 's3add', onclick: f }, h('span', { html: s3Ico(k) }), h('small', null, l)));
+  b.append(g);
+})(s3PAdd);
+function s3AddHelper(shape, kind) {
+  s3Snap(); const o = s3Obj(shape), c = S3.scene.cam;
+  if (s3IsLight(o)) { o.light = s3DefLight(shape); o.pos = [c.tx + .8, 2.2, c.tz + .8]; if (shape === 'Spotlight') o.rot = [0, 0, 0]; }
+  else { o.fx = s3DefFx(kind); o.name = PFX[kind].n; o.pos = [c.tx, o.fx.area ? 5 : .3, c.tz]; }
+  S3.scene.objs.push(o); s3Build(o); S3.sel = o.id; s3Save(); S3TAB = 'obj'; s3Panel(); s3Render(); s3TL(); s3FxLoop();
+}
+
+/* ---------- building: marker + light ---------- */
+s3Build = (orig => function (o) {
+  const me = orig.apply(this, arguments); if (!s3IsHelper(o) || !me) return me;
+  const col = s3IsLight(o) ? (o.light || (o.light = s3DefLight(o.shape))).color : '#ffb14a';
+  const hm = new THREE.MeshBasicMaterial({ color: new THREE.Color(col), wireframe: s3IsFx(o), depthTest: true });
+  const geo = o.shape === 'Spotlight' ? new THREE.ConeGeometry(.22, .4, 16, 1, true) : o.shape === 'Light' ? new THREE.SphereGeometry(.14, 16, 10) : new THREE.IcosahedronGeometry(.22, 0);
+  const helper = new THREE.Mesh(geo, hm); helper.userData.id = o.id; helper.userData.s3helper = 1; helper.castShadow = helper.receiveShadow = false; me.add(helper);
+  if (o.shape === 'Spotlight') { helper.position.y = .2; const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -1.6, 0)]), new THREE.LineBasicMaterial({ color: new THREE.Color(col) })); ln.userData.s3helper = 1; me.add(ln); }
+  me.raycast = function (rc, out) { const n = out.length; helper.raycast(rc, out); for (let i = n; i < out.length; i++) out[i].object = me; };
+  me.castShadow = me.receiveShadow = false;
+  if (s3IsLight(o)) {
+    const L = o.light, c = new THREE.Color(L.color);
+    let li; if (o.shape === 'Spotlight') { li = new THREE.SpotLight(c, L.power / 25, L.range, L.cone * Math.PI / 180, L.soft / 100, 1.6); const tg = new THREE.Object3D(); tg.position.set(0, -1, 0); me.add(tg); li.target = tg; }
+    else li = new THREE.PointLight(c, L.power / 25, L.range, 1.6);
+    li.castShadow = !!L.shadow; if (li.castShadow) { li.shadow.mapSize.set(1024, 1024); li.shadow.bias = -.0006; li.shadow.normalBias = .03; }
+    li.userData.s3light = 1; me.add(li);
+  }
+  return me;
+})(s3Build);
+// a light or particle maker's own scale shouldn't squash its light
+function s3HelperVis() { for (const o of S3.scene.objs) if (s3IsHelper(o)) { const me = S3T.meshes.get(o.id); if (me) for (const ch of me.children) if (ch.userData.s3helper) ch.visible = !S3.rendering && o.vis !== false; } }
+
+/* ---------- particles: worked out from time alone, so videos come out the same every time ---------- */
+const S3_PFX = new Map();
+const PFX_VS = 'attribute vec4 aCol;attribute float aSize;varying vec4 vC;uniform float uScale;void main(){vC=aCol;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=max(1.,aSize*uScale/-mv.z);gl_Position=projectionMatrix*mv;}';
+const PFX_FS = 'varying vec4 vC;uniform float uRing;void main(){vec2 d=gl_PointCoord-.5;float r=length(d)*2.;float a=smoothstep(1.,.55,r);if(uRing>.5)a=smoothstep(1.,.8,r)*.9+smoothstep(.75,0.,r)*.15+smoothstep(.5,.2,length(d-vec2(-.15,-.15))*2.)*.6;if(a<.01)discard;gl_FragColor=vec4(vC.rgb,vC.a*a);}';
+function s3Hash(a, b) { let x = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35); x ^= x >>> 15; x = Math.imul(x, 0x2c1b3c6d); x ^= x >>> 12; return (x >>> 0) / 4294967296; }
+function s3FxObj(o) {
+  let P = S3_PFX.get(o.id); const F = o.fx, max = Math.min(6000, Math.ceil(F.rate * F.life) + 2);
+  if (P && P.max !== max) { S3T.sc.remove(P.pts); P.pts.geometry.dispose(); P.pts.material.dispose(); P = null; }
+  if (!P) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(max * 3), 3)); g.setAttribute('aCol', new THREE.BufferAttribute(new Float32Array(max * 4), 4)); g.setAttribute('aSize', new THREE.BufferAttribute(new Float32Array(max), 1));
+    const m = new THREE.ShaderMaterial({ vertexShader: PFX_VS, fragmentShader: PFX_FS, uniforms: { uScale: { value: 400 }, uRing: { value: 0 } }, transparent: true, depthWrite: false });
+    const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = 5; S3T.sc.add(pts); P = { pts, max }; S3_PFX.set(o.id, P);
+  }
+  return P;
+}
+function s3FxUpdate(t) {
+  if (!S3T.sc) return;
+  const live = new Set();
+  for (const o of S3.scene.objs) {
+    if (!s3IsFx(o) || !o.fx) continue; live.add(o.id);
+    const P = s3FxObj(o), F = o.fx, K = PFX[F.kind] || {}, me = S3T.meshes.get(o.id);
+    P.pts.visible = o.vis !== false; if (!P.pts.visible || !me) continue;
+    const m = P.pts.material; m.blending = F.glow ? THREE.AdditiveBlending : THREE.NormalBlending; m.uniforms.uRing.value = K.ring ? 1 : 0;
+    const db = new THREE.Vector2(); S3T.R.getDrawingBufferSize(db); m.uniforms.uScale.value = db.y / (2 * Math.tan(S3T.cam.fov * Math.PI / 360));
+    me.updateMatrixWorld(true); const q = new THREE.Quaternion(), wp = new THREE.Vector3(), ws = new THREE.Vector3(); me.matrixWorld.decompose(wp, q, ws);
+    const up = new THREE.Vector3(0, K.down ? -1 : 1, 0).applyQuaternion(q), side1 = new THREE.Vector3(1, 0, 0).applyQuaternion(q), side2 = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+    const pa = P.pts.geometry.attributes.position.array, ca = P.pts.geometry.attributes.aCol.array, sa = P.pts.geometry.attributes.aSize.array;
+    const c1 = new THREE.Color(F.c1), c2 = new THREE.Color(F.c2), tmp = new THREE.Color(), area = F.area * Math.max(ws.x, ws.z), sc = Math.max(.05, (ws.x + ws.y + ws.z) / 3);
+    const now = Math.floor(t * F.rate); let n = 0;
+    for (let k = 0; k < P.max; k++) {
+      const j = now - k, born = j / F.rate, age = t - born; if (age < 0 || age > F.life) continue; if (!F.full && born < 0) continue;
+      const r1 = s3Hash(j, F.seed), r2 = s3Hash(j, F.seed + 7), r3 = s3Hash(j, F.seed + 13), r4 = s3Hash(j, F.seed + 29), f = age / F.life;
+      // direction inside the cone around "up"
+      const th = r1 * Math.PI * 2, sp = Math.min(1, F.spread) * Math.PI * (r2 * .5 + .5) * (F.spread >= 1 ? 1 : .5), s = Math.sin(sp * Math.sqrt(r3));
+      const dir = up.clone().multiplyScalar(Math.cos(sp * Math.sqrt(r3))).addScaledVector(side1, Math.cos(th) * s).addScaledVector(side2, Math.sin(th) * s).normalize();
+      const v = F.speed * (.7 + r4 * .6) * sc;
+      let x = wp.x + dir.x * v * age, y = wp.y + dir.y * v * age - .5 * F.grav * age * age, z = wp.z + dir.z * v * age;
+      if (area) { x += (s3Hash(j, F.seed + 41) - .5) * area; z += (s3Hash(j, F.seed + 53) - .5) * area; }
+      if (F.sway) { const w = F.sway * sc; x += Math.sin(age * 2.1 + r1 * 9) * w * f; z += Math.cos(age * 1.7 + r2 * 9) * w * f; }
+      pa[n * 3] = x; pa[n * 3 + 1] = y; pa[n * 3 + 2] = z;
+      if (K.rainbow) tmp.setHSL(r2, .85, .58); else tmp.copy(c1).lerp(c2, f);
+      let al = F.a * Math.min(1, age / Math.min(.15, F.life * .2 + 1e-3)) * (f > .6 ? (1 - f) / .4 : 1); if (K.twinkle) al *= .55 + .45 * Math.sin(age * 9 + r3 * 20);
+      ca[n * 4] = tmp.r; ca[n * 4 + 1] = tmp.g; ca[n * 4 + 2] = tmp.b; ca[n * 4 + 3] = Math.max(0, al);
+      sa[n] = (F.size + (F.size2 - F.size) * f) * sc * (.7 + r4 * .6); n++;
+    }
+    P.pts.geometry.setDrawRange(0, n); for (const a of ['position', 'aCol', 'aSize']) P.pts.geometry.attributes[a].needsUpdate = true;
+  }
+  for (const [id, P] of S3_PFX) if (!live.has(id)) { S3T.sc.remove(P.pts); P.pts.geometry.dispose(); P.pts.material.dispose(); S3_PFX.delete(id); }
+}
+let s3FxRaf = 0, s3FxT0 = performance.now();
+function s3FxLoop() {
+  if (s3FxRaf) return;
+  const step = () => { s3FxRaf = 0; if (!S3.on || S3.mode === 'anim' || S3.rendering || !S3.scene.objs.some(s3IsFx)) return; s3Draw(); s3FxRaf = requestAnimationFrame(step); };
+  s3FxRaf = requestAnimationFrame(step);
+}
+s3ApplyTime = (orig => function (t) { orig.apply(this, arguments); s3HelperVis(); s3FxUpdate(t); })(s3ApplyTime);
+s3Draw = (orig => function () { if (S3.on && S3.mode !== 'anim') { s3HelperVis(); s3FxUpdate((performance.now() - s3FxT0) / 1000); } return orig.apply(this, arguments); })(s3Draw);
+s3Render = (orig => function () { orig.apply(this, arguments); if (S3.on && S3.mode !== 'anim' && S3.scene && S3.scene.objs.some(s3IsFx)) s3FxLoop(); })(s3Render);
+
+/* ---------- panels ---------- */
+s3PObj = (orig => function (b, o) {
+  if (!s3IsHelper(o)) return orig.apply(this, arguments);
+  b.append(row('Name', (() => { const i = h('input', { class: 'txt', value: o.name }); i.addEventListener('change', () => { o.name = i.value; s3Save(); }); i.addEventListener('keydown', e => e.stopPropagation()); return i; })()));
+  b.append(s3Vec('Place', o, 'pos', {}), s3Vec('Turn', o, 'rot', { step: 1, dec: 1 }));
+  const re = (rb, f) => { s3Build(o); s3Render(); if (f !== false) s3Save(); if (rb) s3Panel(); };
+  if (s3IsLight(o)) {
+    const L = o.light;
+    b.append(grp('Light', [row('Color', colorBtn({ value: L.color + 'ff', alpha: false, onInput: (v, f) => { L.color = v.slice(0, 7); if (f) re(); } })),
+      rangeRow('Brightness', { min: 0, max: 300, step: 1, value: L.power, suf: '%', onInput: (v, f) => { L.power = v; re(false, f); } }),
+      rangeRow('Reach', { min: 1, max: 80, step: .5, value: L.range, dec: 1, onInput: (v, f) => { L.range = v; re(false, f); } }),
+      o.shape === 'Spotlight' ? rangeRow('Beam width', { min: 5, max: 80, step: 1, value: L.cone, suf: '°', onInput: (v, f) => { L.cone = v; re(false, f); } }) : null,
+      o.shape === 'Spotlight' ? rangeRow('Soft edge', { min: 0, max: 100, step: 1, value: L.soft, suf: '%', onInput: (v, f) => { L.soft = v; re(false, f); } }) : null,
+      row('', checkBox('Casts shadows', !!L.shadow, v => { s3Snap(); L.shadow = v; re(); }))]));
+    b.append(h('div', { class: 'hint' }, o.shape === 'Spotlight' ? 'Turn it to aim the beam. It shines along the line under the marker.' : 'Shines all around. Put it inside a lamp shape for a glowing lamp.'));
+  } else {
+    const F = o.fx;
+    b.append(grp('Particles', [srow('Kind', Object.keys(PFX).map(k => ({ v: k, l: PFX[k].n })), F.kind, v => { s3Snap(); const seed = F.seed; o.fx = Object.assign(s3DefFx(v), { seed }); o.name = PFX[v].n; re(true); }),
+      rangeRow('Amount', { min: 1, max: 600, step: 1, value: F.rate, suf: '/s', onInput: (v, f) => { F.rate = v; if (f) s3Save(); s3Render(); } }),
+      rangeRow('Lifetime', { min: .2, max: 12, step: .1, value: F.life, suf: 's', dec: 1, onInput: (v, f) => { F.life = v; if (f) s3Save(); s3Render(); } }),
+      rangeRow('Speed', { min: 0, max: 15, step: .05, value: F.speed, dec: 2, onInput: (v, f) => { F.speed = v; if (f) s3Save(); s3Render(); } }),
+      rangeRow('Spread', { min: 0, max: 1, step: .01, value: F.spread, dec: 2, onInput: (v, f) => { F.spread = v; if (f) s3Save(); s3Render(); } }),
+      rangeRow('Gravity', { min: -10, max: 10, step: .1, value: F.grav, dec: 1, onInput: (v, f) => { F.grav = v; if (f) s3Save(); s3Render(); } }),
+      rangeRow('Size at start', { min: 0, max: 3, step: .01, value: F.size, dec: 2, onInput: (v, f) => { F.size = v; if (f) s3Save(); s3Render(); } }),
+      rangeRow('Size at end', { min: 0, max: 3, step: .01, value: F.size2, dec: 2, onInput: (v, f) => { F.size2 = v; if (f) s3Save(); s3Render(); } }),
+      rangeRow('Area', { min: 0, max: 40, step: .5, value: F.area, dec: 1, onInput: (v, f) => { F.area = v; if (f) s3Save(); s3Render(); } }),
+      rangeRow('Wobble', { min: 0, max: 2, step: .01, value: F.sway, dec: 2, onInput: (v, f) => { F.sway = v; if (f) s3Save(); s3Render(); } }),
+      rangeRow('Strength', { min: 0, max: 100, step: 1, value: Math.round(F.a * 100), suf: '%', onInput: (v, f) => { F.a = v / 100; if (f) s3Save(); s3Render(); } }),
+      row('Color at start', colorBtn({ value: F.c1 + 'ff', alpha: false, onInput: (v, f) => { F.c1 = v.slice(0, 7); s3Render(); if (f) s3Save(); } })),
+      row('Color at end', colorBtn({ value: F.c2 + 'ff', alpha: false, onInput: (v, f) => { F.c2 = v.slice(0, 7); s3Render(); if (f) s3Save(); } })),
+      row('', checkBox('Glow (adds light)', !!F.glow, v => { s3Snap(); F.glow = v; s3Render(); s3Save(); })),
+      row('', checkBox('Already going at the start', F.full !== false, v => { s3Snap(); F.full = v; s3Render(); s3Save(); })),
+      h('button', { class: 'btn sm', onclick: () => { s3Snap(); F.seed = 1 + Math.floor(Math.random() * 999); s3Render(); s3Save(); } }, 'Shuffle')]));
+    b.append(h('div', { class: 'hint' }, 'Particles come out along the marker\'s up side: turn it to aim them. Move it with keys in Animate to leave a trail.'));
+  }
+})(s3PObj);
+// no material or mesh tabs for lights and particles
+s3Panel = (orig => function () { const o = s3SelObj(); if (o && s3IsHelper(o) && (S3TAB === 'mat' || S3TAB === 'tools')) S3TAB = 'obj'; orig.apply(this, arguments); if (o && s3IsHelper(o) && S3.side) for (const bt of $$('.s3tabs button', S3.side)) if (bt.textContent === 'Material' || bt.textContent === 'Mesh') bt.remove(); })(s3Panel);
+
+/* ================= Nautic Studio: speed curves (speed ramps) for video clips ================= */
+/* c.ramp = { id, pts: [[x 0..1 along the clip, speed multiplier], ...] }; the clip keeps the same piece of the source,
+   so the clip gets longer or shorter when the curve is slower or faster on average */
+
+const RAMPS = {
+  none: { n: 'None' },
+  montage: { n: 'Montage', pts: [[0, 2.5], [.3, .6], [.55, .6], [.75, 2.5], [1, 2.5]] },
+  hero: { n: 'Hero moment', pts: [[0, 2], [.2, 2], [.35, .25], [.65, .25], [.8, 2], [1, 2]] },
+  bullet: { n: 'Bullet time', pts: [[0, 1.5], [.4, 1.5], [.5, .15], [.6, 1.5], [1, 1.5]] },
+  jump: { n: 'Jump cut', pts: [[0, 1], [.32, 1], [.34, 4], [.66, 4], [.68, 1], [1, 1]] },
+  flashin: { n: 'Rush in', pts: [[0, 4], [.4, 2.2], [.7, .8], [1, .5]] },
+  flashout: { n: 'Rush out', pts: [[0, .5], [.3, .8], [.6, 2.2], [1, 4]] },
+  rampup: { n: 'Speed up', pts: [[0, .4], [1, 3]] },
+  rampdown: { n: 'Slow down', pts: [[0, 3], [1, .4]] },
+  pulse: { n: 'Pulse', pts: [[0, 1.6], [.2, .4], [.4, 1.6], [.6, .4], [.8, 1.6], [1, .4]] },
+  freezeend: { n: 'Slow to a stop', pts: [[0, 1], [.6, 1], [1, .08]] },
+  custom: { n: 'Custom' }
+};
+// smooth line through the points (monotone so it never shoots past them)
+function rampAt(pts, x) {
+  if (x <= pts[0][0]) return pts[0][1]; const L = pts[pts.length - 1]; if (x >= L[0]) return L[1];
+  let i = 0; while (pts[i + 1][0] < x) i++;
+  const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], f = (x - x0) / Math.max(1e-6, x1 - x0), s = f * f * (3 - 2 * f);
+  return y0 + (y1 - y0) * s;
+}
+const RAMP_CACHE = new Map();
+function rampTable(r) {
+  const key = JSON.stringify(r.pts); let T = RAMP_CACHE.get(key); if (T) return T;
+  const N = 512, I = new Float64Array(N + 1); let acc = 0; I[0] = 0;
+  for (let i = 1; i <= N; i++) { const a = rampAt(r.pts, (i - 1) / N), b = rampAt(r.pts, (i - .5) / N), c = rampAt(r.pts, i / N); acc += (a + 4 * b + c) / 6 / N; I[i] = acc; }
+  T = { I, mean: acc }; if (RAMP_CACHE.size > 60) RAMP_CACHE.clear(); RAMP_CACHE.set(key, T); return T;
+}
+function hasRamp(c) { return !!(c && c.ramp && c.ramp.pts && c.ramp.pts.length > 1 && (c.type === 'video' || c.type === 'audio' || c.type === 'image')); }
+// where in the source file the clip is at clip time lt
+function clipSrc(c, lt) {
+  const sp = c.speed || 1; if (!hasRamp(c)) return c.in + lt * sp;
+  const T = rampTable(c.ramp), x = clamp(lt / Math.max(1e-6, c.dur), 0, 1) * 512, i = Math.floor(x), f = x - i;
+  const v = i >= 512 ? T.I[512] : T.I[i] + (T.I[i + 1] - T.I[i]) * f;
+  return c.in + sp * c.dur * v + (lt > c.dur ? (lt - c.dur) * sp * rampAt(c.ramp.pts, 1) : 0);
+}
+// how fast the source plays at clip time lt
+function clipRate(c, lt) { const sp = c.speed || 1; return hasRamp(c) ? sp * rampAt(c.ramp.pts, clamp(lt / Math.max(1e-6, c.dur), 0, 1)) : sp; }
+// the clip's own source length, whatever the curve
+function clipSrcLen(c) { const sp = c.speed || 1; return hasRamp(c) ? sp * c.dur * rampTable(c.ramp).mean : c.dur * sp; }
+function setRamp(c, pts, id) {
+  const len = clipSrcLen(c), sp = c.speed || 1;
+  if (!pts) delete c.ramp; else c.ramp = { id, pts: pts.map(p => p.slice()) };
+  const mean = hasRamp(c) ? rampTable(c.ramp).mean : 1, nd = Math.max(1 / P.fps, len / (sp * mean)), r = nd / c.dur;
+  for (const p of kfProps(c)) for (const k of c.kf[p]) k.t *= r;
+  c.dur = nd; if (trackOf(c).main && TL.magnet) packMain();
+}
+
+/* ---------- the curve picker and editor ---------- */
+function rampThumb(pts, w = 120, hh = 54, on) {
+  const cv = newLayerCanvas(w * 2, hh * 2), x = cv.getContext('2d'); x.scale(2, 2); cv.style.width = w + 'px'; cv.style.height = hh + 'px';
+  x.fillStyle = on ? '#1d2f4a' : '#1b1d22'; x.fillRect(0, 0, w, hh);
+  const Y = v => hh - 6 - (Math.log(v) / Math.log(10) + 1) / 2 * (hh - 12);
+  x.strokeStyle = 'rgba(255,255,255,.14)'; x.beginPath(); x.moveTo(0, Y(1)); x.lineTo(w, Y(1)); x.stroke();
+  if (pts) { x.strokeStyle = '#4c9dff'; x.lineWidth = 2; x.beginPath(); for (let i = 0; i <= w; i++) { const v = rampAt(pts, i / w); i ? x.lineTo(i, Y(v)) : x.moveTo(i, Y(v)); } x.stroke(); }
+  return cv;
+}
+function rampRow(c) {
+  const cur = c.ramp && c.ramp.id || 'none';
+  const btn = h('button', { class: 'btn sm', onclick: () => rampDialog(c) }, hasRamp(c) ? 'Curve: ' + (RAMPS[cur] ? RAMPS[cur].n : 'Custom') : 'Speed curve…');
+  return row('Speed curve', btn);
+}
+function rampDialog(c) {
+  const body = h('div'); let m_;
+  const grid = h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(120px,1fr))', gap: '8px' } });
+  const cur = c.ramp && c.ramp.id || 'none';
+  for (const id in RAMPS) {
+    if (id === 'custom') continue;
+    const R = RAMPS[id], t = h('div', { class: 'tile', style: { cursor: 'pointer', padding: '4px', border: '1px solid ' + (id === cur ? '#4c9dff' : 'var(--ln, #333)') }, onclick: () => { setRamp(c, R.pts || null, id); chg(true); refreshAll(); m_.close(); } }, rampThumb(R.pts, 120, 54, id === cur), h('div', { style: { fontSize: '12px', marginTop: '3px' } }, R.n));
+    grid.append(t);
+  }
+  body.append(grid, h('div', { class: 'brow', style: { marginTop: '10px' } }, h('button', { class: 'btn', onclick: () => { m_.close(); rampEditor(c); } }, hasRamp(c) ? 'Edit this curve' : 'Draw my own curve')));
+  body.append(h('div', { class: 'hint', style: { marginTop: '8px' } }, 'Above the middle line plays faster, below plays slower. The clip keeps the same part of the video, so it gets longer or shorter. The sound speeds up and slows down with it.'));
+  m_ = modal('Speed curve', body, [], { width: 560 });
+}
+function rampEditor(c) {
+  let pts = (hasRamp(c) ? c.ramp.pts : [[0, 1], [.25, 1], [.5, 1], [.75, 1], [1, 1]]).map(p => p.slice());
+  const W = 500, H = 220, cv = newLayerCanvas(W * 2, H * 2); cv.style.width = '100%'; cv.style.maxWidth = W + 'px'; cv.style.touchAction = 'none'; cv.style.background = '#16181c';
+  const x = cv.getContext('2d'), Y = v => H - 14 - (Math.log(v) / Math.log(10) + 1) / 2 * (H - 28), V = y => Math.pow(10, ((H - 14 - y) / (H - 28)) * 2 - 1);
+  const info = h('div', { class: 'note' }), len = clipSrcLen(c), sp = c.speed || 1;
+  const draw = () => {
+    x.setTransform(2, 0, 0, 2, 0, 0); x.clearRect(0, 0, W, H); x.font = '11px system-ui'; x.fillStyle = 'rgba(255,255,255,.45)';
+    for (const v of [.1, .25, .5, 1, 2, 4, 10]) { x.strokeStyle = v === 1 ? 'rgba(255,255,255,.3)' : 'rgba(255,255,255,.08)'; x.beginPath(); x.moveTo(0, Y(v)); x.lineTo(W, Y(v)); x.stroke(); x.fillText(v + 'x', 4, Y(v) - 3); }
+    x.strokeStyle = '#4c9dff'; x.lineWidth = 2.5; x.beginPath(); for (let i = 0; i <= W; i++) { const v = rampAt(pts, i / W); i ? x.lineTo(i, Y(v)) : x.moveTo(i, Y(v)); } x.stroke();
+    for (const p of pts) { x.fillStyle = '#ffffff'; x.fillRect(p[0] * W - 6, Y(p[1]) - 6, 12, 12); }
+    const mean = rampTable({ pts }).mean; info.textContent = 'New length: ' + (len / (sp * mean)).toFixed(2) + 's. Drag the squares up or down. Tap the line to add a point, tap a middle point twice to remove it.';
+  };
+  let drag = -1, lastTap = 0, lastI = -1;
+  const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
+  cv.addEventListener('pointerdown', e => {
+    const [px, py] = pos(e); drag = pts.findIndex(p => Math.abs(p[0] * W - px) < 16 && Math.abs(Y(p[1]) - py) < 16);
+    if (drag >= 0) { const now = performance.now(); if (drag === lastI && now - lastTap < 350 && drag > 0 && drag < pts.length - 1) { pts.splice(drag, 1); drag = -1; draw(); return; } lastTap = now; lastI = drag; }
+    else { pts.push([clamp(px / W, .01, .99), clamp(V(py), .1, 10)]); pts.sort((a, b) => a[0] - b[0]); drag = pts.findIndex(p => Math.abs(p[0] * W - px) < 1); }
+    cv.setPointerCapture(e.pointerId); draw();
+  });
+  cv.addEventListener('pointermove', e => {
+    if (drag < 0) return; const [px, py] = pos(e), p = pts[drag];
+    p[1] = clamp(V(py), .1, 10); if (Math.abs(p[1] - 1) < .06) p[1] = 1;
+    if (drag > 0 && drag < pts.length - 1) p[0] = clamp(px / W, pts[drag - 1][0] + .02, pts[drag + 1][0] - .02);
+    draw();
+  });
+  cv.addEventListener('pointerup', () => { drag = -1; });
+  const body = h('div', null, cv, info);
+  modal('Draw a speed curve', body, [{ l: 'Flat', onClick: () => { pts = [[0, 1], [.25, 1], [.5, 1], [.75, 1], [1, 1]]; draw(); return false; } }, { l: 'Cancel' }, { l: 'Use it', pri: 1, onClick: () => { setRamp(c, pts, 'custom'); chg(true); refreshAll(); } }], { width: 560 });
+  draw();
+}
+// put it under Speed in the clip's Timing group
+speedRow = (orig => function (c) {
+  const r = orig.apply(this, arguments);
+  if (c.type !== 'video' && c.type !== 'audio') return r;
+  const wrap = h('div', null, r, rampRow(c)); return wrap;
+})(speedRow);
+
+/* ================= Nautic Studio: frame-by-frame animation in Draw ================= */
+/* every layer is a frame unless it is marked "Show on every frame" (backgrounds, ground lines);
+   onion skin shows the frame before in red and the frame after in blue; the result goes to Animate as a looping clip */
+
+ICONS.fprev = 'M15 5l-7 7 7 7M6 5v14'; ICONS.fnext = 'M9 5l7 7-7 7M18 5v14';
+ICONS.track = 'M12 3v4M12 17v4M3 12h4M17 12h4M8 8h8v8H8z';
+ICONS.flipbook = 'M4 5h11v14H4zM8 3h11v14M7 9h5M7 13h4';
+DW_TOOLS.push(['flipbook', 'Animation', 'flipbook']);
+Object.assign(DW_PREF, Object.assign({ onB: 1, onA: 1, onOp: 30 }, DW_PREF));
+
+const isFrameL = L => L && !L.hold && L.kind !== 'adj' && L.kind !== 'text';
+function dwFrames() { return DW.layers.filter(isFrameL); }
+function dwCurFrame() { const L = DW.layers[DW.cur]; if (isFrameL(L)) { DW.anim.last = L.id; return L; } const f = dwFrames(); return f.find(x => x.id === DW.anim.last) || f[f.length - 1]; }
+
+// only the current frame shows (plus the always-shown layers)
+docRender = (orig => function (live) {
+  if (!DW.anim || !DW.anim.on) return orig.apply(this, arguments);
+  const show = DW.anim.show || dwCurFrame(), saved = DW.layers.map(L => L.vis);
+  for (const L of DW.layers) if (isFrameL(L) && L !== show) L.vis = false;
+  try { return orig.apply(this, arguments); } finally { DW.layers.forEach((L, i) => { L.vis = saved[i]; }); }
+})(docRender);
+
+/* ---------- onion skin ---------- */
+const ONION = new Map();
+function onionImg(L, col) {
+  const key = L.id + ':' + (L.ver || 0) + ':' + col; let c = ONION.get(key); if (c) return c;
+  c = newLayerCanvas(DW.w, DW.h); const x = c.getContext('2d'); x.drawImage(L.cv, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, DW.w, DW.h);
+  if (ONION.size > 40) ONION.clear(); ONION.set(key, c); return c;
+}
+dwDraw = (orig => function () {
+  orig.apply(this, arguments);
+  if (!DW.on || !DW.anim || !DW.anim.on || DW.anim.playing || !DW_PREF.onOp) return;
+  const fr = dwFrames(), cur = dwCurFrame(), i = fr.indexOf(cur); if (i < 0) return;
+  const x = DW.x, v = DW.view, d = DW.dpr, o = DW.off || { x: 0, y: 0 };
+  x.save(); x.setTransform(d * v.z, 0, 0, d * v.z, d * (v.x + o.x), d * (v.y + o.y));
+  for (let k = 1; k <= DW_PREF.onB; k++) { const L = fr[i - k] || (DW.anim.loop && fr.length > 2 ? fr[(i - k + fr.length) % fr.length] : null); if (L && L !== cur) { x.globalAlpha = DW_PREF.onOp / 100 / k; x.drawImage(onionImg(L, '#e0303a'), 0, 0); } }
+  for (let k = 1; k <= DW_PREF.onA; k++) { const L = fr[i + k] || (DW.anim.loop && fr.length > 2 ? fr[(i + k) % fr.length] : null); if (L && L !== cur) { x.globalAlpha = DW_PREF.onOp / 100 / k; x.drawImage(onionImg(L, '#2f7cf0'), 0, 0); } }
+  x.restore();
+})(dwDraw);
+
+/* ---------- frame bar ---------- */
+function dwAnimBar() {
+  let bar = DW.root && $('.dwanim', DW.root);
+  if (!DW.anim || !DW.anim.on) { if (bar) bar.remove(); return; }
+  if (!bar) { bar = h('div', { class: 'dwanim' }); DW.stageEl.append(bar); }
+  bar.innerHTML = ''; const fr = dwFrames(), cur = dwCurFrame(), i = fr.indexOf(cur);
+  const go = j => { const L = fr[(j + fr.length) % fr.length]; if (!L) return; DW.cur = DW.layers.indexOf(L); DW.anim.last = L.id; dwRender(); dwAnimBar(); if (typeof dwLayersSheetRefresh === 'function') dwLayersSheetRefresh(); };
+  const tb = (ic, t, f) => h('button', { class: 'tb', title: t, html: icon(ic), onclick: f });
+  bar.append(tb('fprev', 'Frame before', () => go(i - 1)), tb(DW.anim.playing ? 'pause' : 'play', 'Play', dwAnimPlay), tb('fnext', 'Frame after', () => go(i + 1)),
+    h('span', { class: 'dwfnum' }, (i + 1) + ' / ' + fr.length),
+    h('button', { class: 'btn sm', onclick: () => dwAddFrame(false) }, 'New frame'), h('button', { class: 'btn sm', onclick: () => dwAddFrame(true) }, 'Copy frame'));
+}
+function dwAddFrame(copy) {
+  const cur = dwCurFrame(), at = cur ? DW.layers.indexOf(cur) + 1 : DW.layers.length, n = dwLayer('Frame ' + (dwFrames().length + 1));
+  if (copy && cur) { n.cv.getContext('2d').drawImage(cur.cv, 0, 0); Object.assign(n, { op: cur.op, blend: cur.blend }); }
+  DW.layers.splice(at, 0, n); DW.cur = at; DW.anim.last = n.id; dwRender(); dwAnimBar();
+}
+let dwAnimT = 0;
+function dwAnimPlay() {
+  const A = DW.anim; if (A.playing) { A.playing = false; A.show = null; clearInterval(dwAnimT); dwRender(); dwAnimBar(); return; }
+  const fr = dwFrames(); if (fr.length < 2) { toast('Add a second frame first'); return; }
+  A.playing = true; let k = Math.max(0, fr.indexOf(dwCurFrame()));
+  dwAnimT = setInterval(() => { if (!DW.on || !A.playing) { clearInterval(dwAnimT); A.playing = false; A.show = null; return; } k = (k + 1) % fr.length; A.show = fr[k]; const s = $('.dwfnum', DW.root); if (s) s.textContent = (k + 1) + ' / ' + fr.length; dwRender(); }, 1000 / (A.fps || 12));
+  dwAnimBar();
+}
+
+/* ---------- tool panel ---------- */
+function flipbookUI(o) {
+  if (!DW.anim) DW.anim = { on: false, fps: 12, loop: true };
+  const A = DW.anim;
+  o.append(h('div', { class: 'phtitle' }, 'Animation'));
+  o.append(h('div', { class: 'dwo' }, h('label', null, ''), checkBox('Frame by frame animation', !!A.on, v => { A.on = v; if (!v && A.playing) dwAnimPlay(); if (v && !dwFrames().length) dwAddFrame(false); dwAnimBar(); dwRender(); dwToolUI(); })));
+  if (!A.on) { o.append(h('div', { class: 'hint' }, 'Turn it on and every layer becomes a frame. Draw a frame, tap Copy frame or New frame, change it a little, and play.')); return; }
+  o.append(rangeRow('Frame rate', { min: 1, max: 30, step: 1, value: A.fps, onInput: v => { A.fps = v; if (A.playing) { dwAnimPlay(); dwAnimPlay(); } } }));
+  o.append(rangeRow('Onion skin', { min: 0, max: 80, step: 1, value: DW_PREF.onOp, suf: '%', onInput: v => { DW_PREF.onOp = v; savePref(); dwRender(); } }));
+  o.append(rangeRow('Frames before', { min: 0, max: 3, step: 1, value: DW_PREF.onB, onInput: v => { DW_PREF.onB = v; savePref(); dwRender(); } }), rangeRow('Frames after', { min: 0, max: 3, step: 1, value: DW_PREF.onA, onInput: v => { DW_PREF.onA = v; savePref(); dwRender(); } }));
+  o.append(h('div', { class: 'dwo' }, h('label', null, ''), checkBox('Loop (last frame leads to the first)', A.loop !== false, v => { A.loop = v; dwRender(); })));
+  const cur = DW.layers[DW.cur];
+  if (cur && cur.kind !== 'adj') o.append(h('div', { class: 'dwo' }, h('label', null, ''), checkBox('Show this layer on every frame', !!cur.hold, v => { cur.hold = v; dwRender(); dwAnimBar(); })));
+  o.append(h('div', { class: 'dwo' }, h('label', null, ''), h('button', { class: 'btn pri sm', onclick: dwAnimToAnimate }, 'Send to Animate as a clip'), h('button', { class: 'btn sm', onclick: dwAnimSave }, 'Save as moving PNG')));
+  o.append(h('div', { class: 'hint' }, 'Frames go bottom to top in the layer list. A background layer marked "on every frame" stays behind all of them. Red shows the frame before, blue the frame after.'));
+}
+dwToolUI = (orig => function () { orig.apply(this, arguments); if (DW_PREF.tool === 'flipbook' && !DW.panel) { DW.opts.innerHTML = ''; flipbookUI(DW.opts); } dwAnimBar(); })(dwToolUI);
+PH_H.flipbook = { down() { toast('Pick a brush to draw on this frame'); return null; } };
+
+/* ---------- making the moving picture (animated PNG, plays in Animate and in browsers) ---------- */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+function pngChunk(type, data) {
+  const out = new Uint8Array(12 + data.length), dv = new DataView(out.buffer); dv.setUint32(0, data.length);
+  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i); out.set(data, 8); dv.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length))); return out;
+}
+function pngChunks(buf) { const u = new Uint8Array(buf), dv = new DataView(buf), out = []; let p = 8; while (p < u.length) { const len = dv.getUint32(p), type = String.fromCharCode(...u.subarray(p + 4, p + 8)); out.push({ type, data: u.subarray(p + 8, p + 8 + len) }); p += 12 + len; } return out; }
+async function makeApng(canvases, fps) {
+  const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])]; let seq = 0;
+  const u32 = (a, o, v) => new DataView(a.buffer).setUint32(o, v), u16 = (a, o, v) => new DataView(a.buffer).setUint16(o, v);
+  for (let f = 0; f < canvases.length; f++) {
+    const cv = canvases[f], ch = pngChunks(await (await canvasBlob(cv)).arrayBuffer());
+    if (f === 0) { parts.push(pngChunk('IHDR', ch.find(c => c.type === 'IHDR').data)); const ac = new Uint8Array(8); u32(ac, 0, canvases.length); u32(ac, 4, 0); parts.push(pngChunk('acTL', ac)); }
+    const fc = new Uint8Array(26); u32(fc, 0, seq++); u32(fc, 4, cv.width); u32(fc, 8, cv.height); u32(fc, 12, 0); u32(fc, 16, 0); u16(fc, 20, 1); u16(fc, 22, fps); fc[24] = 1; fc[25] = 0; parts.push(pngChunk('fcTL', fc));
+    for (const c of ch.filter(c => c.type === 'IDAT')) { if (f === 0) parts.push(pngChunk('IDAT', c.data)); else { const d = new Uint8Array(4 + c.data.length); u32(d, 0, seq++); d.set(c.data, 4); parts.push(pngChunk('fdAT', d)); } }
+  }
+  parts.push(pngChunk('IEND', new Uint8Array(0)));
+  return new Blob(parts, { type: 'image/png' });
+}
+async function dwAnimFrames() {
+  const A = DW.anim, fr = dwFrames(), out = [];
+  if (A.playing) dwAnimPlay();
+  try { for (const L of fr) { A.show = L; out.push(docFlat()); } } finally { A.show = null; }
+  return out;
+}
+async function dwAnimToAnimate() {
+  const fr = dwFrames(); if (fr.length < 2) { toast('Add a second frame first'); return; }
+  toast('Making the clip…', 8000);
+  const blob = await makeApng(await dwAnimFrames(), DW.anim.fps || 12), md = await addMedia(blob, (DW.name || 'Animation') + '.png');
+  if (!md) { toast('Could not make the clip'); return; }
+  addMediaClip(md, true, 1); const c = allClips().find(x => x.media === md.id); if (c) { c.name = 'Drawn animation'; c.dur = Math.max(c.dur, fr.length / (DW.anim.fps || 12) * 3); }
+  commit(); refreshAll(); toast('Added to Animate as a looping clip. Your drawing stays open.');
+}
+async function dwAnimSave() {
+  const fr = dwFrames(); if (fr.length < 2) { toast('Add a second frame first'); return; }
+  const blob = await makeApng(await dwAnimFrames(), DW.anim.fps || 12), a = h('a', { href: URL.createObjectURL(blob), download: (DW.name || 'animation') + '.png' }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+/* ================= Nautic Studio: motion tracking ================= */
+/* pick a spot in a video, the app follows it frame by frame (patch matching on a small grey copy),
+   then the chosen layer gets position keys so it sticks to that spot */
+
+function trackVideos(c) {
+  return allClips().filter(v => v.type === 'video' && v !== c && MEDIA[v.media] && v.start < c.start + c.dur - 1e-6 && c.start < v.start + v.dur - 1e-6);
+}
+// video pixel -> project point at absolute time T_
+function trackToProject(v, px, py, T_) {
+  const m = MEDIA[v.media], [sw, sh] = mediaSize(v), bs = Math.min(P.w / sw, P.h / sh), w = sw * bs, hh = sh * bs;
+  const M = clipMatrix(v, clamp(T_ - v.start, 0, v.dur), true), p = M.transformPoint(new DOMPoint(px * bs - w / 2, py * bs - hh / 2));
+  return [p.x, p.y];
+}
+async function trackEl(v) {
+  const m = MEDIA[v.media], el = document.createElement('video'); el.muted = true; el.playsInline = true; el.preload = 'auto'; el.src = m.url;
+  await new Promise(res => { const t0 = performance.now(), ck = () => { if (el.readyState >= 2 || performance.now() - t0 > 6000) return res(); setTimeout(ck, 60); }; const pr = el.play(); if (pr) pr.then(() => el.pause()).catch(() => { }); ck(); });
+  el.pause(); return el;
+}
+function grayOf(cv) { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, g = new Float32Array(cv.width * cv.height); for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = d[i] * .299 + d[i + 1] * .587 + d[i + 2] * .114; return g; }
+// best place for the patch near (cx, cy): sum of differences after taking out brightness changes
+function trackMatch(g, W, H, tpl, R, cx, cy, rad) {
+  const S = R * 2 + 1; let tm = 0; for (let i = 0; i < tpl.length; i++) tm += tpl[i]; tm /= tpl.length;
+  let best = 1e18, bx = cx, by = cy;
+  const x0 = Math.max(R, Math.round(cx - rad)), x1 = Math.min(W - R - 1, Math.round(cx + rad)), y0 = Math.max(R, Math.round(cy - rad)), y1 = Math.min(H - R - 1, Math.round(cy + rad));
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    let m = 0; for (let j = -R; j <= R; j += 2) for (let i = -R; i <= R; i += 2) m += g[(y + j) * W + x + i]; m /= Math.pow(Math.floor(R) + 1, 2) || 1;
+    let s = 0; const off = m - tm;
+    for (let j = 0, k = 0; j < S && s < best; j++) { const row = (y - R + j) * W + x - R; for (let i = 0; i < S; i++, k++) s += Math.abs(g[row + i] - off - tpl[k]); }
+    s += Math.hypot(x - cx, y - cy) * .5;
+    if (s < best) { best = s; bx = x; by = y; }
+  }
+  // sub-pixel: look at the neighbours
+  return { x: bx, y: by, err: best / (S * S) };
+}
+function trackPatch(g, W, x, y, R) { const S = R * 2 + 1, t = new Float32Array(S * S); for (let j = 0, k = 0; j < S; j++) for (let i = 0; i < S; i++, k++) t[k] = g[(y - R + j) * W + x - R + i]; return t; }
+
+async function trackRun(c, v, spot, opts) {
+  const m = MEDIA[v.media], [sw, sh] = mediaSize(v), sc = Math.min(1, 360 / Math.max(sw, sh)), W = Math.round(sw * sc), H = Math.round(sh * sc);
+  const t0 = Math.max(c.start, v.start), t1 = Math.min(c.start + c.dur, v.start + v.dur), step = 1 / (opts.rate || 15);
+  const el = await trackEl(v), cv = newLayerCanvas(W, H), x = cv.getContext('2d', { willReadFrequently: true });
+  const R = Math.max(4, Math.round(opts.size * sc / 2)), rad = Math.max(6, Math.round(R * 1.6 + 8));
+  const grab = async T_ => { const st = clamp(clipSrc(v, T_ - v.start), 0, Math.max(0, (m.dur || 0) - .001)); await seekEl(el, st + .0005); x.drawImage(el, 0, 0, W, H); return grayOf(cv); };
+  let g = await grab(t0), px = clamp(Math.round(spot.x * sc), R, W - R - 1), py = clamp(Math.round(spot.y * sc), R, H - R - 1);
+  const first = trackPatch(g, W, px, py, R); let tpl = first.slice();
+  const out = [{ T: t0, x: px / sc, y: py / sc }], n = Math.ceil((t1 - t0) / step); let lost = 0;
+  for (let i = 1; i <= n; i++) {
+    if (TRACK_STOP) break;
+    const T_ = Math.min(t1 - 1e-4, t0 + i * step); g = await grab(T_);
+    const r = trackMatch(g, W, H, tpl, R, px, py, rad); px = r.x; py = r.y;
+    if (r.err > 40) lost++;
+    // slowly refresh the patch so it keeps up with turning and lighting, but keep some of the first look
+    const now = trackPatch(g, W, px, py, R); for (let k = 0; k < tpl.length; k++) tpl[k] = tpl[k] * .7 + now[k] * .2 + first[k] * .1;
+    out.push({ T: T_, x: px / sc, y: py / sc });
+    if (i % 5 === 0) toast('Tracking… ' + Math.round(i / n * 100) + '%', 60000);
+  }
+  el.removeAttribute('src'); el.load();
+  return { pts: out, lost };
+}
+let TRACK_STOP = false;
+function trackApply(c, v, res) {
+  const pts = res.pts; if (!pts.length) return;
+  const lt0 = clamp(pts[0].T - c.start, 0, c.dur), base = propsAt(c, lt0), p0 = trackToProject(v, pts[0].x, pts[0].y, pts[0].T);
+  // smooth a little so the layer doesn't shake
+  const sm = pts.map((p, i) => { let sx = 0, sy = 0, n = 0; for (let k = Math.max(0, i - 1); k <= Math.min(pts.length - 1, i + 1); k++) { sx += pts[k].x; sy += pts[k].y; n++; } return { T: p.T, x: sx / n, y: sy / n }; });
+  const tA = pts[0].T - c.start - 1e-6, tB = pts[pts.length - 1].T - c.start + 1e-6;
+  for (const prop of ['x', 'y']) { c.kf[prop] = (c.kf[prop] || []).filter(k => k.t < tA || k.t > tB); }
+  for (const p of sm) {
+    const [X, Y] = trackToProject(v, p.x, p.y, p.T), lt = clamp(p.T - c.start, 0, c.dur);
+    const kx = newKey(lt, base.x + X - p0[0]), ky = newKey(lt, base.y + Y - p0[1]);
+    c.kf.x.push(kx); c.kf.y.push(ky);
+  }
+  for (const prop of ['x', 'y']) c.kf[prop].sort((a, b) => a.t - b.t);
+}
+
+/* ---------- picking the spot ---------- */
+async function trackDialog(c) {
+  const vids = trackVideos(c); if (!vids.length) { toast('Put this layer over a video first'); return; }
+  let v = vids.find(x => trackOf(x).main) || vids[0];
+  const body = h('div'); let m_, spot = null, size = 48, rate = 15;
+  const cv = newLayerCanvas(10, 10); cv.style.width = '100%'; cv.style.maxWidth = '520px'; cv.style.touchAction = 'none'; cv.style.background = '#000';
+  let frame = null;
+  const draw = () => {
+    const x = cv.getContext('2d'); if (!frame) return; x.drawImage(frame, 0, 0, cv.width, cv.height);
+    if (spot) { const s = cv.width / frame.width; x.strokeStyle = '#ffd60a'; x.lineWidth = Math.max(2, cv.width / 300); x.strokeRect(spot.x * s - size * s / 2, spot.y * s - size * s / 2, size * s, size * s); x.beginPath(); x.moveTo(spot.x * s - 6, spot.y * s); x.lineTo(spot.x * s + 6, spot.y * s); x.moveTo(spot.x * s, spot.y * s - 6); x.lineTo(spot.x * s, spot.y * s + 6); x.stroke(); }
+  };
+  const load = async () => {
+    const [sw, sh] = mediaSize(v), el = await trackEl(v), T_ = Math.max(c.start, v.start);
+    await seekEl(el, clamp(clipSrc(v, T_ - v.start), 0, Math.max(0, (MEDIA[v.media].dur || 0) - .001)) + .0005);
+    frame = newLayerCanvas(sw, sh); frame.getContext('2d').drawImage(el, 0, 0, sw, sh); el.removeAttribute('src'); el.load();
+    const k = Math.min(1, 1040 / sw); cv.width = Math.round(sw * k); cv.height = Math.round(sh * k); spot = spot || { x: sw / 2, y: sh / 2 }; draw();
+  };
+  cv.addEventListener('pointerdown', e => { const pick = ev => { const r = cv.getBoundingClientRect(); spot = { x: (ev.clientX - r.left) / r.width * frame.width, y: (ev.clientY - r.top) / r.height * frame.height }; draw(); }; pick(e); cv.setPointerCapture(e.pointerId); const mv = ev => pick(ev), up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); }; cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); });
+  if (vids.length > 1) body.append(srow('Video', vids.map(o => ({ v: o.id, l: clipLabel(o) })), v.id, id => { v = vids.find(o => o.id === id); spot = null; load(); }));
+  body.append(cv, h('div', { class: 'hint' }, 'Tap the thing to follow: a face, a ball, a corner with some detail. The yellow box is what the app looks for in every frame.'),
+    rangeRow('Box size', { min: 16, max: 200, step: 2, value: size, suf: 'px', onInput: vv => { size = vv; draw(); } }),
+    srow('Accuracy', [{ v: 10, l: 'Fast' }, { v: 15, l: 'Normal' }, { v: 30, l: 'Every frame' }], rate, vv => { rate = +vv; }));
+  m_ = modal('Track motion', body, [{ l: 'Cancel' }, { l: 'Track', pri: 1, onClick: () => { (async () => {
+    TRACK_STOP = false; toast('Tracking…', 60000);
+    try { const res = await trackRun(c, v, spot, { size, rate }); trackApply(c, v, res); chg(true); refreshAll(); toast(res.lost > res.pts.length / 4 ? 'Done, but the spot got lost in places. Try a bigger box or a spot with more detail.' : 'Done. The layer now follows the spot.'); }
+    catch (e) { console.error(e); toast('Tracking stopped: ' + (e.message || e)); }
+  })(); } }], { width: 560 });
+  load();
+}
+insMotion = (orig => function (b, c) {
+  orig.apply(this, arguments);
+  if (!['image', 'text', 'sticker', 'shape', 'video'].includes(c.type)) return;
+  b.append(grp('Track motion', [h('div', { class: 'hint' }, 'Stick this layer to something moving in a video under it. The app follows the spot and adds position keys.'),
+    h('button', { class: 'btn sm', onclick: () => trackDialog(c) }, 'Pick a spot and track'),
+    (c.kf.x && c.kf.x.length > 2) ? h('button', { class: 'btn sm', style: { marginLeft: '6px' }, onclick: () => { c.kf.x = []; c.kf.y = []; chg(true); renderInspector(); } }, 'Clear position keys') : null]));
+})(insMotion);
+
+/* ================= Nautic Studio: auto captions ================= */
+/* speech to text runs on the phone (Whisper through transformers.js, downloaded once and kept by the browser),
+   so it is free with no limits; each spoken line becomes a text layer on a captions track */
+
+const CAP_LIB = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.5';
+const CAP_MODELS = { quick: ['Xenova/whisper-tiny', 'Quick (about 40 MB download)'], good: ['Xenova/whisper-base', 'Better (about 80 MB download)'] };
+const CAP_LANGS = [['auto', 'Find it myself'], ['english', 'English'], ['arabic', 'Arabic'], ['urdu', 'Urdu'], ['hindi', 'Hindi'], ['spanish', 'Spanish'], ['french', 'French'], ['german', 'German'], ['turkish', 'Turkish'], ['indonesian', 'Indonesian'], ['portuguese', 'Portuguese'], ['russian', 'Russian']];
+const CAP_STYLES = {
+  clean: { n: 'Clean', t: { weight: 800, color: '#ffffffff', stroke: { on: true, color: '#000000ff', w: 9 } } },
+  boxed: { n: 'Boxed', t: { weight: 700, color: '#ffffffff', box: { on: true, color: '#000000b3', pad: 18, round: 0 } } },
+  bold: { n: 'Bold yellow', t: { weight: 900, upper: true, color: '#ffe14dff', stroke: { on: true, color: '#111111ff', w: 12 }, ain: { id: 'pop', dur: .18 } } },
+  soft: { n: 'Soft shadow', t: { weight: 700, color: '#ffffffff', shadow: { on: true, color: '#000000cc', blur: 14, x: 0, y: 4 } } }
+};
+const CAP_PIPE = {};
+async function capPipe(kind) {
+  if (CAP_PIPE[kind]) return CAP_PIPE[kind];
+  const T = await import(CAP_LIB);
+  T.env.allowLocalModels = false;
+  CAP_PIPE[kind] = await T.pipeline('automatic-speech-recognition', CAP_MODELS[kind][0], {
+    dtype: 'q8', progress_callback: p => { if (p.status === 'progress' && p.total) toast('Getting the speech model (once): ' + Math.round(p.loaded / p.total * 100) + '%', 60000); }
+  });
+  return CAP_PIPE[kind];
+}
+// the clip's sound as 16 kHz mono, plus how to turn file time into timeline time
+async function capAudio(c) {
+  const m = MEDIA[c.media]; if (!m || !m.audio) throw new Error('This clip has no sound');
+  const sp = c.speed || 1, src0 = c.in, len = Math.min(clipSrcLen(c), m.audio.duration - src0), n = Math.max(1, Math.ceil(len * 16000));
+  const oc = new OfflineAudioContext(1, n, 16000), s = oc.createBufferSource(); s.buffer = m.audio; s.connect(oc.destination); s.start(0, src0, len);
+  const buf = await oc.startRendering();
+  return { pcm: buf.getChannelData(0), toT: ft => c.start + ft / sp };
+}
+function capLines(chunks, maxWords) {
+  // split long pieces into short lines, sharing their time by word length
+  const out = [];
+  for (const ch of chunks) {
+    const txt = (ch.text || '').trim(); if (!txt || /^\[.*\]$|^\(.*\)$/.test(txt)) continue;
+    const [a, b0] = ch.timestamp || [0, 0], b = b0 == null ? a + 2 : b0, words = txt.split(/\s+/);
+    if (words.length <= maxWords) { out.push({ a, b, txt }); continue; }
+    const groups = []; for (let i = 0; i < words.length; i += maxWords) groups.push(words.slice(i, i + maxWords).join(' '));
+    const tot = groups.reduce((s, g) => s + g.length, 0); let t = a;
+    for (const g of groups) { const d = (b - a) * g.length / tot; out.push({ a: t, b: t + d, txt: g }); t += d; }
+  }
+  return out;
+}
+async function capRun(c, o) {
+  toast('Getting the sound…', 60000);
+  const { pcm, toT } = await capAudio(c);
+  const pipe = await capPipe(o.model);
+  toast('Listening… this can take a minute', 600000);
+  const opts = { return_timestamps: true, chunk_length_s: 30, stride_length_s: 5 }; if (o.lang !== 'auto') { opts.language = o.lang; opts.task = 'transcribe'; }
+  const r = await pipe(pcm, opts);
+  const lines = capLines(r.chunks || [{ text: r.text, timestamp: [0, pcm.length / 16000] }], o.words);
+  if (!lines.length) { toast('No speech found'); return 0; }
+  const st = CAP_STYLES[o.style] || CAP_STYLES.clean, tr = { id: uid(), kind: 'visual', clips: [], name: 'Captions' }, vt = visualTracks();
+  P.tracks.splice(P.tracks.indexOf(vt[vt.length - 1]) + 1, 0, tr);
+  for (const L of lines) {
+    const start = toT(L.a), end = Math.max(start + .3, toT(L.b));
+    const tx = defText(JSON.parse(JSON.stringify(st.t))); tx.txt = L.txt; tx.size = Math.round(Math.min(P.w, P.h) * .075);
+    const k = baseClip('text', { start: round(start, 3), dur: round(end - start, 3), text: tx, name: 'Caption' });
+    k.tf.x = P.w / 2; k.tf.y = P.h * (o.pos === 'top' ? .14 : o.pos === 'mid' ? .5 : .84);
+    const fitW = P.w * 0.9 / Math.max(1, textLayout(tx).bb.w); if (fitW < 1) k.tf.scale = round(fitW, 3);
+    const prev = tr.clips[tr.clips.length - 1]; if (prev && prev.start + prev.dur > k.start) prev.dur = Math.max(.1, k.start - prev.start);
+    tr.clips.push(k);
+  }
+  commit(); refreshAll(); return lines.length;
+}
+function capDialog(c) {
+  const sound = allClips().filter(x => (x.type === 'video' || x.type === 'audio') && MEDIA[x.media] && MEDIA[x.media].audio);
+  if (!sound.length) { toast('Add a video or sound with talking first'); return; }
+  if (!c || !sound.includes(c)) c = sound.find(x => trackOf(x).main) || sound[0];
+  const o = { model: 'quick', lang: 'auto', style: 'clean', words: 6, pos: 'bottom' }; let id = c.id;
+  const body = h('div');
+  body.append(srow('Clip', sound.map(x => ({ v: x.id, l: clipLabel(x) + ' (' + fmtTime(x.start, P.fps) + ')' })), id, v => { id = v; }),
+    srow('Language', CAP_LANGS.map(([v, l]) => ({ v, l })), o.lang, v => { o.lang = v; }),
+    srow('Speech model', Object.keys(CAP_MODELS).map(k => ({ v: k, l: CAP_MODELS[k][1] })), o.model, v => { o.model = v; }),
+    srow('Look', Object.keys(CAP_STYLES).map(k => ({ v: k, l: CAP_STYLES[k].n })), o.style, v => { o.style = v; }),
+    srow('Place', [{ v: 'bottom', l: 'Bottom' }, { v: 'mid', l: 'Middle' }, { v: 'top', l: 'Top' }], o.pos, v => { o.pos = v; }),
+    rangeRow('Words per line', { min: 1, max: 12, step: 1, value: o.words, onInput: v => { o.words = v; } }),
+    h('div', { class: 'hint' }, 'Works on your phone, free with no limits. The speech model downloads once (needs internet that time), then it is kept. Each line becomes a text layer you can fix or restyle.'));
+  modal('Auto captions', body, [{ l: 'Cancel' }, { l: 'Make captions', pri: 1, onClick: () => { (async () => {
+    try { const n = await capRun(allClips().find(x => x.id === id), o); if (n) toast(n + ' caption lines added on a Captions track'); }
+    catch (e) { console.error(e); toast('Captions stopped: ' + (e.message || e)); }
+  })(); } }], { width: 480 });
+}
+panelText = (orig => function (b) { orig.apply(this, arguments); const first = b.firstChild; b.insertBefore(h('button', { class: 'btn wide', style: { marginTop: '6px' }, onclick: () => capDialog(selClip && selClip()) }, 'Auto captions from speech'), first ? first.nextSibling : null); })(panelText);
+
+/* ================= Nautic Studio: joints for posing (simple bones) ================= */
+/* any part can be attached to another part and given a joint point: turning the parent part swings everything
+   attached to it around its joint, so arms, legs, heads and tails can be posed and keyed in 3D Animate.
+   An attached part's Place and Turn are measured from its parent's joint. */
+
+const S3V = () => new THREE.Vector3(), S3Q = () => new THREE.Quaternion();
+const s3Deg = r => new THREE.Euler(...r.map(a => a * Math.PI / 180));
+function s3ValsAt(o) {
+  const v = { pos: o.pos, rot: o.rot };
+  if (S3.mode === 'anim' && S3._t != null) { const p = s3KfAt(o.kf.pos, S3._t), r = s3KfAt(o.kf.rot, S3._t); if (p) v.pos = p; if (r) v.rot = r; }
+  return v;
+}
+// the joint frame of a part (place + turn, no size), parents included
+function s3Frame(o, vals, depth = 0) {
+  const v = vals || s3ValsAt(o), m = new THREE.Matrix4().compose(S3V().set(...v.pos), S3Q().setFromEuler(s3Deg(v.rot)), S3V().set(1, 1, 1));
+  const par = o.parent && depth < 32 ? s3ObjById(o.parent) : null;
+  return par ? s3Frame(par, null, depth + 1).multiply(m) : m;
+}
+function s3HasJoint(o) { return !!(o.parent || (o.piv && (o.piv[0] || o.piv[1] || o.piv[2]))); }
+s3ApplyTime = (orig => function (t) { S3._t = t; try { return orig.apply(this, arguments); } finally { S3._t = null; } })(s3ApplyTime);
+s3Draw = (orig => function () { if (S3.mode === 'anim') S3._t = S3.t; try { return orig.apply(this, arguments); } finally { S3._t = null; } })(s3Draw);
+s3Place = (orig => function (o, vals) {
+  orig.apply(this, arguments);
+  if (!s3HasJoint(o)) return;
+  const me = S3T.meshes.get(o.id); if (!me) return; const v = vals || o, piv = o.piv || [0, 0, 0];
+  const F = s3Frame(o, { pos: v.pos, rot: v.rot }).multiply(new THREE.Matrix4().makeTranslation(-piv[0], -piv[1], -piv[2])).multiply(new THREE.Matrix4().makeScale(me.scale.x, me.scale.y, me.scale.z));
+  F.decompose(me.position, me.quaternion, me.scale);
+})(s3Place);
+function s3Kids(o) { return S3.scene.objs.filter(k => k.parent === o.id); }
+function s3Desc(o, out = new Set()) { for (const k of s3Kids(o)) if (!out.has(k.id)) { out.add(k.id); s3Desc(k, out); } return out; }
+
+// turning a part's world place into its place under a parent and back
+function s3ToLocal(o, parentId) {
+  const W = s3Frame(o, { pos: o.pos, rot: o.rot }); // current world joint frame (with its old parent)
+  o.parent = parentId || null;
+  const P_ = o.parent ? s3Frame(s3ObjById(o.parent)) : new THREE.Matrix4(), L = P_.clone().invert().multiply(W);
+  const p = S3V(), q = S3Q(), s = S3V(); L.decompose(p, q, s); const e = new THREE.Euler().setFromQuaternion(q);
+  o.pos = [p.x, p.y, p.z].map(x => Math.round(x * 1e4) / 1e4); o.rot = [e.x, e.y, e.z].map(a => Math.round(a * 180 / Math.PI * 100) / 100);
+}
+function s3Attach(o, pid) {
+  if (pid && (pid === o.id || s3Desc(o).has(pid))) { toast('A part cannot hang from its own child'); return; }
+  s3Snap();
+  s3ToLocal(o, pid);
+  // keys were stored in the old frame: move them along so the animation keeps its look at its keys
+  if (o.kf && ((o.kf.pos && o.kf.pos.length) || (o.kf.rot && o.kf.rot.length))) toast('Attached. Old place and turn keys of this part now count from the new parent, so check them.');
+  s3RebuildAll(); s3Render(); s3Save(); s3Panel();
+}
+// joint point: where the part turns around, kept so the part doesn't jump
+function s3SetJoint(o, where) {
+  const me = S3T.meshes.get(o.id); if (!me) return; s3Snap();
+  const M = s3BaseMesh(o); let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (const p of M.v) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p[k]); mx[k] = Math.max(mx[k], p[k]); }
+  const c = mn.map((v, k) => (v + mx[k]) / 2 * o.scl[k]), lo = mn.map((v, k) => v * o.scl[k]), hi = mx.map((v, k) => v * o.scl[k]);
+  const np = { middle: c, top: [c[0], hi[1], c[2]], bottom: [c[0], lo[1], c[2]], left: [lo[0], c[1], c[2]], right: [hi[0], c[1], c[2]], front: [c[0], c[1], hi[2]], back: [c[0], c[1], lo[2]] }[where] || [0, 0, 0];
+  const old = o.piv || [0, 0, 0], d = S3V().set(np[0] - old[0], np[1] - old[1], np[2] - old[2]).applyQuaternion(S3Q().setFromEuler(s3Deg(o.rot)));
+  o.piv = np.map(x => Math.round(x * 1e4) / 1e4); o.pos = [o.pos[0] + d.x, o.pos[1] + d.y, o.pos[2] + d.z].map(x => Math.round(x * 1e4) / 1e4);
+  // the children hung on the old joint: keep them where they are
+  const inv = S3V().set(-d.x, -d.y, -d.z).applyQuaternion(S3Q().setFromEuler(s3Deg(o.rot)).invert());
+  for (const k of s3Kids(o)) k.pos = [k.pos[0] + inv.x, k.pos[1] + inv.y, k.pos[2] + inv.z];
+  s3Render(); s3Save(); s3Panel();
+}
+
+/* ---------- dragging an attached part: work in world space while the finger is down ---------- */
+let s3JointDrag = null;
+function s3BindJoints(stage) {
+  stage.addEventListener('pointerdown', e => {
+    s3JointDrag = null; if (e.target !== S3.cv || S3.tool === 'orbit' || S3.pts || e.isPrimary === false) return;
+    const hit = s3Pick(e); const o = hit && s3ObjById(hit.object.userData.id); if (!o || !o.parent || o.lock || S3.tool === 'size') return;
+    const pid = o.parent, W = s3Frame(o, { pos: o.pos, rot: o.rot }), p = S3V(), q = S3Q(), s = S3V(); W.decompose(p, q, s); const eu = new THREE.Euler().setFromQuaternion(q);
+    o.pos = [p.x, p.y, p.z]; o.rot = [eu.x, eu.y, eu.z].map(a => a * 180 / Math.PI); o.parent = null; s3JointDrag = { o, pid };
+  }, true);
+  const back = () => { const d = s3JointDrag; if (!d) return; s3JointDrag = null; s3ToLocal(d.o, d.pid); s3Render(); };
+  stage.addEventListener('pointerup', back, true); stage.addEventListener('pointercancel', back, true);
+}
+s3Bind = (orig => function (stage) { s3BindJoints(stage); return orig.apply(this, arguments); })(s3Bind);
+
+/* ---------- panel ---------- */
+s3PObj = (orig => function (b, o) {
+  orig.apply(this, arguments);
+  const desc = s3Desc(o), opts = [{ v: '', l: 'Nothing (free)' }].concat(S3.scene.objs.filter(x => x !== o && !desc.has(x.id)).map(x => ({ v: x.id, l: x.name })));
+  const kids = s3Kids(o);
+  b.append(grp('Joint (for posing)', [
+    srow('Attached to', opts, o.parent || '', v => s3Attach(o, v || null)),
+    row('Turns around', selectBox({ options: [['middle', 'Its middle'], ['top', 'Top end'], ['bottom', 'Bottom end'], ['left', 'Left end'], ['right', 'Right end'], ['front', 'Front end'], ['back', 'Back end']].map(([v, l]) => ({ v, l })), value: o.pivW || 'middle', onChange: v => { o.pivW = v; s3SetJoint(o, v); } })),
+    h('div', { class: 'hint' }, (o.parent ? 'Place and Turn now count from the part it hangs on. ' : '') + (kids.length ? kids.length + ' part' + (kids.length > 1 ? 's hang' : ' hangs') + ' on this one and swing with it. ' : '') + 'Build a character from parts, hang the lower arm on the upper arm and the arm on the body, set each joint to the end where it bends, then turn parts to pose them. In 3D Animate each pose can be a key.')]));
+})(s3PObj);
+// an object that is deleted lets go of its children where they are
+s3Del = (orig => function () {
+  const o = s3SelObj(); if (o) for (const k of s3Kids(o)) s3ToLocal(k, o.parent || null);
+  return orig.apply(this, arguments);
+})(s3Del);
+// the undo copy taken while a part is held must keep it attached
+s3Snap = (orig => function () {
+  const d = s3JointDrag; if (!d) return orig.apply(this, arguments);
+  const w = { pos: d.o.pos.slice(), rot: d.o.rot.slice() }; s3ToLocal(d.o, d.pid);
+  try { return orig.apply(this, arguments); } finally { d.o.pos = w.pos; d.o.rot = w.rot; d.o.parent = null; }
+})(s3Snap);
 
 </script></body></html>
