@@ -5211,7 +5211,11 @@ function smudgeAt(x, st, px, py, size) {
   } else if (!st.loaded) { bx.clearRect(0, 0, s, s); bx.drawImage(x.canvas, px - s / 2, py - s / 2, s, s, 0, 0, s, s); st.loaded = true; }
   // shape the buffer to a soft round tip and lay it down
   const tmp = newLayerCanvas(s, s), tx = tmp.getContext('2d'); tx.drawImage(st.buf, 0, 0); tx.globalCompositeOperation = 'destination-in'; tx.drawImage(st.mask, 0, 0, s, s);
-  x.save(); x.globalAlpha = b.mode === 'blur' ? .8 : b.str; x.drawImage(tmp, px - s / 2, py - s / 2); x.restore();
+  if (DW.sel) tx.drawImage(DW.sel, s / 2 - px, s / 2 - py); // stay inside the selection, like every other brush
+  const L = st.L || DW.layers[DW.cur];
+  x.save(); x.globalAlpha = b.mode === 'blur' ? .8 : b.str;
+  if (L && L.lock) x.globalCompositeOperation = 'source-atop'; // "Lock see-through parts": smudge and blur only move paint that is already there
+  x.drawImage(tmp, px - s / 2, py - s / 2); x.restore();
   if (b.mode !== 'blur') { // pick up a little of what is under it for the next dab
     bx.globalAlpha = 1 - b.str * .9; bx.drawImage(x.canvas, px - s / 2, py - s / 2, s, s, 0, 0, s, s); bx.globalAlpha = 1;
   }
