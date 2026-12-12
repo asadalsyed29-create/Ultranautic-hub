@@ -14,4 +14,5 @@ $BT/zipalign -f -p 4 build/unsigned.apk build/aligned.apk
 mkdir -p ../tools
 $BT/apksigner sign --ks "$KEYSTORE" --ks-pass env:KEYPASS --out ../tools/UltraNauticTools.apk build/aligned.apk
 rm -f ../tools/UltraNauticTools.apk.idsig
+sed -n 's/.*android:versionCode="\([0-9]*\)".*/\1/p' AndroidManifest.xml > ../tools/version.txt
 echo built ../tools/UltraNauticTools.apk

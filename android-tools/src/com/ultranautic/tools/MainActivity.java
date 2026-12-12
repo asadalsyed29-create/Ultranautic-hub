@@ -135,6 +135,26 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         RecorderService.listener = this;
         paint();
         handle(getIntent());
+        checkUpdate();
+    }
+
+    // updates come from the hub's own site: tools/version.txt holds the newest versionCode
+    static final String SITE = "https://ultranautic.asadalsyed29.workers.dev/tools/";
+    void checkUpdate() {
+        new Thread(() -> {
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(SITE + "version.txt").openConnection();
+                c.setUseCaches(false);
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(8000);
+                if (c.getResponseCode() != 200) return;
+                String t;
+                try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream()))) { t = r.readLine(); }
+                long newest = Long.parseLong(t.trim());
+                long mine = getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode();
+                if (newest > mine) runOnUiThread(() -> { if (askBox.getVisibility() == View.GONE && !RecorderService.running) showAsk("A new version of UltraNautic Tools is ready.", "Update", () -> { askBox.setVisibility(View.GONE); startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(SITE + "UltraNauticTools.apk"))); }); });
+            } catch (Throwable e) { }
+        }).start();
     }
 
     TextView text(String s, float size, int color, boolean bold) {
@@ -217,11 +237,24 @@ public class MainActivity extends Activity implements RecorderService.Listener {
             });
             return;
         }
+        if (brand("vivo", "iqoo") && !prefs().getBoolean("vivoDone", false)) {
+            showAsk("On vivo phones the stop button also needs \"Display pop-up windows while running in the background\". Tap Open settings, turn it on, then come back.", "Open settings", () -> {
+                prefs().edit().putBoolean("vivoDone", true).apply();
+                waitingOverlay = true;
+                Intent v = new Intent();
+                v.setClassName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.SoftPermissionDetailActivity");
+                v.putExtra("packagename", getPackageName());
+                try { startActivity(v); }
+                catch (Exception e) { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
+            });
+            return;
+        }
         MediaProjectionManager mpm = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
         startActivityForResult(mpm.createScreenCaptureIntent(), REQ_CAPTURE);
     }
 
-    static boolean xiaomi() { String m = (Build.MANUFACTURER + " " + Build.BRAND).toLowerCase(); return m.contains("xiaomi") || m.contains("redmi") || m.contains("poco"); }
+    static boolean brand(String... names) { String m = (Build.MANUFACTURER + " " + Build.BRAND).toLowerCase(); for (String n : names) if (m.contains(n)) return true; return false; }
+    static boolean xiaomi() { return brand("xiaomi", "redmi", "poco"); }
 
     // MIUI/HyperOS keeps its own switch (op 10021) for showing windows while the app is in the background
     boolean xiaomiPopupAllowed() {
