@@ -10156,21 +10156,21 @@ function opUngroup(g) {
   const tr = trackOf(g); tr.clips = tr.clips.filter(c => c !== g); if (!tr.clips.length && !tr.main) P.tracks = P.tracks.filter(t => t !== tr);
   SEL = null; commit(); refreshAll(); toast('Ungrouped');
 }
-function insGroup(b, g) {
+function insGroupLayer(b, g) {
   b.append(row('Name', (() => { const i = h('input', { class: 'txt', value: g.name || '' }); i.addEventListener('change', () => { g.name = i.value; chg(true); refreshAll(); }); i.addEventListener('keydown', e => e.stopPropagation()); return i; })()));
   const ks = h('div', { id: 'keysec', class: 'grp' }, h('h4', null, 'Keyframes')); insKeys(ks, g); b.append(ks);
   b.append(grp('Move the whole group', [propRow(g, 'x'), propRow(g, 'y'), propRow(g, 'scale'), ...rotationRows(g), propRow(g, 'opacity')]));
   const ms = groupMembers(g);
   b.append(grp('In this group (' + ms.length + ')', ms.map(c => h('div', { class: 'lrow', onclick: () => { SEL = c.id; refreshAll(); } }, h('span', { html: icon(TYPE_ICON[c.type] || 'media') }), h('div', { class: 'lname' }, clipLabel(c), h('small', null, fmtTime(c.start, P.fps)))))));
   b.append(h('div', { class: 'brow' }, h('button', { class: 'btn sm', onclick: () => opUngroup(g) }, 'Ungroup'), h('button', { class: 'btn sm', onclick: () => { MSEL.clear(); for (const c of ms) MSEL.add(c.id); TL.multi = true; SEL = null; refreshAll(); } }, 'Pick all its layers')));
-  b.append(h('div', { class: 'hint' }, 'The group draws nothing. Its members follow its place, turn, size and fade. To add a layer, open that layer\'s Motion tab and set Follow to this group.'));
+  b.append(h('div', { class: 'hint' }, 'Effects and Colour on this group touch only its layers, as if they were one picture. The group draws nothing. Its members follow its place, turn, size and fade. To add a layer, open that layer\'s Motion tab and set Follow to this group.'));
 }
 tabsFor = (orig => function (c) { return c && c.type === 'group' ? [['group', 'Group']] : orig(c); })(tabsFor);
 renderInspector = (orig => function () {
   const c = selClip();
-  if (MSEL.size <= 1 && c && c.type === 'group') {
-    RTAB = 'group'; const nav = $('#rtabs'); nav.innerHTML = ''; nav.append(h('button', { class: 'on' }, 'Group'));
-    const b = $('#rbody'), st = b.scrollTop; b.innerHTML = ''; INS.live = []; insGroup(b, c); b.scrollTop = st; return;
+  if (MSEL.size <= 1 && c && c.type === 'group' && RTAB !== 'effects' && RTAB !== 'adjust') {
+    RTAB = 'group'; lastInsKind = 'group'; const nav = $('#rtabs'); nav.innerHTML = ''; for (const [id, n] of tabsFor(c)) nav.append(h('button', { class: id === RTAB ? 'on' : '', onclick: () => { RTAB = id; renderInspector(); } }, n));
+    const b = $('#rbody'), st = b.scrollTop; b.innerHTML = ''; INS.live = []; insGroupLayer(b, c); b.scrollTop = st; return;
   }
   return orig.apply(this, arguments);
 })(renderInspector);
@@ -10180,5 +10180,42 @@ railTools = (orig => function () {
   else { const c = selClip(); if (c && c.type === 'group') return [t[0], { id: 'gedit', n: 'Group', i: 'sliders', f: () => { renderInspector(); if (isMob()) openSheet('right'); } }, { id: 'ungroup', n: 'Ungroup', i: 'layers', f: () => opUngroup(c) }, ...t.filter(x => ['split', 'key', 'del', 'dup'].includes(x.id))]; }
   return t;
 })(railTools);
+
+/* ---------- effects on a whole group (pre-compose): members are drawn together, then the group's effects, colour and blend touch only them ---------- */
+function groupHasFx(g, lt) { return (g.effects && g.effects.length) || (g.filter && g.filter.id !== 'none') || !gradeIsIdentity(gradeParams(g, lt)) || (g.blend && g.blend !== 'source-over'); }
+renderFrame = (orig => function (x, t) {
+  const hid = [];
+  for (const g of allClips()) if (g.type === 'group' && t >= g.start - 1e-9 && t < g.start + g.dur - 1e-9 && groupHasFx(g, t - g.start)) { g._pre = true; for (const m of groupMembers(g)) if (!m._hide) { m._hide = true; hid.push(m); } }
+  try { return orig.apply(this, arguments); } finally { for (const m of hid) m._hide = false; for (const g of allClips()) if (g._pre) delete g._pre; }
+})(renderFrame);
+let GRP_DEPTH = 0;
+drawClip = (orig => function (x, c, lt, k) {
+  if (!c || c.type !== 'group' || !c._pre || GRP_DEPTH > 4) return orig.apply(this, arguments);
+  const W = x.canvas.width, H = x.canvas.height, kk = W / P.w, t = c.start + lt, L = layerCanvas('grp' + GRP_DEPTH, W, H);
+  GRP_DEPTH++;
+  try {
+    L.clearRect(0, 0, W, H);
+    const ms = new Set(groupMembers(c).map(m => m.id));
+    for (const tr of P.tracks) {
+      if (tr.kind !== 'visual' || tr.hidden) continue; const m = clipAt(tr, t); if (!m || !ms.has(m.id)) continue;
+      const was = m._hide; m._hide = false;
+      try { if (m.type === 'effect' || m.type === 'filter' || m.type === 'adjust') applyLayerFx(L, m, t - m.start, W, H, kk); else drawClipFull(L, m, t - m.start, kk, W, H); } finally { m._hide = was; }
+    }
+    const op = c.tf.opacity, ks = c.kf.opacity; c.tf.opacity = 100; c.kf.opacity = [];
+    try { applyLayerFx(L, c, lt, W, H, kk); } finally { c.tf.opacity = op; c.kf.opacity = ks; }
+    x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = c.blend || 'source-over'; x.drawImage(L.canvas, 0, 0); x.restore();
+  } finally { GRP_DEPTH--; }
+})(drawClip);
+tabsFor = (orig => function (c) { return c && c.type === 'group' ? [['group', 'Group'], ['effects', 'Effects'], ['adjust', 'Colour']] : orig(c); })(tabsFor);
+renderInspector = (orig => function () {
+  const c = selClip();
+  if (MSEL.size <= 1 && c && c.type === 'group' && RTAB !== 'group' && (RTAB === 'effects' || RTAB === 'adjust')) {
+    // the normal Effects and Colour panels, with this group's tab bar
+    const r = orig.apply(this, arguments); const nav = $('#rtabs'); nav.innerHTML = '';
+    for (const [id, n] of tabsFor(c)) nav.append(h('button', { class: id === RTAB ? 'on' : '', onclick: () => { RTAB = id; renderInspector(); } }, n));
+    return r;
+  }
+  return orig.apply(this, arguments);
+})(renderInspector);
 
 </script></body></html>
