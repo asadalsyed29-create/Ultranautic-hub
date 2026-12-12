@@ -84,6 +84,8 @@ public class RecorderService extends Service {
     long autoStopMs = 0;
     boolean shotsOnly, shotBtn, penBtn, faceCam, begun = false, noBubble, cropTop, cropNav, cutEnd = false;
     CropGl crop;
+    boolean lockStop;
+    android.content.BroadcastReceiver lockRx; // power button: locking the phone stops and saves
     Surface vdSurface;
     int encW, encH, dpi, screenW, screenH;
     Runnable autoStop = this::finish;
@@ -129,6 +131,13 @@ public class RecorderService extends Service {
         cropTop = intent.getBooleanExtra("cropTop", false);
         cropNav = intent.getBooleanExtra("cropNav", false);
         cutEnd = false;
+        lockStop = intent.getBooleanExtra("lockStop", true);
+        if (lockStop && lockRx == null) {
+            lockRx = new android.content.BroadcastReceiver() {
+                @Override public void onReceive(Context c, Intent i) { if (running && !stopping) finish(); }
+            };
+            registerReceiver(lockRx, new android.content.IntentFilter(Intent.ACTION_SCREEN_OFF));
+        }
         burstGapMs = intent.getIntExtra("burstGap", 1000);
         begun = false;
         int type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION | (wantAudio ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE : 0) | (faceCam ? ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA : 0);
@@ -617,6 +626,7 @@ public class RecorderService extends Service {
     }
 
     void removeOverlays() {
+        if (lockRx != null) { try { unregisterReceiver(lockRx); } catch (Exception e) { } lockRx = null; }
         main.removeCallbacks(autoStop);
         removeCount();
         if (floatBtn != null) { try { wm.removeView(floatBtn); } catch (Exception e) { } floatBtn = bubble = null; }

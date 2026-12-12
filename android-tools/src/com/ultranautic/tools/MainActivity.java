@@ -240,6 +240,7 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         LinearLayout bub = UI.box(this);
         bub.addView(text("Notification buttons", 16, TX, true));
         bub.addView(text("Nothing floats over the screen. While it records, pull down the notification and tap Stop. The last 2 seconds are cut so pulling the panel down isn't in the video. Add more buttons to the notification:", 14, DIM, false));
+        bub.addView(UI.toggle(this, "Press the power button to stop and save", "lockStop", true, null));
         bub.addView(UI.toggle(this, "Screenshot button", "shotBtn", false, null));
         bub.addView(UI.choice(this, "Screenshots per tap", "burst", new String[]{"1", "3", "5", "10"}, 0, null));
         bub.addView(UI.choice(this, "Time between them", "burstGap", new String[]{"0.5 s", "1 s", "2 s"}, 1, null));
@@ -334,7 +335,7 @@ public class MainActivity extends Activity implements RecorderService.Listener {
             modeBtns[i].setEnabled(!rec);
         }
         if (rec && mode.equals("shots")) status.setText("Pull down the notification and tap Screenshot. The panel closes first, so it isn't in the picture.");
-        else if (rec) status.setText("Recording. Pull down the notification and tap Stop.");
+        else if (rec) status.setText(prefs().getBoolean("lockStop", true) ? "Recording. Press the power button to stop and save, or tap Stop in the notification." : "Recording. Pull down the notification and tap Stop.");
         else if (mode.equals("shots")) status.setText("Puts a Screenshot button in the notification, without recording.");
         else if (RecorderService.lastSaved != null) status.setText("Saved to " + RecorderService.lastSaved);
         else { String snd = mic ? "the phone's sound and your microphone" : "the phone's sound"; status.setText(mode.equals("video") ? "Records the screen, with no sound." : mode.equals("audio") ? "Records " + snd + ", with no picture." : (mic ? "Records the screen, " : "Records the screen and ") + snd + "."); }
@@ -474,6 +475,7 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         s.putExtra("burst", BURSTS[Math.min(3, p.getInt("burst", 0))]);
         s.putExtra("burstGap", GAPS[Math.min(2, p.getInt("burstGap", 1))]);
         s.putExtra("penBtn", p.getBoolean("penBtn", false));
+        s.putExtra("lockStop", p.getBoolean("lockStop", true));
         s.putExtra("cropTop", p.getBoolean("cropTop", false));
         s.putExtra("cropNav", p.getBoolean("cropNav", false));
         s.putExtra("faceCam", p.getBoolean("faceCam", false));
