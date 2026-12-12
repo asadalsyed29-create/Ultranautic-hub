@@ -40,4 +40,6 @@ window.NAUTIC_BETA = (() => { try { const a = JSON.parse(localStorage.getItem('u
 // released to everyone (2026-12-06): map, regions, landmark islands, volcano, photo mode, settings, Cumulus, sky. The v2 rework (pastel blue look, beta music) stays beta.
 window.NAUTIC_NEW = true;
 if (window.NAUTIC_BETA) document.documentElement.classList.add('pb'); // the new pastel blue look, beta only
+// released to everyone (2026-12-12): planet Lorinix (Floating Plaza, Tobin, the Storm Band) and the recorded real-instrument music
+window.NAUTIC_LOR = true; window.NAUTIC_MUSIC = true;
 window.NAUTIC_GC = (() => { try { return !!window.NAUTIC_BETA; } catch (e) { return false; } })();

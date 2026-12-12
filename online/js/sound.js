@@ -59,7 +59,7 @@ const Sound = {
     this.mus = c.createGain(); this.mus.gain.value = this.on ? this.music * 0.5 : 0; this.mus.connect(this.master);
     this.fx = c.createGain(); this.fx.gain.value = this.sfx * 0.5; this.fx.connect(this.master);
     // a soft echoey room for the music
-    this.rev = c.createConvolver(); this.rev.buffer = this.impulse(window.NAUTIC_BETA ? 2 : 2.6); const rg = c.createGain(); rg.gain.value = 0.38; this.rev.connect(rg); rg.connect(this.mus);
+    this.rev = c.createConvolver(); this.rev.buffer = this.impulse((window.NAUTIC_BETA || window.NAUTIC_MUSIC) ? 2 : 2.6); const rg = c.createGain(); rg.gain.value = 0.38; this.rev.connect(rg); rg.connect(this.mus);
     this.dry = c.createGain(); this.dry.gain.value = 0.8; this.dry.connect(this.mus);
     this.send = c.createGain(); this.send.gain.value = 1; this.send.connect(this.rev);
     this.bus = c.createGain(); this.bus.connect(this.dry); this.bus.connect(this.send);
@@ -76,7 +76,7 @@ const Sound = {
   setMusic(on) { this.on = on; try { localStorage.setItem('funz.music', on ? 'on' : 'off'); } catch (e) {} if (this.mus) this.mus.gain.setTargetAtTime(on ? this.music * 0.5 : 0, this.ctx.currentTime, 0.4); },
   // the mood only changes once you've been somewhere new for a few seconds, so walking along a border doesn't keep restarting the music
   setMood(m) { if (!MOODS[m]) return; const now = performance.now(); if (m !== this.cand) { this.cand = m; this.candT = now; } if (now - this.candT > 4000 || !this.ctx) this.want = m; },
-  M() { return (window.NAUTIC_BETA && MOODS_PB[this.mood]) || MOODS[this.mood]; },
+  M() { return ((window.NAUTIC_BETA || window.NAUTIC_MUSIC) && MOODS_PB[this.mood]) || MOODS[this.mood]; },
   // gentle rain noise that fades in and out
   setRain(k) {
     const c = this.ctx; if (!c) return;
@@ -91,9 +91,9 @@ const Sound = {
     const c = this.ctx; if (!c || c.state !== 'running') return;
     // if the game stalled (loading, a heavy frame), don't fire all the missed notes at once: skip them and carry on
     if (this.next < c.currentTime - 0.05) { const sx = 60 / this.M().bpm / 4; while (this.next < c.currentTime + 0.02) { this.next += sx; this.step = (this.step + 1) % 16; if (this.step === 0) this.bar++; } }
-    if (window.NAUTIC_BETA) { this.trackStep(); return; }
+    if ((window.NAUTIC_BETA || window.NAUTIC_MUSIC)) { this.trackStep(); return; }
     while (this.next < c.currentTime + 1.0) { // notes are booked a second ahead, so a slow frame on the phone can't leave a hole in the music
-      if (window.NAUTIC_BETA && MOODS_PB[this.want]) this.play16PB(this.next); else this.play16(this.next); this.next += 60 / this.M().bpm / 4; }
+      if ((window.NAUTIC_BETA || window.NAUTIC_MUSIC) && MOODS_PB[this.want]) this.play16PB(this.next); else this.play16(this.next); this.next += 60 / this.M().bpm / 4; }
   },
   play16(t) {
     if (this.step === 0 && this.bar % 2 === 0 && this.want !== this.mood) { this.mood = this.want; this.bar = 0; this.fade(t); }
