@@ -1743,13 +1743,20 @@ async function saveToLibrary(){if(G){bxAlert('Stop playing first, then save!');r
  if(libPut(L)){commit();toastEd('⭐ Saved "'+g.name+'" to My Games!');}}
 function toastEd(s){out(s);const t=document.createElement('div');t.className='edtoast';t.textContent=s;document.body.appendChild(t);setTimeout(()=>t.remove(),2200);}
 function openLibrary(){const q=($('libsearch').value||'').trim().toLowerCase();const L=libGet().filter(g=>!q||g.name.toLowerCase().includes(q));$('libbody').innerHTML=(L.length?'':`<div class="hint" style="padding:30px 4px;font-size:15px">${q?'No games match that search.':'No saved games yet! Build something, then press <b>⭐ Save current game</b>.'}</div>`)+'<div class="libgrid">'+L.map(g=>`<div class="lgc"><div class="lgt" style="background-image:url('${g.thumb||''}')">${g.thumb?'':'🎮'}</div><div class="lgn">${esc(g.name)}${S.gameId===g.id?' <span class="cur">open</span>':''}</div><div class="lgd">${new Date(g.date).toLocaleDateString()} · ${g.parts||0} parts · ${g.bots||0} bots</div>
-  <div class="lgb"><button data-a="play" data-id="${g.id}" class="pl">▶ Play</button><button data-a="edit" data-id="${g.id}">✏️ Edit</button><button data-a="copy" data-id="${g.id}">⧉</button><button data-a="del" data-id="${g.id}">🗑️</button></div></div>`).join('')+'</div>';
+  <div class="lgb"><button data-a="play" data-id="${g.id}" class="pl">▶ Play</button><button data-a="edit" data-id="${g.id}">✏️ Edit</button><button data-a="copy" data-id="${g.id}">⧉</button><button data-a="del" data-id="${g.id}">🗑️</button></div>${window.BX_MODMODE&&!/^gal_/.test(g.id)?`<div class="lgb"><button data-a="review" data-id="${g.id}" style="flex:1">Send to review</button></div>`:''}</div>`).join('')+'</div>';
  $('libbody').querySelectorAll('button[data-a]').forEach(b=>b.onclick=async()=>{const L2=libGet();const g=L2.find(x=>x.id===b.dataset.id);if(!g)return;const a=b.dataset.a;
   if(a==='del'){if(await bxConfirm('Delete "'+g.name+'" forever?')){libPut(L2.filter(x=>x!==g));openLibrary();}return;}
+  if(a==='review'){const H=parent!==window&&parent.HubModReview;if(!H){bxAlert('Open NauticX from UltraNautic Hub to send a mod to review.');return;}
+   const about=await bxPrompt('Send "'+g.name+'" to review? If Outernautica accepts it, everyone can find it in the Mod Gallery.\n\nSay what your mod does (you can leave this empty):',g.about||'');if(about==null)return;
+   g.about=String(about).trim().slice(0,300);libPut(L2);b.disabled=true;b.textContent='Sending…';
+   try{const m=await H.send({id:g.id,name:g.name,about:g.about,data:g.data,thumb:g.thumb,parts:g.parts,bots:g.bots});await bxAlert(m);}catch(e){await bxAlert(e.message||'Could not send it. Try again.');}
+   openLibrary();return;}
   if(a==='copy'){const n={...g,id:'g'+Date.now().toString(36),name:g.name+' (copy)',date:Date.now()};const d=JSON.parse(g.data);d.S.gameId=n.id;d.S.gameName=n.name;n.data=JSON.stringify(d);L2.unshift(n);libPut(L2);openLibrary();return;}
   const unsaved=!S.gameId&&S.items.length>2;if(S.gameId!==g.id&&unsaved&&!await bxConfirm('Your current place isn\'t saved in My Games and will be replaced. Continue?'))return;
   if(G)stopPlay();restore(g.data);hist=[];fut=[];save();$('library').style.display='none';if(a==='play'){togglePlay();}else toastEd('✏️ Editing "'+g.name+'"');});
- $('library').style.display='flex';}
+ $('library').style.display='flex';
+ if(window.BX_MODMODE&&parent!==window&&parent.HubModReview)parent.HubModReview.mine().then(sent=>{const W={wait:'Waiting for review',yes:'In the Mod Gallery',no:'Not accepted'},last={};for(const r of sent)last[r.mod_id]=r.status;
+  $('libbody').querySelectorAll('button[data-a="review"]').forEach(b=>{const st=last[b.dataset.id];if(!st)return;const t=document.createElement('div');t.className='lgd';t.textContent=W[st]||'';b.parentNode.before(t);});}).catch(()=>{});}
 /* ---------- device mode, side panels, settings, test menu ---------- */
 let DEVICE='pc';
 function setDevice(d,persist){DEVICE=d;if(persist){try{localStorage.setItem('buildx-device',d);}catch(e){}}document.body.classList.toggle('mob',d==='mob');document.body.classList.toggle('pc',d==='pc');
@@ -7689,5 +7696,5 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
  if(__inst){__inst.prompt();__inst.userChoice.finally(()=>{__inst=null;b.style.display='none';});}});
 window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_install');if(b)b.style.display='none';});
 </script>
-<script>if(window.BX_MODMODE)document.write('<script src="nautic-mod.js?v=2"><\/script>');</script>
+<script>if(window.BX_MODMODE)document.write('<script src="nautic-mod.js?v=3"><\/script>');</script>
 </body></html>
