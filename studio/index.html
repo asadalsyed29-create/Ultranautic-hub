@@ -3026,7 +3026,7 @@ function selVisible() {
   return c;
 }
 function clipCorners(c, k) {
-  const lt = clamp(T - c.start, 0, c.dur), m = clipMatrix(c, lt, false), b = contentSize(c);
+  const lt = clamp(T - c.start, 0, c.dur), m = ((c.parent && typeof parentMatrixAt === 'function' && parentMatrixAt(c, T)) || new DOMMatrix()).multiply(clipMatrix(c, lt, false)), b = contentSize(c);
   const pre = new DOMMatrix().scaleSelf(k, k).multiplySelf(m);
   const pts = [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]].map(([x, y]) => { const p = pre.transformPoint({ x, y }); return [p.x, p.y]; });
   const ctr = pre.transformPoint({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
@@ -3126,7 +3126,7 @@ function hitClip(pt) {
   const list = [];
   for (const tr of visualTracks()) { if (tr.hidden || tr.locked) continue; const c = clipAt(tr, T); if (c && !['effect', 'filter', 'adjust'].includes(c.type)) list.push(c); }
   for (let i = list.length - 1; i >= 0; i--) {
-    const c = list[i], lt = T - c.start, m = clipMatrix(c, lt, true).inverse(), b = contentSize(c);
+    const c = list[i], lt = T - c.start, m = ((c.parent && typeof parentMatrixAt === 'function' && parentMatrixAt(c, T)) || new DOMMatrix()).multiply(clipMatrix(c, lt, true)).inverse(), b = contentSize(c);
     const q = m.transformPoint({ x: pt.x, y: pt.y });
     const pad = 6 / VIEW.k;
     if (q.x >= b.x - pad && q.x <= b.x + b.w + pad && q.y >= b.y - pad && q.y <= b.y + b.h + pad) return c;
@@ -6646,7 +6646,7 @@ function kuwahara(d, W, H, r) { // oil paint: average of the calmest quarter aro
   }
 }
 function noise2(x, y, seed) { const s = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453; return s - Math.floor(s); }
-function vnoise(x, y, seed) { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy); const a = noise2(ix, iy, seed), b = noise2(ix + 1, iy, seed), c = noise2(ix, iy + 1, seed), e = noise2(ix + 1, iy + 1, seed); return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + e * u) * v; }
+function pvnoise(x, y, seed) { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy); const a = noise2(ix, iy, seed), b = noise2(ix + 1, iy, seed), c = noise2(ix, iy + 1, seed), e = noise2(ix + 1, iy + 1, seed); return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + e * u) * v; }
 const FILT = {
   gblur: { g: 'Blur', n: 'Gaussian blur', ps: [P_('r', 'Radius', 0, 250, 6, 'px', .5)], c: (cv, p, sc) => blurCv(cv, p.r * sc) },
   mblur: { g: 'Blur', n: 'Motion blur', ps: [P_('a', 'Angle', -180, 180, 0, '°'), P_('d', 'Distance', 1, 400, 30, 'px')], c(cv, p, sc) { const W = cv.width, H = cv.height, o = newLayerCanvas(W, H), x = o.getContext('2d'), n = Math.max(4, Math.min(48, Math.round(p.d * sc / 2))), a = p.a * Math.PI / 180; x.globalAlpha = 1; for (let i = 0; i < n; i++) { const t = (i / (n - 1) - .5) * p.d * sc; x.globalAlpha = 1 / (i + 1); x.drawImage(cv, Math.cos(a) * t, -Math.sin(a) * t); } return o; } },
@@ -6679,7 +6679,7 @@ const FILT = {
   offset: { g: 'Distort', n: 'Offset (wrap around)', ps: [P_('x', 'Across', -100, 100, 50, '%'), P_('y', 'Down', -100, 100, 0, '%')], c(cv, p) { const W = cv.width, H = cv.height, o = newLayerCanvas(W, H), x = o.getContext('2d'), ox = ((Math.round(W * p.x / 100) % W) + W) % W, oy = ((Math.round(H * p.y / 100) % H) + H) % H; for (const a of [0, -W]) for (const b of [0, -H]) x.drawImage(cv, ox + a, oy + b); return o; } },
   chroma: { g: 'Distort', n: 'Color split', ps: [P_('s', 'Shift', 0, 60, 6, 'px')], f(d, W, H, p, sc) { const s = d.slice(), o = Math.round(p.s * sc); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; d[i] = s[(y * W + clamp(x - o, 0, W - 1)) * 4]; d[i + 2] = s[(y * W + clamp(x + o, 0, W - 1)) * 4 + 2]; } } },
   glitch: { g: 'Distort', n: 'Glitch', ps: [P_('a', 'Amount', 1, 100, 40), P_('seed', 'Variation', 1, 99, 7)], f(d, W, H, p, sc) { const r = tipRand(p.seed * 31), s = d.slice(), n = Math.round(4 + p.a / 4); for (let k = 0; k < n; k++) { const y0 = Math.floor(r() * H), hh = Math.max(1, Math.floor(r() * H * .08)), sh = Math.round((r() - .5) * W * p.a / 300); for (let y = y0; y < Math.min(H, y0 + hh); y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, j = (y * W + clamp(x - sh, 0, W - 1)) * 4; d[i] = s[(y * W + clamp(x - sh - 6 * sc, 0, W - 1)) * 4]; d[i + 1] = s[j + 1]; d[i + 2] = s[j + 2]; } } } },
-  clouds: { g: 'Render', n: 'Clouds', ps: [P_('s', 'Size', 10, 1000, 220, 'px'), P_('seed', 'Variation', 1, 99, 3)], usesColors: true, f(d, W, H, p, sc) { const [ar, ag, ab] = hexToRgba(DW_PREF.color), [br, bg, bb] = hexToRgba(DW_PREF.bg), s = p.s * sc; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let v = 0, a = .5, f = 1; for (let o = 0; o < 6; o++) { v += vnoise(x / s * f, y / s * f, p.seed + o) * a; a *= .5; f *= 2; } const i = (y * W + x) * 4; d[i] = ar + (br - ar) * v; d[i + 1] = ag + (bg - ag) * v; d[i + 2] = ab + (bb - ab) * v; d[i + 3] = 255; } } },
+  clouds: { g: 'Render', n: 'Clouds', ps: [P_('s', 'Size', 10, 1000, 220, 'px'), P_('seed', 'Variation', 1, 99, 3)], usesColors: true, f(d, W, H, p, sc) { const [ar, ag, ab] = hexToRgba(DW_PREF.color), [br, bg, bb] = hexToRgba(DW_PREF.bg), s = p.s * sc; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let v = 0, a = .5, f = 1; for (let o = 0; o < 6; o++) { v += pvnoise(x / s * f, y / s * f, p.seed + o) * a; a *= .5; f *= 2; } const i = (y * W + x) * 4; d[i] = ar + (br - ar) * v; d[i + 1] = ag + (bg - ag) * v; d[i + 2] = ab + (bb - ab) * v; d[i + 3] = 255; } } },
   flare: { g: 'Render', n: 'Lens flare', ps: [P_('x', 'Across', 0, 100, 25, '%'), P_('y', 'Down', 0, 100, 25, '%'), P_('b', 'Brightness', 10, 300, 100, '%')], c(cv, p) { const W = cv.width, H = cv.height, o = copyCv(cv), x = o.getContext('2d'), fx = W * p.x / 100, fy = H * p.y / 100, R = Math.hypot(W, H), k = p.b / 100; x.globalCompositeOperation = 'lighter'; const blob = (cx, cy, r, col, a) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, `rgba(${col},${a * k})`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); }; blob(fx, fy, R * .25, '255,240,210', .9); blob(fx, fy, R * .04, '255,255,255', 1); const cx = W / 2, cy = H / 2; [[.4, .03, '120,200,255', .25], [.7, .06, '255,160,90', .2], [1.2, .02, '200,255,180', .3], [1.5, .09, '150,120,255', .15], [1.8, .04, '255,200,120', .25]].forEach(([t, r, c, a]) => blob(fx + (cx - fx) * t * 2 / 1.8, fy + (cy - fy) * t * 2 / 1.8, R * r, c, a)); x.globalAlpha = .35 * Math.min(1, k); x.strokeStyle = 'rgba(255,240,220,1)'; x.lineWidth = 1.2; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; x.beginPath(); x.moveTo(fx, fy); x.lineTo(fx + Math.cos(a) * R * .12, fy + Math.sin(a) * R * .12); x.stroke(); } return o; } },
   vignette: { g: 'Render', n: 'Vignette', ps: [P_('a', 'Amount', -100, 100, 50), P_('m', 'Middle size', 0, 100, 50, '%'), P_('f', 'Softness', 1, 100, 50, '%')], f(d, W, H, p) { const cx = W / 2, cy = H / 2, R = Math.hypot(cx, cy), m = p.m / 100 * .8, f = p.f / 100 + .05; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const r = Math.hypot((x - cx) / cx, (y - cy) / cy) / Math.SQRT2, t = clamp((r - m) / f, 0, 1), k = t * t * (3 - 2 * t) * p.a / 100, i = (y * W + x) * 4; for (let c = 0; c < 3; c++) d[i + c] = k > 0 ? d[i + c] * (1 - k) : d[i + c] + (255 - d[i + c]) * -k; } } },
   minimum: { g: 'Other', n: 'Minimum (spread dark)', ps: [P_('r', 'Radius', 1, 40, 2, 'px')], f(d, W, H, p, sc) { minmax(d, W, H, Math.max(1, Math.round(p.r * sc)), false); } },
@@ -7097,7 +7097,7 @@ function editorStart(mode) {
 })();
 
 /* ================= Nautic Studio: shell (name, storage, tool rail) ================= */
-const STUDIO_VER = 6;
+const STUDIO_VER = 7;
 document.title = 'Nautic Studio';
 Object.assign(ICONS, {
   shape: 'M4 4h7v7H4zM17.5 4.5l3.5 6h-7zM17.5 20a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM4 14h7v6H4z',
@@ -10096,5 +10096,89 @@ s3Snap = (orig => function () {
   const w = { pos: d.o.pos.slice(), rot: d.o.rot.slice() }; s3ToLocal(d.o, d.pid);
   try { return orig.apply(this, arguments); } finally { d.o.pos = w.pos; d.o.rot = w.rot; d.o.parent = null; }
 })(s3Snap);
+
+/* ================= Nautic Studio: layer groups ================= */
+/* a group is an invisible layer that its members follow: move, turn, size, fade or keyframe the group and
+   every layer in it goes along. Pick two or more layers and tap Group. Ungroup keeps them where they are. */
+
+Object.assign(VISUAL, { group: 1 }); TYPE_ICON.group = 'layers';
+clipLabel = (orig => function (c) { return c.type === 'group' ? (c.name || 'Group') : orig(c); })(clipLabel);
+function groupMembers(g) { return allClips().filter(c => c.parent === g.id); }
+// groups draw nothing themselves
+drawClip = (orig => function (x, c) { if (c.type === 'group') return; return orig.apply(this, arguments); })(drawClip);
+// a group's fade reaches its members
+propsAt = (orig => function (c, lt) {
+  const r = orig.apply(this, arguments);
+  if (c && c.parent) { let q = findClip(c.parent), n = 0; const t = c.start + lt; while (q && n++ < 8) { if (q.type === 'group') r.opacity *= clamp(evalProp(q, 'opacity', clamp(t - q.start, 0, q.dur)), 0, 100) / 100; q = q.parent ? findClip(q.parent) : null; } }
+  return r;
+})(propsAt);
+// taps on the picture go to the layers, not to the group over them
+hitClip = (orig => function () {
+  const hid = []; for (const tr of visualTracks()) { const c = clipAt(tr, T); if (c && c.type === 'group' && !tr.hidden) { tr.hidden = true; hid.push(tr); } }
+  try { return orig.apply(this, arguments); } finally { for (const tr of hid) tr.hidden = false; }
+})(hitClip);
+// the group's box is the box around its members
+contentSize = (orig => function (c) {
+  if (!c || c.type !== 'group') return orig.apply(this, arguments);
+  const ms = groupMembers(c).filter(m => m.start <= T + 1e-6 && T < m.start + m.dur); if (!ms.length) return { w: P.w, h: P.h, x: -P.w / 2, y: -P.h / 2 };
+  const W_ = (x, a) => ((x.parent && parentMatrixAt(x, T)) || new DOMMatrix()).multiply(clipMatrix(x, clamp(T - x.start, 0, x.dur), a)), inv = W_(c, false).inverse(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const m of ms) { const b = orig(m), M = W_(m, true); for (const [px, py] of [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]]) { const q = inv.transformPoint(M.transformPoint(new DOMPoint(px, py))); x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); } }
+  return { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) };
+})(contentSize);
+
+function opGroup() {
+  const cs = [...MSEL].map(findClip).filter(c => c && VISUAL[c.type] && !['effect', 'filter', 'adjust', 'camera'].includes(c.type));
+  if (cs.length < 2) { toast('Pick two or more layers to group'); return; }
+  const start = Math.min(...cs.map(c => c.start)), end = Math.max(...cs.map(c => c.start + c.dur)), n = allClips().filter(c => c.type === 'group').length + 1;
+  const g = baseClip('group', { start, dur: end - start, name: 'Group ' + n });
+  const shared = cs.every(c => c.parent && c.parent === cs[0].parent) ? cs[0].parent : null;
+  placeOverlay(g); if (shared) setParent(g, shared);
+  let moved = 0; for (const c of cs) { if (c.parent && c.parent !== shared) moved++; setParent(c, g.id); }
+  MSEL.clear(); TL.multi = false; SEL = g.id; commit(); refreshAll();
+  toast(moved ? 'Grouped. ' + moved + ' layer' + (moved > 1 ? 's' : '') + ' stopped following another layer.' : 'Grouped ' + cs.length + ' layers');
+}
+// ungroup: work the group's moves into each member so nothing jumps
+function opUngroup(g) {
+  const ms = groupMembers(g), base = { x: P.w / 2, y: P.h / 2, rot: 0, scale: 1 };
+  const bake = (c, lt) => { const t = c.start + lt, gl = clamp(t - g.start, 0, g.dur), gp = propsAt(g, gl), b = g.parentBase ? base : base; const own = { x: evalProp(c, 'x', lt), y: evalProp(c, 'y', lt), rot: evalProp(c, 'rot', lt), scale: evalProp(c, 'scale', lt), opacity: evalProp(c, 'opacity', lt) };
+    const m = new DOMMatrix().translateSelf(gp.x, gp.y).rotateSelf(gp.rot).scaleSelf(gp.scale / (b.scale || 1)).translateSelf(-b.x, -b.y), q = m.transformPoint(new DOMPoint(own.x, own.y));
+    return { x: q.x, y: q.y, rot: own.rot + gp.rot, scale: own.scale * gp.scale, opacity: own.opacity * clamp(evalProp(g, 'opacity', gl), 0, 100) / 100 }; };
+  for (const c of ms) {
+    const times = new Set([0]); for (const p of ['x', 'y', 'rot', 'scale', 'opacity']) for (const k of c.kf[p] || []) times.add(k.t);
+    for (const p of ['x', 'y', 'rot', 'scale', 'opacity']) for (const k of g.kf[p] || []) { const lt = k.t + g.start - c.start; if (lt >= 0 && lt <= c.dur) times.add(lt); }
+    const anyKeys = ['x', 'y', 'rot', 'scale', 'opacity'].some(p => (c.kf[p] || []).length) || ['x', 'y', 'rot', 'scale', 'opacity'].some(p => (g.kf[p] || []).length);
+    const vals = [...times].sort((a, b) => a - b).map(lt => [lt, bake(c, lt)]);
+    delete c.parent; delete c.parentBase;
+    if (g.parent) setParent(c, g.parent);
+    if (!anyKeys) { Object.assign(c.tf, vals[0][1]); continue; }
+    for (const p of ['x', 'y', 'rot', 'scale', 'opacity']) { const old = c.kf[p] || []; c.kf[p] = vals.map(([lt, v]) => { const o = old.find(k => Math.abs(k.t - lt) < 1e-4); const k = o ? Object.assign({}, o) : newKey(lt, v[p]); k.v = v[p]; return k; }); }
+  }
+  const tr = trackOf(g); tr.clips = tr.clips.filter(c => c !== g); if (!tr.clips.length && !tr.main) P.tracks = P.tracks.filter(t => t !== tr);
+  SEL = null; commit(); refreshAll(); toast('Ungrouped');
+}
+function insGroup(b, g) {
+  b.append(row('Name', (() => { const i = h('input', { class: 'txt', value: g.name || '' }); i.addEventListener('change', () => { g.name = i.value; chg(true); refreshAll(); }); i.addEventListener('keydown', e => e.stopPropagation()); return i; })()));
+  const ks = h('div', { id: 'keysec', class: 'grp' }, h('h4', null, 'Keyframes')); insKeys(ks, g); b.append(ks);
+  b.append(grp('Move the whole group', [propRow(g, 'x'), propRow(g, 'y'), propRow(g, 'scale'), ...rotationRows(g), propRow(g, 'opacity')]));
+  const ms = groupMembers(g);
+  b.append(grp('In this group (' + ms.length + ')', ms.map(c => h('div', { class: 'lrow', onclick: () => { SEL = c.id; refreshAll(); } }, h('span', { html: icon(TYPE_ICON[c.type] || 'media') }), h('div', { class: 'lname' }, clipLabel(c), h('small', null, fmtTime(c.start, P.fps)))))));
+  b.append(h('div', { class: 'brow' }, h('button', { class: 'btn sm', onclick: () => opUngroup(g) }, 'Ungroup'), h('button', { class: 'btn sm', onclick: () => { MSEL.clear(); for (const c of ms) MSEL.add(c.id); TL.multi = true; SEL = null; refreshAll(); } }, 'Pick all its layers')));
+  b.append(h('div', { class: 'hint' }, 'The group draws nothing. Its members follow its place, turn, size and fade. To add a layer, open that layer\'s Motion tab and set Follow to this group.'));
+}
+tabsFor = (orig => function (c) { return c && c.type === 'group' ? [['group', 'Group']] : orig(c); })(tabsFor);
+renderInspector = (orig => function () {
+  const c = selClip();
+  if (MSEL.size <= 1 && c && c.type === 'group') {
+    RTAB = 'group'; const nav = $('#rtabs'); nav.innerHTML = ''; nav.append(h('button', { class: 'on' }, 'Group'));
+    const b = $('#rbody'), st = b.scrollTop; b.innerHTML = ''; INS.live = []; insGroup(b, c); b.scrollTop = st; return;
+  }
+  return orig.apply(this, arguments);
+})(renderInspector);
+railTools = (orig => function () {
+  const t = orig.apply(this, arguments);
+  if (MSEL.size > 1) t.splice(1, 0, { id: 'group', n: 'Group', i: 'layers', f: opGroup });
+  else { const c = selClip(); if (c && c.type === 'group') return [t[0], { id: 'gedit', n: 'Group', i: 'sliders', f: () => { renderInspector(); if (isMob()) openSheet('right'); } }, { id: 'ungroup', n: 'Ungroup', i: 'layers', f: () => opUngroup(c) }, ...t.filter(x => ['split', 'key', 'del', 'dup'].includes(x.id))]; }
+  return t;
+})(railTools);
 
 </script></body></html>
