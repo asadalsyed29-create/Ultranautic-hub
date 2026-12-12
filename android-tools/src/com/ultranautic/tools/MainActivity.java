@@ -44,6 +44,16 @@ public class MainActivity extends Activity implements RecorderService.Listener {
     LinearLayout askBox;
     Button askBtn;
     boolean settingSwitch = false, askedCam = false;
+    TextView volInfo;
+    View volRow;
+
+    void volText() {
+        if (volInfo == null) return;
+        boolean on = VolumeKeys.on(this);
+        volInfo.setText(on ? "Volume stop is ready. Press volume down twice quickly while recording, even inside a game."
+                : "Android needs one switch for this: tap \"Turn on in Accessibility\", open Installed apps (or Downloaded apps) > UltraNautic Tools volume stop and turn it on. If it is greyed out, tap App info, then the \u22ee menu at the top right > \"Allow restricted settings\", and try again.");
+        volRow.setVisibility(on ? View.GONE : View.VISIBLE);
+    }
 
     int dp(float v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
 
@@ -241,6 +251,20 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         bub.addView(text("Notification buttons", 16, TX, true));
         bub.addView(text("Nothing floats over the screen. While it records, pull down the notification and tap Stop. The last 2 seconds are cut so pulling the panel down isn't in the video. Add more buttons to the notification:", 14, DIM, false));
         bub.addView(UI.toggle(this, "Press the power button to stop and save", "lockStop", true, null));
+        bub.addView(UI.toggle(this, "Press volume down twice to stop and save", "volStop", true, null));
+        volInfo = text("", 13, DIM, false);
+        bub.addView(volInfo);
+        LinearLayout vrow = new LinearLayout(this);
+        Button vOn = UI.button(this, "Turn on in Accessibility", false);
+        vOn.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        Button vInfo = UI.button(this, "App info", false);
+        vInfo.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))));
+        vrow.addView(vOn);
+        LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(-2, -2); vl.leftMargin = dp(8);
+        vrow.addView(vInfo, vl);
+        volRow = vrow;
+        UI.add(bub, vrow, 6);
+        volText();
         bub.addView(UI.toggle(this, "Screenshot button", "shotBtn", false, null));
         bub.addView(UI.choice(this, "Screenshots per tap", "burst", new String[]{"1", "3", "5", "10"}, 0, null));
         bub.addView(UI.choice(this, "Time between them", "burstGap", new String[]{"0.5 s", "1 s", "2 s"}, 1, null));
@@ -335,7 +359,7 @@ public class MainActivity extends Activity implements RecorderService.Listener {
             modeBtns[i].setEnabled(!rec);
         }
         if (rec && mode.equals("shots")) status.setText("Pull down the notification and tap Screenshot. The panel closes first, so it isn't in the picture.");
-        else if (rec) status.setText(prefs().getBoolean("lockStop", true) ? "Recording. Press the power button to stop and save, or tap Stop in the notification." : "Recording. Pull down the notification and tap Stop.");
+        else if (rec) status.setText(prefs().getBoolean("lockStop", true) ? "Recording. Press the power button" + (VolumeKeys.on(this) && prefs().getBoolean("volStop", true) ? " or volume down twice" : "") + " to stop and save, or tap Stop in the notification." : "Recording. Pull down the notification and tap Stop.");
         else if (mode.equals("shots")) status.setText("Puts a Screenshot button in the notification, without recording.");
         else if (RecorderService.lastSaved != null) status.setText("Saved to " + RecorderService.lastSaved);
         else { String snd = mic ? "the phone's sound and your microphone" : "the phone's sound"; status.setText(mode.equals("video") ? "Records the screen, with no sound." : mode.equals("audio") ? "Records " + snd + ", with no picture." : (mic ? "Records the screen, " : "Records the screen and ") + snd + "."); }
@@ -446,6 +470,7 @@ public class MainActivity extends Activity implements RecorderService.Listener {
     protected void onResume() {
         super.onResume();
         RecorderService.listener = this;
+        volText();
         if (gallery != null && gallery.getVisibility() == View.VISIBLE) gallery.load();
         if (waitingOverlay) {
             waitingOverlay = false;
