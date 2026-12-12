@@ -26,9 +26,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Locale;
 
-// Gallery: the screen recordings (Movies/UltraNautic) and sound recordings (Music/UltraNautic), newest first.
+// Gallery: screen recordings (Movies/UltraNautic), sound recordings (Music/UltraNautic) and pictures (Pictures/UltraNautic), newest first.
 public class Gallery extends FrameLayout {
-    static class Item { Uri uri; String name; long dur, size, date; boolean audio; Bitmap thumb; }
+    static class Item { Uri uri; String name, mime; long dur, size, date; boolean audio, image; Bitmap thumb; }
 
     final MainActivity act;
     final ArrayList<Item> items = new ArrayList<>();
@@ -49,6 +49,7 @@ public class Gallery extends FrameLayout {
         list.setAdapter(adapter);
         list.setOnItemClickListener((p, v, i, id) -> {
             Item it = items.get(i);
+            if (it.image) { UI.open(a, it.uri, it.mime == null ? "image/*" : it.mime); return; }
             Intent o = new Intent(a, PlayerActivity.class);
             o.setData(it.uri);
             o.putExtra("name", it.name);
@@ -57,7 +58,7 @@ public class Gallery extends FrameLayout {
         });
         addView(list, new LayoutParams(-1, -1));
         empty = new TextView(a);
-        empty.setText("Your screen recordings and sound recordings show here.");
+        empty.setText("Your screen recordings, sound recordings and pictures show here.");
         empty.setTextColor(MainActivity.DIM);
         empty.setTextSize(15);
         empty.setGravity(Gravity.CENTER);
@@ -72,6 +73,9 @@ public class Gallery extends FrameLayout {
             ContentResolver cr = getContext().getContentResolver();
             query(cr, MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), "Movies/UltraNautic%", false, got);
             query(cr, MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), "Music/UltraNautic%", true, got);
+            int before = got.size();
+            query(cr, MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), "Pictures/UltraNautic%", false, got);
+            for (int k = before; k < got.size(); k++) got.get(k).image = true;
             Collections.sort(got, (x, y) -> Long.compare(y.date, x.date));
             main.post(() -> {
                 if (g != gen) return;
@@ -87,7 +91,7 @@ public class Gallery extends FrameLayout {
     }
 
     static void query(ContentResolver cr, Uri coll, String path, boolean audio, ArrayList<Item> out) {
-        String[] cols = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.DURATION, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_ADDED};
+        String[] cols = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.DURATION, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_ADDED, MediaStore.MediaColumns.MIME_TYPE};
         try (Cursor c = cr.query(coll, cols, MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?", new String[]{path}, null)) {
             if (c == null) return;
             while (c.moveToNext()) {
@@ -98,6 +102,7 @@ public class Gallery extends FrameLayout {
                 it.size = c.getLong(3);
                 it.date = c.getLong(4);
                 it.audio = audio;
+                it.mime = c.getString(5);
                 out.add(it);
             }
         } catch (Exception e) { }
@@ -137,9 +142,9 @@ public class Gallery extends FrameLayout {
             Object[] t = (Object[]) row.getTag();
             Item it = items.get(i);
             ((ImageView) t[0]).setImageBitmap(it.thumb);
-            ((TextView) t[1]).setText(it.audio ? "Audio" : it.thumb == null ? "Video" : "");
+            ((TextView) t[1]).setText(it.audio ? "Audio" : it.thumb != null ? "" : it.image ? "Picture" : "Video");
             ((TextView) t[2]).setText(it.name);
-            ((TextView) t[3]).setText((it.audio ? "Audio" : "Video") + " · " + time(it.dur) + " · " + size(it.size));
+            ((TextView) t[3]).setText(it.image ? ("image/gif".equals(it.mime) ? "GIF" : "Picture") + " · " + size(it.size) : (it.audio ? "Audio" : "Video") + " · " + time(it.dur) + " · " + size(it.size));
             return row;
         }
     }

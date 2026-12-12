@@ -10,6 +10,7 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -78,6 +79,15 @@ public class RecorderService extends Service {
     boolean muxStarted = false, sawKeyFrame = false, wroteAny = false;
     volatile boolean stopping = false;
     Thread videoThread, audioThread;
+    // settings picked in the app
+    int countdown = 0, resIdx = 0, fpsIdx = 0, qIdx = 0, burstN = 1, burstGapMs = 1000;
+    long autoStopMs = 0;
+    boolean shotsOnly, shotBtn, penBtn, faceCam, begun = false;
+    int encW, encH, dpi, screenW, screenH;
+    Runnable autoStop = this::finish;
+    View countView;
+    Pen pen;
+    FaceCam cam;
     View floatBtn;
     WindowManager wm;
     Handler main = new Handler(Looper.getMainLooper());
@@ -100,10 +110,20 @@ public class RecorderService extends Service {
         if (!START.equals(a) || running) return START_NOT_STICKY;
         mode = intent.getStringExtra("mode");
         if (mode == null) mode = "both";
-        wantVideo = !mode.equals("audio");
-        wantAudio = !mode.equals("video");
+        shotsOnly = mode.equals("shots");
+        wantVideo = !mode.equals("audio") && !shotsOnly;
+        wantAudio = !mode.equals("video") && !shotsOnly;
         wantMic = wantAudio && intent.getBooleanExtra("mic", true);
-        int type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION | (wantAudio ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE : 0);
+        countdown = shotsOnly ? 0 : intent.getIntExtra("countdown", 0);
+        autoStopMs = shotsOnly ? 0 : intent.getLongExtra("autoStop", 0);
+        resIdx = intent.getIntExtra("res", 0); fpsIdx = intent.getIntExtra("fps", 0); qIdx = intent.getIntExtra("quality", 0);
+        shotBtn = shotsOnly || intent.getBooleanExtra("shotBtn", false);
+        penBtn = intent.getBooleanExtra("penBtn", false);
+        faceCam = intent.getBooleanExtra("faceCam", false) && checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        burstN = Math.max(1, intent.getIntExtra("burst", 1));
+        burstGapMs = intent.getIntExtra("burstGap", 1000);
+        begun = false;
+        int type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION | (wantAudio ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE : 0) | (faceCam ? ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA : 0);
         startForeground(1, notification(), type);
         try {
             MediaProjectionManager mpm = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
@@ -112,15 +132,67 @@ public class RecorderService extends Service {
             projection.registerCallback(new MediaProjection.Callback() {
                 @Override public void onStop() { main.post(RecorderService.this::finish); }
             }, main);
-            begin();
             running = true;
-            showFloat();
+            wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+            measureScreen();
+            if (faceCam) { cam = new FaceCam(this, wm, intent.getIntExtra("camSize", 1), intent.getBooleanExtra("camRound", true)); cam.show(); }
             changed();
+            if (countdown > 0) showCountdown(countdown); else startNow();
         } catch (Throwable e) {
             fail("Recording could not start: " + e.getMessage());
         }
         return START_NOT_STICKY;
     }
+
+    void startNow() {
+        if (!running || stopping) return;
+        try {
+            begin();
+            begun = true;
+            showFloat();
+            if (autoStopMs > 0) main.postDelayed(autoStop, autoStopMs);
+            changed();
+        } catch (Throwable e) {
+            fail("Recording could not start: " + e.getMessage());
+        }
+    }
+
+    void measureScreen() {
+        if (android.os.Build.VERSION.SDK_INT >= 30) { Rect r = wm.getMaximumWindowMetrics().getBounds(); screenW = r.width(); screenH = r.height(); }
+        else { DisplayMetrics dm = new DisplayMetrics(); wm.getDefaultDisplay().getRealMetrics(dm); screenW = dm.widthPixels; screenH = dm.heightPixels; }
+        dpi = getResources().getDisplayMetrics().densityDpi;
+    }
+
+    // big 3, 2, 1 in the middle of the screen before recording starts (it is not in the video)
+    void showCountdown(int n) {
+        if (!android.provider.Settings.canDrawOverlays(this)) { main.postDelayed(this::startNow, n * 1000L); return; }
+        final float d = getResources().getDisplayMetrics().density;
+        final android.widget.TextView t = new android.widget.TextView(this);
+        t.setTextSize(96); t.setTextColor(0xffffffff); t.setGravity(Gravity.CENTER);
+        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        t.setShadowLayer(8 * d, 0, 0, 0xff000000);
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-2, -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.CENTER;
+        lp.alpha = 0.8f;
+        countView = t;
+        try { wm.addView(t, lp); } catch (Exception e) { countView = null; }
+        final int[] left = {n};
+        Runnable tick = new Runnable() {
+            public void run() {
+                if (!running || stopping) return;
+                if (left[0] == 0) {
+                    removeCount();
+                    main.postDelayed(RecorderService.this::startNow, 150); // let the number leave the screen first
+                    return;
+                }
+                t.setText(String.valueOf(left[0]--));
+                main.postDelayed(this, 1000);
+            }
+        };
+        tick.run();
+    }
+    void removeCount() { if (countView != null) { try { wm.removeView(countView); } catch (Exception e) { } countView = null; } }
 
     Notification notification() {
         NotificationManager nm = getSystemService(NotificationManager.class);
@@ -130,7 +202,7 @@ public class RecorderService extends Service {
         PendingIntent open = PendingIntent.getActivity(this, 2, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, "rec")
                 .setSmallIcon(android.R.drawable.presence_video_online)
-                .setContentTitle("Recording")
+                .setContentTitle(shotsOnly ? "Screenshot button is on" : "Recording")
                 .setContentIntent(open)
                 .setOngoing(true)
                 .addAction(new Notification.Action.Builder(null, "Stop", stop).build())
@@ -138,6 +210,7 @@ public class RecorderService extends Service {
     }
 
     void begin() throws Exception {
+        if (shotsOnly) return;
         String ext = wantVideo ? ".mp4" : ".m4a";
         outFile = new File(getCacheDir(), "rec" + ext);
         if (outFile.exists()) outFile.delete();
@@ -149,12 +222,14 @@ public class RecorderService extends Service {
 
     // ---------- video: the whole screen through a virtual display into the H.264 encoder ----------
     void startVideo() throws Exception {
-        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
-        int sw, sh;
-        if (android.os.Build.VERSION.SDK_INT >= 30) { Rect r = wm.getMaximumWindowMetrics().getBounds(); sw = r.width(); sh = r.height(); }
-        else { DisplayMetrics dm = new DisplayMetrics(); wm.getDefaultDisplay().getRealMetrics(dm); sw = dm.widthPixels; sh = dm.heightPixels; }
-        int dpi = getResources().getDisplayMetrics().densityDpi;
-        int[][] tries = {{1920, 1080, 60}, {1920, 1080, 30}, {1280, 720, 30}};
+        int sw = screenW, sh = screenH;
+        int[][] sizes = {{1920, 1080}, {1280, 720}, {854, 480}};
+        int[] rates = {60, 30, 24};
+        double[] amount = {0.2, 0.12, 0.06};
+        int[] sz = sizes[Math.min(2, resIdx)];
+        int fps0 = rates[Math.min(2, fpsIdx)];
+        double q = amount[Math.min(2, qIdx)];
+        int[][] tries = {{sz[0], sz[1], fps0}, {sz[0], sz[1], Math.min(30, fps0)}, {1280, 720, 30}, {854, 480, 30}};
         Exception last = null;
         for (int[] t : tries) {
             int longMax = t[0], shortMax = t[1], fps = t[2];
@@ -163,7 +238,7 @@ public class RecorderService extends Service {
             try {
                 MediaFormat f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h);
                 f.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
-                f.setInteger(MediaFormat.KEY_BIT_RATE, Math.min(20_000_000, (int) (w * (long) h * fps * 0.14)));
+                f.setInteger(MediaFormat.KEY_BIT_RATE, Math.min(24_000_000, (int) (w * (long) h * fps * q)));
                 f.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
                 f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
                 f.setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 1_000_000L / fps);
@@ -174,6 +249,7 @@ public class RecorderService extends Service {
                 videoEnc = enc;
                 inputSurface = enc.createInputSurface();
                 enc.start();
+                encW = w; encH = h;
                 display = projection.createVirtualDisplay("UltraNautic Tools", w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, inputSurface, null, null);
                 videoThread = new Thread(this::drainVideo, "video");
                 videoThread.start();
@@ -325,32 +401,58 @@ public class RecorderService extends Service {
         }
     }
 
-    // ---------- the floating stop button ----------
-    void showFloat() {
-        if (!android.provider.Settings.canDrawOverlays(this)) return;
-        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
-        final float d = getResources().getDisplayMetrics().density;
-        final int size = (int) (52 * d);
-        floatBtn = new View(this) {
+    // ---------- the floating bubble: stop, screenshot, pen ----------
+    WindowManager.LayoutParams floatLp;
+    android.widget.LinearLayout bubble;
+    View shotKey, penKey;
+
+    View key(final int kind, final float d) {
+        View v = new View(this) {
             final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
             @Override protected void onDraw(Canvas c) {
                 int s = getWidth();
                 p.setStyle(Paint.Style.FILL); p.setColor(0xe6071a33); c.drawRect(0, 0, s, s, p);
                 p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2 * d); p.setColor(0xff21406a); c.drawRect(d, d, s - d, s - d, p);
-                p.setStyle(Paint.Style.FILL); p.setColor(0xffe53935);
-                float m = s * 0.3f; c.drawRect(m, m, s - m, s - m, p);
+                if (kind == 0) { p.setStyle(Paint.Style.FILL); p.setColor(0xffe53935); float m = s * 0.3f; c.drawRect(m, m, s - m, s - m, p); }
+                else if (kind == 1) { // camera
+                    p.setStyle(Paint.Style.STROKE); p.setColor(0xffeef4fb); p.setStrokeWidth(2.5f * d);
+                    c.drawRect(s * 0.22f, s * 0.34f, s * 0.78f, s * 0.72f, p);
+                    c.drawRect(s * 0.38f, s * 0.26f, s * 0.56f, s * 0.34f, p);
+                    c.drawCircle(s * 0.5f, s * 0.53f, s * 0.1f, p);
+                } else { // pen
+                    boolean on = pen != null && pen.drawing;
+                    p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setColor(on ? 0xff3fd6c0 : 0xffeef4fb); p.setStrokeWidth(5 * d);
+                    c.drawLine(s * 0.3f, s * 0.7f, s * 0.68f, s * 0.32f, p);
+                    p.setStrokeWidth(2 * d); c.drawLine(s * 0.24f, s * 0.78f, s * 0.36f, s * 0.78f, p);
+                }
             }
         };
-        floatBtn.setContentDescription("Stop recording");
-        final WindowManager.LayoutParams lp = new WindowManager.LayoutParams(size, size,
+        v.setContentDescription(kind == 0 ? "Stop" : kind == 1 ? "Screenshot" : "Draw on screen");
+        return v;
+    }
+
+    void showFloat() {
+        if (!android.provider.Settings.canDrawOverlays(this)) return;
+        final float d = getResources().getDisplayMetrics().density;
+        final int size = (int) (52 * d);
+        bubble = new android.widget.LinearLayout(this);
+        bubble.setOrientation(android.widget.LinearLayout.VERTICAL);
+        final View stop = key(0, d);
+        bubble.addView(stop, new android.widget.LinearLayout.LayoutParams(size, size));
+        if (shotBtn) { shotKey = key(1, d); bubble.addView(shotKey, new android.widget.LinearLayout.LayoutParams(size, size)); }
+        if (penBtn) { penKey = key(2, d); bubble.addView(penKey, new android.widget.LinearLayout.LayoutParams(size, size)); }
+        floatBtn = bubble;
+        int keys = bubble.getChildCount();
+        final WindowManager.LayoutParams lp = new WindowManager.LayoutParams(size, size * keys,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.START;
         DisplayMetrics dm = getResources().getDisplayMetrics();
         lp.x = dm.widthPixels - size - (int) (12 * d);
-        lp.y = dm.heightPixels / 2 - size / 2;
-        floatBtn.setOnTouchListener(new View.OnTouchListener() {
+        lp.y = dm.heightPixels / 2 - size * keys / 2;
+        floatLp = lp;
+        View.OnTouchListener drag = new View.OnTouchListener() {
             float sx, sy; int ox, oy; boolean moved;
             @Override public boolean onTouch(View v, MotionEvent e) {
                 switch (e.getActionMasked()) {
@@ -358,19 +460,98 @@ public class RecorderService extends Service {
                     case MotionEvent.ACTION_MOVE:
                         float dx = e.getRawX() - sx, dy = e.getRawY() - sy;
                         if (Math.abs(dx) + Math.abs(dy) > 10 * d) moved = true;
-                        if (moved) { lp.x = (int) (ox + dx); lp.y = (int) (oy + dy); try { wm.updateViewLayout(floatBtn, lp); } catch (Exception ex) { } }
+                        if (moved) { lp.x = (int) (ox + dx); lp.y = (int) (oy + dy); try { wm.updateViewLayout(bubble, lp); } catch (Exception ex) { } }
                         return true;
-                    case MotionEvent.ACTION_UP: if (!moved) finish(); return true;
+                    case MotionEvent.ACTION_UP:
+                        if (!moved) {
+                            if (v == stop) finish();
+                            else if (v == shotKey) screenshot();
+                            else if (v == penKey) togglePen();
+                        }
+                        return true;
                 }
                 return false;
             }
-        });
-        try { wm.addView(floatBtn, lp); } catch (Exception e) { floatBtn = null; }
+        };
+        for (int i = 0; i < keys; i++) bubble.getChildAt(i).setOnTouchListener(drag);
+        try { wm.addView(bubble, lp); } catch (Exception e) { floatBtn = bubble = null; }
+    }
+
+    void hideBubble(boolean hide) {
+        int v = hide ? View.INVISIBLE : View.VISIBLE;
+        if (bubble != null) bubble.setVisibility(v);
+        if (pen != null) pen.hideBar(hide);
+    }
+
+    // keep the bubble above the drawing layer
+    void raiseBubble() {
+        if (bubble == null) return;
+        try { wm.removeView(bubble); wm.addView(bubble, floatLp); } catch (Exception e) { }
+    }
+
+    void togglePen() {
+        if (pen == null) pen = new Pen(this, wm, this::raiseBubble);
+        pen.setDrawing(!pen.drawing);
+        if (penKey != null) penKey.invalidate();
+    }
+
+    // ---------- screenshots (one, or a burst) ----------
+    boolean shooting = false;
+    android.media.ImageReader reader;
+    int shotsSaved = 0;
+
+    void screenshot() {
+        if (shooting || projection == null) return;
+        shooting = true;
+        final int w, h;
+        if (display != null && wantVideo) { w = encW; h = encH; } else { w = screenW; h = screenH; }
+        try {
+            reader = android.media.ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 3);
+            if (display == null) display = projection.createVirtualDisplay("UltraNautic Tools shots", w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.getSurface(), null, null);
+            else display.setSurface(reader.getSurface());
+        } catch (Exception e) { shooting = false; Toast.makeText(this, "Screenshot did not work", Toast.LENGTH_SHORT).show(); return; }
+        hideBubble(true);
+        final int[] left = {burstN};
+        final Bitmap[] last = {null};
+        Runnable grab = new Runnable() {
+            public void run() {
+                Bitmap bm = null;
+                try (android.media.Image im = reader.acquireLatestImage()) {
+                    if (im != null) bm = toBitmap(im, w, h);
+                } catch (Exception e) { }
+                if (bm == null) bm = last[0];
+                if (bm != null) { last[0] = bm; saveShot(bm); }
+                if (--left[0] > 0) { main.postDelayed(this, burstGapMs); return; }
+                try { if (wantVideo && inputSurface != null) display.setSurface(inputSurface); else display.setSurface(null); } catch (Exception e) { }
+                final android.media.ImageReader r = reader;
+                main.postDelayed(() -> { try { r.close(); } catch (Exception e) { } }, 500);
+                reader = null;
+                hideBubble(false);
+                shooting = false;
+                Toast.makeText(RecorderService.this, (burstN > 1 ? burstN + " screenshots" : "Screenshot") + " saved to Pictures/UltraNautic", Toast.LENGTH_SHORT).show();
+            }
+        };
+        main.postDelayed(grab, 300);
+    }
+
+    static Bitmap toBitmap(android.media.Image im, int w, int h) {
+        android.media.Image.Plane pl = im.getPlanes()[0];
+        int rowPx = pl.getRowStride() / pl.getPixelStride();
+        Bitmap full = Bitmap.createBitmap(rowPx, h, Bitmap.Config.ARGB_8888);
+        full.copyPixelsFromBuffer(pl.getBuffer());
+        Bitmap bm = rowPx == w ? full : Bitmap.createBitmap(full, 0, 0, w, h);
+        return bm;
+    }
+
+    void saveShot(final Bitmap bm) {
+        final String name = "Screenshot_" + UI.stamp() + (shotsSaved++ > 0 ? "_" + shotsSaved : "") + ".png";
+        new Thread(() -> { try { UI.saveBitmap(this, bm, "Pictures/UltraNautic", name, Bitmap.CompressFormat.PNG, 100); } catch (Exception e) { } }).start();
     }
 
     // ---------- stopping and saving ----------
     void fail(String msg) {
         Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+        removeOverlays();
         cleanup();
         running = false;
         changed();
@@ -378,10 +559,30 @@ public class RecorderService extends Service {
         stopSelf();
     }
 
+    void removeOverlays() {
+        main.removeCallbacks(autoStop);
+        removeCount();
+        if (floatBtn != null) { try { wm.removeView(floatBtn); } catch (Exception e) { } floatBtn = bubble = null; }
+        if (pen != null) { pen.remove(); pen = null; }
+        if (cam != null) { cam.close(); cam = null; }
+    }
+
     void finish() {
         if (!running || stopping) return;
         stopping = true;
-        if (floatBtn != null) { try { wm.removeView(floatBtn); } catch (Exception e) { } floatBtn = null; }
+        removeOverlays();
+        if (shotsOnly || !begun) {
+            final boolean shots = shotsOnly;
+            main.postDelayed(() -> {
+                cleanup();
+                running = false; stopping = false;
+                if (shots) lastSaved = shotsSaved > 0 ? "Pictures/UltraNautic" : null;
+                changed();
+                stopForeground(STOP_FOREGROUND_REMOVE);
+                stopSelf();
+            }, 400);
+            return;
+        }
         new Thread(() -> {
             try { if (videoEnc != null) videoEnc.signalEndOfInputStream(); } catch (Exception e) { }
             join(videoThread); join(audioThread);
@@ -407,6 +608,8 @@ public class RecorderService extends Service {
     static void join(Thread t) { if (t != null) try { t.join(5000); } catch (InterruptedException e) { } }
 
     void cleanup() {
+        try { if (reader != null) reader.close(); } catch (Exception e) { }
+        reader = null;
         try { if (display != null) display.release(); } catch (Exception e) { }
         display = null;
         try { if (videoEnc != null) { videoEnc.stop(); videoEnc.release(); } } catch (Exception e) { }
@@ -465,8 +668,14 @@ public class RecorderService extends Service {
     }
 
     @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        if (cam != null) cam.fit();
+    }
+
+    @Override
     public void onDestroy() {
-        if (floatBtn != null) { try { wm.removeView(floatBtn); } catch (Exception e) { } }
+        removeOverlays();
         super.onDestroy();
     }
 }
