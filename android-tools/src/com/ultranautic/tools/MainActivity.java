@@ -44,6 +44,16 @@ public class MainActivity extends Activity implements RecorderService.Listener {
     LinearLayout askBox;
     Button askBtn;
     boolean settingSwitch = false, askedCam = false;
+    TextView volInfo;
+    View volRow;
+
+    void volText() {
+        if (volInfo == null) return;
+        boolean on = VolumeKeys.on(this);
+        volInfo.setText(on ? "Volume buttons are ready."
+                : "Android needs one switch for this: tap \"Turn on in Accessibility\", open Installed apps (or Downloaded apps) > UltraNautic Tools volume stop and turn it on. If it is greyed out, tap App info, then the \u22ee menu at the top right > \"Allow restricted settings\", and try again.");
+        volRow.setVisibility(on ? View.GONE : View.VISIBLE);
+    }
 
     int dp(float v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
 
@@ -238,10 +248,22 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         UI.add(root, q, 12);
 
         LinearLayout bub = UI.box(this);
-        bub.addView(text("Floating button", 16, TX, true));
-        bub.addView(UI.choice(this, "Floating button in the video", "noBubble", new String[]{"Show", "Hide"}, 0, null));
-        bub.addView(text("Android doesn't let apps keep their own button out of a recording, so Hide leaves the button off the screen completely. Stop from the notification instead (the last 2 seconds are cut so pulling the panel down isn't in the video), or use \"Stop by itself after\". Screenshots mode always shows its button.", 13, DIM, false));
-        bub.addView(text("When the button is shown, add more buttons under it:", 14, DIM, false));
+        bub.addView(text("Stopping", 16, TX, true));
+        bub.addView(text("Nothing floats over the screen. Press volume down twice quickly to stop and save, even inside a game. In Screenshots mode it takes a screenshot instead. One press still turns the volume down, without showing the volume panel. (Stop in the notification works too.)", 14, DIM, false));
+        volInfo = text("", 13, DIM, false);
+        bub.addView(volInfo);
+        LinearLayout vrow = new LinearLayout(this);
+        Button vOn = UI.button(this, "Turn on in Accessibility", false);
+        vOn.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        Button vInfo = UI.button(this, "App info", false);
+        vInfo.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))));
+        vrow.addView(vOn);
+        LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(-2, -2); vl.leftMargin = dp(8);
+        vrow.addView(vInfo, vl);
+        volRow = vrow;
+        UI.add(bub, vrow, 6);
+        volText();
+        UI.add(bub, text("Extra buttons in the notification:", 14, DIM, false), 12);
         bub.addView(UI.toggle(this, "Screenshot button", "shotBtn", false, null));
         bub.addView(UI.choice(this, "Screenshots per tap", "burst", new String[]{"1", "3", "5", "10"}, 0, null));
         bub.addView(UI.choice(this, "Time between them", "burstGap", new String[]{"0.5 s", "1 s", "2 s"}, 1, null));
@@ -335,9 +357,9 @@ public class MainActivity extends Activity implements RecorderService.Listener {
             modeBtns[i].setTextColor(on ? ACC2 : TX);
             modeBtns[i].setEnabled(!rec);
         }
-        if (rec && mode.equals("shots")) status.setText("Tap the camera button on screen to take a screenshot. Tap stop when you are done.");
-        else if (rec) status.setText(prefs().getInt("noBubble", 0) == 1 ? "Recording. Stop it from the notification." : "Recording. Tap the floating stop button to stop.");
-        else if (mode.equals("shots")) status.setText("Puts a floating screenshot button on the screen, without recording.");
+        if (rec && mode.equals("shots")) status.setText(VolumeKeys.on(this) ? "Press volume down twice to take a screenshot. Tap Stop in the notification to turn this off." : "Pull down the notification and tap Screenshot. The panel closes first, so it isn't in the picture.");
+        else if (rec) status.setText(VolumeKeys.on(this) ? "Recording. Press volume down twice to stop and save." : "Recording. Turn on the volume stop below, or tap Stop in the notification.");
+        else if (mode.equals("shots")) status.setText("Puts a Screenshot button in the notification, without recording.");
         else if (RecorderService.lastSaved != null) status.setText("Saved to " + RecorderService.lastSaved);
         else { String snd = mic ? "the phone's sound and your microphone" : "the phone's sound"; status.setText(mode.equals("video") ? "Records the screen, with no sound." : mode.equals("audio") ? "Records " + snd + ", with no picture." : (mic ? "Records the screen, " : "Records the screen and ") + snd + "."); }
     }
@@ -371,15 +393,16 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         if (prefs().getBoolean("faceCam", false) && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED && !askedCam) { need.add(Manifest.permission.CAMERA); askedCam = true; }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !prefs().getBoolean("askedNotif", false)) { need.add(Manifest.permission.POST_NOTIFICATIONS); prefs().edit().putBoolean("askedNotif", true).apply(); }
         if (!need.isEmpty()) { requestPermissions(need.toArray(new String[0]), REQ_PERMS); return; }
-        if (!Settings.canDrawOverlays(this)) {
-            showAsk("The stop button floats over other apps. Allow \"Display over other apps\" for UltraNautic Tools, then come back.", "Allow", () -> {
+        boolean overlays = prefs().getBoolean("penBtn", false) || prefs().getBoolean("faceCam", false) || prefs().getInt("countdown", 0) > 0;
+        if (overlays && !Settings.canDrawOverlays(this)) {
+            showAsk("The countdown, pen and face cam show over other apps. Allow \"Display over other apps\" for UltraNautic Tools, then come back.", "Allow", () -> {
                 waitingOverlay = true;
                 startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
             });
             return;
         }
-        if (xiaomi() && !xiaomiPopupAllowed() && !prefs().getBoolean("miuiDone", false)) {
-            showAsk("On Xiaomi phones the stop button also needs \"Display pop-up windows while running in the background\". Tap Open settings, turn it on in Other permissions, then come back.", "Open settings", () -> {
+        if (overlays && xiaomi() && !xiaomiPopupAllowed() && !prefs().getBoolean("miuiDone", false)) {
+            showAsk("On Xiaomi phones the pen and face cam also need \"Display pop-up windows while running in the background\". Tap Open settings, turn it on in Other permissions, then come back.", "Open settings", () -> {
                 prefs().edit().putBoolean("miuiDone", true).apply();
                 waitingOverlay = true;
                 Intent m = new Intent("miui.intent.action.APP_PERM_EDITOR");
@@ -389,8 +412,8 @@ public class MainActivity extends Activity implements RecorderService.Listener {
             });
             return;
         }
-        if (brand("vivo", "iqoo") && !prefs().getBoolean("vivoDone", false)) {
-            showAsk("On vivo phones the stop button also needs \"Display pop-up windows while running in the background\". Tap Open settings, turn it on, then come back.", "Open settings", () -> {
+        if (overlays && brand("vivo", "iqoo") && !prefs().getBoolean("vivoDone", false)) {
+            showAsk("On vivo phones the pen and face cam also need \"Display pop-up windows while running in the background\". Tap Open settings, turn it on, then come back.", "Open settings", () -> {
                 prefs().edit().putBoolean("vivoDone", true).apply();
                 waitingOverlay = true;
                 Intent v = new Intent();
@@ -446,6 +469,7 @@ public class MainActivity extends Activity implements RecorderService.Listener {
     protected void onResume() {
         super.onResume();
         RecorderService.listener = this;
+        volText();
         if (gallery != null && gallery.getVisibility() == View.VISIBLE) gallery.load();
         if (waitingOverlay) {
             waitingOverlay = false;
@@ -475,7 +499,6 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         s.putExtra("burst", BURSTS[Math.min(3, p.getInt("burst", 0))]);
         s.putExtra("burstGap", GAPS[Math.min(2, p.getInt("burstGap", 1))]);
         s.putExtra("penBtn", p.getBoolean("penBtn", false));
-        s.putExtra("noBubble", p.getInt("noBubble", 0) == 1);
         s.putExtra("cropTop", p.getBoolean("cropTop", false));
         s.putExtra("cropNav", p.getBoolean("cropNav", false));
         s.putExtra("faceCam", p.getBoolean("faceCam", false));

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vol_desc">Press volume down twice quickly to stop a screen recording, or to take a screenshot in Screenshots mode. It only listens to the volume buttons while UltraNautic Tools is recording, and reads nothing else.</string>
+</resources>

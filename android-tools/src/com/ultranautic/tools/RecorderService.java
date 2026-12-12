@@ -59,7 +59,7 @@ public class RecorderService extends Service {
     interface Listener { void onRecorderChanged(); }
 
     static final String START = "start", STOP = "stop";
-    static volatile boolean running = false;
+    static volatile boolean running = false, shotsNow = false;
     static volatile String lastSaved = null;
     static Listener listener;
 
@@ -108,11 +108,14 @@ public class RecorderService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int id) {
         String a = intent == null ? null : intent.getAction();
-        if (STOP.equals(a)) { if (intent.getBooleanExtra("shade", false) && noBubble) cutEnd = true; finish(); return START_NOT_STICKY; }
+        if (STOP.equals(a)) { if (intent.getBooleanExtra("shade", false)) cutEnd = true; finish(); return START_NOT_STICKY; }
+        if ("shot".equals(a)) { if (running && begun) main.postDelayed(this::screenshot, intent.getBooleanExtra("panel", false) ? 700 : 50); return START_NOT_STICKY; }
+        if ("pen".equals(a)) { if (running && begun) togglePen(); return START_NOT_STICKY; }
         if (!START.equals(a) || running) return START_NOT_STICKY;
         mode = intent.getStringExtra("mode");
         if (mode == null) mode = "both";
         shotsOnly = mode.equals("shots");
+        shotsNow = shotsOnly;
         wantVideo = !mode.equals("audio") && !shotsOnly;
         wantAudio = !mode.equals("video") && !shotsOnly;
         wantMic = wantAudio && intent.getBooleanExtra("mic", true);
@@ -123,7 +126,7 @@ public class RecorderService extends Service {
         penBtn = intent.getBooleanExtra("penBtn", false);
         faceCam = intent.getBooleanExtra("faceCam", false) && checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED;
         burstN = Math.max(1, intent.getIntExtra("burst", 1));
-        noBubble = !shotsOnly && intent.getBooleanExtra("noBubble", false);
+        noBubble = true;
         cropTop = intent.getBooleanExtra("cropTop", false);
         cropNav = intent.getBooleanExtra("cropNav", false);
         cutEnd = false;
@@ -179,7 +182,6 @@ public class RecorderService extends Service {
         try {
             begin();
             begun = true;
-            showFloat();
             if (autoStopMs > 0) main.postDelayed(autoStop, autoStopMs);
             changed();
         } catch (Throwable e) {
@@ -224,19 +226,27 @@ public class RecorderService extends Service {
     }
     void removeCount() { if (countView != null) { try { wm.removeView(countView); } catch (Exception e) { } countView = null; } }
 
+    // No floating button: Stop, Screenshot and Pen are buttons in the notification. They go through a see-through
+    // screen that closes the notification panel, so the panel is gone before a screenshot is taken.
+    PendingIntent act(String what, int code) {
+        Intent i = new Intent(this, ActionActivity.class).putExtra("do", what).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        return PendingIntent.getActivity(this, code, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
     Notification notification() {
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel("rec", "Screen recorder", NotificationManager.IMPORTANCE_LOW));
-        Intent s = new Intent(this, RecorderService.class).setAction(STOP).putExtra("shade", true);
-        PendingIntent stop = PendingIntent.getService(this, 1, s, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent open = PendingIntent.getActivity(this, 2, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this, "rec")
-                .setSmallIcon(android.R.drawable.presence_video_online)
-                .setContentTitle(shotsOnly ? "Screenshot button is on" : "Recording")
+        Notification.Builder b = new Notification.Builder(this, "rec")
+                .setSmallIcon(shotsOnly ? android.R.drawable.ic_menu_camera : android.R.drawable.presence_video_online)
+                .setContentTitle(shotsOnly ? "Screenshot mode is on" : "Recording")
+                .setContentText(shotsOnly ? "Tap Screenshot to take one" : "Tap Stop to save")
                 .setContentIntent(open)
-                .setOngoing(true)
-                .addAction(new Notification.Action.Builder(null, "Stop", stop).build())
-                .build();
+                .setOngoing(true);
+        if (shotBtn) b.addAction(new Notification.Action.Builder(null, "Screenshot", act("shot", 3)).build());
+        if (penBtn && !shotsOnly) b.addAction(new Notification.Action.Builder(null, "Pen", act("pen", 4)).build());
+        b.addAction(new Notification.Action.Builder(null, "Stop", act("stop", 1)).build());
+        return b.build();
     }
 
     void begin() throws Exception {
