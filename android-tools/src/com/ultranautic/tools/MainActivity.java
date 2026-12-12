@@ -50,7 +50,7 @@ public class MainActivity extends Activity implements RecorderService.Listener {
     void volText() {
         if (volInfo == null) return;
         boolean on = VolumeKeys.on(this);
-        volInfo.setText(on ? "Volume stop is ready. Press volume down twice quickly while recording, even inside a game."
+        volInfo.setText(on ? "Volume buttons are ready."
                 : "Android needs one switch for this: tap \"Turn on in Accessibility\", open Installed apps (or Downloaded apps) > UltraNautic Tools volume stop and turn it on. If it is greyed out, tap App info, then the \u22ee menu at the top right > \"Allow restricted settings\", and try again.");
         volRow.setVisibility(on ? View.GONE : View.VISIBLE);
     }
@@ -249,7 +249,7 @@ public class MainActivity extends Activity implements RecorderService.Listener {
 
         LinearLayout bub = UI.box(this);
         bub.addView(text("Stopping", 16, TX, true));
-        bub.addView(text("Nothing floats over the screen. To stop and save, press volume down twice quickly, even inside a game. (Stop in the notification works too.) The last 2 seconds are cut so the volume or notification panel isn't in the video.", 14, DIM, false));
+        bub.addView(text("Nothing floats over the screen. Press volume down twice quickly to stop and save, even inside a game. In Screenshots mode it takes a screenshot instead. One press still turns the volume down, without showing the volume panel. (Stop in the notification works too.)", 14, DIM, false));
         volInfo = text("", 13, DIM, false);
         bub.addView(volInfo);
         LinearLayout vrow = new LinearLayout(this);
@@ -357,7 +357,7 @@ public class MainActivity extends Activity implements RecorderService.Listener {
             modeBtns[i].setTextColor(on ? ACC2 : TX);
             modeBtns[i].setEnabled(!rec);
         }
-        if (rec && mode.equals("shots")) status.setText("Pull down the notification and tap Screenshot. The panel closes first, so it isn't in the picture.");
+        if (rec && mode.equals("shots")) status.setText(VolumeKeys.on(this) ? "Press volume down twice to take a screenshot. Tap Stop in the notification to turn this off." : "Pull down the notification and tap Screenshot. The panel closes first, so it isn't in the picture.");
         else if (rec) status.setText(VolumeKeys.on(this) ? "Recording. Press volume down twice to stop and save." : "Recording. Turn on the volume stop below, or tap Stop in the notification.");
         else if (mode.equals("shots")) status.setText("Puts a Screenshot button in the notification, without recording.");
         else if (RecorderService.lastSaved != null) status.setText("Saved to " + RecorderService.lastSaved);

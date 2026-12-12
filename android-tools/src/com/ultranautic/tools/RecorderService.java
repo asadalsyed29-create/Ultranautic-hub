@@ -59,7 +59,7 @@ public class RecorderService extends Service {
     interface Listener { void onRecorderChanged(); }
 
     static final String START = "start", STOP = "stop";
-    static volatile boolean running = false;
+    static volatile boolean running = false, shotsNow = false;
     static volatile String lastSaved = null;
     static Listener listener;
 
@@ -109,12 +109,13 @@ public class RecorderService extends Service {
     public int onStartCommand(Intent intent, int flags, int id) {
         String a = intent == null ? null : intent.getAction();
         if (STOP.equals(a)) { if (intent.getBooleanExtra("shade", false)) cutEnd = true; finish(); return START_NOT_STICKY; }
-        if ("shot".equals(a)) { if (running && begun) main.postDelayed(this::screenshot, 700); return START_NOT_STICKY; }
+        if ("shot".equals(a)) { if (running && begun) main.postDelayed(this::screenshot, intent.getBooleanExtra("panel", false) ? 700 : 50); return START_NOT_STICKY; }
         if ("pen".equals(a)) { if (running && begun) togglePen(); return START_NOT_STICKY; }
         if (!START.equals(a) || running) return START_NOT_STICKY;
         mode = intent.getStringExtra("mode");
         if (mode == null) mode = "both";
         shotsOnly = mode.equals("shots");
+        shotsNow = shotsOnly;
         wantVideo = !mode.equals("audio") && !shotsOnly;
         wantAudio = !mode.equals("video") && !shotsOnly;
         wantMic = wantAudio && intent.getBooleanExtra("mic", true);

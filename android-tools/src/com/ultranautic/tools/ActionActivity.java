@@ -13,7 +13,7 @@ public class ActionActivity extends Activity {
         String what = getIntent().getStringExtra("do");
         Intent i = new Intent(this, RecorderService.class);
         if ("stop".equals(what)) i.setAction(RecorderService.STOP).putExtra("shade", true);
-        else i.setAction(what);
+        else i.setAction(what).putExtra("panel", true);
         try { startService(i); } catch (Exception e) { }
         finish();
         overridePendingTransition(0, 0);
