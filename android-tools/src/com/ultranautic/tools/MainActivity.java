@@ -33,13 +33,17 @@ public class MainActivity extends Activity implements RecorderService.Listener {
     boolean fromHub = false, pendingStart = false, waitingOverlay = false;
     Switch toggle, micToggle;
     boolean mic = true;
-    Button[] modeBtns = new Button[3];
-    static final String[] MODES = {"video", "audio", "both"};
-    static final String[] MODE_NAMES = {"Video", "Audio", "Both"};
+    Button[] modeBtns = new Button[4];
+    static final String[] MODES = {"video", "audio", "both", "shots"};
+    static final String[] MODE_NAMES = {"Video", "Audio", "Both", "Screenshots"};
+    static final int[] COUNTDOWNS = {0, 3, 5, 10};
+    static final long[] AUTOSTOPS = {0, 30_000, 60_000, 300_000, 600_000, 1_800_000};
+    static final int[] BURSTS = {1, 3, 5, 10};
+    static final int[] GAPS = {500, 1000, 2000};
     TextView status, ask;
     LinearLayout askBox;
     Button askBtn;
-    boolean settingSwitch = false;
+    boolean settingSwitch = false, askedCam = false;
 
     int dp(float v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
 
@@ -81,7 +85,7 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         LinearLayout seg = new LinearLayout(this);
         seg.setBackground(border(0, LINE));
         seg.setPadding(dp(1), dp(1), dp(1), dp(1));
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
             final int k = i;
             Button m = new Button(this);
             m.setText(MODE_NAMES[i]);
@@ -89,12 +93,17 @@ public class MainActivity extends Activity implements RecorderService.Listener {
             m.setTextSize(15);
             m.setStateListAnimator(null);
             m.setOnClickListener(v -> { if (RecorderService.running) return; mode = MODES[k]; prefs().edit().putString("mode", mode).apply(); paint(); });
-            seg.addView(m, new LinearLayout.LayoutParams(dp(96), dp(44)));
+            m.setPadding(dp(14), 0, dp(14), 0);
+            m.setMinWidth(dp(72)); m.setMinimumWidth(dp(72));
+            seg.addView(m, new LinearLayout.LayoutParams(-2, dp(44)));
             modeBtns[i] = m;
         }
+        android.widget.HorizontalScrollView segScroll = new android.widget.HorizontalScrollView(this);
+        segScroll.setHorizontalScrollBarEnabled(false);
+        segScroll.addView(seg);
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
         sp.topMargin = dp(12);
-        box.addView(seg, sp);
+        box.addView(segScroll, sp);
 
         LinearLayout mrow = new LinearLayout(this);
         mrow.setGravity(Gravity.CENTER_VERTICAL);
@@ -129,6 +138,7 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         LinearLayout.LayoutParams akp = new LinearLayout.LayoutParams(-1, -2);
         akp.topMargin = dp(12);
         root.addView(askBox, akp);
+        settings(root);
 
         // top bar: the name, then Recorder and Gallery
         LinearLayout page = new LinearLayout(this);
@@ -138,9 +148,12 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(20), dp(10), dp(12), 0);
         top.addView(text("UltraNautic Tools", 22, TX, true), new LinearLayout.LayoutParams(0, -2, 1));
-        tabRec = tab("Recorder"); tabGal = tab("Gallery");
-        top.addView(tabRec); top.addView(tabGal);
         page.addView(top);
+        LinearLayout tabs = new LinearLayout(this);
+        tabs.setPadding(dp(8), 0, dp(8), 0);
+        tabRec = tab("Recorder"); tabGal = tab("Gallery"); tabTools = tab("Tools");
+        tabs.addView(tabRec); tabs.addView(tabGal); tabs.addView(tabTools);
+        page.addView(tabs);
         View line = new View(this); line.setBackgroundColor(LINE);
         page.addView(line, new LinearLayout.LayoutParams(-1, 2));
         FrameLayout content = new FrameLayout(this);
@@ -148,12 +161,16 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         gallery = new Gallery(this);
         gallery.setVisibility(View.GONE);
         content.addView(gallery, new FrameLayout.LayoutParams(-1, -1));
+        toolsView = toolsList();
+        toolsView.setVisibility(View.GONE);
+        content.addView(toolsView, new FrameLayout.LayoutParams(-1, -1));
         page.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
-        tabRec.setOnClickListener(v -> show(false));
-        tabGal.setOnClickListener(v -> show(true));
+        tabRec.setOnClickListener(v -> show(0));
+        tabGal.setOnClickListener(v -> show(1));
+        tabTools.setOnClickListener(v -> show(2));
         recorderView = scroll;
         setContentView(page);
-        show(prefs().getBoolean("gal", false));
+        show(prefs().getInt("tab", 0));
         RecorderService.listener = this;
         paint();
         handle(getIntent());
@@ -179,9 +196,9 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         }).start();
     }
 
-    Button tabRec, tabGal;
+    Button tabRec, tabGal, tabTools;
     Gallery gallery;
-    View recorderView;
+    View recorderView, toolsView;
 
     Button tab(String name) {
         Button b = new Button(this);
@@ -190,13 +207,96 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         return b;
     }
 
-    void show(boolean gal) {
-        prefs().edit().putBoolean("gal", gal).apply();
-        recorderView.setVisibility(gal ? View.GONE : View.VISIBLE);
-        gallery.setVisibility(gal ? View.VISIBLE : View.GONE);
-        tabRec.setTextColor(gal ? DIM : TX); tabGal.setTextColor(gal ? TX : DIM);
-        tabRec.setBackground(gal ? null : underline()); tabGal.setBackground(gal ? underline() : null);
-        if (gal) gallery.load();
+    void show(int tab) {
+        if (tab < 0 || tab > 2) tab = 0;
+        prefs().edit().putInt("tab", tab).apply();
+        View[] views = {recorderView, gallery, toolsView};
+        Button[] bs = {tabRec, tabGal, tabTools};
+        for (int i = 0; i < 3; i++) {
+            views[i].setVisibility(i == tab ? View.VISIBLE : View.GONE);
+            bs[i].setTextColor(i == tab ? TX : DIM);
+            bs[i].setBackground(i == tab ? underline() : null);
+        }
+        if (tab == 1) gallery.load();
+    }
+
+    // ---------- recorder settings ----------
+    void settings(LinearLayout root) {
+        LinearLayout rec = UI.box(this);
+        rec.addView(text("Recording", 16, TX, true));
+        rec.addView(UI.choice(this, "Countdown before it starts", "countdown", new String[]{"Off", "3 s", "5 s", "10 s"}, 0, null));
+        rec.addView(UI.choice(this, "Stop by itself after", "autoStop", new String[]{"Off", "30 s", "1 min", "5 min", "10 min", "30 min"}, 0, null));
+        UI.add(root, rec, 12);
+
+        LinearLayout q = UI.box(this);
+        q.addView(text("Video quality", 16, TX, true));
+        q.addView(UI.choice(this, "Size", "res", new String[]{"1080p", "720p", "480p"}, 0, null));
+        q.addView(UI.choice(this, "Frames per second", "fps", new String[]{"60", "30", "24"}, 0, null));
+        q.addView(UI.choice(this, "Sharpness (bigger files look better)", "quality", new String[]{"High", "Normal", "Small file"}, 0, null));
+        q.addView(UI.toggle(this, "Leave out the top bar (time, battery)", "cropTop", false, null));
+        q.addView(UI.toggle(this, "Leave out the navigation bar", "cropNav", false, null));
+        UI.add(root, q, 12);
+
+        LinearLayout bub = UI.box(this);
+        bub.addView(text("Floating button", 16, TX, true));
+        bub.addView(UI.choice(this, "Floating button in the video", "noBubble", new String[]{"Show", "Hide"}, 0, null));
+        bub.addView(text("Android doesn't let apps keep their own button out of a recording, so Hide leaves the button off the screen completely. Stop from the notification instead (the last 2 seconds are cut so pulling the panel down isn't in the video), or use \"Stop by itself after\". Screenshots mode always shows its button.", 13, DIM, false));
+        bub.addView(text("When the button is shown, add more buttons under it:", 14, DIM, false));
+        bub.addView(UI.toggle(this, "Screenshot button", "shotBtn", false, null));
+        bub.addView(UI.choice(this, "Screenshots per tap", "burst", new String[]{"1", "3", "5", "10"}, 0, null));
+        bub.addView(UI.choice(this, "Time between them", "burstGap", new String[]{"0.5 s", "1 s", "2 s"}, 1, null));
+        bub.addView(UI.toggle(this, "Pen button (draw on the screen)", "penBtn", false, null));
+        UI.add(root, bub, 12);
+
+        LinearLayout fc = UI.box(this);
+        fc.addView(text("Face cam", 16, TX, true));
+        fc.addView(text("Your front camera in a small bubble you can drag. It shows in the video.", 14, DIM, false));
+        fc.addView(UI.toggle(this, "Face cam", "faceCam", false, null));
+        fc.addView(UI.choice(this, "Size", "camSize", new String[]{"Small", "Medium", "Big"}, 1, null));
+        fc.addView(UI.choice(this, "Shape", "camShape", new String[]{"Round", "Square"}, 0, null));
+        UI.add(root, fc, 12);
+
+        LinearLayout taps = UI.box(this);
+        taps.addView(text("Show taps", 16, TX, true));
+        taps.addView(text("Android can draw a dot wherever you touch, and it shows in recordings. Turn on \"Show taps\" in Developer options. If you don't see Developer options: Settings > About phone, tap \"Build number\" (on Xiaomi: \"OS version\") 7 times.", 14, DIM, false));
+        Button dev = UI.button(this, "Open Developer options", false);
+        dev.setOnClickListener(v -> {
+            try { startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)); }
+            catch (Exception e) { startActivity(new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)); }
+        });
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2); dl.topMargin = dp(10);
+        taps.addView(dev, dl);
+        UI.add(root, taps, 12);
+    }
+
+    // ---------- the Tools tab ----------
+    View toolsList() {
+        ScrollView sc = new ScrollView(this);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(16), dp(4), dp(16), dp(24));
+        sc.addView(col);
+        Object[][] tools = {
+            {"Voice recorder", "Record your voice with noise removal, boost and pause.", VoiceActivity.class},
+            {"Video to GIF", "Turn part of a video into a GIF.", GifActivity.class},
+            {"Video to sound", "Take the sound out of a video as M4A or WAV.", SoundActivity.class},
+            {"Compress video", "Make a video file smaller.", CompressActivity.class},
+            {"Video to pictures", "Save frames from a video as pictures.", FramesActivity.class},
+            {"Image converter", "Resize, turn and change pictures to PNG, JPG or WEBP.", ImageActivity.class},
+            {"Pictures to PDF", "Put pictures into one PDF file.", PdfActivity.class},
+            {"Colour picker", "Get the exact colour of any spot in a picture.", ColorActivity.class},
+            {"QR code maker", "Make a QR code for text, a link or Wi-Fi.", QrActivity.class},
+        };
+        for (Object[] t : tools) {
+            LinearLayout b = UI.box(this);
+            b.addView(text((String) t[0], 16, TX, true));
+            b.addView(text((String) t[1], 14, DIM, false));
+            final Class<?> cls = (Class<?>) t[2];
+            b.setClickable(true);
+            b.setOnClickListener(v -> startActivity(new Intent(this, cls)));
+            UI.add(col, b, 12);
+        }
+        return sc;
     }
 
     android.graphics.drawable.Drawable underline() {
@@ -227,15 +327,17 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         settingSwitch = true;
         toggle.setChecked(rec || pendingStart);
         micToggle.setChecked(mic);
-        micToggle.setEnabled(!rec && !mode.equals("video"));
+        micToggle.setEnabled(!rec && !mode.equals("video") && !mode.equals("shots"));
         settingSwitch = false;
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
             boolean on = MODES[i].equals(mode);
             modeBtns[i].setBackgroundColor(on ? ACC : 0);
             modeBtns[i].setTextColor(on ? ACC2 : TX);
             modeBtns[i].setEnabled(!rec);
         }
-        if (rec) status.setText("Recording. Tap the floating stop button to stop.");
+        if (rec && mode.equals("shots")) status.setText("Tap the camera button on screen to take a screenshot. Tap stop when you are done.");
+        else if (rec) status.setText(prefs().getInt("noBubble", 0) == 1 ? "Recording. Stop it from the notification." : "Recording. Tap the floating stop button to stop.");
+        else if (mode.equals("shots")) status.setText("Puts a floating screenshot button on the screen, without recording.");
         else if (RecorderService.lastSaved != null) status.setText("Saved to " + RecorderService.lastSaved);
         else { String snd = mic ? "the phone's sound and your microphone" : "the phone's sound"; status.setText(mode.equals("video") ? "Records the screen, with no sound." : mode.equals("audio") ? "Records " + snd + ", with no picture." : (mic ? "Records the screen, " : "Records the screen and ") + snd + "."); }
     }
@@ -249,7 +351,7 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         if (u == null || !"ultranautic-tools".equals(u.getScheme())) return;
         fromHub = true;
         String m = u.getQueryParameter("mode");
-        if (m != null && (m.equals("video") || m.equals("audio") || m.equals("both"))) { mode = m; prefs().edit().putString("mode", mode).apply(); }
+        if (m != null && (m.equals("video") || m.equals("audio") || m.equals("both") || m.equals("shots"))) { mode = m; prefs().edit().putString("mode", mode).apply(); }
         String mc = u.getQueryParameter("mic");
         if (mc != null) { mic = !"0".equals(mc); prefs().edit().putBoolean("mic", mic).apply(); }
         if ("0".equals(u.getQueryParameter("on"))) { RecorderService.stop(this); paint(); backToHub(); return; }
@@ -265,7 +367,8 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         pendingStart = true;
         askBox.setVisibility(View.GONE);
         java.util.ArrayList<String> need = new java.util.ArrayList<>();
-        if (!mode.equals("video") && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.RECORD_AUDIO);
+        if (!mode.equals("video") && !mode.equals("shots") && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.RECORD_AUDIO);
+        if (prefs().getBoolean("faceCam", false) && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED && !askedCam) { need.add(Manifest.permission.CAMERA); askedCam = true; }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !prefs().getBoolean("askedNotif", false)) { need.add(Manifest.permission.POST_NOTIFICATIONS); prefs().edit().putBoolean("askedNotif", true).apply(); }
         if (!need.isEmpty()) { requestPermissions(need.toArray(new String[0]), REQ_PERMS); return; }
         if (!Settings.canDrawOverlays(this)) {
@@ -330,7 +433,9 @@ public class MainActivity extends Activity implements RecorderService.Listener {
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         if (code != REQ_PERMS) return;
-        if (!mode.equals("video") && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+        if (prefs().getBoolean("faceCam", false) && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
+            android.widget.Toast.makeText(this, "Face cam needs the camera permission, so it is left out.", android.widget.Toast.LENGTH_LONG).show();
+        if (!mode.equals("video") && !mode.equals("shots") && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             cancelStart("Sound needs the microphone permission. Pick Video to record without sound, or allow the microphone in the app's settings.");
             return;
         }
@@ -360,6 +465,23 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         s.putExtra("data", data);
         s.putExtra("mode", mode);
         s.putExtra("mic", mic);
+        SharedPreferences p = prefs();
+        s.putExtra("countdown", COUNTDOWNS[Math.min(3, p.getInt("countdown", 0))]);
+        s.putExtra("autoStop", AUTOSTOPS[Math.min(5, p.getInt("autoStop", 0))]);
+        s.putExtra("res", p.getInt("res", 0));
+        s.putExtra("fps", p.getInt("fps", 0));
+        s.putExtra("quality", p.getInt("quality", 0));
+        s.putExtra("shotBtn", p.getBoolean("shotBtn", false));
+        s.putExtra("burst", BURSTS[Math.min(3, p.getInt("burst", 0))]);
+        s.putExtra("burstGap", GAPS[Math.min(2, p.getInt("burstGap", 1))]);
+        s.putExtra("penBtn", p.getBoolean("penBtn", false));
+        s.putExtra("noBubble", p.getInt("noBubble", 0) == 1);
+        s.putExtra("cropTop", p.getBoolean("cropTop", false));
+        s.putExtra("cropNav", p.getBoolean("cropNav", false));
+        s.putExtra("faceCam", p.getBoolean("faceCam", false));
+        s.putExtra("camSize", p.getInt("camSize", 1));
+        s.putExtra("camRound", p.getInt("camShape", 0) == 0);
+        askedCam = false;
         startForegroundService(s);
         pendingStart = false;
         RecorderService.lastSaved = null;
@@ -368,6 +490,7 @@ public class MainActivity extends Activity implements RecorderService.Listener {
 
     @Override
     public void onRecorderChanged() { runOnUiThread(() -> { paint(); if (gallery.getVisibility() == View.VISIBLE && !RecorderService.running) gallery.load(); }); }
+
 
     @Override
     protected void onDestroy() { if (RecorderService.listener == this) RecorderService.listener = null; super.onDestroy(); }
