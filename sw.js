@@ -1,5 +1,5 @@
 // UltraNautic Hub: opens from the saved copy right away (works offline); a new CACHE name downloads the new version in the background
-const CACHE = 'ultranautic-hub-v29';
+const CACHE = 'ultranautic-hub-v30';
 // Cloudflare answers /x/index.html with a redirect to /x/; a saved redirect can't open a page, so keep a plain copy
 const clean = r => r && r.redirected ? r.blob().then(b => new Response(b, { status: r.status, statusText: r.statusText, headers: r.headers })) : Promise.resolve(r);
 const FILES = ['./', './index.html', './manifest.webmanifest', './icons/hub1-192.png', './icons/hub1-512.png', './icons/hub1-touch.png', './icons/hub1-64.png', './icons/nautic.png', './icons/nauticx.png', './icons/nautic-music.png', './icons/nautic-online.png', './icons/carrier.png', './hub/accounts.js', './hub/social.js', './hub/social.css', './hub/sky.js', './hub/move.js', './hub/boot.js', './icons/v2/hub2-192.png', './icons/v2/hub2-64.png', './icons/v2/hub2-touch.png', './hub/boot/hub-bg.jpg', './hub/boot/studio-bg.jpg', './hub/boot/music-bg.jpg', './hub/boot/online-bg.jpg', './hub/boot/carrier-bg.jpg', './hub/boot/nauticx-bg.jpg', './icons/v2/hub.jpg', './icons/v2/studio.jpg', './icons/v2/music.jpg', './icons/v2/nauticx.jpg', './icons/v2/online.jpg', './icons/v2/carrier.jpg'];
