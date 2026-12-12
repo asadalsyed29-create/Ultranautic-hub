@@ -1,0 +1,252 @@
+// UltraNautic Hub: Chat (Everyone + your friends), Friends (search players, friend requests) and player profiles
+// with an optional YouTube channel. Everything goes over one live connection to the hub's Cloudflare Worker
+// (/api/social/ws, worker/social.js), opened when you first use Chat, Friends or a profile.
+const HubChat = (() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const account = () => { try { return JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { return null; } };
+  const HUES = [200, 170, 260, 320, 20, 45, 140, 290];
+  const okImg = u => typeof u === 'string' && (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u) || /^https:\/\/lh\d\.googleusercontent\.com\/[^\s"'()<>]+$/.test(u));
+  function avatar(p, size) {
+    const n = (p && p.name) || '?';
+    if (p && okImg(p.photo)) return `<div class="av" style="width:${size}px;height:${size}px"><img src="${esc(p.photo)}" alt="" referrerpolicy="no-referrer"></div>`;
+    let h = 0; for (const c of n) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return `<div class="av" style="width:${size}px;height:${size}px;font-size:${Math.round(size * .42)}px;background:hsl(${HUES[h % HUES.length]} 55% 32%)">${esc(n[0].toUpperCase())}</div>`;
+  }
+  const tag = p => p && p.admin ? '<span class="tag">Admin</span>' : '';
+  const ytUrl = yt => 'https://www.youtube.com/' + (yt[0] === '@' ? yt : yt.replace(/^channel\//, 'channel/'));
+  function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 3000); }
+
+  // ---------- the live connection ----------
+  let ws = null, opening = null, wanted = false, dropped = false, tries = 0, n = 0, pingT = 0, hideT = 0;
+  const waiting = new Map();
+  async function token() { const u = await HubAccount.user(); if (!u) { HubAccount.needSignIn(); throw new Error('Sign in again first.'); } return u.getIdToken(); }
+  function connect() {
+    if (ws && ws.readyState === 1) return Promise.resolve();
+    if (opening) return opening;
+    wanted = true;
+    opening = (async () => {
+      if (!navigator.onLine) throw new Error('No internet. Connect and try again.');
+      const t = await token();
+      const url = new URL('api/social/ws', location.href); url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; url.searchParams.set('t', t);
+      await new Promise((res, rej) => {
+        const s = new WebSocket(url.href); let done = false;
+        s.onopen = () => { done = true; ws = s; tries = 0; res(); };
+        s.onmessage = e => got(e.data);
+        s.onclose = () => { if (ws === s) ws = null; for (const [, w] of waiting) w.rej(new Error('The connection dropped. Try again.')); waiting.clear(); if (!done) rej(new Error('Could not reach the chat. Check your internet and try again.')); else { dropped = true; again(); } };
+      });
+      clearInterval(pingT); pingT = setInterval(() => { if (ws && ws.readyState === 1) ws.send('ping'); }, 30000);
+      call('hello', { photo: (account() || {}).photo || undefined }).then(r => { me = r.me; }).catch(() => { });
+      // after a drop, fill in what was missed
+      if (dropped) { dropped = false; if (open) loadRoom(true); if (onPage === 'friends') paintFriends(); else if (onPage === 'chat') paintList(); }
+    })().finally(() => { opening = null; });
+    return opening;
+  }
+  // comes back by itself after a drop, waiting a little longer each time
+  function again() { if (!wanted || document.hidden) return; const d = Math.min(30000, 1000 * 2 ** tries++); setTimeout(() => { if (wanted && !document.hidden) { dropped = true; connect().catch(() => again()); } }, d); }
+  document.addEventListener('visibilitychange', () => {
+    clearTimeout(hideT);
+    if (document.hidden) hideT = setTimeout(() => { if (ws) { const s = ws; ws = null; s.close(); } }, 120000);
+    else if (wanted && !ws) { dropped = true; connect().catch(() => { }); }
+  });
+  function call(t, o) {
+    return new Promise((res, rej) => {
+      if (!ws || ws.readyState !== 1) return rej(new Error('Not connected. Try again.'));
+      const tagId = ++n; waiting.set(tagId, { res, rej });
+      ws.send(JSON.stringify(Object.assign({ t, tag: tagId }, o || {})));
+      setTimeout(() => { if (waiting.has(tagId)) { waiting.delete(tagId); rej(new Error('No answer. Try again.')); } }, 15000);
+    });
+  }
+  const ask = async (t, o) => { await connect(); return call(t, o); };
+  function got(data) {
+    let m; try { m = JSON.parse(data); } catch (e) { return; }
+    if (m.t === 're') { const w = waiting.get(m.tag); if (!w) return; waiting.delete(m.tag); m.error ? w.rej(new Error(m.error)) : w.res(m); return; }
+    if (m.t === 'msg') {
+      const mine = m.msg.uid === (me && me.uid);
+      if (open && open.to === m.to) addMsg(m.msg);
+      else if (m.to !== 'all' && !mine) { unread.add(m.to); paintDots(); toast(m.msg.name + ': ' + m.msg.text.slice(0, 80)); }
+      return;
+    }
+    if (m.t === 'del') { const e = document.querySelector(`#chatMsgs [data-id="${m.id}"]`); if (e) e.remove(); return; }
+    if (m.t === 'friends') { if (m.news) toast(m.news); if (onPage === 'friends') paintFriends(); if (onPage === 'chat') paintList(); }
+  }
+
+  // the hub says hello once per device, so other players can find you in search before you open Chat
+  async function hello() {
+    const a = account(); if (!a || !navigator.onLine) return;
+    const key = 'ultranautic.social.hello', mark = a.uid + ':' + ((a.photo || '').length);
+    if (localStorage.getItem(key) === mark) return;
+    try { const r = await fetch('api/social/hello', { method: 'POST', headers: { authorization: 'Bearer ' + await token(), 'content-type': 'application/json' }, body: JSON.stringify({ photo: a.photo || '' }) }); if (r.ok) { me = (await r.json()).me; localStorage.setItem(key, mark); } } catch (e) { }
+  }
+
+  // ---------- pages ----------
+  let me = null, onPage = '', open = null, friendsList = [];
+  const unread = new Set();
+  function build() {
+    if ($('p-chat')) return;
+    const c = document.createElement('div'); c.className = 'page'; c.id = 'p-chat';
+    c.innerHTML = `<p class="note" id="chatNote">Chat with everyone in the hub, or with your friends.</p><div class="plist" id="chatList"></div>`;
+    const f = document.createElement('div'); f.className = 'page'; f.id = 'p-friends';
+    f.innerHTML = `<div class="bar"><input id="frQ" maxlength="20" placeholder="Search for a username" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="pri" id="frGo">Search</button></div>
+      <div class="plist" id="frFound"></div><div id="frLists"></div>`;
+    const up = $('p-updates'); up.parentNode.insertBefore(c, up); up.parentNode.insertBefore(f, up);
+    document.body.insertAdjacentHTML('beforeend', `
+      <div class="ov" id="chatOv"><div class="hd"><button id="chatBack">Back</button><h3 id="chatTitle"></h3><button id="chatProf">Profile</button></div>
+        <div class="bd" id="chatBody"><button id="chatOlder" style="display:none">Show older messages</button><div id="chatMsgs"></div></div>
+        <div class="chatIn"><textarea id="chatText" rows="1" placeholder="Message"></textarea><button class="pri" id="chatSend">Send</button></div></div>
+      <div class="ov" id="profOv"><div class="hd"><button id="profBack">Back</button><h3>Profile</h3></div><div class="bd" id="profBody"></div></div>`);
+    let qt = 0;
+    $('frQ').oninput = () => { clearTimeout(qt); qt = setTimeout(search, 350); };
+    $('frQ').onkeydown = e => { if (e.key === 'Enter') search(); };
+    $('frGo').onclick = search;
+    $('chatBack').onclick = () => history.back(); $('profBack').onclick = () => history.back();
+    $('chatSend').onclick = send;
+    $('chatText').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
+    $('chatText').oninput = () => { const t = $('chatText'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 120) + 'px'; };
+    $('chatOlder').onclick = () => loadRoom(false);
+    $('chatProf').onclick = () => open && open.to !== 'all' && profile(open.to);
+    addEventListener('popstate', () => {
+      if ($('profOv').classList.contains('on') && !(history.state && history.state.ov === 'prof')) $('profOv').classList.remove('on');
+      if ($('chatOv').classList.contains('on') && !(history.state && (history.state.ov === 'chat' || history.state.ov === 'prof'))) { $('chatOv').classList.remove('on'); open = null; }
+    });
+  }
+  const say = (box, t) => { $(box).innerHTML = `<p class="note">${esc(t)}</p>`; };
+  function row(p, buttons) {
+    return `<div class="prow" data-uid="${esc(p.uid)}"><button class="pwho" data-prof="${esc(p.uid)}">${avatar(p, 40)}<span><b>${esc(p.name)}</b>${tag(p)}</span></button><div class="pbtns">${buttons || ''}</div></div>`;
+  }
+  function stateButtons(p) {
+    if (p.state === 'friend') return `<button class="pri" data-act="chat" data-uid="${esc(p.uid)}">Message</button>`;
+    if (p.state === 'asked') return `<button data-act="decline" data-uid="${esc(p.uid)}">Cancel request</button>`;
+    if (p.state === 'asks-me') return `<button class="pri" data-act="accept" data-uid="${esc(p.uid)}">Accept</button><button data-act="decline" data-uid="${esc(p.uid)}">Decline</button>`;
+    if (p.state === 'me') return '';
+    return `<button class="pri" data-act="ask" data-uid="${esc(p.uid)}">Add friend</button>`;
+  }
+  function wire(box, people) {
+    box.querySelectorAll('[data-prof]').forEach(b => b.onclick = () => profile(b.dataset.prof));
+    box.querySelectorAll('[data-act]').forEach(b => b.onclick = () => act(b.dataset.act, b.dataset.uid, people.find(p => p.uid === b.dataset.uid), b));
+  }
+  async function act(a, uid, p, b) {
+    if (a === 'chat') { openChat(uid, p ? p.name : '', p); return; }
+    if (a === 'remove' && !await confirmBox('Remove ' + (p ? p.name : 'this player') + ' from your friends?')) return;
+    if (b) b.disabled = true;
+    try { await ask(a, { uid }); } catch (e) { show('Something went wrong', e.message); }
+    if (b) b.disabled = false;
+    if (onPage === 'friends') { paintFriends(); if ($('frQ').value.trim()) search(); }
+    if ($('profOv').classList.contains('on')) profile(uid, true);
+  }
+
+  // ---------- Friends ----------
+  async function search() {
+    const q = $('frQ').value.trim();
+    if (!q) { $('frFound').innerHTML = ''; return; }
+    say('frFound', 'Searching…');
+    let r; try { r = await ask('search', { q }); } catch (e) { say('frFound', e.message); return; }
+    if ($('frQ').value.trim() !== q) return;
+    if (!r.people.length) { say('frFound', 'Nobody found with a name starting "' + q + '". Players show up here after they open the newest hub.'); return; }
+    let all = r.people;
+    const paint = more => {
+      $('frFound').innerHTML = '<h3 class="sub">Players</h3>' + all.map(p => row(p, stateButtons(p))).join('') + (more ? '<button id="frMore">Show more</button>' : '');
+      wire($('frFound'), all);
+      if (more) $('frMore').onclick = async () => { $('frMore').disabled = true; try { const r2 = await ask('search', { q, after: more }); all = all.concat(r2.people); paint(r2.more); } catch (e) { toast(e.message); $('frMore').disabled = false; } };
+    };
+    paint(r.more);
+  }
+  async function paintFriends() {
+    if (!$('frLists').innerHTML) say('frLists', 'Loading…');
+    let r; try { r = await ask('friends'); } catch (e) { say('frLists', e.message); return; }
+    friendsList = r.friends;
+    const part = (t, L) => L.length ? `<h3 class="sub">${t}</h3><div class="plist">${L.map(p => row(p, stateButtons(p))).join('')}</div>` : '';
+    $('frLists').innerHTML = part('Friend requests', r.asks) + part('Friends', r.friends) + part('Requests you sent', r.sent) || '<p class="note">No friends yet. Search for a username above and tap Add friend.</p>';
+    wire($('frLists'), r.asks.concat(r.friends, r.sent));
+    const tb = document.querySelector('#tabs [data-tab="friends"]'); if (tb) tb.classList.toggle('dot', r.asks.length > 0);
+  }
+
+  // ---------- Chat list ----------
+  async function paintList() {
+    let r = { friends: friendsList };
+    try { r = await ask('friends'); friendsList = r.friends; } catch (e) { if (!friendsList.length) $('chatNote').textContent = e.message; }
+    const everyone = { uid: 'all', name: 'Everyone' };
+    $('chatList').innerHTML = `<div class="prow"><button class="pwho" data-open="all"><div class="av" style="width:40px;height:40px;background:#1b4a6e">${'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="9" r="3.2"/><circle cx="16.5" cy="10" r="2.6"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6M14.5 15.2c2.6-.4 4.9.9 5.6 3.8"/></svg>'}</div><span><b>Everyone</b><small>Everyone in the hub</small></span></button></div>`
+      + r.friends.map(p => `<div class="prow${unread.has(p.uid) ? ' new' : ''}"><button class="pwho" data-open="${esc(p.uid)}">${avatar(p, 40)}<span><b>${esc(p.name)}</b>${tag(p)}</span></button></div>`).join('')
+      + (r.friends.length ? '' : '<p class="note">Add friends in the Friends tab to chat with them here.</p>');
+    $('chatList').querySelectorAll('[data-open]').forEach(b => b.onclick = () => { const p = r.friends.find(x => x.uid === b.dataset.open) || everyone; openChat(p.uid, p.name, p); });
+  }
+  function paintDots() {
+    const tb = document.querySelector('#tabs [data-tab="chat"]'); if (tb) tb.classList.toggle('dot', unread.size > 0);
+    document.querySelectorAll('#chatList [data-open]').forEach(b => b.parentNode.classList.toggle('new', unread.has(b.dataset.open)));
+  }
+
+  // ---------- a chat ----------
+  let oldest = 0;
+  function openChat(to, name, p) {
+    build(); open = { to, name, p }; oldest = 0; unread.delete(to); paintDots();
+    $('chatTitle').innerHTML = esc(to === 'all' ? 'Everyone' : name) + (to === 'all' ? '' : tag(p));
+    $('chatProf').style.display = to === 'all' ? 'none' : '';
+    $('chatMsgs').innerHTML = '<p class="note">Loading…</p>'; $('chatOlder').style.display = 'none';
+    if (!$('chatOv').classList.contains('on')) { $('chatOv').classList.add('on'); history.pushState({ ov: 'chat' }, ''); }
+    loadRoom(true);
+  }
+  async function loadRoom(fresh) {
+    if (!open) return;
+    const to = open.to;
+    let r; try { r = await ask('room', { to, before: fresh ? 0 : oldest }); } catch (e) { if (fresh) $('chatMsgs').innerHTML = `<p class="note">${esc(e.message)}</p>`; return; }
+    if (!open || open.to !== to) return;
+    const box = $('chatMsgs');
+    if (fresh) box.innerHTML = r.msgs.length ? '' : `<p class="note" id="chatEmpty">${to === 'all' ? 'No messages yet. Say hi to everyone.' : 'No messages yet. Say hi.'}</p>`;
+    const h = $('chatBody').scrollHeight;
+    if (fresh) r.msgs.forEach(m => box.append(msgEl(m))); else box.prepend(...r.msgs.map(msgEl));
+    if (r.msgs.length) oldest = r.msgs[0].id;
+    $('chatOlder').style.display = r.msgs.length >= 50 ? '' : 'none';
+    $('chatBody').scrollTop = fresh ? 1e9 : $('chatBody').scrollHeight - h;
+  }
+  const when = t => { const d = new Date(t), now = new Date(); return d.toDateString() === now.toDateString() ? d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ', ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
+  function msgEl(m) {
+    const d = document.createElement('div'); d.className = 'msg' + (me && m.uid === me.uid ? ' mine' : ''); d.dataset.id = m.id;
+    const mod = me && (me.admin || me.owner) && open && open.to === 'all';
+    d.innerHTML = `<div class="mh"><button class="mn" data-prof="${esc(m.uid)}">${esc(m.name)}</button>${tag(m)}<span class="mt">${esc(when(m.at))}</span>${mod ? '<button class="mdel">Delete</button>' : ''}</div><div class="mx"></div>`;
+    d.querySelector('.mx').textContent = m.text;
+    d.querySelector('.mn').onclick = () => profile(m.uid);
+    const del = d.querySelector('.mdel'); if (del) del.onclick = async () => { if (!await confirmBox('Delete this message for everyone?')) return; try { await ask('delete', { id: m.id }); d.remove(); } catch (e) { show('Could not delete it', e.message); } };
+    return d;
+  }
+  function addMsg(m) {
+    const box = $('chatMsgs'); if (box.querySelector(`[data-id="${m.id}"]`)) return;
+    const e = $('chatEmpty'); if (e) e.remove();
+    const body = $('chatBody'), atEnd = body.scrollHeight - body.scrollTop - body.clientHeight < 80;
+    box.append(msgEl(m)); if (atEnd || (me && m.uid === me.uid)) body.scrollTop = 1e9;
+  }
+  async function send() {
+    const t = $('chatText'), text = t.value.trim(); if (!text || !open) return;
+    $('chatSend').disabled = true;
+    try { await ask('say', { to: open.to, text }); t.value = ''; t.style.height = 'auto'; }
+    catch (e) { toast(e.message); }
+    $('chatSend').disabled = false; t.focus();
+  }
+
+  // ---------- a player's profile ----------
+  async function profile(uid, again) {
+    build();
+    if (!again) { $('profBody').innerHTML = '<p class="note">Loading…</p>'; $('profOv').classList.add('on'); history.pushState({ ov: 'prof' }, ''); }
+    let r; try { r = await ask('profile', { uid }); } catch (e) { $('profBody').innerHTML = `<p class="note">${esc(e.message)}</p>`; return; }
+    const p = r.person;
+    $('profBody').innerHTML = `<div class="prof">${avatar(p, 96)}<div><h2>${esc(p.name)}</h2>${tag(p)}</div></div>
+      ${p.yt ? `<p><a class="yt" href="${esc(ytUrl(p.yt))}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="2" y="5" width="20" height="14" rx="4" fill="#ff0000"/><path d="M10 9l5 3-5 3z" fill="#fff"/></svg>${esc(p.yt[0] === '@' ? p.yt : 'YouTube channel')}</a></p>` : ''}
+      <div class="bar">${stateButtons(p)}${p.state === 'friend' ? `<button data-act="remove" data-uid="${esc(p.uid)}">Remove friend</button>` : ''}</div>`;
+    $('profBody').querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
+      if (b.dataset.act === 'chat') { history.back(); setTimeout(() => openChat(p.uid, p.name, p), 50); return; }
+      act(b.dataset.act, p.uid, p, b);
+    });
+  }
+
+  // ---------- your YouTube channel (Settings) ----------
+  async function myYouTube() { try { const r = await ask('hello', {}); me = r.me; return me.yt || ''; } catch (e) { return null; } }
+  async function saveYouTube(v) { const r = await ask('youtube', { yt: v }); if (me) me.yt = r.yt; return r.yt; }
+
+  function shown(t) {
+    build(); onPage = t;
+    if (t === 'chat') { paintList(); }
+    if (t === 'friends') { paintFriends(); }
+  }
+  function init() { build(); setTimeout(hello, 2500); }
+  return { init, shown, profile, myYouTube, saveYouTube };
+})();

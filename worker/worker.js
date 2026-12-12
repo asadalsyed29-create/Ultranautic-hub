@@ -3,10 +3,18 @@
 // Who is asking is checked with the hub's Firebase sign-in token; only Outernautica can accept or decline.
 import { DurableObject } from 'cloudflare:workers';
 import TEST_MOD from './testmod.json';
+export { SocialStore } from './social.js';
 
 const PROJECT = 'ultranautic-a5f48';
 const OWNER = 'outernautica';
 const MAX_DATA = 1500000, MAX_THUMB = 200000;
+// the account that gets the Admin tag: the SHA-256 of its Google email (so the email itself isn't written here)
+const ADMIN_HASHES = ['5b131c2a1a1ed5a049363e990c33e91da8e114c4c1ad0077f4c035019d205d9d'];
+async function isAdmin(t) {
+  if (!t || !t.email || t.email_verified !== true) return false;
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(t.email).trim().toLowerCase()));
+  return ADMIN_HASHES.includes([...new Uint8Array(h)].map(x => x.toString(16).padStart(2, '0')).join(''));
+}
 
 // ---------- checking a Firebase sign-in token ----------
 let keys = null, keysUntil = 0;
@@ -30,7 +38,7 @@ async function checkToken(tok) {
   if (!jwk) { keysUntil = 0; jwk = (await googleKeys())[head.kid]; } if (!jwk) return null;
   const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
   const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64(p[2]), new TextEncoder().encode(p[0] + '.' + p[1]));
-  return ok ? body.sub : null;
+  return ok ? body : null;
 }
 // the hub username of a Firebase account (users/{uid} is public in Firestore)
 const names = new Map();
@@ -49,11 +57,19 @@ const json = (o, status = 200) => new Response(JSON.stringify(o), { status, head
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
+    // chat, friends and profiles (worker/social.js); the live connection can't send headers, so its token comes as ?t=
+    if (u.pathname.startsWith('/api/social/')) {
+      let t = null; try { t = await checkToken((req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '') || u.searchParams.get('t')); } catch (e) { }
+      if (!t) return json({ error: 'Your sign-in ran out. Sign in again.' }, 401);
+      const h = new Headers(req.headers); h.set('x-uid', t.sub); h.set('x-admin', (await isAdmin(t)) ? '1' : '0');
+      u.searchParams.delete('t');
+      return env.SOCIAL.get(env.SOCIAL.idFromName('social')).fetch(new Request(u.toString(), { method: req.method, headers: h, body: req.method === 'POST' ? await req.text() : undefined }));
+    }
     if (!u.pathname.startsWith('/api/mods/')) return env.ASSETS.fetch(req);
     const h = new Headers();
     const auth = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
     if (auth) {
-      let uid = null; try { uid = await checkToken(auth); } catch (e) { }
+      let uid = null; try { uid = (await checkToken(auth) || {}).sub || null; } catch (e) { }
       if (!uid) return json({ error: 'Your sign-in ran out. Sign in again.' }, 401);
       const name = await nameOf(uid);
       if (!name) return json({ error: 'Your account has no username yet.' }, 401);
