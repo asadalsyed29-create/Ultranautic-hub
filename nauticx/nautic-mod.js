@@ -172,6 +172,18 @@
     const fp = window.bxPrompt; if (fp) window.bxPrompt = (m, d) => fp(word(m), word(d));
     const te = toastEd; toastEd = m => te(word(m));
   }
+  // looking at someone else's mod (from the Mod Gallery or Mod requests): nothing is saved over your own mod
+  if (!RUN && /[?&]review=1/.test(location.search)) {
+    let r = null; try { r = JSON.parse(sessionStorage.getItem('nauticx-review') || 'null'); } catch (e) { }
+    if (r && r.data) {
+      save = function () {};
+      try { restore(r.data); S.gameId = null; hist = []; fut = []; } catch (e) { console.error('review', e); }
+      const bar = document.createElement('div');
+      bar.style.cssText = 'position:fixed;left:50%;top:44px;transform:translateX(-50%);z-index:50;background:#1b1d22;color:#e8ecf2;border:1px solid #3a3f4a;padding:6px 12px;font:600 13px system-ui,sans-serif;pointer-events:none;max-width:90%;text-align:center';
+      bar.textContent = 'Looking at ' + (r.title || 'a mod') + '. Nothing here is saved.';
+      document.body.appendChild(bar);
+    }
+  }
   // File menu: play the mod in the real game (just you, nothing saved)
   if (!RUN) {
     const fm = document.getElementById('filemenu'), t = document.createElement('div');

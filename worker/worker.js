@@ -1,0 +1,135 @@
+// UltraNautic Hub on Cloudflare: every file of the hub is served as it is (the "assets"),
+// and /api/mods/... keeps mod review requests and the Mod Gallery in a Durable Object (free plan, SQLite inside).
+// Who is asking is checked with the hub's Firebase sign-in token; only Outernautica can accept or decline.
+import { DurableObject } from 'cloudflare:workers';
+import TEST_MOD from './testmod.json';
+
+const PROJECT = 'ultranautic-a5f48';
+const OWNER = 'outernautica';
+const MAX_DATA = 1500000, MAX_THUMB = 200000;
+
+// ---------- checking a Firebase sign-in token ----------
+let keys = null, keysUntil = 0;
+async function googleKeys() {
+  if (keys && Date.now() < keysUntil) return keys;
+  const r = await fetch('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com');
+  const j = await r.json();
+  const age = +((r.headers.get('cache-control') || '').match(/max-age=(\d+)/) || [0, 3600])[1];
+  keys = {}; for (const k of j.keys || []) keys[k.kid] = k;
+  keysUntil = Date.now() + age * 1000;
+  return keys;
+}
+const b64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+async function checkToken(tok) {
+  const p = String(tok || '').split('.'); if (p.length !== 3) return null;
+  let head, body; try { head = JSON.parse(new TextDecoder().decode(b64(p[0]))); body = JSON.parse(new TextDecoder().decode(b64(p[1]))); } catch (e) { return null; }
+  if (head.alg !== 'RS256') return null;
+  const now = Date.now() / 1000;
+  if (body.aud !== PROJECT || body.iss !== 'https://securetoken.google.com/' + PROJECT || !body.sub || body.exp < now || body.iat > now + 300) return null;
+  let jwk = (await googleKeys())[head.kid];
+  if (!jwk) { keysUntil = 0; jwk = (await googleKeys())[head.kid]; } if (!jwk) return null;
+  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64(p[2]), new TextEncoder().encode(p[0] + '.' + p[1]));
+  return ok ? body.sub : null;
+}
+// the hub username of a Firebase account (users/{uid} is public in Firestore)
+const names = new Map();
+async function nameOf(uid) {
+  if (names.has(uid)) return names.get(uid);
+  const r = await fetch('https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databases/(default)/documents/users/' + encodeURIComponent(uid));
+  if (!r.ok) return null;
+  const f = (await r.json()).fields || {};
+  const n = (f.shown && f.shown.stringValue) || (f.name && f.name.stringValue) || null;
+  if (n) names.set(uid, n);
+  return n;
+}
+
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+
+export default {
+  async fetch(req, env) {
+    const u = new URL(req.url);
+    if (!u.pathname.startsWith('/api/mods/')) return env.ASSETS.fetch(req);
+    const h = new Headers();
+    const auth = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    if (auth) {
+      let uid = null; try { uid = await checkToken(auth); } catch (e) { }
+      if (!uid) return json({ error: 'Your sign-in ran out. Sign in again.' }, 401);
+      const name = await nameOf(uid);
+      if (!name) return json({ error: 'Your account has no username yet.' }, 401);
+      h.set('x-uid', uid); h.set('x-name', name); if (name.toLowerCase() === OWNER) h.set('x-owner', '1');
+    }
+    const stub = env.MODS.get(env.MODS.idFromName('mods'));
+    return stub.fetch(new Request(u.toString(), { method: req.method, headers: h, body: req.method === 'POST' ? await req.text() : undefined }));
+  }
+};
+
+// ---------- the one place where requests and the gallery are kept ----------
+export class ModStore extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS requests (rid TEXT PRIMARY KEY, uid TEXT, by TEXT, mod_id TEXT, name TEXT, about TEXT, parts INTEGER, bots INTEGER, thumb TEXT, data TEXT, at INTEGER, status TEXT)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS gallery (id TEXT PRIMARY KEY, rid TEXT, uid TEXT, by TEXT, name TEXT, about TEXT, parts INTEGER, bots INTEGER, thumb TEXT, data TEXT, at INTEGER)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)`);
+    // one test request, made once, so Outernautica can try accepting a mod
+    if (!this.rows(`SELECT v FROM meta WHERE k = 'seeded'`).length) {
+      this.sql.exec(`INSERT OR REPLACE INTO requests VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'wait')`, 'rtest1', 'test', 'Test player', 'gtest1', 'Lookout Tower (test)',
+        'A test request: a small wooden lookout tower with a lamp on top, next to the spawn. Accept it to see it in the Mod Gallery.', TEST_MOD.S.items.filter(o => o.cls === 'Part').length, 0, '', JSON.stringify(TEST_MOD), Date.now());
+      this.sql.exec(`INSERT INTO meta VALUES ('seeded', '1')`);
+    }
+    this.last = new Map();
+  }
+  rows(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
+  async fetch(req) {
+    const u = new URL(req.url), path = u.pathname.replace(/^\/api\/mods\//, '').split('/');
+    const uid = req.headers.get('x-uid'), by = req.headers.get('x-name'), owner = req.headers.get('x-owner') === '1';
+    let b = {}; if (req.method === 'POST') { try { b = JSON.parse(await req.text() || '{}'); } catch (e) { return json({ error: 'Bad request' }, 400); } }
+    const [what, id] = path;
+    const LIST = 'id, by, name, about, parts, bots, thumb, at';
+
+    // everyone: the Mod Gallery
+    if (req.method === 'GET' && what === 'gallery' && !id) return json({ mods: this.rows(`SELECT ${LIST} FROM gallery ORDER BY at DESC`) });
+    if (req.method === 'GET' && what === 'gallery') { const r = this.rows(`SELECT ${LIST}, data FROM gallery WHERE id = ?`, id)[0]; return r ? json(r) : json({ error: 'That mod is not in the gallery any more.' }, 404); }
+
+    if (!uid) return json({ error: 'Sign in first.' }, 401);
+
+    // a player sends a mod to review
+    if (req.method === 'POST' && what === 'send') {
+      const modId = String(b.id || '').slice(0, 40), name = String(b.name || '').trim().slice(0, 60), about = String(b.about || '').trim().slice(0, 300);
+      const data = typeof b.data === 'string' ? b.data : '', thumb = typeof b.thumb === 'string' && b.thumb.startsWith('data:image/') && b.thumb.length <= MAX_THUMB ? b.thumb : '';
+      if (!modId || !name || !data) return json({ error: 'Save the mod in My Mods first.' }, 400);
+      if (data.length > MAX_DATA) return json({ error: 'This mod is too big to send (the most is 1.5 MB).' }, 400);
+      try { const d = JSON.parse(data); if (!d || !d.S || !Array.isArray(d.S.items)) throw 0; } catch (e) { return json({ error: 'This mod could not be read.' }, 400); }
+      if (Date.now() - (this.last.get(uid) || 0) < 20000) return json({ error: 'Wait a few seconds before sending again.' }, 429);
+      const old = this.rows(`SELECT rid FROM requests WHERE uid = ? AND mod_id = ? AND status = 'wait'`, uid, modId)[0];
+      if (!old && this.rows(`SELECT COUNT(*) AS n FROM requests WHERE uid = ? AND status = 'wait'`, uid)[0].n >= 10) return json({ error: 'You already have 10 mods waiting for review.' }, 429);
+      const rid = old ? old.rid : 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      this.sql.exec(`INSERT OR REPLACE INTO requests VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'wait')`, rid, uid, by, modId, name, about, b.parts | 0, b.bots | 0, thumb, data, Date.now());
+      this.last.set(uid, Date.now());
+      return json({ ok: true, rid, again: !!old });
+    }
+    // a player sees what happened to the mods they sent
+    if (req.method === 'GET' && what === 'mine') return json({ sent: this.rows(`SELECT mod_id, status, at FROM requests WHERE uid = ? ORDER BY at`, uid) });
+
+    // only Outernautica from here on
+    if (!owner) return json({ error: 'Only Outernautica can do that.' }, 403);
+    if (req.method === 'GET' && what === 'requests' && !id) return json({ requests: this.rows(`SELECT rid, by, mod_id, name, about, parts, bots, thumb, at FROM requests WHERE status = 'wait' ORDER BY at`) });
+    if (req.method === 'GET' && what === 'requests') { const r = this.rows(`SELECT rid, by, name, about, parts, bots, data, at FROM requests WHERE rid = ?`, id)[0]; return r ? json(r) : json({ error: 'That request is gone.' }, 404); }
+    if (req.method === 'POST' && (what === 'accept' || what === 'decline')) {
+      const r = this.rows(`SELECT * FROM requests WHERE rid = ? AND status = 'wait'`, String(b.rid || ''))[0];
+      if (!r) return json({ error: 'That request is gone.' }, 404);
+      if (what === 'accept') {
+        // one gallery entry per mod: sending a newer version replaces it
+        const gid = 'g_' + r.uid.slice(0, 10) + '_' + r.mod_id;
+        this.sql.exec(`INSERT OR REPLACE INTO gallery VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, gid, r.rid, r.uid, r.by, r.name, r.about, r.parts, r.bots, r.thumb, r.data, Date.now());
+        this.sql.exec(`UPDATE requests SET status = 'yes', data = '', thumb = '' WHERE rid = ?`, r.rid);
+        return json({ ok: true, id: gid });
+      }
+      this.sql.exec(`UPDATE requests SET status = 'no', data = '', thumb = '' WHERE rid = ?`, r.rid);
+      return json({ ok: true });
+    }
+    if (req.method === 'POST' && what === 'remove') { this.sql.exec(`DELETE FROM gallery WHERE id = ?`, String(b.id || '')); return json({ ok: true }); }
+    return json({ error: 'Not found' }, 404);
+  }
+}
