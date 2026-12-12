@@ -231,6 +231,7 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
 <script src="hub/social.js"></script>
 <script src="hub/sky.js"></script>
 <script src="hub/move.js"></script>
+<script src="hub/tools.js"></script>
 <script>
 let evt = null;
 const $ = id => document.getElementById(id);
@@ -284,7 +285,8 @@ function confirmBox(q) { return new Promise(res => { show(q, ''); $('dlgNo').sty
 HubSocial.init({ tab: goTab });
 // the Mods tab shows once the Mod Editor is online
 fetch('online/modmaker/', { method: 'HEAD', cache: 'no-store' }).then(r => { if (r.ok) $('modsTab').style.display = ''; }).catch(() => { });
-HubAccount.init(() => { showCarrier(); showStudio(); fromHash(); addEventListener('hashchange', fromHash); });
+HubTools.check(); addEventListener('storage', HubTools.check); setInterval(HubTools.check, 60000);
+HubAccount.init(() => { showCarrier(); showStudio(); HubTools.check(); fromHash(); addEventListener('hashchange', fromHash); });
 // an app asks the hub to show one of its tabs
 addEventListener('message', e => { if (e.origin !== location.origin || !e.data || e.data.t !== 'ultranautic') return; if ($('run').classList.contains('on')) history.back(); if (e.data.tab) { tab(e.data.tab); } });
 // when a new version of the hub has downloaded, reload once so new apps show right away

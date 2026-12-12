@@ -1,0 +1,324 @@
+package com.ultranautic.tools;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.media.projection.MediaProjectionManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Switch;
+import android.widget.TextView;
+
+// UltraNautic Tools: the Screen recorder. Opened from its own icon, or by the hub's Tools tab
+// (ultranautic-tools://record?on=1&mode=both), which comes back to the hub once recording starts.
+public class MainActivity extends Activity implements RecorderService.Listener {
+    static final int BG = 0xff071a33, PANEL = 0xff0d2442, LINE = 0xff21406a, TX = 0xffeef4fb, DIM = 0xffa9bcd3, ACC = 0xff3fd6c0, ACC2 = 0xff04201b;
+    static final int REQ_CAPTURE = 1, REQ_PERMS = 2;
+
+    String mode = "both";
+    boolean fromHub = false, pendingStart = false, waitingOverlay = false;
+    Switch toggle, micToggle;
+    boolean mic = true;
+    Button[] modeBtns = new Button[3];
+    static final String[] MODES = {"video", "audio", "both"};
+    static final String[] MODE_NAMES = {"Video", "Audio", "Both"};
+    TextView status, ask;
+    LinearLayout askBox;
+    Button askBtn;
+    boolean settingSwitch = false;
+
+    int dp(float v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
+
+    SharedPreferences prefs() { return getSharedPreferences("tools", MODE_PRIVATE); }
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        mode = prefs().getString("mode", "both");
+        mic = prefs().getBoolean("mic", true);
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(BG);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(20), dp(16), dp(20), dp(24));
+        scroll.addView(root);
+
+        TextView title = text("UltraNautic Tools", 24, TX, true);
+        root.addView(title);
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16), dp(12), dp(16), dp(14));
+        box.setBackground(border(PANEL, LINE));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(16);
+        root.addView(box, lp);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name = text("Screen recorder", 18, TX, true);
+        row.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+        toggle = new Switch(this);
+        toggle.setOnCheckedChangeListener((v, on) -> { if (settingSwitch) return; if (on) begin(); else RecorderService.stop(this); });
+        row.addView(toggle);
+        box.addView(row);
+
+        LinearLayout seg = new LinearLayout(this);
+        seg.setBackground(border(0, LINE));
+        seg.setPadding(dp(1), dp(1), dp(1), dp(1));
+        for (int i = 0; i < 3; i++) {
+            final int k = i;
+            Button m = new Button(this);
+            m.setText(MODE_NAMES[i]);
+            m.setAllCaps(false);
+            m.setTextSize(15);
+            m.setStateListAnimator(null);
+            m.setOnClickListener(v -> { if (RecorderService.running) return; mode = MODES[k]; prefs().edit().putString("mode", mode).apply(); paint(); });
+            seg.addView(m, new LinearLayout.LayoutParams(dp(96), dp(44)));
+            modeBtns[i] = m;
+        }
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
+        sp.topMargin = dp(12);
+        box.addView(seg, sp);
+
+        LinearLayout mrow = new LinearLayout(this);
+        mrow.setGravity(Gravity.CENTER_VERTICAL);
+        mrow.addView(text("Microphone", 16, TX, false), new LinearLayout.LayoutParams(0, -2, 1));
+        micToggle = new Switch(this);
+        micToggle.setOnCheckedChangeListener((v, on) -> { if (settingSwitch) return; mic = on; prefs().edit().putBoolean("mic", mic).apply(); paint(); });
+        mrow.addView(micToggle);
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, -2);
+        mp.topMargin = dp(12);
+        box.addView(mrow, mp);
+
+        status = text("", 14, DIM, false);
+        LinearLayout.LayoutParams stp = new LinearLayout.LayoutParams(-1, -2);
+        stp.topMargin = dp(10);
+        box.addView(status, stp);
+
+        askBox = new LinearLayout(this);
+        askBox.setOrientation(LinearLayout.VERTICAL);
+        askBox.setPadding(dp(16), dp(12), dp(16), dp(14));
+        askBox.setBackground(border(PANEL, LINE));
+        ask = text("", 15, TX, false);
+        askBox.addView(ask);
+        askBtn = new Button(this);
+        askBtn.setAllCaps(false);
+        askBtn.setTextColor(ACC2);
+        askBtn.setBackground(border(ACC, ACC));
+        askBtn.setStateListAnimator(null);
+        LinearLayout.LayoutParams ab = new LinearLayout.LayoutParams(-2, dp(44));
+        ab.topMargin = dp(10);
+        askBox.addView(askBtn, ab);
+        askBox.setVisibility(View.GONE);
+        LinearLayout.LayoutParams akp = new LinearLayout.LayoutParams(-1, -2);
+        akp.topMargin = dp(12);
+        root.addView(askBox, akp);
+
+        setContentView(scroll);
+        RecorderService.listener = this;
+        paint();
+        handle(getIntent());
+        checkUpdate();
+    }
+
+    // updates come from the hub's own site: tools/version.txt holds the newest versionCode
+    static final String SITE = "https://ultranautic.asadalsyed29.workers.dev/tools/";
+    void checkUpdate() {
+        new Thread(() -> {
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(SITE + "version.txt").openConnection();
+                c.setUseCaches(false);
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(8000);
+                if (c.getResponseCode() != 200) return;
+                String t;
+                try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream()))) { t = r.readLine(); }
+                long newest = Long.parseLong(t.trim());
+                long mine = getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode();
+                if (newest > mine) runOnUiThread(() -> { if (askBox.getVisibility() == View.GONE && !RecorderService.running) showAsk("A new version of UltraNautic Tools is ready.", "Update", () -> { askBox.setVisibility(View.GONE); startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(SITE + "UltraNauticTools.apk"))); }); });
+            } catch (Throwable e) { }
+        }).start();
+    }
+
+    TextView text(String s, float size, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        return t;
+    }
+
+    static GradientDrawable border(int fill, int line) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(fill);
+        g.setStroke(2, line);
+        return g;
+    }
+
+    void paint() {
+        boolean rec = RecorderService.running;
+        settingSwitch = true;
+        toggle.setChecked(rec || pendingStart);
+        micToggle.setChecked(mic);
+        micToggle.setEnabled(!rec && !mode.equals("video"));
+        settingSwitch = false;
+        for (int i = 0; i < 3; i++) {
+            boolean on = MODES[i].equals(mode);
+            modeBtns[i].setBackgroundColor(on ? ACC : 0);
+            modeBtns[i].setTextColor(on ? ACC2 : TX);
+            modeBtns[i].setEnabled(!rec);
+        }
+        if (rec) status.setText("Recording. Tap the floating stop button to stop.");
+        else if (RecorderService.lastSaved != null) status.setText("Saved to " + RecorderService.lastSaved);
+        else { String snd = mic ? "the phone's sound and your microphone" : "the phone's sound"; status.setText(mode.equals("video") ? "Records the screen, with no sound." : mode.equals("audio") ? "Records " + snd + ", with no picture." : (mic ? "Records the screen, " : "Records the screen and ") + snd + "."); }
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); handle(i); }
+
+    // ultranautic-tools://record?on=1&mode=video|audio|both  (on=0 stops)
+    void handle(Intent i) {
+        Uri u = i == null ? null : i.getData();
+        if (u == null || !"ultranautic-tools".equals(u.getScheme())) return;
+        fromHub = true;
+        String m = u.getQueryParameter("mode");
+        if (m != null && (m.equals("video") || m.equals("audio") || m.equals("both"))) { mode = m; prefs().edit().putString("mode", mode).apply(); }
+        String mc = u.getQueryParameter("mic");
+        if (mc != null) { mic = !"0".equals(mc); prefs().edit().putBoolean("mic", mic).apply(); }
+        if ("0".equals(u.getQueryParameter("on"))) { RecorderService.stop(this); paint(); backToHub(); return; }
+        paint();
+        if (!RecorderService.running) begin();
+        else backToHub();
+    }
+
+    void backToHub() { if (fromHub) { fromHub = false; moveTaskToBack(true); } }
+
+    // start: microphone (for sound), the floating button permission, then Android's "Start recording?" screen
+    void begin() {
+        pendingStart = true;
+        askBox.setVisibility(View.GONE);
+        java.util.ArrayList<String> need = new java.util.ArrayList<>();
+        if (!mode.equals("video") && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.RECORD_AUDIO);
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !prefs().getBoolean("askedNotif", false)) { need.add(Manifest.permission.POST_NOTIFICATIONS); prefs().edit().putBoolean("askedNotif", true).apply(); }
+        if (!need.isEmpty()) { requestPermissions(need.toArray(new String[0]), REQ_PERMS); return; }
+        if (!Settings.canDrawOverlays(this)) {
+            showAsk("The stop button floats over other apps. Allow \"Display over other apps\" for UltraNautic Tools, then come back.", "Allow", () -> {
+                waitingOverlay = true;
+                startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+            });
+            return;
+        }
+        if (xiaomi() && !xiaomiPopupAllowed() && !prefs().getBoolean("miuiDone", false)) {
+            showAsk("On Xiaomi phones the stop button also needs \"Display pop-up windows while running in the background\". Tap Open settings, turn it on in Other permissions, then come back.", "Open settings", () -> {
+                prefs().edit().putBoolean("miuiDone", true).apply();
+                waitingOverlay = true;
+                Intent m = new Intent("miui.intent.action.APP_PERM_EDITOR");
+                m.putExtra("extra_pkgname", getPackageName());
+                try { startActivity(m); }
+                catch (Exception e) { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
+            });
+            return;
+        }
+        if (brand("vivo", "iqoo") && !prefs().getBoolean("vivoDone", false)) {
+            showAsk("On vivo phones the stop button also needs \"Display pop-up windows while running in the background\". Tap Open settings, turn it on, then come back.", "Open settings", () -> {
+                prefs().edit().putBoolean("vivoDone", true).apply();
+                waitingOverlay = true;
+                Intent v = new Intent();
+                v.setClassName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.SoftPermissionDetailActivity");
+                v.putExtra("packagename", getPackageName());
+                try { startActivity(v); }
+                catch (Exception e) { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
+            });
+            return;
+        }
+        MediaProjectionManager mpm = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
+        startActivityForResult(mpm.createScreenCaptureIntent(), REQ_CAPTURE);
+    }
+
+    static boolean brand(String... names) { String m = (Build.MANUFACTURER + " " + Build.BRAND).toLowerCase(); for (String n : names) if (m.contains(n)) return true; return false; }
+    static boolean xiaomi() { return brand("xiaomi", "redmi", "poco"); }
+
+    // MIUI/HyperOS keeps its own switch (op 10021) for showing windows while the app is in the background
+    boolean xiaomiPopupAllowed() {
+        try {
+            android.app.AppOpsManager ops = (android.app.AppOpsManager) getSystemService(APP_OPS_SERVICE);
+            java.lang.reflect.Method m = android.app.AppOpsManager.class.getMethod("checkOpNoThrow", int.class, int.class, String.class);
+            return (Integer) m.invoke(ops, 10021, android.os.Process.myUid(), getPackageName()) == android.app.AppOpsManager.MODE_ALLOWED;
+        } catch (Throwable e) { return false; }
+    }
+
+    void showAsk(String msg, String btn, Runnable r) {
+        ask.setText(msg);
+        askBtn.setText(btn);
+        askBtn.setOnClickListener(v -> r.run());
+        askBox.setVisibility(View.VISIBLE);
+    }
+
+    void cancelStart(String why) {
+        pendingStart = false;
+        paint();
+        if (why != null) showAsk(why, "OK", () -> askBox.setVisibility(View.GONE));
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        if (code != REQ_PERMS) return;
+        if (!mode.equals("video") && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            cancelStart("Sound needs the microphone permission. Pick Video to record without sound, or allow the microphone in the app's settings.");
+            return;
+        }
+        begin();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        RecorderService.listener = this;
+        if (waitingOverlay) {
+            waitingOverlay = false;
+            if (Settings.canDrawOverlays(this)) begin();
+            else cancelStart(null);
+        }
+        paint();
+    }
+
+    @Override
+    protected void onActivityResult(int code, int res, Intent data) {
+        if (code != REQ_CAPTURE) return;
+        if (res != RESULT_OK || data == null) { cancelStart(null); backToHub(); return; }
+        Intent s = new Intent(this, RecorderService.class);
+        s.setAction(RecorderService.START);
+        s.putExtra("code", res);
+        s.putExtra("data", data);
+        s.putExtra("mode", mode);
+        s.putExtra("mic", mic);
+        startForegroundService(s);
+        pendingStart = false;
+        RecorderService.lastSaved = null;
+        backToHub();
+    }
+
+    @Override
+    public void onRecorderChanged() { runOnUiThread(this::paint); }
+
+    @Override
+    protected void onDestroy() { if (RecorderService.listener == this) RecorderService.listener = null; super.onDestroy(); }
+}
