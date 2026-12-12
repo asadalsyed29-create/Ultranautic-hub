@@ -17,6 +17,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -59,8 +60,6 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         root.setPadding(dp(20), dp(16), dp(20), dp(24));
         scroll.addView(root);
 
-        TextView title = text("UltraNautic Tools", 24, TX, true);
-        root.addView(title);
 
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -131,7 +130,30 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         akp.topMargin = dp(12);
         root.addView(askBox, akp);
 
-        setContentView(scroll);
+        // top bar: the name, then Recorder and Gallery
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setBackgroundColor(BG);
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(dp(20), dp(10), dp(12), 0);
+        top.addView(text("UltraNautic Tools", 22, TX, true), new LinearLayout.LayoutParams(0, -2, 1));
+        tabRec = tab("Recorder"); tabGal = tab("Gallery");
+        top.addView(tabRec); top.addView(tabGal);
+        page.addView(top);
+        View line = new View(this); line.setBackgroundColor(LINE);
+        page.addView(line, new LinearLayout.LayoutParams(-1, 2));
+        FrameLayout content = new FrameLayout(this);
+        content.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        gallery = new Gallery(this);
+        gallery.setVisibility(View.GONE);
+        content.addView(gallery, new FrameLayout.LayoutParams(-1, -1));
+        page.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
+        tabRec.setOnClickListener(v -> show(false));
+        tabGal.setOnClickListener(v -> show(true));
+        recorderView = scroll;
+        setContentView(page);
+        show(prefs().getBoolean("gal", false));
         RecorderService.listener = this;
         paint();
         handle(getIntent());
@@ -155,6 +177,33 @@ public class MainActivity extends Activity implements RecorderService.Listener {
                 if (newest > mine) runOnUiThread(() -> { if (askBox.getVisibility() == View.GONE && !RecorderService.running) showAsk("A new version of UltraNautic Tools is ready.", "Update", () -> { askBox.setVisibility(View.GONE); startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(SITE + "UltraNauticTools.apk"))); }); });
             } catch (Throwable e) { }
         }).start();
+    }
+
+    Button tabRec, tabGal;
+    Gallery gallery;
+    View recorderView;
+
+    Button tab(String name) {
+        Button b = new Button(this);
+        b.setText(name); b.setAllCaps(false); b.setTextSize(15); b.setStateListAnimator(null); b.setBackgroundColor(0);
+        b.setMinWidth(dp(96));
+        return b;
+    }
+
+    void show(boolean gal) {
+        prefs().edit().putBoolean("gal", gal).apply();
+        recorderView.setVisibility(gal ? View.GONE : View.VISIBLE);
+        gallery.setVisibility(gal ? View.VISIBLE : View.GONE);
+        tabRec.setTextColor(gal ? DIM : TX); tabGal.setTextColor(gal ? TX : DIM);
+        tabRec.setBackground(gal ? null : underline()); tabGal.setBackground(gal ? underline() : null);
+        if (gal) gallery.load();
+    }
+
+    android.graphics.drawable.Drawable underline() {
+        GradientDrawable g = new GradientDrawable(); g.setColor(ACC);
+        android.graphics.drawable.LayerDrawable l = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{g});
+        l.setLayerInset(0, 0, dp(41), 0, 0);
+        return l;
     }
 
     TextView text(String s, float size, int color, boolean bold) {
@@ -292,6 +341,7 @@ public class MainActivity extends Activity implements RecorderService.Listener {
     protected void onResume() {
         super.onResume();
         RecorderService.listener = this;
+        if (gallery != null && gallery.getVisibility() == View.VISIBLE) gallery.load();
         if (waitingOverlay) {
             waitingOverlay = false;
             if (Settings.canDrawOverlays(this)) begin();
@@ -317,7 +367,7 @@ public class MainActivity extends Activity implements RecorderService.Listener {
     }
 
     @Override
-    public void onRecorderChanged() { runOnUiThread(this::paint); }
+    public void onRecorderChanged() { runOnUiThread(() -> { paint(); if (gallery.getVisibility() == View.VISIBLE && !RecorderService.running) gallery.load(); }); }
 
     @Override
     protected void onDestroy() { if (RecorderService.listener == this) RecorderService.listener = null; super.onDestroy(); }
