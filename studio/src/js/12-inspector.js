@@ -115,7 +115,7 @@ function insGroup() {
   const snd = list.filter(x => x.type === 'video' || x.type === 'audio');
   if (snd.length) b.append(h('div', { class: 'grp gbtn' }, h('h4', null, 'Sound'), rangeRow('Volume', { min: 0, max: 200, step: 1, value: 100, suf: '%', onInput: (v, f) => { for (const x of snd) setPathBase(x, 'o:vol', v); chg(f); } })));
   const eff = list.filter(x => x.effects);
-  if (eff.length) b.append(h('div', { class: 'grp gbtn' }, h('h4', null, 'Effects'), row('Add to all', selectBox({ options: Object.keys(EFFECTS).map(k => ({ v: k, l: EFFECTS[k].n })), value: null, placeholder: 'Choose…', onChange: v => { for (const x of eff) x.effects.push({ id: v, amt: 60, speed: 1, uid: uid() }); done(); toast('Added to ' + eff.length + ' clips'); } }))));
+  if (eff.length) b.append(h('div', { class: 'grp gbtn' }, h('h4', null, 'Effects'), row('Add to all', selectBox({ options: fxOptions(), value: null, placeholder: 'Choose…', onChange: v => { for (const x of eff) x.effects.push({ id: v, amt: 60, speed: 1, uid: uid() }); done(); toast('Added to ' + eff.length + ' clips'); } }))));
   b.append(h('div', { class: 'grp gbtn' }, row('', h('button', { class: 'btn sm', onclick: () => { MSEL.clear(); TL.multi = false; refreshAll(); } }, 'Drop the picks'), h('button', { class: 'btn sm', html: icon('trash') + ' Delete all', onclick: () => opDelete() }))));
 }
 function refreshInspectorValues() { for (const f of INS.live) try { f(); } catch (e) { } }
@@ -199,8 +199,8 @@ function speedRow(c) {
   return nrow('Speed', {
     value: c.speed || 1, min: 0.05, max: 100, dec: 3, suf: 'x', step: 0.05, onInput: (v, f) => {
       if (!f) return;
-      const old = c.speed || 1, srcLen = c.dur * old; c.speed = v;
-      let nd = srcLen / v; const md = mediaDur(c); if (isFinite(md)) nd = Math.min(nd, (md - c.in) / v);
+      const srcLen = clipSrcLen(c); c.speed = v;
+      let nd = srcLen / (v * (hasRamp(c) ? rampTable(c.ramp).mean : 1)); const md = mediaDur(c); if (isFinite(md)) nd = Math.min(nd, (md - c.in) / v);
       const r = nd / c.dur; for (const p of kfProps(c)) for (const k of c.kf[p]) k.t *= r;
       c.dur = Math.max(1 / P.fps, nd);
       if (trackOf(c).main && TL.magnet) packMain();
@@ -277,7 +277,7 @@ function effectList(b, c) {
     g.append(bu);
     b.append(g);
   });
-  b.append(h('div', { class: 'row', style: { marginTop: '10px' } }, h('label', null, 'Add effect'), h('div', { class: 'ctl' }, selectBox({ options: Object.keys(EFFECTS).map(k => ({ v: k, l: EFFECTS[k].n })), value: null, placeholder: 'Choose…', onChange: v => { c.effects.push({ id: v, amt: 60, speed: 1, uid: uid() }); chg(true); renderInspector(); } }))));
+  b.append(h('div', { class: 'row', style: { marginTop: '10px' } }, h('label', null, 'Add effect'), h('div', { class: 'ctl' }, selectBox({ options: fxOptions(), value: null, placeholder: 'Choose…', onChange: v => { c.effects.push({ id: v, amt: 60, speed: 1, uid: uid() }); chg(true); renderInspector(); } }))));
 }
 function insEffects(b, c) { effectList(b, c); }
 function insLayer(b, c) {

@@ -113,7 +113,7 @@ async function prepFrameFast(t, decs) {
   for (const v of visibleAt(t)) {
     if (v.c.type !== 'video') continue;
     const m = MEDIA[v.c.media]; if (!m) continue;
-    const target = clamp(v.c.in + v.lt * (v.c.speed || 1), 0, Math.max(0, (m.dur || 0) - 0.001));
+    const target = clamp(clipSrc(v.c, v.lt), 0, Math.max(0, (m.dur || 0) - 0.001));
     let d = decs.get(v.c.id);
     if (d === undefined) { d = await ClipDecoder.make(m); decs.set(v.c.id, d); }
     if (d) { try { const cv = await d.frameAt(target); if (cv) { EXPORT_FRAMES.set(v.c.id, cv); continue; } } catch (e) { console.warn('decoder fallback', e); d.close(); decs.set(v.c.id, null); } }

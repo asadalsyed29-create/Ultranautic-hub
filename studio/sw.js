@@ -1,6 +1,6 @@
 // Nautic Studio offline support: the app opens from the saved copy right away (works with no internet or a slow hotspot).
 // Each new version has a new CACHE name, so the browser downloads it in the background and the app reloads once it is ready.
-const CACHE = 'studio-v4';
+const CACHE = 'studio-v6';
 // Cloudflare answers /x/index.html with a redirect to /x/; a saved redirect can't open a page, so keep a plain copy
 const clean = r => r && r.redirected ? r.blob().then(b => new Response(b, { status: r.status, statusText: r.statusText, headers: r.headers })) : Promise.resolve(r);
 const FILES = ['./', './index.html', './icons/nautic10-192.png', './icons/nautic10-512.png', './icons/nautic10-touch.png', './icons/nautic10-64.png', './lib/three.min.js', './lib/nx-cmds.json'];
