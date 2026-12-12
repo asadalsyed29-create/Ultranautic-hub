@@ -1,4 +1,4 @@
-const APP_VER = 40;
+const APP_VER = 41;
 /* ================= wiring ================= */
 let zoomSlider = null, EXPORTING = false;
 function refreshAll() {
