@@ -553,7 +553,7 @@ function uniqueName(base){const names=new Set(S.items.map(o=>o.name));if(!names.
 function safeName(n){return String(n).toLowerCase().replace(/\s+/g,'_').replace(/[^a-z0-9_]/g,'');}
 /* ---------- the default place ---------- */
 function defaultPlace(){S=freshScene();nextId=1;
- if(window.BX_MODMODE){S.items.push(mk('Part','SpawnLocation',{Position:[0,window.BX_MODSPAWN||8,40],Size:[12,1,12],Color:'#f2f3f3',Material:'Plastic',Spawn:true}));S.nextId=nextId;return;}
+ if(window.BX_MODMODE){S.nextId=nextId;return;}
  S.items.push(mk('Part','Baseplate',{Position:[0,-8,0],Size:[2048,16,2048],Color:'#5b5b5b',Material:'Grid',Locked:true}));
  S.items.push(mk('Part','SpawnLocation',{Position:[0,0.5,0],Size:[12,1,12],Color:'#f2f3f3',Material:'Plastic',Spawn:true}));
  S.nextId=nextId;}
@@ -1375,7 +1375,7 @@ function startPlay(){if(G)return;playSnap=JSON.stringify({lighting:S.lighting,wo
  G={t:0,parts:[],bots:[],humans:[],bodies:[],scripts:[],vars:{},keys:{},later:[],gui:{buttons:[],labels:[],health:S.startergui.ShowHealth!==false?1:0,lb:S.startergui.ShowLeaderboard!==false?1:0,score:0,timer:0},score:0,gravity:S.workspace.Gravity||196.2,ts:1,
   rings:[],bolts:[],particles:[],teams:{},camMode:'third',deaths:0,jumps:0,toasts:[],chat:[],title:'',titleT:0,msg:'',msgT:0,hint:'',flash:0,shake:0,volume:1,timer:0,timerRun:0,wins:0,dayCycle:0,wind:null};
  S.items.forEach(o=>{if(o.cls==='Part'&&inWorkspace(o)){const P=runtimePart(o,o.props);if(o.name==='Baseplate'||o.props.Size[0]*o.props.Size[2]>20000)P.isBase=1;G.parts.push(P);if(P.dyn)G.bodies.push(P);}});
- let sp=G.parts.find(P=>P.st.Spawn||/spawn/i.test(P.o.name));const spawn=sp?add(sp.st.Position,[0,sp.st.Size[1]/2+0.1,0]):[0,5,0];
+ let sp=G.parts.find(P=>P.st.Spawn||/spawn/i.test(P.o.name));const spawn=sp?add(sp.st.Position,[0,sp.st.Size[1]/2+0.1,0]):(window.BX_MODSPAWNAT?window.BX_MODSPAWNAT():[0,5,0]);
  const look=Object.assign({DisplayName:'You'},S.avatar||{});G.player=newHumanoid('player',null,spawn,look);G.player.baseWalk=G.player.walk;G.player.baseSize=G.player.size;G.humans.push(G.player);
  const pscript={kind:'script',o:{name:'Player'},f:{},beh:{},threads:[],handlers:[],signals:[],funcs:{}};G.player.script=pscript;
  S.items.forEach(o=>{if(o.cls==='Bot'&&inWorkspace(o))addBot(o);});
@@ -7696,5 +7696,5 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
  if(__inst){__inst.prompt();__inst.userChoice.finally(()=>{__inst=null;b.style.display='none';});}});
 window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_install');if(b)b.style.display='none';});
 </script>
-<script>if(window.BX_MODMODE)document.write('<script src="nautic-mod.js?v=3"><\/script>');</script>
+<script>if(window.BX_MODMODE)document.write('<script src="nautic-mod.js?v=4"><\/script>');</script>
 </body></html>
