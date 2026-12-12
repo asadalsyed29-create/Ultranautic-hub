@@ -7,7 +7,7 @@ function selVisible() {
   return c;
 }
 function clipCorners(c, k) {
-  const lt = clamp(T - c.start, 0, c.dur), m = clipMatrix(c, lt, false), b = contentSize(c);
+  const lt = clamp(T - c.start, 0, c.dur), m = ((c.parent && typeof parentMatrixAt === 'function' && parentMatrixAt(c, T)) || new DOMMatrix()).multiply(clipMatrix(c, lt, false)), b = contentSize(c);
   const pre = new DOMMatrix().scaleSelf(k, k).multiplySelf(m);
   const pts = [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]].map(([x, y]) => { const p = pre.transformPoint({ x, y }); return [p.x, p.y]; });
   const ctr = pre.transformPoint({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
@@ -107,7 +107,7 @@ function hitClip(pt) {
   const list = [];
   for (const tr of visualTracks()) { if (tr.hidden || tr.locked) continue; const c = clipAt(tr, T); if (c && !['effect', 'filter', 'adjust'].includes(c.type)) list.push(c); }
   for (let i = list.length - 1; i >= 0; i--) {
-    const c = list[i], lt = T - c.start, m = clipMatrix(c, lt, true).inverse(), b = contentSize(c);
+    const c = list[i], lt = T - c.start, m = ((c.parent && typeof parentMatrixAt === 'function' && parentMatrixAt(c, T)) || new DOMMatrix()).multiply(clipMatrix(c, lt, true)).inverse(), b = contentSize(c);
     const q = m.transformPoint({ x: pt.x, y: pt.y });
     const pad = 6 / VIEW.k;
     if (q.x >= b.x - pad && q.x <= b.x + b.w + pad && q.y >= b.y - pad && q.y <= b.y + b.h + pad) return c;

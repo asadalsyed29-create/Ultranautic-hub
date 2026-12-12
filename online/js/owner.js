@@ -5,6 +5,8 @@ const OWNER_SIZES = { tiny: ['Tiny', 0.45], normal: ['Normal', 1], big: ['Big', 
 const OWNER_SPEEDS = { slow: ['Slow', 0.45], normal: ['Normal', 1], fast: ['Fast', 2], rocket: ['Super fast', 3.5] };
 const OWNER_GRAVS = { normal: ['Normal', 1], low: ['Low', 0.4], moon: ['Moon', 0.17], none: ['None', 0.03] };
 const OWNER_EVENTS = { meteors: ['Meteor shower', 60], aurora: ['Aurora night', 90], storm: ['Rolling storm', 120], fireworks: ['Fireworks show', 45] };
+// no limit on how much the owner can spawn; above these numbers the Admin panel warns first
+const OWNER_SPAWN_WARN = 1000, OWNER_CLOUD_WARN = 100;
 const OWNER_TITLE_COLS = ['#ffd27a', '#ff7a6a', '#7ad6ff', '#9dff8a', '#d8a8ff', '#ffffff'];
 // creatures the owner can turn into, or spawn as a boss
 const ownerCreatures = () => Object.keys(CREATURES).filter(k => !CREATURES[k].like && !CREATURES[k].swim);

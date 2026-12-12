@@ -111,7 +111,7 @@ var Cumulus = window.Cumulus = {
   talk() {
     const s = this.st(), prog = this.h.prog, bye = { t: 'Bye', f: () => Talk.close(), alt: true };
     // questions: three you haven't asked yet each time, then the next three
-    const ask = (first) => { const all = this.LINES.qs.filter(q => !q.beta || window.NAUTIC_BETA); this.qi = this.qi || 0; const pick = []; for (let k = 0; k < 3; k++) pick.push(all[(this.qi + k) % all.length]);
+    const ask = (first) => { const all = this.LINES.qs.filter(q => !q.beta || window.NAUTIC_BETA || window.NAUTIC_LOR); this.qi = this.qi || 0; const pick = []; for (let k = 0; k < 3; k++) pick.push(all[(this.qi + k) % all.length]);
       const ch = pick.map(q => ({ t: q.q, f: () => { this.qi = (all.indexOf(q) + 1) % all.length; Talk.say(this.who, q.a, [{ t: 'Ask something else', f: () => ask(false) }, bye], () => this.close()); } }));
       ch.push({ t: 'Other questions', alt: true, f: () => { this.qi = (this.qi + 3) % all.length; ask(false); } }, bye);
       const o = this.LINES.open; Talk.say(this.who, first ? o[Math.floor(Math.random() * o.length)] : o[0], ch, () => this.close()); };

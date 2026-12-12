@@ -41,7 +41,7 @@ class Game {
       // sky islands, cannons, and the portals to the special worlds
       for (const isle of buildSkyIslands(this.gfx, this.St)) this.landmarks.push(isle);
       if (VOLCANO.on) this.landmarks.push(...buildLandIsles(this.gfx, this.St, this.T, 'berekor')); // owner only: every other island is a giant landmark
-      if (window.NAUTIC_BETA && typeof tobinPlaza === 'function') this.landmarks.push(tobinPlaza(this.gfx, this.T, this.St)); // Tobin's balloon by the main plaza
+      if ((window.NAUTIC_BETA || window.NAUTIC_LOR) && typeof tobinPlaza === 'function') this.landmarks.push(tobinPlaza(this.gfx, this.T, this.St)); // Tobin's balloon by the main plaza
       this.cannons = cannonList(this.T); this.cannonM = cannonModel(this.gfx); // a cannon near the plaza shoots you up to the sky islands, and cannons hop you between them
       const T0 = this.T;
       this.portals = [
@@ -517,7 +517,6 @@ class Game {
   addClouds(list) {
     const L = this.extraClouds || (this.extraClouds = []);
     for (const c of list) { if (!c || !this.cloudM[c.kind] || ![c.x, c.y, c.z, c.s, c.rot].every(v => typeof v === 'number' && isFinite(v))) continue; const ms = this.cloudM[c.kind]; L.push({ kind: c.kind, v: c.v | 0, x: c.x, y: Math.max(60, Math.min(1500, c.y)), z: c.z, s: Math.max(0.3, Math.min(3, c.s)), rot: c.rot, ph: c.ph || 0, puffs: ms[(c.v | 0) % ms.length] }); }
-    while (L.length > 40) L.shift();
   }
   setWeather(w) { this.wxForce = w; this.cloudCells.clear(); }
   // a lightning strike under a thunderstorm cloud (cl), seen from 'at'

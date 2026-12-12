@@ -67,8 +67,8 @@ const REGIONS = {
   rustworks: { name: 'Rustworks', planet: 'Artex', about: 'Scrapyards, old works, the Broken Bridge and the Underground Power Station', seed: 44718820, theme: 'rust', built: true },
   stacks: { name: 'Neon Stacks', planet: 'Artex', about: 'Empty towers, neon plazas and The Dead Antenna', seed: 83306612, theme: 'stacks', built: true },
   gearfall: { name: 'Gearfall', planet: 'Artex', about: 'Old machines, scrap and The Great Gear', seed: 48261937, theme: 'gearfall', built: true },
-  // Lorinix (beta): reached with a pass from Tobin, the balloon merchant. Only the Floating Plaza is built so far.
-  lorinix: { name: 'Floating Plaza', planet: 'Lorinix', about: 'A huge floating plaza, the Home Islands and the Floating Rocks', seed: 40417733, theme: 'lorinix', built: typeof window !== 'undefined' && !!window.NAUTIC_BETA, beta: true, pass: 'lorinix' },
+  // Lorinix (everyone since 2026-12-12): reached with a pass from Tobin, the balloon merchant. Only the Floating Plaza is built so far.
+  lorinix: { name: 'Floating Plaza', planet: 'Lorinix', about: 'A huge floating plaza, the Home Islands and the Floating Rocks', seed: 40417733, theme: 'lorinix', built: typeof window !== 'undefined' && !!(window.NAUTIC_LOR || window.NAUTIC_BETA), beta: !(typeof window !== 'undefined' && window.NAUTIC_LOR), pass: 'lorinix' },
   mistfall: { name: 'Mistfall Gardens', planet: 'Lorinix', about: 'Terraced gardens with waterfalls pouring into the mist', seed: 40417734, built: false, beta: true, pass: 'lorinix' },
   stormreach: { name: 'Stormreach', planet: 'Lorinix', about: 'Dark isles under a never-ending storm, and the Thunder Stage', seed: 40417735, built: false, beta: true, pass: 'lorinix' },
   lantern: { name: 'Lantern Drift', planet: 'Lorinix', about: 'Always dusk: a lantern market and the great lantern tree', seed: 40417736, built: false, beta: true, pass: 'lorinix' },

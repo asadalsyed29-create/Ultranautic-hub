@@ -408,3 +408,4 @@ body.beta button.big{background:linear-gradient(170deg,#5ff0c8,#1a9a7a);border:2
 #placeBar span{font:700 14px Georgia,serif;margin-right:4px}
 #beamBtn{background:linear-gradient(#b89aff,#7a52e8)!important;border-color:#3e2690!important;box-shadow:0 3px 0 #3e2690!important;color:#fff!important}
 #stBtn{background:linear-gradient(#8fd0ff,#4f86d8)!important;border-color:#1d3e7a!important;box-shadow:0 3px 0 #1d3e7a!important;color:#06142e!important}
+.aWarn{background:rgba(232,67,58,.18);border:1px solid rgba(232,67,58,.6);color:#ffd8d4;padding:8px 10px;font-size:13px;margin-top:6px}

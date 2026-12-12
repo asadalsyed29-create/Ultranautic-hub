@@ -264,7 +264,7 @@ const Lorinix = window.Lorinix = {
   save(s) { try { localStorage.setItem('nautic.lor', JSON.stringify(s)); } catch (e) {} },
   hasPass() { return !!this.st().pass; },
   init(h) {
-    this.h = h; this.on = !!window.NAUTIC_BETA; if (!this.on) return;
+    this.h = h; this.on = !!(window.NAUTIC_BETA || window.NAUTIC_LOR); if (!this.on) return;
     if (typeof QUESTS !== 'undefined') for (const q of LOR_QUESTS) if (!QUESTS.find(o => o.id === q.id)) QUESTS.push(q);
     this.btn = Talk.asker('Talk', () => this.talk());
     const pad = n => String(n).padStart(2, '0');

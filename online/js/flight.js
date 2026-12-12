@@ -290,7 +290,12 @@ const Flight = (() => {
     },
     tris(p, r, out) { if (!S || !S.grid || S.st !== 'parked') return; S.grid.near(p[0], p[2], r + 0.5, out); if (S.ramp < Math.PI / 2 - 0.05 && len(sub(p, S.p)) < S.D.L + 30) for (const t of rampTris(S)) { const ux = t[1][0] - t[0][0], uy = t[1][1] - t[0][1], uz = t[1][2] - t[0][2], vx = t[2][0] - t[0][0], vy = t[2][1] - t[0][1], vz = t[2][2] - t[0][2], n = nz([uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]); t.n = n; t.ylo = Math.min(t[0][1], t[1][1], t[2][1]); t.yhi = Math.max(t[0][1], t[1][1], t[2][1]); out.push(t); } },
     cam(target, dir, d) { // inside your ship the camera stays in the room
-      if (!S || S.st !== 'parked' || !S.inside) return d;
+      if (!S || S.st !== 'parked') return d;
+      if (!S.inside) { // outside, the camera never goes into the hull (you'd see the rooms through it)
+        const D = S.D, inHull = q => (D.shape === 'saucer' || (q[0] > D.x0 && q[0] < D.x1)) && Math.abs(q[2]) < D.halfW(q[0], q[1]) + 0.35;
+        if (inHull(toL(S, target))) return d;
+        for (let s = 0.3; s < d; s += 0.2) if (inHull(toL(S, [target[0] + dir[0] * s, target[1] + dir[1] * s, target[2] + dir[2] * s]))) return Math.max(0.6, s - 0.35);
+        return d; }
       const D = S.D, tq = toL(S, target), fl = D.decks ? D.decks[stationDeck(D, tq[1] - 0.6)].f : D.f, top = D.decks ? Math.max(fl + ST_HD, tq[1] + 1.2) : D.f + D.h, cell = D.decks && stationCell(D, tq);
       for (let s = 0.3; s < d; s += 0.25) { const q = toL(S, [target[0] + dir[0] * s, target[1] + dir[1] * s, target[2] + dir[2] * s]); if (cell && (q[0] < cell[0] + 0.3 || q[0] > cell[2] - 0.3 || q[2] < cell[1] + 0.3 || q[2] > cell[3] - 0.3)) return Math.max(0.5, s - 0.3); if (!shipInside(S.D, q) || q[1] > top - 0.25 || q[1] < fl + 0.25 || Math.abs(q[2]) > S.D.W(q[0]) - 0.25) return Math.max(0.5, s - 0.3); }
       return d;

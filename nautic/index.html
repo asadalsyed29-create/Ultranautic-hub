@@ -583,6 +583,7 @@ const ICONS = {
   dshape: 'M3.5 10.5h8v9h-8zM16.5 4a4 4 0 110 8 4 4 0 010-8z',
   dmove: 'M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3',
   dair: 'M4 20l7-7M11 13l2-6 4 4-6 2zM16 5.5h.01M19 8h.01M18.5 4h.01M20.5 6h.01M15 3h.01',
+  dsmudge: 'M9 21v-6.5a2 2 0 014 0V12a2 2 0 014 0v4.5c0 3-2 4.5-4.5 4.5M9 14.5V5a2 2 0 014 0v7M4 9c2-1 3 1 5 0',
   dwater: 'M12 3.5s6 6.5 6 10.5a6 6 0 01-12 0c0-4 6-10.5 6-10.5zM9 14.5a3 3 0 003 3',
   druler: 'M3.5 15.5l12-12 5 5-12 12zM7 12l2 2M9.5 9.5l1.5 1.5M12 7l2 2M14.5 4.5l1.5 1.5',
   dphoto: 'M3.5 6.5h17v13h-17zM3.5 15.5l5-5 4 4 2.5-2.5 5.5 5M16 3.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z'
@@ -4443,7 +4444,7 @@ async function prepFrameFast(t, decs) {
   if (slow.length) await prepFrame(t);
 }
 
-const APP_VER = 39;
+const APP_VER = 41;
 /* ================= wiring ================= */
 let zoomSlider = null, EXPORTING = false;
 function refreshAll() {
@@ -4728,14 +4729,16 @@ function grainStroke(src, g, out) {
 
 /* ---------- editor state ---------- */
 const DW = { on: false };
-const DW_TOOLS = [['brush', 'Brush', 'dbrush'], ['air', 'Airbrush', 'dair'], ['water', 'Watercolor', 'dwater'], ['eraser', 'Eraser', 'deraser'], ['fill', 'Bucket', 'dfill'], ['pick', 'Eyedropper', 'dpick'], ['line', 'Line', 'dline'], ['shape', 'Shapes', 'dshape'], ['ruler', 'Ruler', 'druler'], ['tf', 'Move', 'dmove'], ['photo', 'Photo', 'dphoto']];
+const DW_TOOLS = [['brush', 'Brush', 'dbrush'], ['air', 'Airbrush', 'dair'], ['water', 'Watercolor', 'dwater'], ['smudge', 'Smudge', 'dsmudge'], ['eraser', 'Eraser', 'deraser'], ['fill', 'Bucket', 'dfill'], ['pick', 'Eyedropper', 'dpick'], ['line', 'Line', 'dline'], ['shape', 'Shapes', 'dshape'], ['ruler', 'Ruler', 'druler'], ['tf', 'Move', 'dmove'], ['photo', 'Photo', 'dphoto']];
 // paint tools share the brush engine; each keeps its own brush, and Airbrush / Watercolor stay in their family
-const PAINT = { brush: { key: 'brush', size: 'size' }, air: { key: 'air', size: 'asize', cat: 'Airbrush' }, water: { key: 'water', size: 'wsize', cat: 'Watercolor' }, eraser: { key: 'eraser', size: 'esize' } };
-const isPaint = t => t === 'brush' || t === 'air' || t === 'water';
-const DW_PREF = { tool: 'brush', brush: 0, eraser: 1, size: null, esize: 30, asize: 60, wsize: 40, ruler: 'off', even: false, sides: 6, op: 100, color: '#1b1d22ff', steady: 30, fillMode: 'fill', tol: 24, grow: 1, sample: 'layer', shape: 'rect', filled: false, ref: true };
+const PAINT = { brush: { key: 'brush', size: 'size' }, air: { key: 'air', size: 'asize', cat: 'Airbrush' }, water: { key: 'water', size: 'wsize', cat: 'Watercolor' }, smudge: { key: 'smudge', size: 'ssize', cat: 'Smudge & blur' }, eraser: { key: 'eraser', size: 'esize' } };
+const isPaint = t => t === 'brush' || t === 'air' || t === 'water' || t === 'smudge';
+const DW_PREF = { tool: 'brush', brush: 0, eraser: 1, size: null, esize: 30, asize: 60, wsize: 40, ssize: 40, ruler: 'off', even: false, sides: 6, op: 100, color: '#1b1d22ff', steady: 30, fillMode: 'fill', tol: 24, grow: 1, sample: 'layer', shape: 'rect', filled: false, ref: true };
 try { Object.assign(DW_PREF, JSON.parse(localStorage.getItem('fw-draw') || '{}')); } catch (e) { }
 if (DW_PREF.air == null) DW_PREF.air = BRUSHES.findIndex(b => b.cat === 'Airbrush');
 if (DW_PREF.water == null) DW_PREF.water = BRUSHES.findIndex(b => b.cat === 'Watercolor');
+if (DW_PREF.smudge == null) DW_PREF.smudge = BRUSHES.findIndex(b => b.n === 'Soft smudge');
+if (DW_PREF.ssize == null) DW_PREF.ssize = 40;
 function savePref() { try { localStorage.setItem('fw-draw', JSON.stringify(DW_PREF)); } catch (e) { } }
 
 function newLayerCanvas(w, hh) { const c = document.createElement('canvas'); c.width = w; c.height = hh; return c; }
@@ -4820,7 +4823,7 @@ function dwToolUI() {
   if (isPaint(t) || t === 'eraser') {
     const pk = PAINT[t], bi = DW_PREF[pk.key], b = BRUSHES[bi];
     const pv = h('canvas', { class: 'bprev' }); pv.width = 160; pv.height = 40; brushPreview(pv, b, t === 'eraser' ? '#e4e5e8ff' : DW_PREF.color);
-    o.append(h('div', { class: 'dwo' }, h('label', null, t === 'eraser' ? 'Eraser tip' : t === 'air' ? 'Airbrush' : t === 'water' ? 'Watercolor' : 'Brush'), h('button', { class: 'bpick', onclick: () => dwBrushSheet(t) }, pv, h('span', null, b.n), h('small', null, b.cat))));
+    o.append(h('div', { class: 'dwo' }, h('label', null, t === 'eraser' ? 'Eraser tip' : t === 'air' ? 'Airbrush' : t === 'water' ? 'Watercolor' : t === 'smudge' ? 'Smudge' : 'Brush'), h('button', { class: 'bpick', onclick: () => dwBrushSheet(t) }, pv, h('span', null, b.n), h('small', null, b.cat))));
     o.append(sizeRow(pk.size));
     o.append(rangeRow(t === 'eraser' ? 'Strength' : 'Opacity', { min: 1, max: 100, step: 1, value: DW_PREF.op, suf: '%', onInput: v => { DW_PREF.op = v; savePref(); } }));
     o.append(rangeRow('Steady', { min: 0, max: 95, step: 1, value: DW_PREF.steady, suf: '%', onInput: v => { DW_PREF.steady = v; savePref(); } }));
@@ -6454,7 +6457,7 @@ function kuwahara(d, W, H, r) { // oil paint: average of the calmest quarter aro
   }
 }
 function noise2(x, y, seed) { const s = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453; return s - Math.floor(s); }
-function vnoise(x, y, seed) { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy); const a = noise2(ix, iy, seed), b = noise2(ix + 1, iy, seed), c = noise2(ix, iy + 1, seed), e = noise2(ix + 1, iy + 1, seed); return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + e * u) * v; }
+function pvnoise(x, y, seed) { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy); const a = noise2(ix, iy, seed), b = noise2(ix + 1, iy, seed), c = noise2(ix, iy + 1, seed), e = noise2(ix + 1, iy + 1, seed); return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + e * u) * v; }
 const FILT = {
   gblur: { g: 'Blur', n: 'Gaussian blur', ps: [P_('r', 'Radius', 0, 250, 6, 'px', .5)], c: (cv, p, sc) => blurCv(cv, p.r * sc) },
   mblur: { g: 'Blur', n: 'Motion blur', ps: [P_('a', 'Angle', -180, 180, 0, '°'), P_('d', 'Distance', 1, 400, 30, 'px')], c(cv, p, sc) { const W = cv.width, H = cv.height, o = newLayerCanvas(W, H), x = o.getContext('2d'), n = Math.max(4, Math.min(48, Math.round(p.d * sc / 2))), a = p.a * Math.PI / 180; x.globalAlpha = 1; for (let i = 0; i < n; i++) { const t = (i / (n - 1) - .5) * p.d * sc; x.globalAlpha = 1 / (i + 1); x.drawImage(cv, Math.cos(a) * t, -Math.sin(a) * t); } return o; } },
@@ -6487,7 +6490,7 @@ const FILT = {
   offset: { g: 'Distort', n: 'Offset (wrap around)', ps: [P_('x', 'Across', -100, 100, 50, '%'), P_('y', 'Down', -100, 100, 0, '%')], c(cv, p) { const W = cv.width, H = cv.height, o = newLayerCanvas(W, H), x = o.getContext('2d'), ox = ((Math.round(W * p.x / 100) % W) + W) % W, oy = ((Math.round(H * p.y / 100) % H) + H) % H; for (const a of [0, -W]) for (const b of [0, -H]) x.drawImage(cv, ox + a, oy + b); return o; } },
   chroma: { g: 'Distort', n: 'Color split', ps: [P_('s', 'Shift', 0, 60, 6, 'px')], f(d, W, H, p, sc) { const s = d.slice(), o = Math.round(p.s * sc); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; d[i] = s[(y * W + clamp(x - o, 0, W - 1)) * 4]; d[i + 2] = s[(y * W + clamp(x + o, 0, W - 1)) * 4 + 2]; } } },
   glitch: { g: 'Distort', n: 'Glitch', ps: [P_('a', 'Amount', 1, 100, 40), P_('seed', 'Variation', 1, 99, 7)], f(d, W, H, p, sc) { const r = tipRand(p.seed * 31), s = d.slice(), n = Math.round(4 + p.a / 4); for (let k = 0; k < n; k++) { const y0 = Math.floor(r() * H), hh = Math.max(1, Math.floor(r() * H * .08)), sh = Math.round((r() - .5) * W * p.a / 300); for (let y = y0; y < Math.min(H, y0 + hh); y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, j = (y * W + clamp(x - sh, 0, W - 1)) * 4; d[i] = s[(y * W + clamp(x - sh - 6 * sc, 0, W - 1)) * 4]; d[i + 1] = s[j + 1]; d[i + 2] = s[j + 2]; } } } },
-  clouds: { g: 'Render', n: 'Clouds', ps: [P_('s', 'Size', 10, 1000, 220, 'px'), P_('seed', 'Variation', 1, 99, 3)], usesColors: true, f(d, W, H, p, sc) { const [ar, ag, ab] = hexToRgba(DW_PREF.color), [br, bg, bb] = hexToRgba(DW_PREF.bg), s = p.s * sc; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let v = 0, a = .5, f = 1; for (let o = 0; o < 6; o++) { v += vnoise(x / s * f, y / s * f, p.seed + o) * a; a *= .5; f *= 2; } const i = (y * W + x) * 4; d[i] = ar + (br - ar) * v; d[i + 1] = ag + (bg - ag) * v; d[i + 2] = ab + (bb - ab) * v; d[i + 3] = 255; } } },
+  clouds: { g: 'Render', n: 'Clouds', ps: [P_('s', 'Size', 10, 1000, 220, 'px'), P_('seed', 'Variation', 1, 99, 3)], usesColors: true, f(d, W, H, p, sc) { const [ar, ag, ab] = hexToRgba(DW_PREF.color), [br, bg, bb] = hexToRgba(DW_PREF.bg), s = p.s * sc; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let v = 0, a = .5, f = 1; for (let o = 0; o < 6; o++) { v += pvnoise(x / s * f, y / s * f, p.seed + o) * a; a *= .5; f *= 2; } const i = (y * W + x) * 4; d[i] = ar + (br - ar) * v; d[i + 1] = ag + (bg - ag) * v; d[i + 2] = ab + (bb - ab) * v; d[i + 3] = 255; } } },
   flare: { g: 'Render', n: 'Lens flare', ps: [P_('x', 'Across', 0, 100, 25, '%'), P_('y', 'Down', 0, 100, 25, '%'), P_('b', 'Brightness', 10, 300, 100, '%')], c(cv, p) { const W = cv.width, H = cv.height, o = copyCv(cv), x = o.getContext('2d'), fx = W * p.x / 100, fy = H * p.y / 100, R = Math.hypot(W, H), k = p.b / 100; x.globalCompositeOperation = 'lighter'; const blob = (cx, cy, r, col, a) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, `rgba(${col},${a * k})`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); }; blob(fx, fy, R * .25, '255,240,210', .9); blob(fx, fy, R * .04, '255,255,255', 1); const cx = W / 2, cy = H / 2; [[.4, .03, '120,200,255', .25], [.7, .06, '255,160,90', .2], [1.2, .02, '200,255,180', .3], [1.5, .09, '150,120,255', .15], [1.8, .04, '255,200,120', .25]].forEach(([t, r, c, a]) => blob(fx + (cx - fx) * t * 2 / 1.8, fy + (cy - fy) * t * 2 / 1.8, R * r, c, a)); x.globalAlpha = .35 * Math.min(1, k); x.strokeStyle = 'rgba(255,240,220,1)'; x.lineWidth = 1.2; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; x.beginPath(); x.moveTo(fx, fy); x.lineTo(fx + Math.cos(a) * R * .12, fy + Math.sin(a) * R * .12); x.stroke(); } return o; } },
   vignette: { g: 'Render', n: 'Vignette', ps: [P_('a', 'Amount', -100, 100, 50), P_('m', 'Middle size', 0, 100, 50, '%'), P_('f', 'Softness', 1, 100, 50, '%')], f(d, W, H, p) { const cx = W / 2, cy = H / 2, R = Math.hypot(cx, cy), m = p.m / 100 * .8, f = p.f / 100 + .05; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const r = Math.hypot((x - cx) / cx, (y - cy) / cy) / Math.SQRT2, t = clamp((r - m) / f, 0, 1), k = t * t * (3 - 2 * t) * p.a / 100, i = (y * W + x) * 4; for (let c = 0; c < 3; c++) d[i + c] = k > 0 ? d[i + c] * (1 - k) : d[i + c] + (255 - d[i + c]) * -k; } } },
   minimum: { g: 'Other', n: 'Minimum (spread dark)', ps: [P_('r', 'Radius', 1, 40, 2, 'px')], f(d, W, H, p, sc) { minmax(d, W, H, Math.max(1, Math.round(p.r * sc)), false); } },
