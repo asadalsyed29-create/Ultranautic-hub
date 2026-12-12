@@ -187,6 +187,24 @@ public class Transcode {
             quad.position(2); GLES20.glVertexAttribPointer(aTex, 2, GLES20.GL_FLOAT, false, 16, quad); GLES20.glEnableVertexAttribArray(aTex);
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
         }
+        // part of the picture (u0..u1, v0..v1, v counted from the bottom) into part of the output
+        void drawRegion(SurfaceTexture st, int ow, int oh, int vx, int vy, int vw, int vh, float u0, float v0, float u1, float v1) {
+            st.getTransformMatrix(m);
+            GLES20.glViewport(0, 0, ow, oh);
+            GLES20.glClearColor(0, 0, 0, 1);
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
+            GLES20.glViewport(vx, vy, vw, vh);
+            float[] q = {-1, -1, u0, v0, 1, -1, u1, v0, -1, 1, u0, v1, 1, 1, u1, v1};
+            FloatBuffer b = ByteBuffer.allocateDirect(64).order(ByteOrder.nativeOrder()).asFloatBuffer();
+            b.put(q).position(0);
+            GLES20.glUseProgram(prog);
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+            GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, tex);
+            GLES20.glUniformMatrix4fv(uTex, 1, false, m, 0);
+            b.position(0); GLES20.glVertexAttribPointer(aPos, 2, GLES20.GL_FLOAT, false, 16, b); GLES20.glEnableVertexAttribArray(aPos);
+            b.position(2); GLES20.glVertexAttribPointer(aTex, 2, GLES20.GL_FLOAT, false, 16, b); GLES20.glEnableVertexAttribArray(aTex);
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+        }
         void release() {
             EGL14.eglMakeCurrent(dpy, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
             EGL14.eglDestroySurface(dpy, surf); EGL14.eglDestroyContext(dpy, ctx); EGL14.eglTerminate(dpy);

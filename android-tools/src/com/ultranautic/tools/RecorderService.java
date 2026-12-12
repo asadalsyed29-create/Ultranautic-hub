@@ -82,7 +82,9 @@ public class RecorderService extends Service {
     // settings picked in the app
     int countdown = 0, resIdx = 0, fpsIdx = 0, qIdx = 0, burstN = 1, burstGapMs = 1000;
     long autoStopMs = 0;
-    boolean shotsOnly, shotBtn, penBtn, faceCam, begun = false;
+    boolean shotsOnly, shotBtn, penBtn, faceCam, begun = false, noBubble, cropTop, cropNav, cutEnd = false;
+    CropGl crop;
+    Surface vdSurface;
     int encW, encH, dpi, screenW, screenH;
     Runnable autoStop = this::finish;
     View countView;
@@ -106,7 +108,7 @@ public class RecorderService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int id) {
         String a = intent == null ? null : intent.getAction();
-        if (STOP.equals(a)) { finish(); return START_NOT_STICKY; }
+        if (STOP.equals(a)) { if (intent.getBooleanExtra("shade", false) && noBubble) cutEnd = true; finish(); return START_NOT_STICKY; }
         if (!START.equals(a) || running) return START_NOT_STICKY;
         mode = intent.getStringExtra("mode");
         if (mode == null) mode = "both";
@@ -121,6 +123,10 @@ public class RecorderService extends Service {
         penBtn = intent.getBooleanExtra("penBtn", false);
         faceCam = intent.getBooleanExtra("faceCam", false) && checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED;
         burstN = Math.max(1, intent.getIntExtra("burst", 1));
+        noBubble = !shotsOnly && intent.getBooleanExtra("noBubble", false);
+        cropTop = intent.getBooleanExtra("cropTop", false);
+        cropNav = intent.getBooleanExtra("cropNav", false);
+        cutEnd = false;
         burstGapMs = intent.getIntExtra("burstGap", 1000);
         begun = false;
         int type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION | (wantAudio ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE : 0) | (faceCam ? ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA : 0);
@@ -142,6 +148,30 @@ public class RecorderService extends Service {
             fail("Recording could not start: " + e.getMessage());
         }
         return START_NOT_STICKY;
+    }
+
+    // where the bars are, in a copy of the screen that is vw x vh (the screen is fitted into it, centred)
+    float[] cropRect(int vw, int vh) {
+        int cw = screenW, ch = screenH, t = 0, b = 0, l = 0, r = 0;
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.view.WindowMetrics m = wm.getCurrentWindowMetrics();
+                cw = m.getBounds().width(); ch = m.getBounds().height();
+                android.view.WindowInsets wi = m.getWindowInsets();
+                android.graphics.Insets st = wi.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.statusBars());
+                android.graphics.Insets nv = wi.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.navigationBars());
+                if (cropTop) { t += st.top; l += st.left; r += st.right; b += st.bottom; }
+                if (cropNav) { t += nv.top; l += nv.left; r += nv.right; b += nv.bottom; }
+            } else throw new Exception();
+        } catch (Throwable e) {
+            android.content.res.Resources res = getResources();
+            int si = res.getIdentifier("status_bar_height", "dimen", "android"), ni = res.getIdentifier("navigation_bar_height", "dimen", "android");
+            if (cropTop && si > 0) t = res.getDimensionPixelSize(si);
+            if (cropNav && ni > 0) b = res.getDimensionPixelSize(ni);
+        }
+        float k = Math.min(vw / (float) cw, vh / (float) ch);
+        float ox = (vw - cw * k) / 2, oy = (vh - ch * k) / 2;
+        return new float[]{ox + l * k, oy + t * k, ox + (cw - r) * k, oy + (ch - b) * k};
     }
 
     void startNow() {
@@ -197,7 +227,7 @@ public class RecorderService extends Service {
     Notification notification() {
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel("rec", "Screen recorder", NotificationManager.IMPORTANCE_LOW));
-        Intent s = new Intent(this, RecorderService.class).setAction(STOP);
+        Intent s = new Intent(this, RecorderService.class).setAction(STOP).putExtra("shade", true);
         PendingIntent stop = PendingIntent.getService(this, 1, s, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent open = PendingIntent.getActivity(this, 2, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, "rec")
@@ -235,10 +265,17 @@ public class RecorderService extends Service {
             int longMax = t[0], shortMax = t[1], fps = t[2];
             double s = Math.min(1.0, Math.min((double) longMax / Math.max(sw, sh), (double) shortMax / Math.min(sw, sh)));
             int w = ((int) Math.round(sw * s)) & ~15, h = ((int) Math.round(sh * s)) & ~15;
+            int ew = w, eh = h;
+            float[] cr = null;
+            if (cropTop || cropNav) {
+                cr = cropRect(w, h);
+                ew = ((int) (cr[2] - cr[0])) & ~15; eh = ((int) (cr[3] - cr[1])) & ~15;
+                if (ew < 64 || eh < 64) { cr = null; ew = w; eh = h; }
+            }
             try {
-                MediaFormat f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h);
+                MediaFormat f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, ew, eh);
                 f.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
-                f.setInteger(MediaFormat.KEY_BIT_RATE, Math.min(24_000_000, (int) (w * (long) h * fps * q)));
+                f.setInteger(MediaFormat.KEY_BIT_RATE, Math.min(24_000_000, (int) (ew * (long) eh * fps * q)));
                 f.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
                 f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
                 f.setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 1_000_000L / fps);
@@ -250,7 +287,12 @@ public class RecorderService extends Service {
                 inputSurface = enc.createInputSurface();
                 enc.start();
                 encW = w; encH = h;
-                display = projection.createVirtualDisplay("UltraNautic Tools", w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, inputSurface, null, null);
+                vdSurface = inputSurface;
+                if (cr != null) {
+                    try { crop = new CropGl(inputSurface, w, h, ew, eh, cr); vdSurface = crop.surface; }
+                    catch (Exception e) { videoEnc = null; enc.stop(); enc.release(); inputSurface.release(); throw e; }
+                }
+                display = projection.createVirtualDisplay("UltraNautic Tools", w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, vdSurface, null, null);
                 videoThread = new Thread(this::drainVideo, "video");
                 videoThread.start();
                 return;
@@ -432,7 +474,7 @@ public class RecorderService extends Service {
     }
 
     void showFloat() {
-        if (!android.provider.Settings.canDrawOverlays(this)) return;
+        if (noBubble || !android.provider.Settings.canDrawOverlays(this)) return;
         final float d = getResources().getDisplayMetrics().density;
         final int size = (int) (52 * d);
         bubble = new android.widget.LinearLayout(this);
@@ -520,9 +562,15 @@ public class RecorderService extends Service {
                     if (im != null) bm = toBitmap(im, w, h);
                 } catch (Exception e) { }
                 if (bm == null) bm = last[0];
+                if (bm != null && bm != last[0] && (cropTop || cropNav)) {
+                    float[] c = cropRect(bm.getWidth(), bm.getHeight());
+                    int x0 = Math.max(0, (int) c[0]), y0 = Math.max(0, (int) c[1]);
+                    int x1 = Math.min(bm.getWidth(), (int) c[2]), y1 = Math.min(bm.getHeight(), (int) c[3]);
+                    if (x1 - x0 > 16 && y1 - y0 > 16) bm = Bitmap.createBitmap(bm, x0, y0, x1 - x0, y1 - y0);
+                }
                 if (bm != null) { last[0] = bm; saveShot(bm); }
                 if (--left[0] > 0) { main.postDelayed(this, burstGapMs); return; }
-                try { if (wantVideo && inputSurface != null) display.setSurface(inputSurface); else display.setSurface(null); } catch (Exception e) { }
+                try { if (wantVideo && vdSurface != null) display.setSurface(vdSurface); else display.setSurface(null); } catch (Exception e) { }
                 final android.media.ImageReader r = reader;
                 main.postDelayed(() -> { try { r.close(); } catch (Exception e) { } }, 500);
                 reader = null;
@@ -592,6 +640,7 @@ public class RecorderService extends Service {
                 try { if (muxStarted) muxer.stop(); } catch (Exception e) { ok = false; }
             }
             cleanup();
+            if (ok && cutEnd && wantVideo) cutLast(2_000_000L);
             String where = ok ? save() : null;
             main.post(() -> {
                 running = false;
@@ -605,6 +654,19 @@ public class RecorderService extends Service {
         }).start();
     }
 
+    // stopped from the notification with no floating button: drop the last moments (pulling the panel down)
+    void cutLast(long us) {
+        try {
+            android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
+            r.setDataSource(outFile.getAbsolutePath());
+            long d = Long.parseLong(r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)) * 1000;
+            r.release();
+            if (d <= us + 1_000_000L) return;
+            File t = Trim.cut(this, Uri.fromFile(outFile), 0, d - us, true);
+            if (t.length() > 0) { outFile.delete(); if (!t.renameTo(outFile)) return; }
+        } catch (Exception e) { }
+    }
+
     static void join(Thread t) { if (t != null) try { t.join(5000); } catch (InterruptedException e) { } }
 
     void cleanup() {
@@ -612,6 +674,7 @@ public class RecorderService extends Service {
         reader = null;
         try { if (display != null) display.release(); } catch (Exception e) { }
         display = null;
+        if (crop != null) { crop.release(); crop = null; }
         try { if (videoEnc != null) { videoEnc.stop(); videoEnc.release(); } } catch (Exception e) { }
         videoEnc = null;
         try { if (inputSurface != null) inputSurface.release(); } catch (Exception e) { }
@@ -671,6 +734,7 @@ public class RecorderService extends Service {
     public void onConfigurationChanged(android.content.res.Configuration c) {
         super.onConfigurationChanged(c);
         if (cam != null) cam.fit();
+        if (crop != null) { final CropGl cg = crop; main.postDelayed(() -> { if (crop == cg) cg.crop = cropRect(cg.vw, cg.vh); }, 300); }
     }
 
     @Override
