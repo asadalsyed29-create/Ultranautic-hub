@@ -24,7 +24,7 @@
     }
   }
   function size() {
-    D = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; c.width = W * D; c.height = H * D;
+    D = Math.min(2, devicePixelRatio || 1); W = c.clientWidth || innerWidth; H = c.clientHeight || innerHeight; c.width = Math.round(W * D); c.height = Math.round(H * D);
     stars = []; const N = Math.round(W * H / 1500);
     for (let i = 0; i < N; i++) { const z = Math.random(); stars.push({ x: Math.random() * W, y: Math.random() * H, z, r: .3 + z * z * z * 1.4, t: Math.random() * 6.3, s: rnd(.4, 1.6), hue: Math.random() < .15 ? (Math.random() < .5 ? '255,214,170' : '170,200,255') : '235,244,255' }); }
     paintNebula(); draw(0, true);
@@ -53,6 +53,11 @@
     if (!document.hidden && !(run && run.classList.contains('on'))) draw(t);
     if (!still) requestAnimationFrame(loop);
   }
-  addEventListener('resize', () => { clearTimeout(size.t); size.t = setTimeout(size, 150); });
+  // size to the canvas as it is shown (on phones the window size can change for a moment, e.g. while the keyboard is open,
+  // and the stars would be drawn stretched); check again whenever the shown size changes
+  const again = () => { clearTimeout(size.t); size.t = setTimeout(size, 150); };
+  addEventListener('resize', again);
+  if (window.ResizeObserver) new ResizeObserver(() => { if (Math.abs(c.clientWidth - W) > 1 || Math.abs(c.clientHeight - H) > 1) again(); }).observe(c);
+  setInterval(() => { if (Math.abs(c.clientWidth - W) > 1 || Math.abs(c.clientHeight - H) > 1) again(); }, 2000);
   size(); if (!still) requestAnimationFrame(loop);
 })();
