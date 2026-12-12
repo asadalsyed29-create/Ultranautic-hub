@@ -11,37 +11,37 @@
     if (/^carrier\//.test(u)) return 'carrier';
     return null;
   }
-  // each startup screen is a replay of its picture being drawn in Nautic Editor, then the name written in by hand
+  // each startup screen: the app's hand-painted icon pops in with a small bounce on a painted background, then the app opens
   const css = document.createElement('style');
   css.textContent = `
 #boot{position:fixed;inset:0;z-index:50;background:#05070d;overflow:hidden;display:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #boot.on{display:block}
-#boot video,#boot img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-#boot img.bg{object-fit:cover;filter:blur(28px) brightness(.55);transform:scale(1.15)}
-#boot img.pic{display:none}
-#boot.still img.pic{display:block}#boot.still video{display:none}
-#boot.out{opacity:0;transition:opacity .5s ease}
+#boot .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#boot .ic{position:absolute;left:50%;top:50%;width:min(62vw,52vh,360px);height:min(62vw,52vh,360px);margin:calc(min(62vw,52vh,360px)/-2) 0 0 calc(min(62vw,52vh,360px)/-2);border-radius:21%;transform:scale(0)}
+#boot.go .ic{animation:bootpop .7s ease-out forwards}
+@keyframes bootpop{0%{transform:scale(0)}55%{transform:scale(1.12)}78%{transform:scale(.95)}100%{transform:scale(1)}}
+#boot.out{opacity:0;transition:opacity .35s ease}
 `;
   document.head.appendChild(css);
-  let el = null, timer = 0;
+  let el = null, timer = 0, run = 0;
   function build() {
     el = document.createElement('div'); el.id = 'boot';
-    el.innerHTML = '<img class="bg" alt=""><video muted playsinline preload="auto"></video><img class="pic" alt="">';
+    el.innerHTML = '<img class="bg" alt=""><img class="ic" alt="">';
     document.body.appendChild(el);
     el.addEventListener('click', hide);
-    el.querySelector('video').addEventListener('ended', () => { clearTimeout(timer); timer = setTimeout(hide, 350); });
   }
-  function hide() { if (!el || !el.classList.contains('on')) return; clearTimeout(timer); el.classList.add('out'); setTimeout(() => { el.classList.remove('on', 'out', 'still'); const v = el.querySelector('video'); v.pause(); }, 520); }
+  function hide() { if (!el || !el.classList.contains('on')) return; clearTimeout(timer); run++; el.classList.add('out'); setTimeout(() => el.classList.remove('on', 'go', 'out'), 370); }
   function show(k) {
     if (!el) build();
     if (!APPS[k]) return;
-    clearTimeout(timer); el.classList.remove('out', 'still');
-    const v = el.querySelector('video');
-    el.querySelectorAll('img').forEach(img => img.src = 'hub/boot/' + k + '.jpg');
-    v.src = 'hub/boot/' + k + (v.canPlayType('video/mp4; codecs="avc1.4D401F"') ? '.mp4' : '.webm'); v.currentTime = 0;
+    clearTimeout(timer); const me = ++run;
+    el.classList.remove('out', 'go');
+    const bg = el.querySelector('.bg'), ic = el.querySelector('.ic');
+    bg.src = 'hub/boot/' + k + '-bg.jpg'; ic.src = 'icons/v2/' + k + '.jpg';
     el.classList.add('on');
-    const p = v.play(); if (p && p.catch) p.catch(() => { el.classList.add('still'); timer = setTimeout(hide, 1800); });
-    timer = setTimeout(hide, 6000);
+    const go = () => { if (me !== run || el.classList.contains('go')) return; void ic.offsetWidth; el.classList.add('go'); timer = setTimeout(hide, 1250); };
+    Promise.all([bg, ic].map(i => i.decode ? i.decode().catch(() => { }) : 0)).then(go);
+    setTimeout(go, 700);
   }
   function icons() {
     const on = owner();
