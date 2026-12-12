@@ -6,7 +6,7 @@
 REALMS.orbit = { name: 'Outer space', o: [0, 50000, 0], half: [40000, 20000], grav: 0, mood: 'orbit', fog: [0.004, 0.006, 0.02], fogD: 1 / 400000, amb: [0.13, 0.14, 0.2], sunC: [1.35, 1.22, 1.02], zen: [0.0, 0.0, 0.012], hor: [0.012, 0.01, 0.035], stars: 1, space: true };
 REALMS.rift = { name: 'The Prism Reach', o: [0, 92000, 0], half: [7000, 3000], grav: 14, mood: 'rift', fog: [0.1, 0.03, 0.16], fogD: 1 / 9000, amb: [0.42, 0.36, 0.56], sunC: [1.0, 0.82, 1.05], zen: [0.04, 0.0, 0.1], hor: [0.34, 0.08, 0.4], stars: 1, space: true };
 
-const SUN_R = 2800;
+let SUN_R = 2800;
 const SPACE_PLANETS = [
   { name: 'Nautara', d: 9000, y: -300, r: 2000, air: '#6aa8ff', spin: 0.004 },
   { name: 'Kelar', d: 13500, y: 500, r: 1600, air: '#5ff0f0', spin: 0.005 },
@@ -16,13 +16,25 @@ const SPACE_PLANETS = [
   { name: 'Lorinix', d: 32500, y: 700, r: 1450, air: '#a8d8ff', spin: 0.0045 },
 ];
 // where things are, relative to the middle of each pocket world
-const spacePlanetAt = k => { const P = SPACE_PLANETS[k], a = k * 2.1 + 0.6; return [Math.cos(a) * P.d, P.y, Math.sin(a) * P.d]; };
+const spacePlanetAt = k => { const P = SPACE_PLANETS[k], a = P.a != null ? P.a : k * 2.1 + 0.6; return [Math.cos(a) * P.d, P.y, Math.sin(a) * P.d]; };
 const RIP = { p: [-15500, 2600, 17500], r: 520 };
 const BELT = { d: 20500, w: 1500, h: 260 };
 const RIFT_BACK = { p: [0, 260, 1500], r: 60 };
 const TESS = { p: [0, 1300, -3800], h: 620 };
 const RIFT_STAR = [5200, 3200, 2600];
 const RIFT_LAND = 760, HEX = 17;
+// The seamless solar system (beta): everything is far bigger and spread out, and the planets sit on one side of the
+// sun so from the night side of each one you see the others and Vaelor, the ringed gas giant, high in the sky.
+// Each planet keeps the same side to the sun: its regions are on that night side (see solar.js).
+if (window.NAUTIC_SOLAR) {
+  Object.assign(REALMS.orbit, { o: [0, 170000, 0], half: [300000, 150000], fogD: 1 / 4000000 });
+  REALMS.rift.o = [0, -60000, 0];
+  SUN_R = 26000;
+  const L = { Nautara: [70000, 0.0, -2000, 12000], Kelar: [92000, 0.42, 3000, 10000], Vyrnox: [52000, -0.38, -4000, 11000], Oskarr: [128000, -0.3, 2500, 13000], Artex: [108000, -0.62, -1500, 10500], Lorinix: [150000, 0.55, 6000, 9000] };
+  for (const P of SPACE_PLANETS) { const v = L[P.name]; if (v) { P.d = v[0]; P.a = v[1]; P.y = v[2]; P.r = v[3]; P.spin = 0; } }
+  RIP.p = [-70000, 14000, 120000]; RIP.r = 2600;
+  Object.assign(BELT, { d: 182000, w: 7000, h: 1200 });
+}
 
 // ---------- a little 3D noise for painting the planets ----------
 const sHash = (x, y, z) => { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); };
@@ -127,17 +139,20 @@ function buildSpace(R, gl) {
   const NQ = typeof Device !== 'undefined' && Device.type === 'phone' ? 36 : 48;
   if (R.kind === 'orbit') {
     // the sun: a boiling ball of light
-    const sun = new MeshBuilder(); sun.lowpoly = false; unitBall(sun, 28, (x, y, z) => glowC(sMix([1, 0.48, 0.08], [1, 0.96, 0.7], Math.pow(sFbm(x * 5, y * 5, z * 5, 4), 1.3)))); R.sunM = sun.build(gl); R.sunAt = L(0, 0, 0);
+    const sun = new MeshBuilder(); sun.lowpoly = false; unitBall(sun, window.NAUTIC_SOLAR && gl.isThree ? 2 : 28, (x, y, z) => glowC(sMix([1, 0.48, 0.08], [1, 0.96, 0.7], Math.pow(sFbm(x * 5, y * 5, z * 5, 4), 1.3)))); R.sunM = sun.build(gl); R.sunAt = L(0, 0, 0);
     const cor = new MeshBuilder(); cor.lowpoly = false; haloRing(cor, [1, 0.7, 0.3], 0.9, 0.55); R.coronaM = cor.build(gl);
     const cor2 = new MeshBuilder(); cor2.lowpoly = false; haloRing(cor2, [1, 0.9, 0.6], 2.6, 0.18); R.corona2M = cor2.build(gl);
     // the planets, painted like on the planets map, with clouds and glowing air
+    const SOLG = !!(window.NAUTIC_SOLAR && gl.isThree); // the solar system paints planets with its own shader (solar.js)
     SPACE_PLANETS.forEach((P, k) => {
       P.at = L(...spacePlanetAt(k));
+      if (k === 0) { P.moonAt = SOLG ? SOL.moonAt() : [P.at[0] + P.r * 2.6, P.at[1] + P.r * 0.3, P.at[2] - P.r * 1.6]; P.moonR = SOLG ? 2200 : 380; }
+      if (SOLG) return;
       const m = new MeshBuilder(); m.lowpoly = false; unitBall(m, NQ, (x, y, z) => planetColor(k, x, y, z)); P.mesh = m.build(gl);
       if (k !== 2 && k !== 4) { const c = new MeshBuilder(); c.lowpoly = false; unitBall(c, Math.round(NQ * 0.6), () => [1, 1, 1, 1], (x, y, z) => sSS(0.52, 0.72, sFbm(x * 4 + 7 + k, y * 4, z * 4, 5)) * (k === 3 ? 0.2 : k === 5 ? 0.42 : 0.38)); P.cloud = c.build(gl); }
       const h = new MeshBuilder(); h.lowpoly = false; haloRing(h, hex(P.air), k === 2 ? 0.05 : 0.07, k === 4 ? 0.3 : 0.75); P.halo = h.build(gl);
       if (k === 4) { const r = new MeshBuilder(); r.lowpoly = false; flatRing(r, 1.5, 2.4, 160, t => { const b = 0.55 + 0.45 * Math.sin(t * 900) * Math.sin(t * 260); return [0.72 * b, 0.64 * b, 0.52 * b, 0.4]; }); P.ring = r.build(gl); }
-      if (k === 0) { const mm = new MeshBuilder(); mm.lowpoly = false; unitBall(mm, 24, (x, y, z) => { const e = sFbm(x * 4, y * 4, z * 4, 4), cr = sFbm(x * 9 + 2, y * 9, z * 9, 3); return shadeC([0.74, 0.73, 0.72, 1], 0.62 + 0.38 * e - (cr > 0.62 ? 0.18 : 0)); }); P.moon = mm.build(gl); P.moonAt = [P.at[0] + P.r * 2.6, P.at[1] + 600, P.at[2] - P.r * 1.6]; P.moonR = 380; }
+      if (k === 0) { const mm = new MeshBuilder(); mm.lowpoly = false; unitBall(mm, 24, (x, y, z) => { const e = sFbm(x * 4, y * 4, z * 4, 4), cr = sFbm(x * 9 + 2, y * 9, z * 9, 3); return shadeC([0.74, 0.73, 0.72, 1], 0.62 + 0.38 * e - (cr > 0.62 ? 0.18 : 0)); }); P.moon = mm.build(gl); }
     });
     // far-off clouds of glowing gas (a nebula) in a few directions
     const neb = new MeshBuilder(); neb.lowpoly = false; softDisc(neb, [1, 1, 1], 0.5); R.nebM = neb.build(gl);
@@ -221,8 +236,9 @@ const facing = (eye, p) => M4.aim(nrm3([eye[0] - p[0], eye[1] - p[1], eye[2] - p
 function drawOrbitFar(R, G, c, t) {
   const eye = c.eye, Z = M4.rotX(Math.PI / 2); // turns a +y facing disc to face +z... used with aim (aim gives a +y axis)
   G.fog(0); G.tex(0); G.flat(0);
+  const SOLG = !!(window.NAUTIC_SOLAR && G.isThree); // the sun, planets and their air are drawn by solar.js
   // the sun
-  let f = farAt(eye, R.sunAt, SUN_R); G.mat(0, 0, 0); G.draw(R.sunM, M4.model(f.p, M4.rotY(t * 0.01), f.s), 1, null, 1);
+  let f = farAt(eye, R.sunAt, SUN_R); G.mat(0, 0, 0); if (!SOLG) G.draw(R.sunM, M4.model(f.p, M4.rotY(t * 0.01), f.s), 1, null, 1);
   // planets and the moon
   G.mat(0, 0.12, 0.25);
   SPACE_PLANETS.forEach((P, k) => { if (!P.mesh) return; f = farAt(eye, P.at, P.r * 1.1); P.drawn = f; const s = f.s / 1.1, rot = M4.rotY(t * P.spin);
@@ -231,7 +247,7 @@ function drawOrbitFar(R, G, c, t) {
   // see-through things: clouds, glowing air, the sun's glow, rings, nebula, dust
   G.blend(true); G.depthWrite(false); G.mat(0, 0, 0);
   for (const n of R.neb) { const p = [eye[0] + n.d[0] * 6800, eye[1] + n.d[1] * 6800, eye[2] + n.d[2] * 6800]; G.draw(R.nebM, M4.model(p, M4.mul3(facing(eye, p), Z), n.s), n.a * 2, n.c, 1); }
-  f = farAt(eye, R.sunAt, SUN_R); { const M = M4.mul3(facing(eye, f.p), Z); G.draw(R.corona2M, M4.model(f.p, M, f.s), 1, null, 1); G.draw(R.coronaM, M4.model(f.p, M, f.s), 1, null, 1); }
+  f = farAt(eye, R.sunAt, SUN_R); if (!SOLG) { const M = M4.mul3(facing(eye, f.p), Z); G.draw(R.corona2M, M4.model(f.p, M, f.s), 1, null, 1); G.draw(R.coronaM, M4.model(f.p, M, f.s), 1, null, 1); }
   { const b = farAt(eye, R.sunAt, BELT.d + BELT.w); G.draw(R.beltM, M4.model(b.p, I3, b.s * BELT.d / (BELT.d + BELT.w)), 1, null, 0.2); }
   G.mat(0, 0.1, 0.2);
   SPACE_PLANETS.forEach(P => { if (!P.mesh) return; const fp = P.drawn, s = fp.s / 1.1, d = fp.d;

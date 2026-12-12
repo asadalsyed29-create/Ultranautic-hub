@@ -730,19 +730,21 @@
     return s[1] < g + 0.4 ? [s[0], g + 1.5, s[2]] : s;
   }
 
-  async function play(server, region) {
+  async function play(server, region, seam) {
     const name = myName(); if (!name) return;
+    const old = seam ? G : null; // seamless region change (solar system): no menu, no fade; the old world is swapped out in one go
     region = window.NAUTIC_NEW && region && REGIONS[region] && REGIONS[region].built && region !== 'berekor' ? region : null;
     VOLCANO.on = !!window.NAUTIC_NEW && !region;
     saveKey = (server ? 'srvworld.' + server.id : 'world5') + (region ? '.' + region : '');
     Sound.start();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    $('serversBtn').disabled = true; menuMsg('Entering the world…');
-    if (Device.useTouch) { try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch (e) {} }
+    if (!seam) $('serversBtn').disabled = true; if (!seam) menuMsg('Entering the world…');
+    if (Device.useTouch && !seam) { try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch (e) {} }
     modSig = ''; clearInterval(modTimer);
     const s = saved(), B = new Builds(); if (BUILDING) B.load(s.parts, s.wires);
-    let game;
-    try { game = new Game($('game'), $('ov'), SEED, B, region); }
+    let game, oldGeos = null;
+    if (old) { old.running = false; if (old.game) { old.game.mods = null; old.game.fpv = null; } Net.leave(); if (old.game && old.game.gfx.geos) { oldGeos = old.game.gfx.geos; old.game.gfx.geos = new Set(); } }
+    try { game = new Game($('game'), $('ov'), SEED, B, region, old && old.game ? { gfx: old.game.gfx } : null); }
     catch (e) { console.error(e); $('serversBtn').disabled = false; menuMsg('Your device can\'t show 3D graphics (WebGL). Try another browser.'); return; }
     game.radius = Device.type === 'phone' ? 4 : Device.type === 'tablet' ? 5 : 6; game.near = Device.type === 'phone' ? 1.3 : 2.3;
     if (Device.type !== 'computer') { game.maxDpr = 1.5; game.maxClouds = 1400; game.maxLights = 5; } else game.maxDpr = 1.25;
@@ -752,7 +754,7 @@
     if (window.Cumulus && !Cumulus.h) Cumulus.init({ prog, questCheck, toast: showToast, Sound });
     if (window.Lorinix && !Lorinix.h) Lorinix.init({ prog, questCheck, toast: showToast, Sound, isOwner, renderBag: () => renderBag(), travel: id => spaceTravel && spaceTravel(id, null) });
     const circ = new Circuits(B); for (const l of s.levers || []) circ.levers.add(l);
-    const spawn = region ? defaultSpawn() : (server && server.test && safeSpawn(game, server.at)) || safeSpawn(game, store.json('spawn6', null)) || defaultSpawn();
+    const spawn = seam && seam.p ? [seam.p[0], seam.p[1] - 1, seam.p[2]] : region ? defaultSpawn() : (server && server.test && safeSpawn(game, server.at)) || safeSpawn(game, store.json('spawn6', null)) || defaultSpawn();
     const body = game.newBody([spawn[0] + (Math.random() - .5), spawn[1] + 1, spawn[2] + (Math.random() - .5)]);
     G = {
       role: null, myId: null, players: new Map(), mgBots: new Map(), B, game, circ, body,
@@ -767,6 +769,16 @@
       names: new Map((s.names || []).filter(e => Array.isArray(e) && typeof e[0] === 'string' && typeof e[1] === 'string')), pending: new Set(),
     };
     G.me = { id: 'me', ...G.profile, p: body.p, R: body.R, r: body.r };
+    if (old) { // carry over what you had: the time of day, your bag, effects, the camera
+      for (const k of ['dayStart', 'inv', 'tool', 'cat', 'building', 'effects', 'wx', 'perf']) G[k] = old[k];
+      G.me.fly = old.me.fly; G.me.ship = old.me.ship; G.spaceFrom = old.spaceFrom; G.quiet = true;
+      if (seam.v) body.v = [...seam.v]; body.p = [...seam.p]; G.me.p = body.p; body.tpCool = 0.5;
+      Object.assign(game.cam, { yaw: old.game.cam.yaw, pitch: old.game.cam.pitch, dist: old.game.cam.dist }, seam.cam || {});
+      game.scale = old.game.scale; game.resize();
+      G.entered = true; G.running = true; G.seamFrom = old.region || 'berekor';
+      if (oldGeos) setTimeout(() => { for (const g of oldGeos) g.dispose(); }, 0); // three.js puts back anything the new world still uses
+      if (seam.after) seam.after(G);
+    }
     G.test = !!(server && server.test); G.modPow = {}; G.chatHist = G.test ? [] : loadChat();
     loadMods(server);
     await connectWorld(true);
@@ -2130,7 +2142,7 @@
       Net.toAll({ t: 'state', phase: dayPhase(), wt: worldT(), p: [...G.players.values()].map(p => [p.id, +p.p[0].toFixed(2), +p.p[1].toFixed(2), +p.p[2].toFixed(2), !!p.fly, !!p.big, !!p.glow, typeof p.ship === 'string' ? p.ship : !!p.ship]) });
     }
 
-    const ph = dayPhase(), sun = Math.cos(ph * Math.PI * 2);
+    const ph = SOL.on ? 0.5 : dayPhase(), sun = Math.cos(ph * Math.PI * 2); // the solar system: always midnight
     const dark = Math.max(0, Math.min(0.72, (-sun + 0.15) * 0.85)); G.dark = dark;
     const hrs = (ph * 24 + 12) % 24;
     const night = dark > 0.3; if (night !== G.wasNight) { G.wasNight = night; $('clockIc').innerHTML = icon(night ? 'moon' : 'sun', 15); }

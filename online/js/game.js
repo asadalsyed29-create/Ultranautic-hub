@@ -22,8 +22,8 @@ function rayTri(o, d, a, b, c) {
 }
 
 class Game {
-  constructor(canvas, overlay, seed, B, region) {
-    this.gfx = makeGfx(canvas, (() => { let q = null; try { q = window.NAUTIC_NEW && localStorage.getItem('funz.gfx'); } catch (e) {} return q === 'low' || q === 'mid' || q === 'high' ? q : Device.type === 'computer' ? 'high' : 'mid'; })()); this.canvas = this.gfx.canvas || canvas; this.ov = overlay; this.o = overlay.getContext('2d');
+  constructor(canvas, overlay, seed, B, region, opt) {
+    this.gfx = opt && opt.gfx ? opt.gfx : makeGfx(canvas, (() => { let q = null; try { q = window.NAUTIC_NEW && localStorage.getItem('funz.gfx'); } catch (e) {} return q === 'low' || q === 'mid' || q === 'high' ? q : Device.type === 'computer' ? 'high' : 'mid'; })()); this.canvas = this.gfx.canvas || canvas; this.ov = overlay; this.o = overlay.getContext('2d');
     this.region = region || null; REGION_NOW = this.region;
     this.T = new Terrain(region ? REGIONS[region].seed : seed, region ? REGIONS[region].theme : null); this.St = new Structures(this.T); this.B = B;
     this.chunks = new Map(); this.models = new Map(); this.itemModels = {}; this.creatureModels = {};
@@ -603,7 +603,9 @@ class Game {
     if (this.flash > 0) { const f = this.flash; amb = amb.map(v => v + f * 0.7); zen = L3(zen, [0.85, 0.88, 1], f * 0.5); hor = L3(hor, [0.8, 0.82, 0.95], f * 0.4); fog = hor; this.flash = Math.max(0, f - (o.dt || 0.016) * 6); }
     if (!this.under && c.eye[1] < SEA - 0.2) { fog = [0.08, 0.3, 0.42]; fogD = 1 / 38; amb = [0.25, 0.42, 0.5]; sunC = sunC.map(v => v * 0.5); } // under the water
     if (RL) { zen = RL.zen; hor = RL.hor; fog = RL.fog; fogD = RL.fogD; amb = RL.amb; gnd = RL.amb.map(v => v * 0.5); sunC = RL.sunC; night = RL.stars ? 1 : 0; }
-    if (window.NAUTIC_GC && !RL && !this.cave && c.eye[1] > 300) { const h = Math.min(1, (c.eye[1] - 300) / 1150), h2 = h * h * (3 - 2 * h); zen = L3(zen, [0.0, 0.0, 0.015], h2); hor = L3(hor, [0.05, 0.08, 0.2], h2 * 0.85); fog = L3(fog, hor, h2); fogD *= 1 - h2 * 0.85; night = Math.max(night, h2 * 0.9); } // high up the sky turns to space
+    const SV = { zen, hor, fog, fogD, amb, gnd, sunC, night }, SL = SOL.on ? SOL.frameLook(this, c, SV) : null; // the solar system: always night, space high up
+    if (SL) ({ zen, hor, fog, fogD, amb, gnd, sunC, night } = SV);
+    if (window.NAUTIC_GC && !SOL.on && !RL && !this.cave && c.eye[1] > 300) { const h = Math.min(1, (c.eye[1] - 300) / 1150), h2 = h * h * (3 - 2 * h); zen = L3(zen, [0.0, 0.0, 0.015], h2); hor = L3(hor, [0.05, 0.08, 0.2], h2 * 0.85); fog = L3(fog, hor, h2); fogD *= 1 - h2 * 0.85; night = Math.max(night, h2 * 0.9); } // high up the sky turns to space
     if (this.cave) { zen = hor = fog = [0.015, 0.02, 0.035]; amb = [0.1, 0.11, 0.15]; gnd = [0.05, 0.05, 0.07]; sunC = [0, 0, 0]; fogD = 1 / 45; night = 0; }
     else if (typeof Flight !== 'undefined' && Flight.inside && Flight.ship.D.decks) { amb = [0.42, 0.43, 0.46]; gnd = [0.26, 0.26, 0.28]; sunC = sunC.map(v => v * 0.12); fog = [0.08, 0.09, 0.11]; fogD = 1 / 900; } // deep inside a mothership: its own lights
     else if (inSt) { amb = [0.24, 0.32, 0.36]; gnd = [0.12, 0.16, 0.18]; sunC = sunC.map(v => v * 0.3); fog = [0.05, 0.12, 0.14]; fogD = 1 / 110; }
@@ -612,9 +614,10 @@ class Game {
     const sa = o.sunAngle; let sun = [Math.cos(sa) * 0.5, Math.max(0.2, Math.sin(sa)), 0.55], sl = Math.hypot(...sun);
     let sd = [Math.cos(sa) * 0.6, Math.sin(sa), 0.55], sdl = Math.hypot(...sd);
     if (RL && RL.sunAt) { sun = [RL.sunAt[0] - c.target[0], RL.sunAt[1] - c.target[1], RL.sunAt[2] - c.target[2]]; sl = Math.hypot(...sun) || 1; sd = sun; sdl = sl; } // in space the light comes from the real sun
+    if (SL && SL.sunDisc) { sun = SV.sun; sl = 1; sd = SL.sunDisc; sdl = 1; } // the sun is under the ground, Vaelor lights the night
     // the other planets hang in the sky where they really are round the sun, turning with the day, and the sun is bigger
     let pls = null;
-    if (window.NAUTIC_NEW && !RL && typeof SPACE_PLANETS !== 'undefined') {
+    if (window.NAUTIC_NEW && !SL && !SOL.on && !RL && typeof SPACE_PLANETS !== 'undefined') {
       const k = Math.max(0, SPACE_PLANETS.findIndex(q => q.name === ((this.region && REGIONS[this.region] && REGIONS[this.region].planet) || 'Nautara')));
       const me0 = spacePlanetAt(k), nz = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
       const cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -651,10 +654,11 @@ class Game {
     const lp = new Float32Array(32), lc = new Float32Array(24), lk = this.cave || inSt || (typeof Flight !== 'undefined' && Flight.inside) ? 1 : Math.min(1, o.dark / 0.45) * 0.85 + 0.15;
     L.slice(0, this.maxLights || 8).forEach((l, i) => { lp.set([l[0][0] - c.eye[0], l[0][1] - c.eye[1], l[0][2] - c.eye[2], l[1]], i * 4); lc.set(l[2].map(v => v * lk), i * 3); });
     const tanY = Math.tan(this.fov / 2);
-    G.begin({ proj, view, focus: c.target, vp: this.vp, eye: c.eye, sun: sun.map(v => v / sl), sunC, sky: amb, ground: gnd, fog, fogD, time: t, horizon: hor, zenith: zen, right: rt, up, fwd: f, tanX: tanY * this.w / this.h, tanY, lp, lc, night, sunDisc: sd.map(v => v / sdl), sunCol: L3([1, 0.95, 0.8], [1, 0.55, 0.3], dusk), pls });
+    G.begin({ proj, view, focus: c.target, vp: this.vp, eye: c.eye, sun: sun.map(v => v / sl), sunC, sky: amb, ground: gnd, fog, fogD, time: t, horizon: hor, zenith: zen, right: rt, up, fwd: f, tanX: tanY * this.w / this.h, tanY, lp, lc, night, sunDisc: sd.map(v => v / sdl), sunCol: L3([1, 0.95, 0.8], [1, 0.55, 0.3], dusk), pls, solar: SL && SL.three ? (RL ? 2 : 1) : 0, starR: SL && SL.starR });
     G.clear(fog);
     if (!this.under && !inSt && c.eye[1] >= SEA - 0.2) G.sky();
     if (RL && RL.stars) G.sky();
+    if (SL) SOL.drawFar(this, c, t, SL, G.S);
     this.statT = 0;
 
     // stream terrain chunks

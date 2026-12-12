@@ -106,7 +106,7 @@ class GL3 {
     if (!R.capabilities.isWebGL2) { R.dispose(); throw new Error('webgl2'); }
     R.autoClear = false; R.setPixelRatio(1); R.outputEncoding = T.LinearEncoding; R.toneMapping = T.NoToneMapping;
     R.shadowMap.enabled = this.q !== 'low'; R.shadowMap.type = T.PCFSoftShadowMap; R.shadowMap.autoUpdate = true;
-    this.R = R; this.gl = R.getContext(); this.canvas = canvas; this.isThree = true; this.deriv = true;
+    this.R = R; this.gl = R.getContext(); this.canvas = canvas; this.isThree = true; this.deriv = true; if (window.NAUTIC_SOLAR) this.geos = new Set();
     this.scenes = [new T.Scene(), new T.Scene()];
     for (const sc of this.scenes) { sc.matrixAutoUpdate = false; }
     this.cam = new T.Camera(); this.cam.matrixAutoUpdate = false;
@@ -130,7 +130,7 @@ class GL3 {
     this.sphereGeo = new T.SphereGeometry(1, 32, 20);
     const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     this.skyMat = new T.ShaderMaterial({ vertexShader: GL3_SKY_VS, fragmentShader: gl3SkyFS(), depthTest: false, depthWrite: false,
-      uniforms: { uSun: v3(), uSunC: v3(), uZen: v3(), uHor: v3(), uRight: this.U.uRight, uUp: this.U.uUp, uFwd: v3(), uTan: { value: new T.Vector2() }, uNight: { value: 0 }, uTime: this.U.uTime, uBeta: { value: 0 }, uPl: { value: [0, 1, 2, 3, 4].map(() => new T.Vector4()) }, uPlL: { value: [0, 1, 2, 3, 4].map(() => new T.Vector4()) } } });
+      uniforms: { uSun: v3(), uSunC: v3(), uZen: v3(), uHor: v3(), uRight: this.U.uRight, uUp: this.U.uUp, uFwd: v3(), uTan: { value: new T.Vector2() }, uNight: { value: 0 }, uTime: this.U.uTime, uBeta: { value: 0 }, uPl: { value: [0, 1, 2, 3, 4].map(() => new T.Vector4()) }, uPlL: { value: [0, 1, 2, 3, 4].map(() => new T.Vector4()) }, uSolar: { value: 0 }, uStarR: { value: new T.Matrix3() } } });
     this.skyMesh = new T.Mesh(tg, this.skyMat); this.skyMesh.frustumCulled = false; this.skyMesh.renderOrder = -1e9; this.skyMesh.matrixAutoUpdate = false;
     this.scenes[0].add(this.skyMesh);
     this.waterMat = new T.ShaderMaterial({ vertexShader: GL3_WATER_VS, fragmentShader: GL3_STRIP(WATER_FS(true)), vertexColors: true, transparent: true,
@@ -238,9 +238,10 @@ class GL3 {
     g.setAttribute('normal', new T.InterleavedBufferAttribute(ib, 3, 3));
     g.setAttribute('color', new T.InterleavedBufferAttribute(ib, 4, 6));
     g.setIndex(new T.BufferAttribute(idx, 1));
+    if (this.geos) this.geos.add(g); // kept so a seamless region change can free the old world (solar system)
     return { geo: g, n: idx.length, vb: true };
   }
-  free(m) { if (!m || !m.geo) return; m.geo.dispose(); m.geo = null; m.vb = null; }
+  free(m) { if (!m || !m.geo) return; if (this.geos) this.geos.delete(m.geo); m.geo.dispose(); m.geo = null; m.vb = null; }
   // ---- look of the next things drawn ----
   mat(toon, rim, spec) { this.st.toon = toon; this.st.rim = rim; this.st.spec = spec; }
   flat(on) { this.st.flat = on ? 1 : 0; }
@@ -323,6 +324,7 @@ class GL3 {
     const S = this.S, u = this.skyMat.uniforms;
     u.uFwd.value.fromArray(S.fwd); u.uTan.value.set(S.tanX, S.tanY); u.uZen.value.fromArray(S.zenith); u.uHor.value.fromArray(S.horizon);
     u.uSun.value.fromArray(S.sunDisc || S.sun); u.uSunC.value.fromArray(S.sunCol || S.sunC); u.uNight.value = S.night;
+    u.uSolar.value = S.solar || 0; if (S.starR) { const B = S.starR; u.uStarR.value.set(B[0], B[3], B[6], B[1], B[4], B[7], B[2], B[5], B[8]); } else u.uStarR.value.identity();
     u.uBeta.value = S.pls ? 1 : 0; if (S.pls) for (let i = 0; i < 5; i++) { u.uPl.value[i].fromArray(S.pls.p, i * 4); u.uPlL.value[i].fromArray(S.pls.l, i * 4); }
     this.skyOn = true;
   }

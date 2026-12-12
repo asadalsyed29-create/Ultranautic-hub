@@ -43,3 +43,6 @@ if (window.NAUTIC_BETA) document.documentElement.classList.add('pb'); // the new
 // released to everyone (2026-12-12): planet Lorinix (Floating Plaza, Tobin, the Storm Band) and the recorded real-instrument music
 window.NAUTIC_LOR = true; window.NAUTIC_MUSIC = true;
 window.NAUTIC_GC = (() => { try { return !!window.NAUTIC_BETA; } catch (e) { return false; } })();
+// The seamless solar system (2026-12-12): one solar system with no fades or loading screens, always night,
+// the ringed gas giant Vaelor, the Dretox and the planet map. Beta: the Outernautica account only.
+window.NAUTIC_SOLAR = !!window.NAUTIC_BETA && !/[?&]solar=0/.test(location.search);
