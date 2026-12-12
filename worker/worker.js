@@ -73,10 +73,12 @@ export class ModStore extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS gallery (id TEXT PRIMARY KEY, rid TEXT, uid TEXT, by TEXT, name TEXT, about TEXT, parts INTEGER, bots INTEGER, thumb TEXT, data TEXT, at INTEGER)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)`);
     // one test request, made once, so Outernautica can try accepting a mod
-    if (!this.rows(`SELECT v FROM meta WHERE k = 'seeded'`).length) {
+    // (bump SEED to send the test request again)
+    const SEED = 'seeded2';
+    if (!this.rows(`SELECT v FROM meta WHERE k = ?`, SEED).length) {
       this.sql.exec(`INSERT OR REPLACE INTO requests VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'wait')`, 'rtest1', 'test', 'Test player', 'gtest1', 'Lookout Tower (test)',
         'A test request: a small wooden lookout tower with a lamp on top, next to the spawn. Accept it to see it in the Mod Gallery.', TEST_MOD.S.items.filter(o => o.cls === 'Part').length, 0, '', JSON.stringify(TEST_MOD), Date.now());
-      this.sql.exec(`INSERT INTO meta VALUES ('seeded', '1')`);
+      this.sql.exec(`INSERT OR REPLACE INTO meta VALUES (?, '1')`, SEED);
     }
     this.last = new Map();
   }
