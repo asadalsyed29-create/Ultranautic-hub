@@ -105,8 +105,14 @@
     s.querySelectorAll('p').forEach(x => x.style.color = '#a9bcd6');
     return s;
   }
-  const doneScr = () => screen('<h2 style="margin:0 0 8px">All moved</h2><p>Your games, saves and settings are in the new UltraNautic Hub. From now on use <b>' + NEW_HUB.replace('https://', '').replace(/\/$/, '') + '</b>.</p><p>If you downloaded the hub, open the new one and tap Download there, then you can remove this old one.</p><button class="pri" id="mvGo">Open the new hub</button><button id="mvAgain">Move my stuff again</button>');
-  function done() { const s = doneScr(); s.querySelector('#mvGo').onclick = () => { location.href = NEW_HUB; }; s.querySelector('#mvAgain').onclick = () => { try { localStorage.removeItem('ultranautic.moved'); } catch (e) { } oldSide(); }; }
+  // some mobile networks can't open the Cloudflare site (Chrome shows ERR_QUIC_PROTOCOL_ERROR), while this GitHub copy opens fine.
+  // So the old hub never traps anyone: they can always keep playing here. The choice is kept for 3 days, then the move screen asks again.
+  const STAY_KEY = 'ultranautic.stay', STAY_MS = 3 * 864e5;
+  const STAY_BTN = '<button id="mvStay">The new hub won\'t open for me: keep using the hub here</button>';
+  const staying = () => { try { return Date.now() - Number(localStorage.getItem(STAY_KEY) || 0) < STAY_MS; } catch (e) { return false; } };
+  function wireStay(s) { const b = s.querySelector('#mvStay'); if (b) b.onclick = () => { try { localStorage.setItem(STAY_KEY, String(Date.now())); } catch (e) { } s.remove(); }; }
+  const doneScr = () => screen('<h2 style="margin:0 0 8px">All moved</h2><p>Your games, saves and settings are in the new UltraNautic Hub. From now on use <b>' + NEW_HUB.replace('https://', '').replace(/\/$/, '') + '</b>.</p><p>If you downloaded the hub, open the new one and tap Download there, then you can remove this old one.</p><button class="pri" id="mvGo">Open the new hub</button><button id="mvAgain">Move my stuff again</button>' + STAY_BTN);
+  function done() { const s = doneScr(); s.querySelector('#mvGo').onclick = () => { location.href = NEW_HUB; }; s.querySelector('#mvAgain').onclick = () => { try { localStorage.removeItem('ultranautic.moved'); } catch (e) { } oldSide(); }; wireStay(s); }
 
   // gzip + base64url, so most people's stuff fits in the link itself
   const b64u = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -119,7 +125,8 @@
   function oldSide() {
     let moved = null; try { moved = localStorage.getItem('ultranautic.moved'); } catch (e) { }
     if (moved) { done(); return; }
-    const s = screen('<h2 style="margin:0 0 8px">UltraNautic Hub has moved</h2><p>The hub has a new home at <b>' + NEW_HUB.replace('https://', '').replace(/\/$/, '') + '</b>. Tap below to take all your games, saves and settings with you.</p><button class="pri" id="mvGo">Move my stuff</button><button id="mvFile">Save my stuff as a file instead</button><p id="mvSt" style="margin-top:12px"></p>');
+    const s = screen('<h2 style="margin:0 0 8px">UltraNautic Hub has moved</h2><p>The hub has a new home at <b>' + NEW_HUB.replace('https://', '').replace(/\/$/, '') + '</b>. Tap below to take all your games, saves and settings with you.</p><button class="pri" id="mvGo">Move my stuff</button><button id="mvFile">Save my stuff as a file instead</button>' + STAY_BTN + '<p id="mvSt" style="margin-top:12px"></p>');
+    wireStay(s);
     const st = t => { const e = $('mvSt'); if (e) e.textContent = t; };
     const mark = () => { try { localStorage.setItem('ultranautic.moved', String(Date.now())); } catch (er) { } };
     s.querySelector('#mvGo').onclick = async () => {
@@ -182,8 +189,12 @@
     void s;
   }
   else if (location.origin === OLD) {
-    // only once the new hub is really online (so nobody is sent to a page that isn't there yet)
-    const i = new Image(); i.onload = oldSide; i.src = NEW_HUB + 'icons/hub1-64.png?t=' + Date.now();
+    // only once the new hub really opens on THIS phone's network (so nobody is sent to a page they can't reach):
+    // load the new hub's real page and a script from it, not just a tiny picture
+    if (!staying()) {
+      const t = Date.now(), get = u => fetch(u, { mode: 'no-cors', cache: 'no-store' });
+      Promise.all([get(NEW_HUB + '?probe=' + t), get(NEW_HUB + 'hub/move.js?probe=' + t)]).then(oldSide, () => { });
+    }
   }
   window.HubMove = { OLD_HUB, NEW_HUB };
 })();

@@ -1,5 +1,5 @@
 // UltraNautic Hub: opens from the saved copy right away (works offline); a new CACHE name downloads the new version in the background
-const CACHE = 'ultranautic-hub-v34';
+const CACHE = 'ultranautic-hub-v35';
 // Cloudflare answers /x/index.html with a redirect to /x/; a saved redirect can't open a page, so keep a plain copy
 const clean = r => r && r.redirected ? r.blob().then(b => new Response(b, { status: r.status, statusText: r.statusText, headers: r.headers })) : Promise.resolve(r);
 const FILES = ['./', './index.html', './manifest.webmanifest', './icons/v2/hub2-192.png', './icons/v2/hub2-512.png', './icons/v2/hub2-touch.png', './icons/v2/hub2-64.png', './icons/v2/studio.jpg', './icons/v2/nauticx.jpg', './icons/v2/music.jpg', './icons/v2/online.jpg', './icons/v2/carrier.jpg', './hub/accounts.js', './hub/social.js', './hub/social.css', './hub/sky.js', './hub/move.js', './hub/tools.js'];
