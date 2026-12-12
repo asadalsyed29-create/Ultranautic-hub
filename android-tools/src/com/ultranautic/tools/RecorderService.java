@@ -130,6 +130,7 @@ public class RecorderService extends Service {
         cropTop = intent.getBooleanExtra("cropTop", false);
         cropNav = intent.getBooleanExtra("cropNav", false);
         cutEnd = false;
+        if (intent.getBooleanExtra("shake", true)) startShake(intent.getFloatExtra("shakeG", 2.6f));
         burstGapMs = intent.getIntExtra("burstGap", 1000);
         begun = false;
         int type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION | (wantAudio ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE : 0) | (faceCam ? ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA : 0);
@@ -617,7 +618,36 @@ public class RecorderService extends Service {
         stopSelf();
     }
 
+    // shake to stop (or to take a screenshot in Screenshots mode): two strong jolts within a second
+    android.hardware.SensorManager sm;
+    android.hardware.SensorEventListener shakeL;
+    void startShake(final float g) {
+        if (shakeL != null) return;
+        sm = (android.hardware.SensorManager) getSystemService(SENSOR_SERVICE);
+        android.hardware.Sensor acc = sm == null ? null : sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER);
+        if (acc == null) return;
+        shakeL = new android.hardware.SensorEventListener() {
+            long first = 0, quietUntil = 0, lastPeak = 0;
+            public void onSensorChanged(android.hardware.SensorEvent e) {
+                float x = e.values[0], y = e.values[1], z = e.values[2];
+                double f = Math.sqrt(x * x + y * y + z * z) / 9.81;
+                long now = System.currentTimeMillis();
+                if (f < g || now < quietUntil || now - lastPeak < 150) return;
+                lastPeak = now;
+                if (first == 0 || now - first > 1000) { first = now; return; }
+                first = 0; quietUntil = now + 1500;
+                main.post(() -> {
+                    if (!running || stopping || !begun) return;
+                    if (shotsOnly) screenshot(); else finish();
+                });
+            }
+            public void onAccuracyChanged(android.hardware.Sensor s, int a) { }
+        };
+        sm.registerListener(shakeL, acc, android.hardware.SensorManager.SENSOR_DELAY_GAME);
+    }
+
     void removeOverlays() {
+        if (shakeL != null) { try { sm.unregisterListener(shakeL); } catch (Exception e) { } shakeL = null; }
         main.removeCallbacks(autoStop);
         removeCount();
         if (floatBtn != null) { try { wm.removeView(floatBtn); } catch (Exception e) { } floatBtn = bubble = null; }

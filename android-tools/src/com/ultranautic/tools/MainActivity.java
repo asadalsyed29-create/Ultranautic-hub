@@ -44,16 +44,6 @@ public class MainActivity extends Activity implements RecorderService.Listener {
     LinearLayout askBox;
     Button askBtn;
     boolean settingSwitch = false, askedCam = false;
-    TextView volInfo;
-    View volRow;
-
-    void volText() {
-        if (volInfo == null) return;
-        boolean on = VolumeKeys.on(this);
-        volInfo.setText(on ? "Volume buttons are ready."
-                : "Android needs one switch for this: tap \"Turn on in Accessibility\", open Installed apps (or Downloaded apps) > UltraNautic Tools volume stop and turn it on. If it is greyed out, tap App info, then the \u22ee menu at the top right > \"Allow restricted settings\", and try again.");
-        volRow.setVisibility(on ? View.GONE : View.VISIBLE);
-    }
 
     int dp(float v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
 
@@ -249,20 +239,9 @@ public class MainActivity extends Activity implements RecorderService.Listener {
 
         LinearLayout bub = UI.box(this);
         bub.addView(text("Stopping", 16, TX, true));
-        bub.addView(text("Nothing floats over the screen. Press volume down twice quickly to stop and save, even inside a game. In Screenshots mode it takes a screenshot instead. One press still turns the volume down, without showing the volume panel. (Stop in the notification works too.)", 14, DIM, false));
-        volInfo = text("", 13, DIM, false);
-        bub.addView(volInfo);
-        LinearLayout vrow = new LinearLayout(this);
-        Button vOn = UI.button(this, "Turn on in Accessibility", false);
-        vOn.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-        Button vInfo = UI.button(this, "App info", false);
-        vInfo.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))));
-        vrow.addView(vOn);
-        LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(-2, -2); vl.leftMargin = dp(8);
-        vrow.addView(vInfo, vl);
-        volRow = vrow;
-        UI.add(bub, vrow, 6);
-        volText();
+        bub.addView(text("Nothing floats over the screen. Give the phone two quick shakes to stop and save, even inside a game. In Screenshots mode a shake takes a screenshot instead. (Stop in the notification works too; then the last 2 seconds are cut.)", 14, DIM, false));
+        bub.addView(UI.toggle(this, "Shake the phone to stop and save", "shake", true, null));
+        bub.addView(UI.choice(this, "How hard to shake", "shakeHard", new String[]{"Light", "Normal", "Hard"}, 1, null));
         UI.add(bub, text("Extra buttons in the notification:", 14, DIM, false), 12);
         bub.addView(UI.toggle(this, "Screenshot button", "shotBtn", false, null));
         bub.addView(UI.choice(this, "Screenshots per tap", "burst", new String[]{"1", "3", "5", "10"}, 0, null));
@@ -357,8 +336,8 @@ public class MainActivity extends Activity implements RecorderService.Listener {
             modeBtns[i].setTextColor(on ? ACC2 : TX);
             modeBtns[i].setEnabled(!rec);
         }
-        if (rec && mode.equals("shots")) status.setText(VolumeKeys.on(this) ? "Press volume down twice to take a screenshot. Tap Stop in the notification to turn this off." : "Pull down the notification and tap Screenshot. The panel closes first, so it isn't in the picture.");
-        else if (rec) status.setText(VolumeKeys.on(this) ? "Recording. Press volume down twice to stop and save." : "Recording. Turn on the volume stop below, or tap Stop in the notification.");
+        if (rec && mode.equals("shots")) status.setText(prefs().getBoolean("shake", true) ? "Shake the phone to take a screenshot. Tap Stop in the notification to turn this off." : "Pull down the notification and tap Screenshot. The panel closes first, so it isn't in the picture.");
+        else if (rec) status.setText(prefs().getBoolean("shake", true) ? "Recording. Shake the phone to stop and save." : "Recording. Tap Stop in the notification.");
         else if (mode.equals("shots")) status.setText("Puts a Screenshot button in the notification, without recording.");
         else if (RecorderService.lastSaved != null) status.setText("Saved to " + RecorderService.lastSaved);
         else { String snd = mic ? "the phone's sound and your microphone" : "the phone's sound"; status.setText(mode.equals("video") ? "Records the screen, with no sound." : mode.equals("audio") ? "Records " + snd + ", with no picture." : (mic ? "Records the screen, " : "Records the screen and ") + snd + "."); }
@@ -469,7 +448,6 @@ public class MainActivity extends Activity implements RecorderService.Listener {
     protected void onResume() {
         super.onResume();
         RecorderService.listener = this;
-        volText();
         if (gallery != null && gallery.getVisibility() == View.VISIBLE) gallery.load();
         if (waitingOverlay) {
             waitingOverlay = false;
@@ -499,6 +477,8 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         s.putExtra("burst", BURSTS[Math.min(3, p.getInt("burst", 0))]);
         s.putExtra("burstGap", GAPS[Math.min(2, p.getInt("burstGap", 1))]);
         s.putExtra("penBtn", p.getBoolean("penBtn", false));
+        s.putExtra("shake", p.getBoolean("shake", true));
+        s.putExtra("shakeG", new float[]{2.0f, 2.6f, 3.3f}[Math.min(2, p.getInt("shakeHard", 1))]);
         s.putExtra("cropTop", p.getBoolean("cropTop", false));
         s.putExtra("cropNav", p.getBoolean("cropNav", false));
         s.putExtra("faceCam", p.getBoolean("faceCam", false));
