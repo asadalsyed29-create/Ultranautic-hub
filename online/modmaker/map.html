@@ -8,43 +8,16 @@
 </head>
 <body>
 <canvas id="game"></canvas><canvas id="ov"></canvas>
-<script>window.FUNZ_VERSION = '7.6';</script>
-<script src="../js/icons.js?v=7.7.29"></script>
-<script src="../js/device.js?v=7.7.29"></script>
-<script src="../js/gl.js?v=7.7.29"></script>
-<script src="../js/lib/three.min.js?v=r147"></script>
-<script src="../js/lib/three-post.js?v=r147"></script>
-<script src="../js/textures.js?v=7.7.29"></script>
-<script src="../js/gl3.js?v=7.7.29"></script>
-<script src="../js/isles.js?v=7.7.29"></script>
-<script src="../js/terrain.js?v=7.7.29"></script>
-<script src="../js/worlds.js?v=7.7.29"></script>
-<script src="../js/lands.js?v=7.7.29"></script>
-<script src="../js/structures.js?v=7.7.29"></script>
-<script src="../js/buildings.js?v=7.7.29"></script>
-<script src="../js/sky.js?v=7.7.29"></script>
-<script src="../js/realms.js?v=7.7.29"></script>
-<script src="../js/parts.js?v=7.7.29"></script>
-<script src="../js/custom.js?v=7.7.29"></script>
-<script src="../js/models.js?v=7.7.29"></script>
-<script src="../js/font5.js?v=7.7.29"></script>
-<script src="../js/ships.js?v=7.7.29"></script>
-<script src="../js/station.js?v=7.7.29"></script>
-<script src="../js/space.js?v=7.7.29"></script>
-<script src="../js/flight.js?v=7.7.29"></script>
-<script src="../js/fx.js?v=7.7.29"></script>
-<script src="../js/sound.js?v=7.7.29"></script>
-<script src="../js/chase.js?v=7.7.29"></script>
-<script src="../js/games.js?v=7.7.29"></script>
-<script src="../js/games2.js?v=7.7.29"></script>
-<script src="../js/regions.js?v=7.7.29"></script>
-<script src="../js/game.js?v=7.7.29"></script>
-<script src="../js/bigmap.js?v=7.7.29"></script>
-<script src="../js/lorinix-lines.js?v=7.7.29"></script>
-<script src="../js/lorinix-sil.js?v=7.7.29"></script>
-<script src="../js/lorinix.js?v=7.7.29"></script>
-<script src="../js/cumulus.js?v=7.7.29"></script>
-<script src="../js/nmap.js?v=1"></script>
-<script src="map.js?v=2"></script>
+<script>window.FUNZ_VERSION = '7.6';
+// Load the same game scripts as Nautic Online itself (read from its page), so the map never falls behind the game.
+// Left out: the parts that run servers, chat, mods and the game's menus.
+(async () => {
+  const SKIP = /\/(app|net|servers|updates|talk|nxmods|modkit)\.js/;
+  let list = [];
+  try { const h = await (await fetch('../index.html', { cache: 'no-cache' })).text(); list = [...h.matchAll(/<script src="(js\/[^"]+)"/g)].map(m => '../' + m[1]).filter(u => !SKIP.test(u)); } catch (e) { }
+  if (!list.length) { console.error('map: could not read the game page'); window.NMAP = { error: 'code' }; return; }
+  for (const u of list.concat(['map.js?v=3'])) await new Promise(res => { const sc = document.createElement('script'); sc.src = u; sc.onload = res; sc.onerror = () => { console.error('map: failed ' + u); res(); }; document.body.appendChild(sc); });
+})();
+</script>
 </body>
 </html>

@@ -31,18 +31,39 @@
     const map = M.map; if (!map) return;
     try {
       const sp = S.items.find(o => o.cls === 'Part' && o.props && o.props.Spawn);
+      if (!sp && !S.modPlaced) { const g = map.ground(0, 10) * K; cam.tgt = [0, g + 4, 40]; S.modPlaced = 1; }
       if (sp && !S.modPlaced) { const g = map.ground(sp.props.Position[0] / K, sp.props.Position[2] / K) * K; sp.props.Position[1] = g + sp.props.Size[1] / 2; S.modPlaced = 1; cam.tgt = [sp.props.Position[0], g + 4, sp.props.Position[2]]; }
     } catch (e) { console.error(e); }
   }
   const dp = defaultPlace; defaultPlace = function () { const r = dp.apply(this, arguments); placeSpawn(); return r; };
-  window.NMAP_READY = map => { M.map = map; M.on = true; waitMsg.remove(); placeSpawn(); };
+  window.NMAP_READY = map => { M.map = map; M.win = fr.contentWindow; M.on = true; waitMsg.remove(); placeSpawn(); };
   fr.addEventListener('load', () => {
-    const W = fr.contentWindow, map = W && W.NMAP;
-    if (map && map.ready) window.NMAP_READY(map);
+    // the map page loads the game's scripts one by one after it opens, so wait for it (up to 90 s)
+    const t0 = Date.now();
+    const look = () => { const W = fr.contentWindow, map = W && W.NMAP; if (M.on) return; if (!(map && (map.ready || map.error)) && Date.now() - t0 < 90000) { setTimeout(look, 300); return; } settle(map); };
+    look();
+  });
+  const settle = map => {
+    if (map && map.ready) { if (!M.on) window.NMAP_READY(map); }
     else if (map && map.error) failed(map.error === 'webgl' ? 'The Nautic Online map couldn\'t start. Close other apps or games that are open, then press Try again.' : 'The Nautic Online map couldn\'t load. Press Try again.');
     else if (!M.on) failed('The Nautic Online map couldn\'t load. Check your connection, then press Try again.');
-  });
+  };
   }
+
+  // ---------- you play as your Nautic Online ball (your own skin, colours and hat), not NauticX's cube ----------
+  const look = () => { const g = (k, d) => { try { const v = localStorage.getItem('funz.' + k); return v == null ? d : v; } catch (e) { return d; } }; return { color: g('color', '#5aa9ff'), color2: g('color2', '#e8eef7'), skin: g('skin', 'band'), hat: g('hat', 'none'), name: g('name', '') || 'You' }; };
+  let meBall = null;
+  function ballFor(P) {
+    const W = M.win, M4 = W && W.M4, p = [P.pos[0] / K, P.pos[1] / K + 0.45, P.pos[2] / K];
+    if (!meBall || meBall.src !== P) meBall = Object.assign({ id: 'me', src: P, r: 0.45, R: [1, 0, 0, 0, 1, 0, 0, 0, 1], p, trail: 'none', og: [], hideLabel: true }, look());
+    const dx = p[0] - meBall.p[0], dz = p[2] - meBall.p[2], d = Math.hypot(dx, dz);
+    if (M4 && d > 1e-4 && d < 3) meBall.R = M4.ortho3(M4.mul3(M4.axisAngle(dz / d, 0, -dx / d, d / meBall.r), meBall.R));
+    meBall.p = p; meBall.grounded = !!P.ground;
+    return meBall;
+  }
+  if (!RUN) { const r0 = render; render = function () { const P = G && G.player, sz = P && P.size; if (P) P.size = 0.0001; try { return r0.apply(this, arguments); } finally { if (P) P.size = sz; } }; }
+  // with no spawn pad, you start where the camera is looking, like Test in Nautic Online
+  window.BX_MODSPAWNAT = () => { const x = cam.tgt[0], z = cam.tgt[2]; let y = cam.tgt[1]; try { if (M.map) y = M.map.ground(x / K, z / K) * K; } catch (e) { } return [x, y + 1, z]; };
 
   // ---------- drawing the map from NauticX's camera ----------
   const d2r = Math.PI / 180;
@@ -51,7 +72,8 @@
     // NauticX's clock (Lighting) sets the map's time of day
     const c = (S.lighting && S.lighting.ClockTime != null ? S.lighting.ClockTime : 14) % 24, sun = ((c - 6) / 24) * Math.PI * 2, el = Math.sin(sun);
     const dark = Math.max(0, Math.min(0.74, 0.74 * (0.35 - el) / 0.55));
-    map.drawAt([eye[0] / K, eye[1] / K, eye[2] / K], [tgt[0] / K, tgt[1] / K, tgt[2] / K], fov * d2r, G && G.player ? G.player.pos.map(v => v / K) : null, dark, (sun + Math.PI * 2) % (Math.PI * 2));
+    const me = G && G.player && !G.player.dead ? ballFor(G.player) : null; M.balls = me ? [[me.p[0], me.p[1], me.p[2], me.r]] : [];
+    map.draw([eye[0] / K, eye[1] / K, eye[2] / K], [tgt[0] / K, tgt[1] / K, tgt[2] / K], fov * d2r, G && G.player ? G.player.pos.map(v => v / K) : null, me ? [me] : [], dark, (sun + Math.PI * 2) % (Math.PI * 2));
   };
 
   // ---------- the map's shape in NauticX's depth ----------
@@ -182,6 +204,26 @@
       bar.style.cssText = 'position:fixed;left:50%;top:44px;transform:translateX(-50%);z-index:50;background:#1b1d22;color:#e8ecf2;border:1px solid #3a3f4a;padding:6px 12px;font:600 13px system-ui,sans-serif;pointer-events:none;max-width:90%;text-align:center';
       bar.textContent = 'Looking at ' + (r.title || 'a mod') + '. Nothing here is saved.';
       document.body.appendChild(bar);
+    }
+  }
+  // opened from the hub's Mods screen: ?new=<name> starts a new mod, ?open=<id> opens one of My Mods.
+  // Your mod in My Mods then keeps itself up to date as you build.
+  if (!RUN && !/[?&]review=1/.test(location.search)) {
+    const q = new URLSearchParams(location.search), newName = q.get('new'), openId = q.get('open');
+    const keepUnsaved = () => { if (!S.gameId && S.items.length > 0) { const L = libGet(), id = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); S.gameId = id; S.gameName = 'Unsaved mod'; L.unshift({ id, name: S.gameName, date: Date.now(), data: snapState(), parts: S.items.filter(o => o.cls === 'Part').length, bots: S.items.filter(o => o.cls === 'Bot').length, thumb: '' }); libPut(L); } };
+    if (newName) {
+      try { keepUnsaved(); defaultPlace(); sel = []; hist = []; fut = []; const id = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        S.gameId = id; S.gameName = newName.trim().slice(0, 60) || 'My Mod'; const L = libGet(); L.unshift({ id, name: S.gameName, date: Date.now(), data: snapState(), parts: 0, bots: 0, thumb: '' }); libPut(L); commit(); refreshAll(); } catch (e) { console.error('new mod', e); }
+    } else if (openId) {
+      const g = libGet().find(x => x.id === openId);
+      if (g && S.gameId !== g.id) { try { keepUnsaved(); restore(g.data); S.gameId = g.id; S.gameName = g.name; hist = []; fut = []; save(); } catch (e) { console.error('open mod', e); } }
+    }
+    history.replaceState(null, '', location.pathname + '?app=1&mod=1');
+    let syncT = 0;
+    const s0 = save; save = function () { const r = s0.apply(this, arguments); clearTimeout(syncT); syncT = setTimeout(sync, 1500); return r; };
+    function sync() {
+      if (G || !S.gameId || /^gal_/.test(S.gameId)) return;
+      try { const L = libGet(), g = L.find(x => x.id === S.gameId); if (!g) return; g.data = snapState(); g.date = Date.now(); g.parts = S.items.filter(o => o.cls === 'Part').length; g.bots = S.items.filter(o => o.cls === 'Bot').length; localStorage.setItem('nauticx-mod-library', JSON.stringify(L)); } catch (e) { }
     }
   }
   // File menu: play the mod in the real game (just you, nothing saved)
