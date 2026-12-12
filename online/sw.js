@@ -1,5 +1,5 @@
 // Lets Nautic Online install and open even with a weak connection.
-const VERSION = '7.7.33';
+const VERSION = '7.7.34';
 const CACHE = 'hub-online-' + VERSION; // not 'funz-online-': the old /Funz-online/ helper deletes those
 // Cloudflare answers /x/index.html with a redirect to /x/; a saved redirect can't open a page, so keep a plain copy
 const clean = r => r && r.redirected ? r.blob().then(b => new Response(b, { status: r.status, statusText: r.statusText, headers: r.headers })) : Promise.resolve(r);

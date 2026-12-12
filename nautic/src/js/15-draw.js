@@ -131,14 +131,16 @@ function grainStroke(src, g, out) {
 
 /* ---------- editor state ---------- */
 const DW = { on: false };
-const DW_TOOLS = [['brush', 'Brush', 'dbrush'], ['air', 'Airbrush', 'dair'], ['water', 'Watercolor', 'dwater'], ['eraser', 'Eraser', 'deraser'], ['fill', 'Bucket', 'dfill'], ['pick', 'Eyedropper', 'dpick'], ['line', 'Line', 'dline'], ['shape', 'Shapes', 'dshape'], ['ruler', 'Ruler', 'druler'], ['tf', 'Move', 'dmove'], ['photo', 'Photo', 'dphoto']];
+const DW_TOOLS = [['brush', 'Brush', 'dbrush'], ['air', 'Airbrush', 'dair'], ['water', 'Watercolor', 'dwater'], ['smudge', 'Smudge', 'dsmudge'], ['eraser', 'Eraser', 'deraser'], ['fill', 'Bucket', 'dfill'], ['pick', 'Eyedropper', 'dpick'], ['line', 'Line', 'dline'], ['shape', 'Shapes', 'dshape'], ['ruler', 'Ruler', 'druler'], ['tf', 'Move', 'dmove'], ['photo', 'Photo', 'dphoto']];
 // paint tools share the brush engine; each keeps its own brush, and Airbrush / Watercolor stay in their family
-const PAINT = { brush: { key: 'brush', size: 'size' }, air: { key: 'air', size: 'asize', cat: 'Airbrush' }, water: { key: 'water', size: 'wsize', cat: 'Watercolor' }, eraser: { key: 'eraser', size: 'esize' } };
-const isPaint = t => t === 'brush' || t === 'air' || t === 'water';
-const DW_PREF = { tool: 'brush', brush: 0, eraser: 1, size: null, esize: 30, asize: 60, wsize: 40, ruler: 'off', even: false, sides: 6, op: 100, color: '#1b1d22ff', steady: 30, fillMode: 'fill', tol: 24, grow: 1, sample: 'layer', shape: 'rect', filled: false, ref: true };
+const PAINT = { brush: { key: 'brush', size: 'size' }, air: { key: 'air', size: 'asize', cat: 'Airbrush' }, water: { key: 'water', size: 'wsize', cat: 'Watercolor' }, smudge: { key: 'smudge', size: 'ssize', cat: 'Smudge & blur' }, eraser: { key: 'eraser', size: 'esize' } };
+const isPaint = t => t === 'brush' || t === 'air' || t === 'water' || t === 'smudge';
+const DW_PREF = { tool: 'brush', brush: 0, eraser: 1, size: null, esize: 30, asize: 60, wsize: 40, ssize: 40, ruler: 'off', even: false, sides: 6, op: 100, color: '#1b1d22ff', steady: 30, fillMode: 'fill', tol: 24, grow: 1, sample: 'layer', shape: 'rect', filled: false, ref: true };
 try { Object.assign(DW_PREF, JSON.parse(localStorage.getItem('fw-draw') || '{}')); } catch (e) { }
 if (DW_PREF.air == null) DW_PREF.air = BRUSHES.findIndex(b => b.cat === 'Airbrush');
 if (DW_PREF.water == null) DW_PREF.water = BRUSHES.findIndex(b => b.cat === 'Watercolor');
+if (DW_PREF.smudge == null) DW_PREF.smudge = BRUSHES.findIndex(b => b.n === 'Soft smudge');
+if (DW_PREF.ssize == null) DW_PREF.ssize = 40;
 function savePref() { try { localStorage.setItem('fw-draw', JSON.stringify(DW_PREF)); } catch (e) { } }
 
 function newLayerCanvas(w, hh) { const c = document.createElement('canvas'); c.width = w; c.height = hh; return c; }
@@ -223,7 +225,7 @@ function dwToolUI() {
   if (isPaint(t) || t === 'eraser') {
     const pk = PAINT[t], bi = DW_PREF[pk.key], b = BRUSHES[bi];
     const pv = h('canvas', { class: 'bprev' }); pv.width = 160; pv.height = 40; brushPreview(pv, b, t === 'eraser' ? '#e4e5e8ff' : DW_PREF.color);
-    o.append(h('div', { class: 'dwo' }, h('label', null, t === 'eraser' ? 'Eraser tip' : t === 'air' ? 'Airbrush' : t === 'water' ? 'Watercolor' : 'Brush'), h('button', { class: 'bpick', onclick: () => dwBrushSheet(t) }, pv, h('span', null, b.n), h('small', null, b.cat))));
+    o.append(h('div', { class: 'dwo' }, h('label', null, t === 'eraser' ? 'Eraser tip' : t === 'air' ? 'Airbrush' : t === 'water' ? 'Watercolor' : t === 'smudge' ? 'Smudge' : 'Brush'), h('button', { class: 'bpick', onclick: () => dwBrushSheet(t) }, pv, h('span', null, b.n), h('small', null, b.cat))));
     o.append(sizeRow(pk.size));
     o.append(rangeRow(t === 'eraser' ? 'Strength' : 'Opacity', { min: 1, max: 100, step: 1, value: DW_PREF.op, suf: '%', onInput: v => { DW_PREF.op = v; savePref(); } }));
     o.append(rangeRow('Steady', { min: 0, max: 95, step: 1, value: DW_PREF.steady, suf: '%', onInput: v => { DW_PREF.steady = v; savePref(); } }));

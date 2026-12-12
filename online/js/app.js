@@ -1353,9 +1353,9 @@
       case 'clearchat': $('chatLog').textContent = ''; Net.toAll({ t: 'clearchat' }); both('The admin cleared the chat'); break;
       case 'players': reply([...G.players.values()].map(x => x.name).join(', ')); break;
       case 'spawn': { // drop coins or items around the admin for anyone to pick up
-        const type = ITEMS[o.type] && o.type !== 'trophy' ? o.type : 'coin', n = Math.max(1, Math.min(20, o.n | 0 || 1)), add = [];
-        for (let k = 0; k < n && G.drops.size < 300; k++) {
-          const a = Math.random() * 6.283, d = n > 1 ? 1.5 + Math.random() * 4 : 2.5, x = admin.tp[0] + Math.cos(a) * d, z = admin.tp[2] + Math.sin(a) * d;
+        const type = ITEMS[o.type] && o.type !== 'trophy' ? o.type : 'coin', n = Math.max(1, Math.min(OWNER_SPAWN_MAX, o.n | 0 || 1)), add = [], spread = 4 + Math.sqrt(n) * 1.2;
+        for (let k = 0; k < n; k++) {
+          const a = Math.random() * 6.283, d = n > 1 ? 1.5 + Math.sqrt(Math.random()) * spread : 2.5, x = admin.tp[0] + Math.cos(a) * d, z = admin.tp[2] + Math.sin(a) * d;
           const g = G.game.realm ? admin.tp[1] - 0.4 : G.game.cave ? G.game.cave.floor(x, z) : Math.max(G.game.T.ground(x, z), SEA);
           const it = { id: 'drop:' + Date.now().toString(36) + ':' + Math.floor(Math.random() * 1e6).toString(36), type, p: [+x.toFixed(2), +(g + 0.6).toFixed(2), +z.toFixed(2)] };
           G.drops.set(it.id, it); add.push(it);
@@ -1365,8 +1365,8 @@
         // the weather follows every player (rain and storm clouds stay over them), see game.wxHere
         both('The admin made the weather ' + (mode === 'auto' ? 'normal again' : mode)); break; }
       case 'clouds': { // put real clouds of one kind in the sky around the admin
-        const kind = CLOUD_KINDS[o.kind] ? o.kind : 'cumulus', n = Math.max(1, Math.min(10, o.n | 0 || 1)), at = admin.tp, H = { supercell: 200, cumulus: 340, congestus: 300, cb: 230, stratus: 280, strato: 330, alto: 700, cirrus: 1100, nimbo: 240, lens: 480 }, add = [];
-        for (let k = 0; k < n; k++) { const a = Math.random() * 6.283, d = 120 + Math.random() * 380; add.push({ kind, v: Math.floor(Math.random() * 3), x: Math.round(at[0] + Math.cos(a) * d), y: H[kind] + Math.round(Math.random() * 40), z: Math.round(at[2] + Math.sin(a) * d), s: +(0.9 + Math.random() * 0.5).toFixed(2), rot: +(Math.random() * 6.283).toFixed(2), ph: Math.round(Math.random() * 100) }); }
+        const kind = CLOUD_KINDS[o.kind] ? o.kind : 'cumulus', n = Math.max(1, Math.min(OWNER_CLOUD_MAX, o.n | 0 || 1)), at = admin.tp, H = { supercell: 200, cumulus: 340, congestus: 300, cb: 230, stratus: 280, strato: 330, alto: 700, cirrus: 1100, nimbo: 240, lens: 480 }, add = [];
+        for (let k = 0; k < n; k++) { const a = Math.random() * 6.283, d = 120 + Math.random() * (380 + Math.sqrt(n) * 60); add.push({ kind, v: Math.floor(Math.random() * 3), x: Math.round(at[0] + Math.cos(a) * d), y: H[kind] + Math.round(Math.random() * 40), z: Math.round(at[2] + Math.sin(a) * d), s: +(0.9 + Math.random() * 0.5).toFixed(2), rot: +(Math.random() * 6.283).toFixed(2), ph: Math.round(Math.random() * 100) }); }
         G.game.addClouds(add); Net.toAll({ t: 'clouds', add }); reply('Spawned ' + n + ' ' + CLOUD_KINDS[kind] + (n > 1 ? ' clouds' : ' cloud')); break; }
       case 'size': if (p && OWNER_SIZES[o.v]) { owSet(p, { sz: o.v }); reply(p.name + ' is ' + OWNER_SIZES[o.v][0].toLowerCase() + ' now'); } break;
       case 'speed': if (p && OWNER_SPEEDS[o.v]) { owSet(p, { sp: o.v }); reply(p.name + ' is ' + OWNER_SPEEDS[o.v][0].toLowerCase() + ' now'); } break;
@@ -1601,7 +1601,7 @@
     for (const t of ['coin', 'shell', 'mushroom', 'feather', 'crystal', 'gem', 'cloud', 'pepper', 'pearl', 'relic', 'star', 'fossil', 'key']) sp.append(tbtn(ITEMS[t].name, () => { spawnPick.type = t; renderAdmin(); }, spawnPick.type === t));
     sp.append(tbtn('Real clouds', () => { spawnPick.type = 'sky'; renderAdmin(); }, spawnPick.type === 'sky'));
     if (spawnPick.type === 'sky') { const cs = sec('sun', 'Which kind of cloud?'); for (const [k, n] of Object.entries(CLOUD_KINDS)) cs.append(tbtn(n, () => { spawnPick.cloud = k; renderAdmin(); }, spawnPick.cloud === k)); }
-    { const r = document.createElement('div'); r.className = 'aRow'; const amt = document.createElement('input'); amt.type = 'number'; amt.min = 1; amt.max = spawnPick.type === 'sky' ? 10 : 20; amt.value = spawnPick.n; amt.placeholder = 'How many'; amt.oninput = () => { spawnPick.n = amt.value; };
+    { const r = document.createElement('div'); r.className = 'aRow'; const amt = document.createElement('input'); amt.type = 'number'; amt.min = 1; amt.max = spawnPick.type === 'sky' ? OWNER_CLOUD_MAX : OWNER_SPAWN_MAX; amt.value = spawnPick.n; amt.placeholder = 'How many'; amt.oninput = () => { spawnPick.n = amt.value; };
       const what = spawnPick.type === 'sky' ? CLOUD_KINDS[spawnPick.cloud] : ITEMS[spawnPick.type].name;
       r.append(amt, btn('check', 'Spawn ' + what, () => { const n = Math.max(1, Math.min(+amt.max, Math.floor(+amt.value) || 1)); if (spawnPick.type === 'sky') runAdmin({ cmd: 'clouds', kind: spawnPick.cloud, n, at: G.body.p.map(v => +v.toFixed(1)) }); else runAdmin({ cmd: 'spawn', type: spawnPick.type, n }); })); box.appendChild(r); }
     const wx = sec('sun', 'Weather');
