@@ -225,7 +225,7 @@ void main(){
     const tanH = Math.tan(0.42) * Math.max(1, 1.1 * (h / w) * 1.9);
     // where each planet is now
     const P = [], spin = [], pos = {};
-    for (let k = 0; k < 6; k++) { const R = PLANET_ORBIT[k], a = planetAng(k, t), on = k < 5 || !!window.NAUTIC_BETA; P.push(on ? Math.cos(a) * R : 0, 0, on ? Math.sin(a) * R : 0, on ? PLANET_SIZE[k] : 0); spin.push(t * 0.12 + k); }
+    for (let k = 0; k < 6; k++) { const R = PLANET_ORBIT[k], a = planetAng(k, t), on = k < 5 || !!window.NAUTIC_BETA || !!window.NAUTIC_LOR; P.push(on ? Math.cos(a) * R : 0, 0, on ? Math.sin(a) * R : 0, on ? PLANET_SIZE[k] : 0); spin.push(t * 0.12 + k); }
     const P3 = k => [P[k * 4], P[k * 4 + 1], P[k * 4 + 2]];
     const project = p => { const v = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]], z = v[0] * F[0] + v[1] * F[1] + v[2] * F[2]; return [w / 2 + (v[0] * Rr[0] + v[2] * Rr[2]) / (z * tanH) * h / 2, h / 2 - (v[0] * U[0] + v[1] * U[1] + v[2] * U[2]) / (z * tanH) * h / 2, z]; };
     const G = planetGL(cv);
