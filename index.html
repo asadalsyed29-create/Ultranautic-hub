@@ -7,8 +7,8 @@
 <meta name="description" content="Free apps with no paywalls: Nautic Editor, Nautic Music, NauticX and Nautic Online. Install them to your home screen.">
 <meta name="theme-color" content="#071a33">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/hub1-64.png">
-<link rel="apple-touch-icon" href="icons/hub1-touch.png">
+<link rel="icon" href="icons/v2/hub2-64.png">
+<link rel="apple-touch-icon" href="icons/v2/hub2-touch.png">
 <link rel="stylesheet" href="hub/social.css">
 <style>
 :root{--bg:#071a33;--panel:#0d2442;--line:#21406a;--tx:#eef4fb;--dim:#a9bcd3;--acc:#3fd6c0;--acc2:#04201b}
@@ -97,7 +97,7 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
 <body>
 <div class="wrap">
   <header>
-    <img src="icons/hub1-192.png" alt="">
+    <img src="icons/v2/hub2-192.png" alt="">
     <div class="t">
       <h1>UltraNautic Hub</h1>
       <p>Free apps and games, no paywalls. Download the hub and every app inside it plays, even offline.</p>
@@ -113,27 +113,27 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
   <div class="page on" id="p-apps">
   <div class="apps">
     <section class="app" id="nauticApp">
-      <div class="top"><img src="icons/nautic.png" alt=""><div><div class="kind">Video, drawing and photo</div><h2 id="nauticName">Nautic Editor</h2></div></div>
+      <div class="top"><img src="icons/v2/studio.jpg" alt=""><div><div class="kind">Video, drawing and photo</div><h2 id="nauticName">Nautic Editor</h2></div></div>
       <p id="nauticDesc">Edit videos with keyframes and effects, draw with 200 brushes, and edit photos with layers, masks and filters. Export up to 4K.</p>
       <div class="row"><button class="pri" id="nauticOpen" data-open="nautic/" data-name="Nautic Editor">Open</button></div>
     </section>
     <section class="app" id="musicApp">
-      <div class="top"><img src="icons/nautic-music.png" alt=""><div><div class="kind">Music maker</div><h2>Nautic Music</h2></div></div>
+      <div class="top"><img src="icons/v2/music.jpg" alt=""><div><div class="kind">Music maker</div><h2>Nautic Music</h2></div></div>
       <p>Make songs with 500 instrument sounds in 20 kinds, drum kits, a piano roll, and your own sounds. Cut audio, mix and export.</p>
       <div class="row"><button class="pri" data-open="music/" data-name="Nautic Music">Open</button></div>
     </section>
     <section class="app">
-      <div class="top"><img src="icons/nauticx.png" alt=""><div><div class="kind">Game maker</div><h2>NauticX</h2></div></div>
+      <div class="top"><img src="icons/v2/nauticx.jpg" alt=""><div><div class="kind">Game maker</div><h2>NauticX</h2></div></div>
       <p>Build and play your own 3D games: parts, bots, code, models and more.</p>
       <div class="row"><button class="pri" data-open="nauticx/index.html" data-name="NauticX">Play</button></div>
     </section>
     <section class="app">
-      <div class="top"><img src="icons/nautic-online.png" alt=""><div><div class="kind">Online world</div><h2>Nautic Online</h2></div></div>
+      <div class="top"><img src="icons/v2/online.jpg" alt=""><div><div class="kind">Online world</div><h2>Nautic Online</h2></div></div>
       <p>Explore a big world and hang out with friends.</p>
       <div class="row"><button class="pri" data-open="online/?app=1" data-name="Nautic Online">Play</button></div>
     </section>
     <section class="app" id="carrierApp" style="display:none">
-      <div class="top"><img src="icons/carrier.png" alt=""><div><div class="kind">Survival game</div><h2>Carrier Night</h2></div></div>
+      <div class="top"><img src="icons/v2/carrier.jpg" alt=""><div><div class="kind">Survival game</div><h2>Carrier Night</h2></div></div>
       <p>Your carrier can't fly. Grab supplies by day, build it into a home, and be inside before the Space Gulper comes at night.</p>
       <div class="row"><button class="pri" data-open="carrier/?app=1" data-name="Carrier Night">Play</button></div>
     </section>
@@ -199,7 +199,7 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
 
 
 <div id="acct"><div class="box">
-  <div class="head"><img src="icons/hub1-192.png" alt=""><div><h2>UltraNautic Hub</h2><p>Make an account to play everything in the hub.</p></div></div>
+  <div class="head"><img src="icons/v2/hub2-192.png" alt=""><div><h2>UltraNautic Hub</h2><p>Make an account to play everything in the hub.</p></div></div>
   <div id="acMain">
     <label for="acName">Username</label><input id="acName" maxlength="20" autocomplete="username" autocapitalize="off" spellcheck="false">
     <label for="acPass">Password</label><input id="acPass" type="password" maxlength="100" autocomplete="current-password">
@@ -231,7 +231,7 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
 <script src="hub/social.js"></script>
 <script src="hub/sky.js"></script>
 <script src="hub/move.js"></script>
-<script src="hub/boot.js"></script>
+<script src="hub/tools.js"></script>
 <script>
 let evt = null;
 const $ = id => document.getElementById(id);
@@ -285,7 +285,8 @@ function confirmBox(q) { return new Promise(res => { show(q, ''); $('dlgNo').sty
 HubSocial.init({ tab: goTab });
 // the Mods tab shows once the Mod Editor is online
 fetch('online/modmaker/', { method: 'HEAD', cache: 'no-store' }).then(r => { if (r.ok) $('modsTab').style.display = ''; }).catch(() => { });
-HubAccount.init(() => { showCarrier(); showStudio(); fromHash(); addEventListener('hashchange', fromHash); });
+HubTools.check(); addEventListener('storage', HubTools.check); setInterval(HubTools.check, 60000);
+HubAccount.init(() => { showCarrier(); showStudio(); HubTools.check(); fromHash(); addEventListener('hashchange', fromHash); });
 // an app asks the hub to show one of its tabs
 addEventListener('message', e => { if (e.origin !== location.origin || !e.data || e.data.t !== 'ultranautic') return; if ($('run').classList.contains('on')) history.back(); if (e.data.tab) { tab(e.data.tab); } });
 // when a new version of the hub has downloaded, reload once so new apps show right away
