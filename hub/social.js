@@ -58,15 +58,11 @@ const HubSocial = (() => {
     newPhoto = null; showPic(me); $('setMsg').textContent = '';
     $('setGoogle').style.display = /^https:\/\/lh\d\.googleusercontent\.com\//.test(user.photoURL || '') ? '' : 'none';
     $('setOv').classList.add('on'); history.pushState({ ov: 'set' }, '');
-    ytWas = null; $('setYt').value = ''; $('setYt').disabled = true;
-    HubChat.myYouTube().then(v => { ytWas = v; $('setYt').disabled = v === null; $('setYt').value = v || ''; });
+    const a = HubAccount.get() || {}; $('setYt').textContent = a.ytname ? a.ytname + (a.yt && a.yt[0] === '@' ? ' (' + a.yt + ')' : '') : 'None';
   }
-  let ytWas = null;
   async function saveSettings() {
     const btn = $('setSave'); btn.disabled = true;
     try {
-      const yt = $('setYt').value.trim();
-      if (ytWas !== null && yt !== ytWas) { try { ytWas = await HubChat.saveYouTube(yt); } catch (e) { $('setMsg').textContent = e.message; btn.disabled = false; return; } }
       if (newPhoto !== null) { await db.collection('users').doc(user.uid).update({ photo: newPhoto }); me.photo = newPhoto; HubAccount.rename({ photo: okImg(newPhoto) && newPhoto.length < 30000 ? newPhoto : '' }); }
       paintMe(); history.back(); toast('Saved.');
     } catch (e) { console.warn('[settings]', e); $('setMsg').textContent = navigator.onLine ? 'Something went wrong. Try again.' : 'No internet. Connect and try again.'; }
@@ -98,6 +94,7 @@ const HubSocial = (() => {
     $('setGoogle').onclick = () => { newPhoto = user.photoURL; showPic({ photo: newPhoto }); };
     $('setNone').onclick = () => { newPhoto = ''; showPic({ shown: me && me.shown }); };
     $('setOut').onclick = () => HubAccount.signOut();
+    $('setYtChange').onclick = () => { history.back(); setTimeout(() => HubChat.gate(() => { }, true), 50); };
     addEventListener('popstate', () => { $('setOv').classList.remove('on'); closeMenu(); });
     // the saved account's picture shows straight away; fetch the newest one once online
     if (HubAccount.get() && navigator.onLine) setTimeout(() => ready(), 1500);

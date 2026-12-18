@@ -1,4 +1,5 @@
-// UltraNautic Hub accounts: pick a username nobody else has + a password, or sign in with Google.
+// UltraNautic Hub accounts: pick a username nobody else has + a password. (Google sign-in was taken out on 2026-12-18;
+// accounts made with Google before then pick a password when they link their YouTube channel, see chat.js.)
 // Runs on Firebase (Auth + Firestore). Paste the project's firebaseConfig below.
 // The signed-in name is saved in localStorage 'ultranautic.account' so every app in the hub can read it.
 const HubAccount = (() => {
@@ -120,7 +121,7 @@ const HubAccount = (() => {
   // shows the sign-in screen unless already signed in; calls ready(account) once signed in
   async function init(ready) {
     paintBar();
-    $('acSignUp').onclick = signUp; $('acLogIn').onclick = logIn; $('acGoogle').onclick = google; $('acPickOk').onclick = pick;
+    $('acSignUp').onclick = signUp; $('acLogIn').onclick = logIn; $('acPickOk').onclick = pick;
     $('acPickBack').onclick = () => { if (auth) auth.signOut(); view('acMain'); };
     $('acPass').onkeydown = e => { if (e.key === 'Enter') logIn(); };
     $('acPickName').onkeydown = e => { if (e.key === 'Enter') pick(); };

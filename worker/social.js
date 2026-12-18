@@ -24,12 +24,34 @@ export function cleanYouTube(s) {
   return null;
 }
 
+// reads a channel's public page: its id, @handle, name and description (no YouTube sign-in, no API, no daily quota)
+async function readChannel(ch) {
+  let r;
+  try { r = await fetch('https://www.youtube.com/' + ch + '?hl=en', { headers: { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', 'accept-language': 'en', cookie: 'SOCS=CAI; CONSENT=YES+1' }, cf: { cacheTtl: 0 } }); }
+  catch (e) { throw new Error('YouTube could not be reached. Try again in a minute.'); }
+  if (r.status === 404) throw new Error('That channel was not found on YouTube. Check the name.');
+  if (!r.ok) throw new Error('YouTube could not be reached. Try again in a minute.');
+  const html = await r.text(), i = html.indexOf('"channelMetadataRenderer":');
+  if (i < 0) throw new Error('That channel was not found on YouTube. Check the name.');
+  const part = html.slice(i, i + 20000);
+  const str = k => { const m = part.match(new RegExp('"' + k + '":"((?:[^"\\\\]|\\\\.)*)"')); try { return m ? JSON.parse('"' + m[1] + '"') : ''; } catch (e) { return ''; } };
+  const id = str('externalId'); if (!/^UC[A-Za-z0-9_-]{22}$/.test(id)) throw new Error('That channel was not found on YouTube. Check the name.');
+  const own = (part.match(/"ownerUrls":\["https?:\/\/www\.youtube\.com\/(@[A-Za-z0-9._-]+)"/) || [])[1];
+  return { id, title: str('title').slice(0, 100), description: str('description'), handle: own || (ch[0] === '@' ? ch : 'channel/' + id) };
+}
+
 export class SocialStore extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS people (uid TEXT PRIMARY KEY, name TEXT, low TEXT, photo TEXT, yt TEXT, admin INTEGER)`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS people_low ON people (low)`);
+    // the YouTube channel each player linked (proved by a code in the channel description); one channel = one account
+    const cols = this.rows(`PRAGMA table_info(people)`).map(c => c.name);
+    if (!cols.includes('ytid')) { this.sql.exec(`ALTER TABLE people ADD COLUMN ytid TEXT`); this.sql.exec(`ALTER TABLE people ADD COLUMN ytname TEXT`); this.sql.exec(`UPDATE people SET yt = ''`); }
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS links (ytid TEXT PRIMARY KEY, uid TEXT) WITHOUT ROWID`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS codes (uid TEXT PRIMARY KEY, code TEXT, at INTEGER) WITHOUT ROWID`);
+    if (!this.rows(`PRAGMA table_info(codes)`).some(c => c.name === 'channel')) this.sql.exec(`ALTER TABLE codes ADD COLUMN channel TEXT`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS friends (a TEXT, b TEXT, state TEXT, at INTEGER, PRIMARY KEY (a, b)) WITHOUT ROWID`);
     // one row holds a group of messages of one chat (first..last are message ids)
     this.sql.exec(`CREATE TABLE IF NOT EXISTS batches (room TEXT, last INTEGER, first INTEGER, msgs TEXT, PRIMARY KEY (room, last)) WITHOUT ROWID`);
@@ -38,7 +60,7 @@ export class SocialStore extends DurableObject {
     this.seq = 0;
   }
   rows(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
-  person(uid) { return this.rows(`SELECT uid, name, photo, yt, admin FROM people WHERE uid = ?`, uid)[0] || null; }
+  person(uid) { return this.rows(`SELECT uid, name, photo, yt, admin, ytid, ytname FROM people WHERE uid = ?`, uid)[0] || null; }
 
   // a player's username: known here already, or read once from the hub's public Firestore users/{uid}
   async nameOf(uid) {
@@ -49,10 +71,12 @@ export class SocialStore extends DurableObject {
     return (f.shown && f.shown.stringValue) || (f.name && f.name.stringValue) || null;
   }
   // keeps a person's row up to date (writes only when something changed)
+  // (the Admin tag stays once given, so it isn't lost when that account signs in a different way)
   meet(uid, name, admin, photo) {
     const p = this.person(uid);
+    admin = !!admin || !!(p && p.admin);
     const ph = okPhoto(photo) ? photo : photo === '' ? '' : (p ? p.photo : '');
-    if (!p) this.sql.exec(`INSERT INTO people VALUES (?, ?, ?, ?, '', ?)`, uid, name, name.toLowerCase(), ph, admin ? 1 : 0);
+    if (!p) this.sql.exec(`INSERT INTO people (uid, name, low, photo, yt, admin) VALUES (?, ?, ?, ?, '', ?)`, uid, name, name.toLowerCase(), ph, admin ? 1 : 0);
     else if (p.name !== name || p.photo !== ph || !!p.admin !== admin) this.sql.exec(`UPDATE people SET name = ?, low = ?, photo = ?, admin = ? WHERE uid = ?`, name, name.toLowerCase(), ph, admin ? 1 : 0, uid);
     return this.person(uid);
   }
@@ -63,7 +87,7 @@ export class SocialStore extends DurableObject {
     if (f.some(r => r.a === them)) return 'asks-me';  // they asked me
     return '';
   }
-  card(p, me) { return p && { uid: p.uid, name: p.name, photo: p.photo || '', yt: p.yt || '', admin: !!p.admin, owner: p.name.toLowerCase() === OWNER, state: p.uid === me ? 'me' : this.state(me, p.uid) }; }
+  card(p, me) { return p && { uid: p.uid, name: p.name, photo: p.photo || '', yt: p.ytid ? p.yt || '' : '', ytname: p.ytid ? p.ytname || '' : '', linked: !!p.ytid, admin: !!p.admin, owner: p.name.toLowerCase() === OWNER, state: p.uid === me ? 'me' : this.state(me, p.uid) }; }
   // sends to every open hub of these people
   push(uids, o) { const s = JSON.stringify(o); for (const u of new Set(uids)) for (const ws of this.ctx.getWebSockets(u)) { try { ws.send(s); } catch (e) { } } }
   everyone(o) { const s = JSON.stringify(o); for (const ws of this.ctx.getWebSockets()) { try { ws.send(s); } catch (e) { } } }
@@ -116,9 +140,35 @@ export class SocialStore extends DurableObject {
       server.serializeAttachment({ uid, name, admin });
       return new Response(null, { status: 101, webSocket: client });
     }
-    if (what === 'hello' && req.method === 'POST') {
-      let b = {}; try { b = JSON.parse(await req.text() || '{}'); } catch (e) { }
-      return json({ me: this.card(this.meet(uid, name, admin, b.photo), uid) });
+    let b = {}; if (req.method === 'POST') { try { b = JSON.parse(await req.text() || '{}'); } catch (e) { } }
+    if (what === 'hello' && req.method === 'POST') return json({ me: this.card(this.meet(uid, name, admin, b.photo), uid) });
+
+    // linking your YouTube channel: get a code, put it in your channel description, then check
+    if (what === 'link-start' && req.method === 'POST') {
+      const ch = cleanYouTube(b.channel);
+      if (!ch) return json({ error: 'Type your channel like @YourName, or paste your channel link.' }, 400);
+      let code = 'UNH-'; const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(6)); for (const x of r) code += A[x % A.length];
+      this.meet(uid, name, admin);
+      // the code is locked to this one channel: Check only ever looks at it
+      this.sql.exec(`INSERT OR REPLACE INTO codes (uid, code, at, channel) VALUES (?, ?, ?, ?)`, uid, code, Date.now(), ch);
+      return json({ code, channel: ch });
+    }
+    if (what === 'link-check' && req.method === 'POST') {
+      const c = this.rows(`SELECT code, at, channel FROM codes WHERE uid = ?`, uid)[0], ch = c && c.channel;
+      if (!c || !ch) return json({ error: 'Start again: tap Back and then Next.' }, 400);
+      // a code works for one hour only
+      if (Date.now() - c.at > 3600000) { this.sql.exec(`DELETE FROM codes WHERE uid = ?`, uid); return json({ error: 'That code ran out after an hour. Tap Back and Next to get a new one.' }, 400); }
+      let info; try { info = await readChannel(ch); } catch (e) { return json({ error: e.message }, 400); }
+      if (!info.description.toUpperCase().includes(c.code)) return json({ error: 'The code is not in that channel\'s description yet. Save the description on YouTube, wait a minute, then tap Check again.' }, 400);
+      // the newest proof wins: whoever can edit the channel's description owns it, so it moves off any older account
+      const other = this.rows(`SELECT uid FROM links WHERE ytid = ?`, info.id)[0];
+      if (other && other.uid !== uid) { this.sql.exec(`UPDATE people SET ytid = NULL, yt = '', ytname = '' WHERE uid = ?`, other.uid); this.push([other.uid], { t: 'unlinked' }); }
+      const p = this.meet(uid, name, admin);
+      if (p.ytid && p.ytid !== info.id) this.sql.exec(`DELETE FROM links WHERE ytid = ?`, p.ytid);
+      this.sql.exec(`INSERT OR REPLACE INTO links VALUES (?, ?)`, info.id, uid);
+      this.sql.exec(`UPDATE people SET ytid = ?, yt = ?, ytname = ? WHERE uid = ?`, info.id, info.handle, info.title, uid);
+      this.sql.exec(`DELETE FROM codes WHERE uid = ?`, uid);
+      return json({ me: this.card(this.person(uid), uid) });
     }
     return json({ error: 'Not found' }, 404);
   }
@@ -131,6 +181,8 @@ export class SocialStore extends DurableObject {
     const re = o => { try { ws.send(JSON.stringify(Object.assign({ t: 're', tag: m.tag }, o))); } catch (e) { } };
     const uid = me.uid, owner = String(me.name).toLowerCase() === OWNER;
     try {
+      // chatting and adding friends need a linked YouTube channel
+      if (['say', 'ask', 'accept'].includes(m.t) && !(this.person(uid) || {}).ytid) return re({ error: 'Link your YouTube channel first.' });
       switch (m.t) {
         case 'hello': return re({ me: this.card(this.meet(uid, me.name, !!me.admin, m.photo), uid) });
 
@@ -140,14 +192,14 @@ export class SocialStore extends DurableObject {
           if (!q) return re({ people: [] });
           // 50 at a time; "Show more" asks for the next 50 after the last name shown
           const after = String(m.after || '');
-          const L = this.rows(`SELECT uid, name, photo, yt, admin, low FROM people WHERE low >= ? AND low > ? AND low < ? AND uid != ? ORDER BY low LIMIT 51`, q, after, q + '\uffff', uid);
+          const L = this.rows(`SELECT uid, name, photo, yt, admin, ytid, ytname, low FROM people WHERE low >= ? AND low > ? AND low < ? AND uid != ? ORDER BY low LIMIT 51`, q, after, q + '\uffff', uid);
           return re({ people: L.slice(0, 50).map(p => this.card(p, uid)), more: L.length > 50 ? L[49].low : '' });
         }
         case 'profile': { const p = this.person(String(m.uid || '')); return p ? re({ person: this.card(p, uid) }) : re({ error: 'That player was not found.' }); }
 
         // your friends, the requests sent to you, and the ones you sent
         case 'friends': {
-          const pick = (q, ...a) => this.rows(`SELECT p.uid, p.name, p.photo, p.yt, p.admin FROM friends f JOIN people p ON p.uid = ${q} ORDER BY p.low`, ...a).map(p => this.card(p, uid));
+          const pick = (q, ...a) => this.rows(`SELECT p.uid, p.name, p.photo, p.yt, p.admin, p.ytid, p.ytname FROM friends f JOIN people p ON p.uid = ${q} ORDER BY p.low`, ...a).map(p => this.card(p, uid));
           return re({ friends: pick(`f.b WHERE f.a = ? AND f.state = 'yes'`, uid), asks: pick(`f.a WHERE f.b = ? AND f.state = 'ask'`, uid), sent: pick(`f.b WHERE f.a = ? AND f.state = 'ask'`, uid) });
         }
         case 'ask': case 'accept': case 'decline': case 'remove': {
@@ -172,16 +224,6 @@ export class SocialStore extends DurableObject {
           this.sql.exec(`DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)`, uid, them, them, uid);
           this.push([them, uid], { t: 'friends' });
           return re({ state: '' });
-        }
-
-        // your YouTube channel on your profile (optional)
-        case 'youtube': {
-          const yt = cleanYouTube(m.yt);
-          if (yt === null) return re({ error: 'Type your channel like @YourName, or paste your channel link.' });
-          if (/^@outernautica/i.test(yt) && !owner && !me.admin) return re({ error: 'That channel belongs to someone else.' });
-          this.meet(uid, me.name, !!me.admin);
-          this.sql.exec(`UPDATE people SET yt = ? WHERE uid = ?`, yt, uid);
-          return re({ yt });
         }
 
         // the messages of a chat ("all" = everyone, or a friend's uid), newest last
