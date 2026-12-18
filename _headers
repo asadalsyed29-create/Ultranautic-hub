@@ -1,0 +1,8 @@
+# Sent with every hub file (Cloudflare reads this file and doesn't serve it).
+# nosniff: browsers never run a file as something it isn't. frame-ancestors/X-Frame-Options: other websites
+# can't put the hub inside their own page to trick players into tapping things (the hub's own app frames still work).
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'
