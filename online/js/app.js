@@ -233,7 +233,7 @@
     const sub = document.createElement('button'); sub.id = 'subBtn'; sub.title = 'Dretox'; sub.innerHTML = icon('sub', 26); sub.onclick = () => Dretox.button(); $('sideBtns').insertBefore(sub, $('shipBtn'));
     const dx = document.createElement('div'); dx.id = 'dxBtns'; dx.innerHTML = '<button id="dxOutBtn" class="hidden" title="Get out (U)"></button><button id="dxGoBtn" class="hidden" title="Drive to your marker"></button>'; $('hud').appendChild(dx);
     $('dxOutBtn').innerHTML = icon('seat', 20) + '<span>Get out</span>'; $('dxGoBtn').innerHTML = icon('go', 20) + '<span>Go to marker</span>';
-    $('dxOutBtn').onclick = () => Dretox.getOut(); $('dxGoBtn').onclick = () => Dretox.go();
+    $('dxOutBtn').onclick = () => Dretox.getOut(); 
   }
   $('nailBtn').onclick = () => toggleNail();
   $('wardClose').innerHTML = icon('close', 18); $('bagClose').innerHTML = icon('close', 18);
