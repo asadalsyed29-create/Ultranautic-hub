@@ -222,6 +222,7 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
   </div></div>
 
   <div class="page" id="p-help"><div class="log">
+    <section><h3>Found a bug? Got an idea?</h3><ul><li>Send it straight to Outernautica. You can add a picture, and you'll see the answer here too.</li></ul><p><button class="pri" onclick="HubFeedback.open()">Report a bug or share an idea</button></p></section>
     <section><h3>Your account</h3><ul><li>Type a username and a password, then tap Make account. Next time, tap Log in with the same username and password.</li><li>Nobody else can take your username. To change account, tap Sign out at the top.</li></ul></section>
     <section><h3>Your YouTube channel</h3><ul><li>Your channel's name and picture are what other players see.</li><li>Every player links a YouTube channel. Type your channel, then put the code the hub gives you into your channel's description and tap Check.</li><li>The hub only reads your channel's public page. It never asks for your YouTube password.</li><li>To link a different channel, tap your picture, then Settings.</li></ul></section>
     <section><h3>Chat and friends</h3><ul><li>Open Friends, type a username and tap Add friend. When they accept, they show in your Chat tab.</li><li>The Everyone chat is for everyone in the hub. Chats with friends are only for the two of you.</li><li>To add your YouTube channel, tap your picture, then Settings.</li></ul></section>
@@ -297,6 +298,7 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
 <script src="hub/galaxy.js"></script>
 <script src="hub/chat.js"></script>
 <script src="hub/games.js"></script>
+<script src="hub/feedback.js"></script>
 <script src="hub/home2.js"></script>
 <script src="hub/home.js"></script>
 <script>
@@ -347,6 +349,7 @@ function tab(t) { if (!document.getElementById('p-' + t) || (t === 'home' && !Hu
 document.querySelectorAll('#tabs button, #bnav button').forEach(b => b.onclick = () => goTab(b.dataset.tab));
 // a Nautic Online server link (…/Ultranautic-hub/#online=abc123.xyz) opens that server
 function fromHash() { const h = location.hash.slice(1);
+  if (h === 'feedback') { history.replaceState(null, '', location.pathname); HubFeedback.open(); return; }
   // a profile link (#p=username) or a notification about a player (#u=id) opens that profile
   const pm = h.match(/^p=(.{1,60})$/), um = h.match(/^u=([A-Za-z0-9_-]{6,64})$/);
   if (pm || um) { history.replaceState(null, '', location.pathname); tab('friends'); if (pm) HubChat.profileByName(decodeURIComponent(pm[1])); else HubChat.profile(um[1]); return; }

@@ -65,6 +65,7 @@ const HubChat = (() => {
   const ask = async (t, o) => { await connect(); return call(t, o); };
   function got(data) {
     let m; try { m = JSON.parse(data); } catch (e) { return; }
+    if (m.t === 'feedback' || m.t === 'feedback-reply') { dispatchEvent(new CustomEvent('hubfeedback', { detail: m.t })); return; }
     if (m.t === 're') { const w = waiting.get(m.tag); if (!w) return; waiting.delete(m.tag); m.error ? w.rej(new Error(m.error)) : w.res(m); return; }
     if (m.t === 'msg') {
       const mine = m.msg.uid === (me && me.uid);
@@ -741,5 +742,5 @@ const HubChat = (() => {
   const home = () => ask('home');
   const person = uid => ask('profile', { uid }).then(r => r.person);
   const find = q => ask('search', { q }).then(r => r.people);
-  return { init, shown, profile, profileByName, gate, pushToggle, pushPaint, askPush, here, app, home, person, find, avatar, connect, openChat: (uid, name) => ask('profile', { uid }).then(r => openChat(uid, name, r.person)) };
+  return { rpc: ask, init, shown, profile, profileByName, gate, pushToggle, pushPaint, askPush, here, app, home, person, find, avatar, connect, openChat: (uid, name) => ask('profile', { uid }).then(r => openChat(uid, name, r.person)) };
 })();
