@@ -51,6 +51,7 @@ export class SocialStore extends DurableObject {
     if (!cols.includes('ytid')) { this.sql.exec(`ALTER TABLE people ADD COLUMN ytid TEXT`); this.sql.exec(`ALTER TABLE people ADD COLUMN ytname TEXT`); this.sql.exec(`UPDATE people SET yt = ''`); }
     this.sql.exec(`CREATE TABLE IF NOT EXISTS links (ytid TEXT PRIMARY KEY, uid TEXT) WITHOUT ROWID`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS codes (uid TEXT PRIMARY KEY, code TEXT, at INTEGER) WITHOUT ROWID`);
+    if (!this.rows(`PRAGMA table_info(codes)`).some(c => c.name === 'channel')) this.sql.exec(`ALTER TABLE codes ADD COLUMN channel TEXT`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS friends (a TEXT, b TEXT, state TEXT, at INTEGER, PRIMARY KEY (a, b)) WITHOUT ROWID`);
     // one row holds a group of messages of one chat (first..last are message ids)
     this.sql.exec(`CREATE TABLE IF NOT EXISTS batches (room TEXT, last INTEGER, first INTEGER, msgs TEXT, PRIMARY KEY (room, last)) WITHOUT ROWID`);
@@ -148,19 +149,20 @@ export class SocialStore extends DurableObject {
       if (!ch) return json({ error: 'Type your channel like @YourName, or paste your channel link.' }, 400);
       let code = 'UNH-'; const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(6)); for (const x of r) code += A[x % A.length];
       this.meet(uid, name, admin);
-      this.sql.exec(`INSERT OR REPLACE INTO codes VALUES (?, ?, ?)`, uid, code, Date.now());
+      // the code is locked to this one channel: Check only ever looks at it
+      this.sql.exec(`INSERT OR REPLACE INTO codes (uid, code, at, channel) VALUES (?, ?, ?, ?)`, uid, code, Date.now(), ch);
       return json({ code, channel: ch });
     }
     if (what === 'link-check' && req.method === 'POST') {
-      const ch = cleanYouTube(b.channel), c = this.rows(`SELECT code, at FROM codes WHERE uid = ?`, uid)[0];
-      if (!ch) return json({ error: 'Type your channel like @YourName, or paste your channel link.' }, 400);
-      if (!c) return json({ error: 'Start again: tap Back and then Next.' }, 400);
+      const c = this.rows(`SELECT code, at, channel FROM codes WHERE uid = ?`, uid)[0], ch = c && c.channel;
+      if (!c || !ch) return json({ error: 'Start again: tap Back and then Next.' }, 400);
       // a code works for one hour only
       if (Date.now() - c.at > 3600000) { this.sql.exec(`DELETE FROM codes WHERE uid = ?`, uid); return json({ error: 'That code ran out after an hour. Tap Back and Next to get a new one.' }, 400); }
       let info; try { info = await readChannel(ch); } catch (e) { return json({ error: e.message }, 400); }
       if (!info.description.toUpperCase().includes(c.code)) return json({ error: 'The code is not in that channel\'s description yet. Save the description on YouTube, wait a minute, then tap Check again.' }, 400);
+      // the newest proof wins: whoever can edit the channel's description owns it, so it moves off any older account
       const other = this.rows(`SELECT uid FROM links WHERE ytid = ?`, info.id)[0];
-      if (other && other.uid !== uid) return json({ error: 'That channel is already linked to another account.' }, 409);
+      if (other && other.uid !== uid) { this.sql.exec(`UPDATE people SET ytid = NULL, yt = '', ytname = '' WHERE uid = ?`, other.uid); this.push([other.uid], { t: 'unlinked' }); }
       const p = this.meet(uid, name, admin);
       if (p.ytid && p.ytid !== info.id) this.sql.exec(`DELETE FROM links WHERE ytid = ?`, p.ytid);
       this.sql.exec(`INSERT OR REPLACE INTO links VALUES (?, ?)`, info.id, uid);

@@ -36,7 +36,7 @@ const HubChat = (() => {
         s.onclose = () => { if (ws === s) ws = null; for (const [, w] of waiting) w.rej(new Error('The connection dropped. Try again.')); waiting.clear(); if (!done) rej(new Error('Could not reach the chat. Check your internet and try again.')); else { dropped = true; again(); } };
       });
       clearInterval(pingT); pingT = setInterval(() => { if (ws && ws.readyState === 1) ws.send('ping'); }, 30000);
-      call('hello', { photo: (account() || {}).photo || undefined }).then(r => { me = r.me; }).catch(() => { });
+      call('hello', { photo: (account() || {}).photo || undefined }).then(r => { me = r.me; if (!me.linked && (account() || {}).ytid) { HubAccount.rename({ ytid: '', yt: '', ytname: '' }); gate(() => { }); } }).catch(() => { });
       // after a drop, fill in what was missed
       if (dropped) { dropped = false; if (open) loadRoom(true); if (onPage === 'friends') paintFriends(); else if (onPage === 'chat') paintList(); }
     })().finally(() => { opening = null; });
@@ -68,6 +68,8 @@ const HubChat = (() => {
       return;
     }
     if (m.t === 'del') { const e = document.querySelector(`#chatMsgs [data-id="${m.id}"]`); if (e) e.remove(); return; }
+    // your channel was linked to another account by its owner: link one again
+    if (m.t === 'unlinked') { HubAccount.rename({ ytid: '', yt: '', ytname: '' }); gate(() => { }); return; }
     if (m.t === 'friends') { if (m.news) toast(m.news); if (onPage === 'friends') paintFriends(); if (onPage === 'chat') paintList(); }
   }
 
