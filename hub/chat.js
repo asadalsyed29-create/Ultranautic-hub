@@ -37,7 +37,8 @@ const HubChat = (() => {
       });
       pushSync(); loadBlocks();
       if (hereNow) call('here', { link: hereNow }).catch(() => { });
-      call('badges', { ids: HubBadges.mine() }).then(r => HubBadges.keep(r.badges)).catch(() => { });
+      if (appNow) call('app', { app: appNow }).catch(() => { });
+      call('badges', { ids: HubBadges.mine(), first: true }).then(r => HubBadges.keep(r.badges)).catch(() => { });
       clearInterval(pingT); pingT = setInterval(() => { if (ws && ws.readyState === 1) ws.send('ping'); }, 30000);
       call('hello', { photo: (account() || {}).photo || undefined }).then(r => { me = r.me; if (me.linked) keep(me); if (!me.linked && (account() || {}).ytid) { HubAccount.rename({ ytid: '', yt: '', ytname: '' }); gate(() => { }); } }).catch(() => { });
       // after a drop, fill in what was missed
@@ -734,5 +735,9 @@ const HubChat = (() => {
   let hereNow = '';
   function here(link) { link = String(link || ''); if (link === hereNow) return; hereNow = link; if (ws && ws.readyState === 1) call('here', { link }).catch(() => { }); else if (link) connect().catch(() => { }); }
   HubBadges.onSend(ids => { if (ws && ws.readyState === 1) call('badges', { ids }).catch(() => { }); else connect().catch(() => { }); });
-  return { init, shown, profile, profileByName, gate, pushToggle, pushPaint, askPush, here };
+  // which app is open ('' = the hub), so the Home screen can show who is where
+  let appNow = '';
+  function app(a) { appNow = String(a || ''); if (ws && ws.readyState === 1) call('app', { app: appNow }).catch(() => { }); }
+  const home = () => ask('home');
+  return { init, shown, profile, profileByName, gate, pushToggle, pushPaint, askPush, here, app, home, avatar, connect, openChat: (uid, name) => ask('profile', { uid }).then(r => openChat(uid, name, r.person)) };
 })();

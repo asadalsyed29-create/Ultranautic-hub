@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="icons/v2/hub2-touch.png">
 <link rel="stylesheet" href="hub/social.css">
 <link rel="stylesheet" href="hub/chat.css">
+<link rel="stylesheet" href="hub/home.css">
 <style>
 :root{--bg:#071a33;--panel:#0d2442;--line:#21406a;--tx:#eef4fb;--dim:#a9bcd3;--acc:#3fd6c0;--acc2:#04201b}
 *{box-sizing:border-box}
@@ -107,8 +108,9 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
   </header>
   <div id="meShade"></div>
   <div id="dlState"></div>
-  <nav id="tabs"><button data-tab="apps" class="on">Apps</button><button data-tab="chat">Chat</button><button data-tab="friends">Friends</button><button data-tab="mods" id="modsTab" style="display:none">Mods</button><button data-tab="updates">Updates</button><button data-tab="help">Help</button></nav>
+  <nav id="tabs"><button data-tab="home" id="homeTab" style="display:none">Home</button><button data-tab="apps" class="on">Apps</button><button data-tab="chat">Chat</button><button data-tab="friends">Friends</button><button data-tab="mods" id="modsTab" style="display:none">Mods</button><button data-tab="updates">Updates</button><button data-tab="help">Help</button></nav>
 
+  <div class="page" id="p-home"></div>
   <div class="page on" id="p-apps">
   <div class="apps">
     <section class="app" id="nauticApp">
@@ -278,6 +280,7 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
   <div class="check bad" id="setMsg"></div>
   <div style="margin-top:26px"><button id="setOut">Sign out</button></div>
 </div></div>
+<nav id="bnav"><button data-tab="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></svg>Home</button><button data-tab="apps"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Apps</button><button data-tab="chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat</button><button data-tab="friends"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c3 0 5 2 5 5"/></svg>Friends</button><button data-tab="mods" id="bnavMods" style="display:none"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>Mods</button></nav>
 <canvas id="sky"></canvas>
 <div id="run"><button id="back">Hub</button></div>
 <div id="dlg"><div class="box"><h3 id="dlgT"></h3><p id="dlgP"></p><pre id="dlgCode"></pre><div class="row" style="gap:8px"><button id="dlgNo" style="display:none">Cancel</button><button id="dlgOk" class="pri">OK</button></div></div></div>
@@ -291,6 +294,7 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
 <script src="hub/badges.js"></script>
 <script src="hub/galaxy.js"></script>
 <script src="hub/chat.js"></script>
+<script src="hub/home.js"></script>
 <script>
 let evt = null;
 const $ = id => document.getElementById(id);
@@ -308,8 +312,8 @@ function studioShown() { return true; }
 function showStudio() { const on = studioShown(), b = $('nauticOpen'); $('nauticName').textContent = on ? 'Nautic Studio' : 'Nautic Editor'; b.dataset.open = on ? 'studio/' : 'nautic/'; b.dataset.name = on ? 'Nautic Studio' : 'Nautic Editor'; $('nauticDesc').textContent = on ? 'Animate, draw and edit photos: video editing with keyframes, shapes and motion, painting with rulers and symmetry, and pro photo tools, plus 3D models and music.' : 'Edit videos with keyframes and effects, draw with 200 brushes, and edit photos with layers, masks and filters. Export up to 4K.'; if (on && !APPS.some(a => a[1] === 'studio/')) APPS.push(['studio/sw.js', 'studio/']); const mu = $('musicApp'); if (mu) mu.style.display = on ? 'none' : ''; }
 showStudio(); addEventListener('storage', showStudio); setInterval(showStudio, 60000);
 // opening an app: it runs inside the hub, full screen; the phone's back button (or the Hub tab) comes back here
-function openApp(u) { const f = document.createElement('iframe'); f.src = u; f.allow = 'fullscreen; autoplay; clipboard-read; clipboard-write; gamepad; camera; microphone; screen-wake-lock'; f.setAttribute('allowfullscreen', ''); $('run').appendChild(f); $('run').classList.add('on'); history.pushState({ app: u }, ''); }
-function closeApp() { HubChat.here(''); const r = $('run'); r.querySelectorAll('iframe').forEach(f => f.remove()); r.classList.remove('on'); }
+function openApp(u) { HubHome.opened(u); HubChat.app(HubHome.keyOf(u)); const f = document.createElement('iframe'); f.src = u; f.allow = 'fullscreen; autoplay; clipboard-read; clipboard-write; gamepad; camera; microphone; screen-wake-lock'; f.setAttribute('allowfullscreen', ''); $('run').appendChild(f); $('run').classList.add('on'); history.pushState({ app: u }, ''); }
+function closeApp() { HubChat.here(''); HubChat.app(''); const r = $('run'); r.querySelectorAll('iframe').forEach(f => f.remove()); r.classList.remove('on'); }
 document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openApp(b.dataset.open));
 
 $('back').onclick = () => history.back();
@@ -335,22 +339,24 @@ $('hubInstall').onclick = async () => {
 };
 // tabs: Apps, Updates, Help (the address remembers the tab, like #help)
 try { localStorage.removeItem('ultranautic.mods'); } catch (e) { }
-function tab(t) { if (!document.getElementById('p-' + t)) t = 'apps'; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + t)); HubSocial.shown(t); HubChat.shown(t); if (t === 'mods') HubModReview.shown(); }
-document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { tab(b.dataset.tab); history.replaceState(null, '', b.dataset.tab === 'apps' ? location.pathname : '#' + b.dataset.tab); });
+function tab(t) { if (!document.getElementById('p-' + t) || (t === 'home' && !HubHome.on())) t = HubHome.on() ? 'home' : 'apps'; document.querySelectorAll('#tabs button, #bnav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + t)); HubSocial.shown(t); HubChat.shown(t); HubHome.shown(t); if (t === 'mods') HubModReview.shown(); }
+document.querySelectorAll('#tabs button, #bnav button').forEach(b => b.onclick = () => goTab(b.dataset.tab));
 // a Nautic Online server link (…/Ultranautic-hub/#online=abc123.xyz) opens that server
 function fromHash() { const h = location.hash.slice(1);
   // a profile link (#p=username) or a notification about a player (#u=id) opens that profile
   const pm = h.match(/^p=(.{1,60})$/), um = h.match(/^u=([A-Za-z0-9_-]{6,64})$/);
   if (pm || um) { history.replaceState(null, '', location.pathname); tab('friends'); if (pm) HubChat.profileByName(decodeURIComponent(pm[1])); else HubChat.profile(um[1]); return; }
   const m = h.match(/^online=([a-z0-9]{6,16}(?:\.[A-Za-z0-9_-]+)?)$/), c = h.match(/^carrier=([a-z0-9]{6,16})$/); if (m) { history.replaceState(null, '', location.pathname); openApp('online/?app=1&server=' + m[1]); } else if (c && carrierShown()) { history.replaceState(null, '', location.pathname); openApp('carrier/?app=1&server=' + c[1]); } else tab(h); }
-function goTab(t) { tab(t); history.replaceState(null, '', t === 'apps' ? location.pathname : '#' + t); }
+function goTab(t) { tab(t); history.replaceState(null, '', t === (HubHome.on() ? 'home' : 'apps') ? location.pathname : '#' + t); }
+// the Home screen and the bottom bar: Outernautica's beta for now
+function showHome() { const on = HubHome.on(); document.body.classList.toggle('homeOn', on); $('homeTab').style.display = on ? '' : 'none'; if (on) HubChat.connect().catch(() => { }); }
 function confirmBox(q) { return new Promise(res => { show(q, ''); $('dlgNo').style.display = ''; const end = v => { $('dlg').classList.remove('on'); $('dlgNo').style.display = 'none'; $('dlgOk').onclick = () => $('dlg').classList.remove('on'); $('dlgNo').onclick = null; res(v); }; $('dlgOk').onclick = () => end(true); $('dlgNo').onclick = () => end(false); }); }
 HubSocial.init({ tab: goTab }); HubChat.init();
 // the Mods tab shows once the Mod Editor is online
-fetch('online/modmaker/', { method: 'HEAD', cache: 'no-store' }).then(r => { if (r.ok) $('modsTab').style.display = ''; }).catch(() => { });
+fetch('online/modmaker/', { method: 'HEAD', cache: 'no-store' }).then(r => { if (r.ok) { $('modsTab').style.display = ''; $('bnavMods').style.display = ''; } }).catch(() => { });
 HubTools.check(); addEventListener('storage', HubTools.check); setInterval(HubTools.check, 60000);
 HubModReview.check(); addEventListener('storage', HubModReview.check); setInterval(HubModReview.check, 60000);
-HubAccount.init(() => HubChat.gate(() => { showCarrier(); showStudio(); HubTools.check(); HubModReview.check(); fromHash(); addEventListener('hashchange', fromHash); HubChat.askPush(); }));
+HubAccount.init(() => HubChat.gate(() => { showCarrier(); showStudio(); showHome(); HubTools.check(); HubModReview.check(); fromHash(); addEventListener('hashchange', fromHash); HubChat.askPush(); }));
 // an app asks the hub to show one of its tabs
 addEventListener('message', e => { if (e.origin !== location.origin || !e.data || e.data.t !== 'ultranautic') return;
   // Nautic Online says which server you are playing in ('' = left), for your profile's Join button

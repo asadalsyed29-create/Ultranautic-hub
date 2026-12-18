@@ -75,6 +75,11 @@ export class SocialStore extends DurableObject {
     // itself locked with their password, so this server can't open it (only a device that knows the password can)
     if (!cols.includes('pub')) { this.sql.exec(`ALTER TABLE people ADD COLUMN pub TEXT`); this.sql.exec(`ALTER TABLE people ADD COLUMN box TEXT`); }
     if (!cols.includes('banner')) { this.sql.exec(`ALTER TABLE people ADD COLUMN banner TEXT`); this.sql.exec(`ALTER TABLE people ADD COLUMN badges TEXT`); this.sql.exec(`ALTER TABLE people ADD COLUMN here TEXT`); this.sql.exec(`ALTER TABLE people ADD COLUMN hereat INTEGER`); }
+    // which hub app someone has open right now ('' = just the hub), for the Home screen
+    if (!cols.includes('app')) this.sql.exec(`ALTER TABLE people ADD COLUMN app TEXT`);
+    // what friends did (played, earned a badge, made a friend), shown on the Home screen to their friends
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS acts (id INTEGER PRIMARY KEY, at INTEGER, uid TEXT, kind TEXT, ref TEXT)`);
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS acts_uid ON acts (uid, id)`);
     // "tell me when they're in Nautic Online": a = who wants to know, b = who they follow
     this.sql.exec(`CREATE TABLE IF NOT EXISTS watch (a TEXT, b TEXT, PRIMARY KEY (a, b)) WITHOUT ROWID`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS watch_b ON watch (b)`);
@@ -189,10 +194,33 @@ export class SocialStore extends DurableObject {
     if ((p.here || '') === link) return;
     const wake = link && !p.here && Date.now() - (p.hereat || 0) > HERE_MS;
     this.sql.exec(`UPDATE people SET here = ?, hereat = ? WHERE uid = ?`, link, Date.now(), uid);
+    if (link && !p.here) this.act(uid, 'play', link.split('.')[0]);
     if (!wake) return;
     const L = this.rows(`SELECT a FROM watch WHERE b = ?`, uid).map(r => r.a).filter(a => !this.blockedEither(a, uid));
     this.push(L, { t: 'news', text: shown + ' is in Nautic Online now.', who: uid });
     return Promise.all(L.map(a => this.notify(a, 'online', uid, shown)));
+  }
+  act(uid, kind, ref) { this.sql.exec(`INSERT INTO acts (at, uid, kind, ref) VALUES (?, ?, ?, ?)`, Date.now(), uid, kind, String(ref || '').slice(0, 200)); }
+  // the Home screen: how many people are in the hub and in each app now, your friends and what they're doing, and what they did lately
+  home(uid) {
+    const where = new Map();
+    for (const w of this.ctx.getWebSockets()) { if (w.readyState !== 1) continue; const a = w.deserializeAttachment() || {}; if (!a.uid) continue; if (!where.has(a.uid) || a.app) where.set(a.uid, a.app || ''); }
+    const counts = { hub: where.size };
+    for (const a of where.values()) if (a) counts[a] = (counts[a] || 0) + 1;
+    const fr = this.rows(`SELECT p.uid, p.name, p.photo, p.yt, p.admin, p.ytid, p.ytname, p.ytpic, p.ytat, p.nameok, p.pub, p.here, p.hereat FROM friends f JOIN people p ON p.uid = f.b WHERE f.a = ? AND f.state = 'yes'`, uid)
+      .map(p => Object.assign(this.card(p, uid), { inHub: where.has(p.uid), app: where.get(p.uid) || '', here: p.here || '' }));
+    const ids = [uid].concat(fr.map(f => f.uid)), cards = new Map(fr.map(f => [f.uid, f]));
+    cards.set(uid, this.card(this.person(uid), uid));
+    const acts = [];
+    for (let i = 0; i < ids.length; i += 90) { const part = ids.slice(i, i + 90); acts.push(...this.rows(`SELECT id, at, uid, kind, ref FROM acts WHERE uid IN (${part.map(() => '?').join(',')}) ORDER BY id DESC LIMIT 40`, ...part)); }
+    acts.sort((a, b) => b.id - a.id);
+    const out = [];
+    for (const a of acts.slice(0, 40)) {
+      const o = { at: a.at, kind: a.kind, ref: a.ref, who: cards.get(a.uid) };
+      if (a.kind === 'friend') { const b = cards.get(a.ref) || this.card(this.person(a.ref), uid); if (!b) continue; o.with = { uid: b.uid, name: b.name }; }
+      out.push(o);
+    }
+    return { counts, friends: fr, acts: out };
   }
   didBlock(a, b) { return this.rows(`SELECT 1 FROM blocks WHERE a = ? AND b = ?`, a, b).length > 0; }
   // either one blocked the other: no friend requests and no messages between them
@@ -406,11 +434,14 @@ export class SocialStore extends DurableObject {
           const p = this.rows(`SELECT badges FROM people WHERE uid = ?`, uid)[0]; if (!p) return re({ badges: [] });
           let have = []; try { have = JSON.parse(p.badges || '[]'); } catch (e) { }
           const add = (Array.isArray(m.ids) ? m.ids : []).map(String).filter(id => BADGE.test(id) && !have.includes(id));
-          if (add.length) { have = have.concat(add).slice(0, 200); this.sql.exec(`UPDATE people SET badges = ? WHERE uid = ?`, JSON.stringify(have), uid); }
+          if (add.length) { have = have.concat(add).slice(0, 200); this.sql.exec(`UPDATE people SET badges = ? WHERE uid = ?`, JSON.stringify(have), uid); if (!m.first) for (const id of add) this.act(uid, 'badge', id); }
           return re({ badges: have });
         }
         // playing in Nautic Online now (the hub says so when the game joins or leaves a server)
         case 'here': { await this.setHere(uid, m.link, shown); return re({}); }
+        // which hub app is open on this phone ('' = the hub itself)
+        case 'app': { const a = String(m.app || ''); me.app = /^(online|studio|nautic|music|nauticx|carrier|modmaker)$/.test(a) ? a : ''; ws.serializeAttachment(me); return re({}); }
+        case 'home': return re(this.home(uid));
         // tell me when they're in Nautic Online
         case 'watch': {
           const them = String(m.uid || ''); if (!this.person(them) || them === uid) return re({ error: 'That player was not found.' });
@@ -433,6 +464,7 @@ export class SocialStore extends DurableObject {
             if (st === 'asks-me') {
               this.sql.exec(`DELETE FROM friends WHERE a = ? AND b = ?`, them, uid);
               this.sql.exec(`INSERT OR REPLACE INTO friends VALUES (?, ?, 'yes', ?), (?, ?, 'yes', ?)`, uid, them, Date.now(), them, uid, Date.now());
+              this.act(uid, 'friend', them);
               this.push([them], { t: 'friends', news: shown + ' is your friend now.' }); this.push([uid], { t: 'friends' });
               re({ state: 'friend' }); return this.notify(them, 'yes', uid, shown);
             }
