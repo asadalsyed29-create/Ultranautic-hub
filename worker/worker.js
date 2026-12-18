@@ -4,6 +4,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import TEST_MOD from './testmod.json';
 export { SocialStore } from './social.js';
+import { verifiedName } from './names.js';
 
 const PROJECT = 'ultranautic-a5f48';
 const OWNER = 'outernautica';
@@ -40,18 +41,6 @@ async function checkToken(tok) {
   const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64(p[2]), new TextEncoder().encode(p[0] + '.' + p[1]));
   return ok ? body : null;
 }
-// the hub username of a Firebase account (users/{uid} is public in Firestore)
-const names = new Map();
-async function nameOf(uid) {
-  if (names.has(uid)) return names.get(uid);
-  const r = await fetch('https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databases/(default)/documents/users/' + encodeURIComponent(uid));
-  if (!r.ok) return null;
-  const f = (await r.json()).fields || {};
-  const n = (f.shown && f.shown.stringValue) || (f.name && f.name.stringValue) || null;
-  if (n) names.set(uid, n);
-  return n;
-}
-
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
 export default {
@@ -73,7 +62,7 @@ export default {
     if (auth) {
       let uid = null; try { uid = (await checkToken(auth) || {}).sub || null; } catch (e) { }
       if (!uid) return json({ error: 'Your sign-in ran out. Sign in again.' }, 401);
-      const name = await nameOf(uid);
+      let name; try { name = await verifiedName(uid); } catch (e) { return json({ error: 'Could not check your account. Try again in a minute.' }, 503); }
       if (!name) return json({ error: 'Your account has no username yet.' }, 401);
       h.set('x-uid', uid); h.set('x-name', name); if (name.toLowerCase() === OWNER) h.set('x-owner', '1');
     }

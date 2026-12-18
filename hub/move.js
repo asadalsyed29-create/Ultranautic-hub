@@ -157,7 +157,17 @@
       st('All done! Opening the hub…'); setTimeout(() => location.replace(location.pathname), 900);
     };
     const m = hash.match(/^#d=([A-Za-z0-9_-]+)$/);
-    if (m) { unzip(unb64u(m[1])).then(t => { const d = unpack(JSON.parse(t)); if (!d || d.t !== 'ultranautic-move') throw 0; return take(d, null); }).catch(() => st('Something went wrong. Go back to the old hub and use "Save my stuff as a file".')); }
+    const fromLink = () => unzip(unb64u(m[1])).then(t => { const d = unpack(JSON.parse(t)); if (!d || d.t !== 'ultranautic-move') throw 0; return take(d, null); }).catch(() => st('Something went wrong. Go back to the old hub and use "Save my stuff as a file".'));
+    // a moving link replaces saves and the sign-in, so it only goes in by itself when the old hub really opened it;
+    // a link from anywhere else (someone could send one in a chat) waits for the player to say yes
+    if (m && document.referrer.startsWith(OLD + '/')) fromLink();
+    else if (m) {
+      st('This link puts games, saves and a sign-in from somewhere else into this hub, and they replace yours. Only tap Move if you just tapped "Move my stuff" in the old hub yourself.');
+      const y = document.createElement('button'); y.textContent = 'Move'; y.className = 'pri'; const n = document.createElement('button'); n.textContent = 'Cancel';
+      [y, n].forEach(b => { b.style.cssText = 'display:block;width:100%;margin-top:10px;padding:12px;font:inherit;border:1px solid #2a4a70;background:#0f2a4a;color:#e8f1ff'; s.querySelector('#mvFile').before(b); });
+      y.onclick = () => { y.remove(); n.remove(); st('Getting your games, saves and settings from the old hub…'); fromLink(); };
+      n.onclick = () => location.replace(location.pathname);
+    }
     addEventListener('message', e => { if (e.origin === OLD && e.data && e.data.t === 'ultranautic-move') take(e.data, e.source); });
     let pulled = false;
     function showPull() {

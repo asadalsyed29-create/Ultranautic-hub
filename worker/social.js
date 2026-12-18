@@ -4,13 +4,14 @@
 // Messages are saved in groups (one row per chat every few seconds), so the free daily row writes go a long way.
 // The Worker (worker.js) checks the Firebase sign-in first and passes x-uid and x-admin.
 import { DurableObject } from 'cloudflare:workers';
+import { verifiedName } from './names.js';
 
 const PROJECT = 'ultranautic-a5f48', OWNER = 'outernautica';
 // no caps on messages, friends or search; MAX_TEXT only keeps one message inside a database row (rows hold up to 2 MB)
 const MAX_TEXT = 100000, PAGE = 50, FLUSH_MS = 4000, BATCH = 200, BATCH_BYTES = 1000000;
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const roomOf = (a, b) => b === 'all' ? 'all' : 'dm:' + [a, b].sort().join(':');
-const COLS = 'uid, name, photo, yt, admin, ytid, ytname, ytpic, ytat';
+const COLS = 'uid, name, photo, yt, admin, ytid, ytname, ytpic, ytat, nameok, pub';
 const okPhoto = p => typeof p === 'string' && p.length <= 30000 && (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p) || /^https:\/\/lh\d\.googleusercontent\.com\/[^\s"'()<>]+$/.test(p));
 
 // "@name", "youtube.com/@name" or "youtube.com/channel/UC..." -> "@name" or "channel/UC..."; '' clears it; null = can't be read
@@ -63,6 +64,12 @@ export class SocialStore extends DurableObject {
     // the channel's picture, its name in lower case (for search) and when they were last read from YouTube
     if (!cols.includes('ytpic')) { this.sql.exec(`ALTER TABLE people ADD COLUMN ytpic TEXT`); this.sql.exec(`ALTER TABLE people ADD COLUMN ytlow TEXT`); this.sql.exec(`ALTER TABLE people ADD COLUMN ytat INTEGER`); }
     this.sql.exec(`CREATE INDEX IF NOT EXISTS people_ytlow ON people (ytlow)`);
+    // 1 once the username was checked against usernames/{name} (names.js)
+    if (!cols.includes('nameok')) this.sql.exec(`ALTER TABLE people ADD COLUMN nameok INTEGER`);
+    // private chats are locked on the players' phones (hub/chat.js): pub = the player's public key, box = their secret key,
+    // itself locked with their password, so this server can't open it (only a device that knows the password can)
+    if (!cols.includes('pub')) { this.sql.exec(`ALTER TABLE people ADD COLUMN pub TEXT`); this.sql.exec(`ALTER TABLE people ADD COLUMN box TEXT`); }
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS links (ytid TEXT PRIMARY KEY, uid TEXT) WITHOUT ROWID`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS codes (uid TEXT PRIMARY KEY, code TEXT, at INTEGER) WITHOUT ROWID`);
     if (!this.rows(`PRAGMA table_info(codes)`).some(c => c.name === 'channel')) this.sql.exec(`ALTER TABLE codes ADD COLUMN channel TEXT`);
@@ -75,6 +82,8 @@ export class SocialStore extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY, uid TEXT, at INTEGER, kind TEXT, who TEXT, name TEXT)`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS notes_uid ON notes (uid, id)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS pushkey (k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID`);
+    // friend chats from before they were locked could be read here, so they are deleted once (2026-12-18)
+    if (!this.rows(`SELECT v FROM meta WHERE k = 'dmwipe'`).length) { this.sql.exec(`DELETE FROM batches WHERE room LIKE 'dm:%'`); this.sql.exec(`INSERT INTO meta VALUES ('dmwipe', '1')`); }
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     this.pending = new Map(); // room -> messages not saved yet
     this.seq = 0;
@@ -82,13 +91,21 @@ export class SocialStore extends DurableObject {
   rows(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
   person(uid) { return this.rows(`SELECT ${COLS} FROM people WHERE uid = ?`, uid)[0] || null; }
 
-  // a player's username: known here already, or read once from the hub's public Firestore users/{uid}
+  // a player's username, checked against usernames/{name} so nobody can pretend to be someone else (see names.js);
+  // a row checked once is trusted after that (a username never changes)
   async nameOf(uid) {
-    const p = this.person(uid); if (p) return p.name;
-    const r = await fetch('https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databases/(default)/documents/users/' + encodeURIComponent(uid));
-    if (!r.ok) return null;
-    const f = (await r.json()).fields || {};
-    return (f.shown && f.shown.stringValue) || (f.name && f.name.stringValue) || null;
+    const p = this.rows(`SELECT name, nameok FROM people WHERE uid = ?`, uid)[0];
+    if (p && p.nameok) return p.name;
+    const n = await verifiedName(uid);
+    if (!n) { if (p) this.sql.exec(`UPDATE people SET admin = 0, nameok = 0 WHERE uid = ?`, uid); return null; }
+    if (p) this.sql.exec(`UPDATE people SET name = ?, low = ?, nameok = 1, admin = CASE WHEN name = ? THEN admin ELSE 0 END WHERE uid = ?`, n, n.toLowerCase(), n, uid);
+    return n;
+  }
+  // once after each start: rows that have the Admin tag but were never checked are checked now
+  // (before 2026-12-18 a made-up name could get the Admin tag), and lose it if their name was not really theirs
+  async sweep() {
+    if (this.swept) return; this.swept = true;
+    for (const r of this.rows(`SELECT uid FROM people WHERE (admin = 1 OR low = ?) AND nameok IS NULL`, OWNER)) { try { await this.nameOf(r.uid); } catch (e) { this.swept = false; break; } }
   }
   // keeps a person's row up to date (writes only when something changed)
   // (the Admin tag stays once given, so it isn't lost when that account signs in a different way)
@@ -97,7 +114,7 @@ export class SocialStore extends DurableObject {
     // Outernautica's own account always has the Admin tag too
     admin = !!admin || !!(p && p.admin) || String(name).toLowerCase() === OWNER;
     const ph = okPhoto(photo) ? photo : photo === '' ? '' : (p ? p.photo : '');
-    if (!p) this.sql.exec(`INSERT INTO people (uid, name, low, photo, yt, admin) VALUES (?, ?, ?, ?, '', ?)`, uid, name, name.toLowerCase(), ph, admin ? 1 : 0);
+    if (!p) this.sql.exec(`INSERT INTO people (uid, name, low, photo, yt, admin, nameok) VALUES (?, ?, ?, ?, '', ?, 1)`, uid, name, name.toLowerCase(), ph, admin ? 1 : 0);
     else if (p.name !== name || p.photo !== ph || !!p.admin !== admin) this.sql.exec(`UPDATE people SET name = ?, low = ?, photo = ?, admin = ? WHERE uid = ?`, name, name.toLowerCase(), ph, admin ? 1 : 0, uid);
     return this.person(uid);
   }
@@ -112,7 +129,7 @@ export class SocialStore extends DurableObject {
     if (f.some(r => r.a === them)) return 'asks-me';  // they asked me
     return '';
   }
-  card(p, me) { return p && { uid: p.uid, name: p.ytid && p.ytname ? p.ytname : p.name, user: p.name, photo: p.ytid && p.ytpic ? p.ytpic : p.photo || '', yt: p.ytid ? p.yt || '' : '', ytname: p.ytid ? p.ytname || '' : '', linked: !!p.ytid, admin: !!p.admin, owner: p.name.toLowerCase() === OWNER, state: p.uid === me ? 'me' : this.state(me, p.uid) }; }
+  card(p, me) { return p && { uid: p.uid, name: p.ytid && p.ytname ? p.ytname : p.name, user: p.name, photo: p.ytid && p.ytpic ? p.ytpic : p.photo || '', yt: p.ytid ? p.yt || '' : '', ytname: p.ytid ? p.ytname || '' : '', linked: !!p.ytid, admin: !!p.admin, locks: !!p.pub, owner: p.nameok !== 0 && p.name.toLowerCase() === OWNER, state: p.uid === me ? 'me' : this.state(me, p.uid) }; }
   // sends to every open hub of these people
   push(uids, o) { const s = JSON.stringify(o); for (const u of new Set(uids)) for (const ws of this.ctx.getWebSockets(u)) { try { ws.send(s); } catch (e) { } } }
   // the hub's push key, made once and kept (no secret to set up anywhere)
@@ -204,7 +221,8 @@ export class SocialStore extends DurableObject {
     }
     const uid = req.headers.get('x-uid'), admin = req.headers.get('x-admin') === '1';
     if (!uid) return json({ error: 'Sign in first.' }, 401);
-    const name = await this.nameOf(uid);
+    await this.sweep();
+    let name; try { name = await this.nameOf(uid); } catch (e) { return json({ error: 'Could not check your account. Try again in a minute.' }, 503); }
     if (!name) return json({ error: 'Your account has no username yet.' }, 401);
     const what = new URL(req.url).pathname.replace(/^\/api\/social\//, '').split('/')[0];
     if (what === 'ws') {
@@ -266,10 +284,10 @@ export class SocialStore extends DurableObject {
         case 'search': {
           const q = String(m.q || '').toLowerCase().trim().slice(0, 100);
           // no search words: browse every player, 50 at a time
-          if (!q) { const L = this.rows(`SELECT ${COLS}, low FROM people WHERE low > ? AND uid != ? ORDER BY low LIMIT 51`, String(m.after || ''), uid); return re({ people: L.slice(0, 50).map(p => this.card(p, uid)), more: L.length > 50 ? L[49].low : '' }); }
+          if (!q) { const L = this.rows(`SELECT ${COLS}, low FROM people WHERE low > ? AND uid != ? AND nameok IS NOT 0 ORDER BY low LIMIT 51`, String(m.after || ''), uid); return re({ people: L.slice(0, 50).map(p => this.card(p, uid)), more: L.length > 50 ? L[49].low : '' }); }
           // 50 at a time; "Show more" asks for the next 50 after the last name shown
           const after = String(m.after || '');
-          const L = this.rows(`SELECT ${COLS}, low FROM people WHERE low > ? AND uid != ? AND ((low >= ? AND low < ?) OR (ytid IS NOT NULL AND ytlow >= ? AND ytlow < ?)) ORDER BY low LIMIT 51`, after, uid, q, q + '\uffff', q, q + '\uffff');
+          const L = this.rows(`SELECT ${COLS}, low FROM people WHERE low > ? AND uid != ? AND nameok IS NOT 0 AND ((low >= ? AND low < ?) OR (ytid IS NOT NULL AND ytlow >= ? AND ytlow < ?)) ORDER BY low LIMIT 51`, after, uid, q, q + '\uffff', q, q + '\uffff');
           return re({ people: L.slice(0, 50).map(p => this.card(p, uid)), more: L.length > 50 ? L[49].low : '' });
         }
         // phone notifications: save or forget this phone's push address; vis = the hub is on screen right now
@@ -287,7 +305,7 @@ export class SocialStore extends DurableObject {
 
         // your friends, the requests sent to you, and the ones you sent
         case 'friends': {
-          const pick = (q, ...a) => this.rows(`SELECT p.uid, p.name, p.photo, p.yt, p.admin, p.ytid, p.ytname, p.ytpic, p.ytat FROM friends f JOIN people p ON p.uid = ${q} ORDER BY p.low`, ...a).map(p => this.card(p, uid));
+          const pick = (q, ...a) => this.rows(`SELECT p.uid, p.name, p.photo, p.yt, p.admin, p.ytid, p.ytname, p.ytpic, p.ytat, p.nameok, p.pub FROM friends f JOIN people p ON p.uid = ${q} ORDER BY p.low`, ...a).map(p => this.card(p, uid));
           return re({ friends: pick(`f.b WHERE f.a = ? AND f.state = 'yes'`, uid), asks: pick(`f.a WHERE f.b = ? AND f.state = 'ask'`, uid), sent: pick(`f.b WHERE f.a = ? AND f.state = 'ask'`, uid) });
         }
         case 'ask': case 'accept': case 'decline': case 'remove': {
@@ -314,6 +332,24 @@ export class SocialStore extends DurableObject {
           return re({ state: '' });
         }
 
+        // your locked secret key (only your password opens it) and setting it up the first time
+        case 'key': { const p = this.rows(`SELECT pub, box FROM people WHERE uid = ?`, uid)[0] || {}; return re({ pub: p.pub || '', box: p.box || '' }); }
+        case 'key-set': {
+          const pub = String(m.pub || ''), box = String(m.box || '');
+          if (!/^[A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{43}$/.test(pub) || box.length > 2000 || !/^\{"v":1,/.test(box)) return re({ error: 'That key could not be read.' });
+          const p = this.rows(`SELECT pub, box FROM people WHERE uid = ?`, uid)[0];
+          if (!p) return re({ error: 'Open the hub again first.' });
+          if (p.pub) return re({ pub: p.pub, box: p.box }); // already made on another device: use that one
+          this.sql.exec(`UPDATE people SET pub = ?, box = ? WHERE uid = ?`, pub, box, uid);
+          return re({ pub, box });
+        }
+        // a friend's public key, to lock messages for them
+        case 'pubkey': {
+          const them = String(m.uid || '');
+          if (this.state(uid, them) !== 'friend') return re({ error: 'You can only chat with friends.' });
+          const p = this.rows(`SELECT pub FROM people WHERE uid = ?`, them)[0];
+          return re({ pub: (p && p.pub) || '' });
+        }
         // the messages of a chat ("all" = everyone, or a friend's uid), newest last
         case 'room': {
           const to = String(m.to || 'all');
@@ -321,9 +357,11 @@ export class SocialStore extends DurableObject {
           return re({ msgs: this.history(roomOf(uid, to), +m.before || 9e18) });
         }
         case 'say': {
-          const to = String(m.to || 'all'), text = String(m.text || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, MAX_TEXT);
+          const to = String(m.to || 'all'), text = to !== 'all' ? String(m.text || '').slice(0, MAX_TEXT * 4 + 100) : String(m.text || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, MAX_TEXT);
           if (!text) return re({});
           if (to !== 'all' && this.state(uid, to) !== 'friend') return re({ error: 'You can only chat with friends.' });
+          // friend chats arrive already locked by the phone; this server can't read them and won't keep anything readable
+          if (to !== 'all' && !/^e1:[A-Za-z0-9+/=]{16}:[A-Za-z0-9+/=]+$/.test(text)) return re({ error: 'Close the hub and open it again to get the newest version, then send it again.' });
           const now = Date.now();
           const msg = { id: now * 1000 + (this.seq = (this.seq + 1) % 1000), uid, name: shown, admin: !!me.admin, owner, text, at: now };
           await this.add(roomOf(uid, to), msg);

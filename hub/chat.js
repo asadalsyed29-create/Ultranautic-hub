@@ -65,8 +65,10 @@ const HubChat = (() => {
     if (m.t === 're') { const w = waiting.get(m.tag); if (!w) return; waiting.delete(m.tag); m.error ? w.rej(new Error(m.error)) : w.res(m); return; }
     if (m.t === 'msg') {
       const mine = m.msg.uid === (me && me.uid);
-      if (open && open.to === m.to) addMsg(m.msg);
-      else if (m.to !== 'all' && !mine) { unread.add(m.to); paintDots(); toast(m.msg.name + ': ' + m.msg.text.slice(0, 80)); }
+      readable(m.to, m.msg).then(msg => {
+        if (open && open.to === m.to) addMsg(msg);
+        else if (m.to !== 'all' && !mine) { unread.add(m.to); paintDots(); toast(msg.name + ': ' + msg.text.slice(0, 80)); }
+      });
       return;
     }
     if (m.t === 'del') { const e = document.querySelector(`#chatMsgs [data-id="${m.id}"]`); if (e) e.remove(); return; }
@@ -115,6 +117,95 @@ const HubChat = (() => {
     if (d.hubGo === 'chat' && d.who) ask('profile', { uid: d.who }).then(r => openChat(d.who, r.person.name, r.person)).catch(() => { });
   });
   function pushToggle() { (pushWanted() && Notification.permission === 'granted' ? pushOff() : pushOn()).catch(e => { toast(e.message); pushPaint(); }); }
+  // ---------- locked friend chats ----------
+  // Friend chats are locked on the phone before they are sent, so only the two friends can read them (not the hub's
+  // server, and not whoever runs it). Every player has a key pair: the public half is on the server so friends can lock
+  // messages for them; the secret half stays on this device, and a copy locked with the player's password is on the
+  // server so their other devices can open it (the password itself is never sent anywhere but the sign-in).
+  const Lock = (() => {
+    const te = new TextEncoder(), td = new TextDecoder();
+    const b64 = u => { let s = ''; u = new Uint8Array(u); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+    const unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+    const EC = { name: 'ECDH', namedCurve: 'P-256' };
+    const LS = () => 'ultranautic.chatkey.' + ((account() || {}).uid || '');
+    let mine = null; const shared = new Map(), pubs = new Map();
+    async function fromLocal() {
+      if (mine) return mine;
+      let j = null; try { j = JSON.parse(localStorage.getItem(LS()) || 'null'); } catch (e) { }
+      if (!j || !j.d) return null;
+      mine = { priv: await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', d: j.d, x: j.x, y: j.y, ext: true }, EC, false, ['deriveBits']), pub: j.x + '.' + j.y };
+      return mine;
+    }
+    async function passKey(pw, salt) {
+      const k = await crypto.subtle.importKey('raw', te.encode(pw), 'PBKDF2', false, ['deriveKey']);
+      return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 310000, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    }
+    // is the password really this account's? (so the key is never locked with a typo)
+    async function passOk(pw) {
+      const u = await HubAccount.user(), name = String((account() || {}).name || '').toLowerCase();
+      try { await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(name + '@users.ultranautic.app', pw)); return true; }
+      catch (e) { if (e.code === 'auth/too-many-requests') throw new Error('Too many tries. Wait a minute and try again.'); if (e.code === 'auth/network-request-failed') throw new Error('No internet. Connect and try again.'); return false; }
+    }
+    // opens (or makes, the first time) this player's key with their password
+    async function unlock(pw) {
+      const r = await ask('key');
+      if (r.box) {
+        const b = JSON.parse(r.box);
+        let j; try { j = JSON.parse(td.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(b.i) }, await passKey(pw, unb64(b.s)), unb64(b.c)))); }
+        catch (e) { throw new Error('Wrong password.'); }
+        localStorage.setItem(LS(), JSON.stringify(j)); mine = null; return fromLocal();
+      }
+      if (!(await passOk(pw))) throw new Error('Wrong password.');
+      const kp = await crypto.subtle.generateKey(EC, true, ['deriveBits']), e = await crypto.subtle.exportKey('jwk', kp.privateKey), j = { d: e.d, x: e.x, y: e.y };
+      const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+      const c = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await passKey(pw, salt), te.encode(JSON.stringify(j)));
+      const got = await ask('key-set', { pub: j.x + '.' + j.y, box: JSON.stringify({ v: 1, s: b64(salt), i: b64(iv), c: b64(c) }) });
+      if (got.pub !== j.x + '.' + j.y) return unlock(pw); // another device made one first: open that one
+      localStorage.setItem(LS(), JSON.stringify(j)); mine = null; return fromLocal();
+    }
+    async function keyFor(uid) {
+      if (shared.has(uid)) return shared.get(uid);
+      const me_ = await fromLocal(); if (!me_) throw new Error('locked');
+      let pub = pubs.get(uid); if (!pub) { pub = (await ask('pubkey', { uid })).pub; if (!pub) throw new Error('nokey'); pubs.set(uid, pub); }
+      const [x, y] = pub.split('.');
+      const theirs = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x, y, ext: true }, EC, false, []);
+      const bits = await crypto.subtle.deriveBits({ name: 'ECDH', public: theirs }, me_.priv, 256);
+      const hk = await crypto.subtle.importKey('raw', bits, 'HKDF', false, ['deriveKey']);
+      const ids = [(account() || {}).uid, uid].sort().join(':');
+      const k = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: te.encode('ultranautic-dm-1'), info: te.encode(ids) }, hk, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+      shared.set(uid, k); return k;
+    }
+    async function seal(uid, text) { const iv = crypto.getRandomValues(new Uint8Array(12)); return 'e1:' + b64(iv) + ':' + b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await keyFor(uid), te.encode(text))); }
+    async function open_(uid, text) {
+      const m = /^e1:([A-Za-z0-9+/=]{16}):([A-Za-z0-9+/=]+)$/.exec(String(text || ''));
+      if (!m) return '(This message could not be opened.)';
+      try { return td.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(m[1]) }, await keyFor(uid), unb64(m[2]))); }
+      catch (e) { if (e.message === 'locked') throw e; return '(This message could not be opened.)'; }
+    }
+    return { has: async () => !!(await fromLocal()), unlock, seal, open: open_, forget(uid) { shared.delete(uid); pubs.delete(uid); } };
+  })();
+  // the password typed at sign-in opens the key right away, so most players never see the password box
+  addEventListener('hubpassword', e => { const pw = e.detail; setTimeout(() => connect().then(() => Lock.has()).then(h => h || Lock.unlock(pw)).catch(() => { }), 0); });
+  // asks for the password once on this device, the first time a friend chat is opened
+  function askPass() {
+    return new Promise(res => {
+      const d = document.createElement('div'); d.className = 'ov on'; d.style.zIndex = 60;
+      d.innerHTML = `<div class="hd"><button class="pk-x">Back</button><h3>Private chats</h3></div><div class="bd"><p>Chats with friends are locked, so only you and your friend can read them. Type your hub password once on this device to open them.</p>
+        <input type="password" class="pk-p" maxlength="100" autocomplete="current-password" placeholder="Password" style="width:100%;box-sizing:border-box;padding:10px;font:inherit"><p class="check bad pk-m"></p><button class="pri pk-ok">Open my chats</button></div>`;
+      document.body.append(d);
+      const p = d.querySelector('.pk-p'), m = d.querySelector('.pk-m'), ok = d.querySelector('.pk-ok');
+      const go = async () => { if (!p.value) return; ok.disabled = true; m.textContent = 'Opening…'; try { await Lock.unlock(p.value); d.remove(); res(true); } catch (e) { m.textContent = e.message; ok.disabled = false; } };
+      ok.onclick = go; p.onkeydown = e => { if (e.key === 'Enter') go(); };
+      d.querySelector('.pk-x').onclick = () => { d.remove(); res(false); };
+      p.focus();
+    });
+  }
+  // a message as the reader sees it (friend chats are opened here)
+  async function readable(to, m) {
+    if (to === 'all') return m;
+    let text; try { text = await Lock.open(to, m.text); } catch (e) { text = '(Locked. Open this chat to type your password.)'; }
+    return Object.assign({}, m, { text });
+  }
 
   // ---------- pages ----------
   let me = null, onPage = '', open = null, friendsList = [];
@@ -235,12 +326,15 @@ const HubChat = (() => {
     $('chatProf').style.display = to === 'all' ? 'none' : '';
     $('chatMsgs').innerHTML = '<p class="note">Loading…</p>'; $('chatOlder').style.display = 'none';
     if (!$('chatOv').classList.contains('on')) { $('chatOv').classList.add('on'); history.pushState({ ov: 'chat' }, ''); }
-    loadRoom(true);
+    if (to === 'all') return loadRoom(true);
+    Lock.has().then(h => h || askPass()).then(ok => { if (!open || open.to !== to) return; if (ok) loadRoom(true); else $('chatMsgs').innerHTML = '<p class="note">This chat is locked. Type your password to open it.</p>'; });
   }
   async function loadRoom(fresh) {
     if (!open) return;
     const to = open.to;
     let r; try { r = await ask('room', { to, before: fresh ? 0 : oldest }); } catch (e) { if (fresh) $('chatMsgs').innerHTML = `<p class="note">${esc(e.message)}</p>`; return; }
+    if (!open || open.to !== to) return;
+    r.msgs = await Promise.all(r.msgs.map(m => readable(to, m)));
     if (!open || open.to !== to) return;
     const box = $('chatMsgs');
     if (fresh) box.innerHTML = r.msgs.length ? '' : `<p class="note" id="chatEmpty">${to === 'all' ? 'No messages yet. Say hi to everyone.' : 'No messages yet. Say hi.'}</p>`;
@@ -269,7 +363,16 @@ const HubChat = (() => {
   async function send() {
     const t = $('chatText'), text = t.value.trim(); if (!text || !open) return;
     $('chatSend').disabled = true;
-    try { await ask('say', { to: open.to, text }); t.value = ''; t.style.height = 'auto'; }
+    try {
+      let out = text;
+      if (open.to !== 'all') {
+        if (text.length > 100000) throw new Error('That message is too long.');
+        Lock.forget(open.to); // their key is read fresh, in case they only just set it up
+        try { out = await Lock.seal(open.to, text); }
+        catch (e) { throw new Error(e.message === 'nokey' ? open.name + ' has to open the newest hub once before you can send them messages.' : e.message === 'locked' ? 'Type your password to open your chats first.' : 'Could not lock the message. Try again.'); }
+      }
+      await ask('say', { to: open.to, text: out }); t.value = ''; t.style.height = 'auto';
+    }
     catch (e) { toast(e.message); }
     $('chatSend').disabled = false; t.focus();
   }
@@ -330,6 +433,7 @@ const HubChat = (() => {
         try { await u.linkWithCredential(firebase.auth.EmailAuthProvider.credential(name + '@users.ultranautic.app', pw)); }
         catch (e) { if (e.code !== 'auth/provider-already-linked') throw new Error(e.code === 'auth/weak-password' ? 'Passwords need at least 6 letters or numbers.' : 'That password could not be saved. Try again.'); }
         needPass = false; $('ygPassBox').style.display = 'none';
+        dispatchEvent(new CustomEvent('hubpassword', { detail: pw }));
       }
       const r = await post('link-start', { channel: ch });
       gateCh = r.channel; $('ygCode').textContent = r.code; gview('ygTwo');
