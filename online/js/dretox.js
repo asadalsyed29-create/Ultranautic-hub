@@ -163,13 +163,18 @@ const Dretox = (() => {
     if (D.st === 'arrive') { const k = ease(Math.min(1, D.t / 1.4)); D.p[1] = D.p[1] + (D.to[1] - D.p[1]) * Math.min(1, dt * 4); D.pitch = 0.2 * (1 - k);
       if (D.t >= 1.4) { D.st = 'board'; D.t = 0; D.b0 = [...b.p]; snd('jump'); } return false; }
     if (D.st === 'board') { const k = Math.min(1, D.t / 0.9), seat = toW(SEAT); b.p = D.b0.map((v, i) => v + (seat[i] - v) * ease(k)); b.p[1] += Math.sin(k * Math.PI) * 2.4; b.v = [0, 0, 0];
-      if (D.t >= 0.95) { D.st = 'drive'; D.t = 0; G().me.ship = true; D.camWas = g.cam.dist; g.cam.pitch = 0.22; g.cam.yaw = Math.atan2(-Math.cos(D.hd), -Math.sin(D.hd)); snd('seat'); hud(true);
+      if (D.t >= 0.95) { D.st = 'drive'; D.t = 0; G().me.ship = true; D.camWas = g.cam.dist; g.cam.pitch = 0.22; g.cam.yaw = Math.atan2(-Math.cos(D.hd), -Math.sin(D.hd)); snd('seat'); hud(true); if (D.goNext) { D.goNext = false; go(); return true; }
         A.showToast(Device.useTouch ? 'Joystick to drive and steer. Up and down buttons to rise and dive' : 'W/S to drive, A/D to steer, Space to rise, Shift to dive, U to get out', 4000); }
       return true; }
     if (D.st === 'surface') { D.depth = Math.max(0, D.depth - dt * 18); drive(dt, 0, 0, true, false); if (D.depth <= 0.05) leave(); return D.st !== 'away'; }
     if (D.st === 'drive') { drive(dt, ix, iy, up, down); return true; }
     if (D.st === 'away') { D.sp = Math.max(D.sp, 20) + dt * 30; D.p[0] += Math.cos(D.hd) * D.sp * dt; D.p[2] += Math.sin(D.hd) * D.sp * dt; if (D.wet) D.p[1] -= dt * 4; else D.p[1] += dt * 14; if (D.t > 3) D = null; return false; }
     return false;
+  }
+  function drive() { // from the planet map: get in (calling it if needed) and go to the marker
+    if (D && D.st === 'drive') { if (!D.auto) go(); return; }
+    if (D && (D.st === 'arrive' || D.st === 'board')) { D.goNext = true; return; }
+    if (call() && D) D.goNext = true;
   }
   function go() { // drive yourself to the marker
     if (!D || D.st !== 'drive') return; const m = marker();
@@ -212,6 +217,6 @@ const Dretox = (() => {
     };
     return wrapped;
   }
-  return { init, call, getOut, go, step, wrap, marker, setMarker, markerHere,
+  return { init, call, getOut, go, drive, step, wrap, marker, setMarker, markerHere,
     get driving() { return !!(D && (D.st === 'drive' || D.st === 'surface' || D.st === 'board')); }, get out() { return !!D }, get state() { return D; } };
 })();
