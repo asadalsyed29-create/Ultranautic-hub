@@ -17,32 +17,31 @@ const Riebeck = window.Riebeck = {
     if (this.loading || !gfx || !gfx.scenes || !window.THREE) return; this.loading = true;
     const T = THREE, go = () => {
       const L = new T.GLTFLoader();
-      L.load('models/riebeck.glb?v1', g => { this.rb = this.prep(g.scene, true); this.portrait(); this.attach(); }, undefined, e => console.warn('riebeck', e));
+      L.load('models/riebeck.glb?v2', g => { this.rb = this.prep(g.scene, true); this.portrait(); this.attach(); }, undefined, e => console.warn('riebeck', e));
       L.load('models/ship.glb?v1', g => { this.ship = this.prep(g.scene, false); this.attach(); }, undefined, e => console.warn('ship', e));
     };
     if (T.GLTFLoader) go(); else { const s = document.createElement('script'); s.src = 'js/lib/GLTFLoader.js?v=r147'; s.onload = go; document.head.append(s); }
   },
   prep(o, rigged) {
     const T = THREE;
-    if (rigged) { // the model comes in a T-pose: let the arms hang down
-      o.updateMatrixWorld(true);
-      for (const [n, sg] of [['Bone008L', -1], ['Bone008R', 1]]) {
-        const b = o.getObjectByName(n); if (!b) continue;
+    if (rigged) { // the model comes in a T-pose: sit him down (thighs forward, knees bent) and let the arms hang
+      const turn = (n, ax, a) => {
+        o.updateMatrixWorld(true); const b = o.getObjectByName(n); if (!b) return;
         const pq = new T.Quaternion(); b.parent.getWorldQuaternion(pq);
-        const w = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), sg * 1.0);
+        const w = new T.Quaternion().setFromAxisAngle(new T.Vector3(...ax), a);
         b.quaternion.premultiply(pq.clone().invert().multiply(w).multiply(pq));
-      }
+      };
+      for (const sd of ['L', 'R']) { turn('Bone003' + sd, [1, 0, 0], -1.3); turn('Bone006' + sd, [1, 0, 0], 2.1); turn('Bone008' + sd, [0, 0, 1], sd === 'L' ? -1.0 : 1.0); }
     }
     o.traverse(m => {
       if (!m.isMesh) return;
       m.castShadow = true; m.receiveShadow = true; m.frustumCulled = !m.isSkinnedMesh;
       for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
-        // there's no reflection map in the game, so fully metal parts would look black: keep them mostly painted
-        if (mat.metalness > 0.35) mat.metalness = 0.35;
-        // the game draws without colour management, so read the colour pictures as they are
-        for (const k of ['map', 'emissiveMap']) if (mat[k]) { mat[k].encoding = T.LinearEncoding; mat[k].needsUpdate = true; }
+        // there's no reflection map in the game, so the ship's fully metal parts would look black: keep them mostly painted
+        if (!rigged && mat.metalness > 0.35) mat.metalness = 0.35;
+        // colours exactly as in the files: pictures read as sRGB, lit in linear, turned back to sRGB at the end (the game's own output does no conversion)
         // the picture's alpha is the game's glow mask: only the ship's lamps glow
-        mat.onBeforeCompile = sh => { sh.uniforms.uRbMask = this.maskU; sh.fragmentShader = 'uniform float uRbMask;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = mix(1.0, ' + (mat.emissive && mat.emissive.getHex() ? 'clamp(max(totalEmissiveRadiance.r,max(totalEmissiveRadiance.g,totalEmissiveRadiance.b)),0.0,1.0)' : '0.0') + ', uRbMask);'); };
+        mat.onBeforeCompile = sh => { sh.uniforms.uRbMask = this.maskU; sh.fragmentShader = 'uniform float uRbMask;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb = LinearTosRGB(vec4(gl_FragColor.rgb, 1.0)).rgb;\ngl_FragColor.a = mix(1.0, ' + (mat.emissive && mat.emissive.getHex() ? 'clamp(max(totalEmissiveRadiance.r,max(totalEmissiveRadiance.g,totalEmissiveRadiance.b)),0.0,1.0)' : '0.0') + ', uRbMask);'); };
         mat.needsUpdate = true;
       }
     });
@@ -66,11 +65,14 @@ const Riebeck = window.Riebeck = {
   attach() {
     const gfx = this.gfx; if (!gfx || !gfx.scenes) return; const T = THREE;
     if (!this.group) {
+      // a plain wooden log, low-poly like the game's trees: bark round the side, pale cut wood on the ends
+      const bark = new T.MeshStandardMaterial({ color: 0x6a4a32, roughness: 0.95, flatShading: true }), cut = new T.MeshStandardMaterial({ color: 0xb48a5c, roughness: 0.9, flatShading: true });
+      this.log = new T.Mesh(new T.CylinderGeometry(0.27, 0.29, 1.7, 9), [bark, cut, cut]); this.log.castShadow = this.log.receiveShadow = true; this.prep(this.log, false);
       this.group = new T.Group(); this.group.matrixAutoUpdate = true;
       this.hemi = new T.HemisphereLight(0xffffff, 0x444444, 1);
     }
     if (this.group.parent !== gfx.scenes[0]) { gfx.scenes[0].add(this.group); gfx.scenes[0].add(this.hemi); }
-    if (this.rb && this.rb.parent !== this.group) this.group.add(this.rb);
+    if (this.rb && this.rb.parent !== this.group) this.group.add(this.rb, this.log);
     if (this.ship && this.ship.parent !== this.group) this.group.add(this.ship);
   },
   // ---------- each frame ----------
@@ -83,16 +85,16 @@ const Riebeck = window.Riebeck = {
     if (!this.p) { this.p = [A.x, T.ground(A.x, A.z), A.z]; this.sp = [A.shipX, T.ground(A.shipX, A.shipZ), A.shipZ]; this.yaw = Math.atan2(-A.x, -A.z); }
     const me = G.body.p, d = Math.hypot(me[0] - this.p[0], me[1] - this.p[1] - 1.2, me[2] - this.p[2]);
     // he turns to look at you when you come close
-    const want = d < 16 ? Math.atan2(me[0] - this.p[0], me[2] - this.p[2]) : Math.atan2(-this.p[0], -this.p[2]);
-    let dy = want - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.yaw += dy * Math.min(1, dt * 3);
     if (this.group) {
       const far = Math.hypot(me[0] - this.p[0], me[2] - this.p[2]) > 700;
       this.group.visible = !far && !gm.under;
       if (this.rb) { this.rb.position.set(this.p[0], this.p[1], this.p[2]); this.rb.rotation.set(0, this.yaw, 0); this.rb.scale.setScalar(A.scale); }
+      // the log he sits on: across under him, a little behind his knees
+      if (this.log) { const bx = -Math.sin(this.yaw) * 0.12, bz = -Math.cos(this.yaw) * 0.12; this.log.position.set(this.p[0] + bx, this.p[1] + 0.27, this.p[2] + bz); this.log.rotation.set(0, this.yaw, Math.PI / 2); }
       if (this.ship) { this.ship.position.set(this.sp[0], this.sp[1] - 0.2, this.sp[2]); this.ship.rotation.set(0, A.shipYaw, 0); this.ship.scale.setScalar(A.shipScale); }
       // light them like the world around them: the game's own sky, ground and sun colours
-      const S = this.gfx.S; if (S) { const lo = v => Math.max(v, 0.2); this.hemi.color.setRGB(lo(S.sky[0]), lo(S.sky[1]), lo(S.sky[2]) + 0.04); this.hemi.groundColor.setRGB(S.ground[0], S.ground[1], S.ground[2]); this.hemi.intensity = 1.1;
-        const sun = this.gfx.sun; sun.color.setRGB(S.sunC[0], S.sunC[1], S.sunC[2]); sun.intensity = 1; }
+      const S = this.gfx.S; if (S) { const lo = v => Math.max(v, 0.2); this.hemi.color.setRGB(lo(S.sky[0]), lo(S.sky[1]), lo(S.sky[2]) + 0.04).convertSRGBToLinear(); this.hemi.groundColor.setRGB(S.ground[0], S.ground[1], S.ground[2]).convertSRGBToLinear(); this.hemi.intensity = 1.1;
+        const sun = this.gfx.sun; sun.color.setRGB(Math.min(1, S.sunC[0]), Math.min(1, S.sunC[1]), Math.min(1, S.sunC[2])).convertSRGBToLinear(); sun.intensity = 1.6; }
     }
     this.near = d < 9 && !Talk.on; this.show(this.near);
     if (this.talking && d > 20) Talk.close();
