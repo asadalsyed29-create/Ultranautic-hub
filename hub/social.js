@@ -5,6 +5,7 @@ const HubSocial = (() => {
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const ICON = {
     gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>',
+    user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c.8-3.8 3.7-5.8 7.5-5.8s6.7 2 7.5 5.8"/></svg>',
     news: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h10"/></svg>',
     help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.8.7-.8 1.3v.8"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>',
     out: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg>'
@@ -27,7 +28,7 @@ const HubSocial = (() => {
     b.style.display = ''; const av = avatar(a.ytid ? { shown: a.ytname || a.name, photo: a.ytpic } : me || { shown: a.name, photo: a.photo }, 48); av.style.border = '0'; b.append(av);
   }
   let goTab = () => { };
-  const MENU = [['Settings', 'gear', () => openSettings()], ['Updates', 'news', () => goTab('updates')], ['Help', 'help', () => goTab('help')], ['Sign out', 'out', () => HubAccount.signOut()]];
+  const MENU = [['Profile', 'user', () => { const a = HubAccount.get(); if (a) HubChat.profile(a.uid); }], ['Settings', 'gear', () => openSettings()], ['Updates', 'news', () => goTab('updates')], ['Help', 'help', () => goTab('help')], ['Sign out', 'out', () => HubAccount.signOut()]];
   function buildMenu() {
     const m = $('meMenu'); m.innerHTML = '';
     MENU.forEach(([t, ic, fn], i) => { const b = el('button'); b.innerHTML = ICON[ic]; b.append(el('span', '', t)); b.style.transitionDelay = (i * 35) + 'ms'; b.onclick = () => { closeMenu(); fn(); }; m.append(b); });

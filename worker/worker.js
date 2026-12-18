@@ -104,6 +104,8 @@ export class ModStore extends DurableObject {
     const LIST = 'id, by, name, about, parts, bots, thumb, at';
 
     // everyone: the Mod Gallery
+    // ?uid= : only one player's accepted mods (their profile shows them)
+    if (req.method === 'GET' && what === 'gallery' && !id && u.searchParams.get('uid')) return json({ mods: this.rows(`SELECT ${LIST} FROM gallery WHERE uid = ? ORDER BY at DESC`, u.searchParams.get('uid')) });
     if (req.method === 'GET' && what === 'gallery' && !id) return json({ mods: this.rows(`SELECT ${LIST} FROM gallery ORDER BY at DESC`) });
     if (req.method === 'GET' && what === 'gallery') { const r = this.rows(`SELECT ${LIST}, data FROM gallery WHERE id = ?`, id)[0]; return r ? json(r) : json({ error: 'That mod is not in the gallery any more.' }, 404); }
 

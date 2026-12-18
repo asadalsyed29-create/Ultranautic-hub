@@ -3460,4 +3460,24 @@ async function init() {
 }
 init();
 
+</script>
+<script>
+// UltraNautic Hub badges: what you do here earns badges on your hub profile (also when this opens inside Nautic Studio)
+(function () {
+  const K = 'ultranautic.badges', got = new Set();
+  const earn = id => { if (got.has(id)) return; got.add(id); try { const b = JSON.parse(localStorage.getItem(K) || '{}'); if (b[id]) return; b[id] = Date.now(); localStorage.setItem(K, JSON.stringify(b)); } catch (e) { } };
+  const on = (name, f) => { const o = window[name]; if (typeof o !== 'function') return; window[name] = function () { try { f.apply(this, arguments); } catch (e) { } return o.apply(this, arguments); }; };
+  // notes written in the piano roll or the drum grid (a tap that adds a note)
+  const wrote = id => (cv, c) => { let n0 = 0; cv.addEventListener('pointerdown', () => { n0 = c.notes.length; }, true); cv.addEventListener('pointerup', () => { if (c.notes.length > n0) earn(id); }); };
+  on('play', () => earn('music.play'));
+  on('addTrack', () => earn('music.track'));
+  on('rollInput', wrote('music.notes'));
+  on('drumInput', wrote('music.drums'));
+  on('importFiles', () => earn('music.import'));
+  on('addRecorded', () => earn('music.record'));
+  on('audioEditor', () => earn('music.cut'));
+  on('mixerPanel', () => earn('music.mixer'));
+  on('saveProjectFile', () => earn('music.save'));
+  on('runExport', () => earn('music.export'));
+})();
 </script></body></html>

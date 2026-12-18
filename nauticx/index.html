@@ -7697,4 +7697,26 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_install');if(b)b.style.display='none';});
 </script>
 <script>if(window.BX_MODMODE)document.write('<script src="nautic-mod.js?v=4"><\/script>');</script>
+<script>
+// UltraNautic Hub badges: what you build here earns badges on your hub profile (not while looking at someone else's mod)
+(function(){
+  if(window.BX_MODMODE&&/[?&]review=1/.test(location.search))return;
+  const K='ultranautic.badges',got=new Set();
+  const earn=id=>{if(got.has(id))return;got.add(id);try{const b=JSON.parse(localStorage.getItem(K)||'{}');if(b[id])return;b[id]=Date.now();localStorage.setItem(K,JSON.stringify(b));}catch(e){}};
+  const on=(name,f)=>{const o=window[name];if(typeof o!=='function')return;window[name]=function(){try{f.apply(this,arguments);}catch(e){}return o.apply(this,arguments);};};
+  on('startPlay',()=>earn('nauticx.play'));
+  on('saveToLibrary',()=>setTimeout(()=>{try{if(libGet().length)earn('nauticx.save');}catch(e){}},1500));
+  on('exportRoblox',()=>earn('nauticx.roblox'));
+  const GUI=['Frame','TextLabel','TextButton','ImageLabel','ImageButton','TextBox','ScrollingFrame'];
+  setInterval(()=>{try{
+    if(typeof S==='undefined'||!S||!S.items)return;
+    let parts=0,model=0,bot=0,code=0,gui=0;
+    for(const o of S.items){if(o.cls==='Part')parts++;else if(o.cls==='Model')model++;else if(o.cls==='Bot')bot++;if(GUI.includes(o.cls))gui++;if(o.code&&String(o.code).trim())code++;}
+    if(parts>=100)earn('nauticx.builder');if(parts>=1000)earn('nauticx.megabuilder');
+    if(model)earn('nauticx.model');if(bot)earn('nauticx.bot');if(code)earn('nauticx.coder');
+    if(gui||(S.guis&&S.guis.length))earn('nauticx.gui');
+    if(S.animations&&S.animations.length)earn('nauticx.animator');
+  }catch(e){}},5000);
+})();
+</script>
 </body></html>
