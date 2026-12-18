@@ -174,17 +174,47 @@ const HubChat = (() => {
     const dec = d.querySelector('.pa-dec'); if (dec) dec.onclick = () => d.remove();
     d.querySelector('.pa-skip').onclick = () => d.remove();
     const on = d.querySelector('.pa-on'); if (!on) return;
-    on.onclick = async () => {
-      const m = d.querySelector('.pa-m'); on.disabled = true; m.className = 'check pa-m'; m.textContent = 'Turning on…';
-      try { await pushOn(); d.remove(); }
+    const m = d.querySelector('.pa-m');
+    let busy = false, blocked = false;
+    const done = () => { d.remove(); removeEventListener('focus', recheck); document.removeEventListener('visibilitychange', recheck); };
+    async function turnOn() {
+      if (busy) return; busy = true; on.disabled = true; m.className = 'check pa-m'; m.textContent = blocked ? 'Checking…' : 'Turning on…';
+      try { await pushOn(); done(); }
       catch (e) {
-        m.className = 'check bad pa-m'; on.disabled = false; on.textContent = 'Try again';
-        m.textContent = Notification.permission === 'denied' ? 'Notifications are turned off for the hub. Follow the steps below, then tap Try again.' : 'Your phone didn\'t let the hub turn them on yet. Follow the steps below, then tap Try again.';
+        m.className = 'check bad pa-m'; on.disabled = false;
+        if (Notification.permission !== 'granted') showBlocked();
+        else { on.textContent = 'Try again'; m.textContent = 'Your phone didn\'t let the hub turn them on yet. Follow the steps below, then tap Try again.'; }
         // the phone's push service itself failed after several tries: let them in, the hub can't fix that phone
         if (ios || Notification.permission === 'granted') d.querySelector('.pa-skip').style.display = '';
       }
-    };
+      busy = false;
+    }
+    // blocked, or Chrome quietly hid the question: show how to allow them in the phone's settings, and check again by itself on return
+    function showBlocked() {
+      blocked = true; on.textContent = 'Check again';
+      m.textContent = 'Notifications are blocked for the hub. Allow them, then come back.';
+      if (!d.querySelector('.pa-blk')) {
+        const ol = document.createElement('ol'); ol.className = 'gSteps pa-blk';
+        ol.innerHTML = BLOCKED.map(t => `<li>${esc(t)}</li>`).join('');
+        m.after(ol);
+      }
+    }
+    async function recheck() {
+      if (document.visibilityState !== 'visible' || !blocked || busy || !d.isConnected) return;
+      if (Notification.permission === 'granted') turnOn();
+    }
+    addEventListener('focus', recheck); document.addEventListener('visibilitychange', recheck);
+    try { navigator.permissions.query({ name: 'notifications' }).then(st => { st.onchange = () => { if (d.isConnected && st.state === 'granted') turnOn(); }; }).catch(() => { }); } catch (e) { }
+    on.onclick = () => { if (blocked && Notification.permission === 'denied') { m.className = 'check bad pa-m'; m.textContent = 'Still blocked. Follow the steps below to allow notifications, then come back.'; return; } turnOn(); };
+    if (Notification.permission === 'denied') showBlocked();
   }
+  const BLOCKED = [
+    'Using the hub in Chrome: tap the icon left of the web address (a lock, or two sliders), then Permissions (or Site settings), then Notifications, and pick Allow.',
+    'See a small bell with a line through it in the address bar? Tap it, then Allow.',
+    'Using the installed hub app: press and hold the UltraNautic Hub icon, tap App info (or the i), then Notifications, and turn them on.',
+    'Still blocked? In Chrome, tap the three dots, then Settings, then Site settings, then Notifications. Find ultranautic.asadalsyed29.workers.dev under Blocked and set it to Allow.',
+    'Come back to the hub. It checks by itself, or tap Check again.',
+  ];
   function pushToggle() { (pushWanted() && Notification.permission === 'granted' ? pushOff() : pushOn()).catch(e => { toast(e.message); pushPaint(); }); }
   // ---------- friend chats sent while the lock was on (18 Dec 2026) ----------
   // The lock was taken off the same day; this only opens the few messages sent locked, with the key from log in.
