@@ -71,14 +71,6 @@ const HubChat = (() => {
     if (m.t === 'friends') { if (m.news) toast(m.news); if (onPage === 'friends') paintFriends(); if (onPage === 'chat') paintList(); }
   }
 
-  // the hub says hello once per device, so other players can find you in search before you open Chat
-  async function hello() {
-    const a = account(); if (!a || !navigator.onLine) return;
-    const key = 'ultranautic.social.hello', mark = a.uid + ':' + ((a.photo || '').length);
-    if (localStorage.getItem(key) === mark) return;
-    try { const r = await fetch('api/social/hello', { method: 'POST', headers: { authorization: 'Bearer ' + await token(), 'content-type': 'application/json' }, body: JSON.stringify({ photo: a.photo || '' }) }); if (r.ok) { me = (await r.json()).me; localStorage.setItem(key, mark); } } catch (e) { }
-  }
-
   // ---------- pages ----------
   let me = null, onPage = '', open = null, friendsList = [];
   const unread = new Set();
@@ -230,7 +222,7 @@ const HubChat = (() => {
     let r; try { r = await ask('profile', { uid }); } catch (e) { $('profBody').innerHTML = `<p class="note">${esc(e.message)}</p>`; return; }
     const p = r.person;
     $('profBody').innerHTML = `<div class="prof">${avatar(p, 96)}<div><h2>${esc(p.name)}</h2>${tag(p)}</div></div>
-      ${p.yt ? `<p><a class="yt" href="${esc(ytUrl(p.yt))}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="2" y="5" width="20" height="14" rx="4" fill="#ff0000"/><path d="M10 9l5 3-5 3z" fill="#fff"/></svg>${esc(p.yt[0] === '@' ? p.yt : 'YouTube channel')}</a></p>` : ''}
+      ${p.yt ? `<p><a class="yt" href="${esc(ytUrl(p.yt))}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="2" y="5" width="20" height="14" rx="4" fill="#ff0000"/><path d="M10 9l5 3-5 3z" fill="#fff"/></svg>${esc(p.ytname || p.yt)}${p.ytname && p.yt[0] === '@' ? ` <span style="color:var(--dim);font-weight:400">${esc(p.yt)}</span>` : ''}</a></p>` : ''}
       <div class="bar">${stateButtons(p)}${p.state === 'friend' ? `<button data-act="remove" data-uid="${esc(p.uid)}">Remove friend</button>` : ''}</div>`;
     $('profBody').querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
       if (b.dataset.act === 'chat') { history.back(); setTimeout(() => openChat(p.uid, p.name, p), 50); return; }
@@ -239,14 +231,70 @@ const HubChat = (() => {
   }
 
   // ---------- your YouTube channel (Settings) ----------
-  async function myYouTube() { try { const r = await ask('hello', {}); me = r.me; return me.yt || ''; } catch (e) { return null; } }
-  async function saveYouTube(v) { const r = await ask('youtube', { yt: v }); if (me) me.yt = r.yt; return r.yt; }
+  // ---------- linking your YouTube channel (every player must) ----------
+  // You type your channel, the hub gives you a code, you put it in your channel description, the server reads your
+  // channel's public page and links it. No YouTube password or Google sign-in is used, and nothing has a daily quota.
+  async function post(path, body) {
+    let r; try { r = await fetch('api/social/' + path, { method: 'POST', headers: { authorization: 'Bearer ' + await token(), 'content-type': 'application/json' }, body: JSON.stringify(body || {}), cache: 'no-store' }); }
+    catch (e) { throw new Error('No internet. Connect and try again.'); }
+    let j = {}; try { j = await r.json(); } catch (e) { }
+    if (!r.ok) throw new Error(j.error || 'Something went wrong. Try again.');
+    return j;
+  }
+  const keep = m => { HubAccount.rename({ ytid: m.linked ? 'yes' : '', yt: m.yt || '', ytname: m.ytname || '' }); me = m; };
+  let gateGo = null, gateCh = '', needPass = false;
+  function gview(v) { ['ygWait', 'ygOne', 'ygTwo', 'ygDone'].forEach(id => $(id).style.display = id === v ? '' : 'none'); $('ygMsg').textContent = ''; }
+  function gbusy(on) { document.querySelectorAll('#ytGate button, #ytGate input').forEach(b => b.disabled = on); }
+  function gateDone() { $('ytGate').classList.remove('on'); const f = gateGo; gateGo = null; if (f) f(); }
+  async function gate(go, change) {
+    const a = account();
+    if (a && a.ytid && !change) return go(); // linked before: open right away, even offline
+    gateGo = go; $('ytGate').classList.add('on'); $('ygCancel').style.display = change ? '' : 'none'; gview('ygWait');
+    if (!navigator.onLine) { $('ygWait').innerHTML = '<p class="check bad">Connect to the internet to link your YouTube channel.</p><div class="two"><button class="pri" id="ygRetry">Try again</button></div>'; $('ygRetry').onclick = () => { $('ygWait').innerHTML = '<p class="check">Checking…</p>'; gate(go, change); }; return; }
+    try {
+      const u = await HubAccount.user(); if (!u) { $('ytGate').classList.remove('on'); HubAccount.needSignIn(); return; }
+      needPass = !u.providerData.some(p => p.providerId === 'password');
+      const r = await post('hello', { photo: (a && a.photo) || '' });
+      if (r.me.linked && !change) { keep(r.me); return gateDone(); }
+      $('ygCh').value = change ? '' : (r.me.yt || ''); $('ygPassBox').style.display = needPass ? '' : 'none'; gview('ygOne'); $('ygCh').focus();
+    } catch (e) { $('ygWait').innerHTML = `<p class="check bad">${esc(e.message)}</p><div class="two"><button class="pri" id="ygRetry">Try again</button></div>`; $('ygRetry').onclick = () => { $('ygWait').innerHTML = '<p class="check">Checking…</p>'; gate(go, change); }; }
+  }
+  async function gateNext() {
+    const ch = $('ygCh').value.trim(); if (!ch) { $('ygMsg').textContent = 'Type your channel, like @YourChannel.'; return; }
+    gbusy(true); $('ygMsg').textContent = '';
+    try {
+      // an account made with Google gets a password, since Google sign-in is gone from the hub
+      if (needPass) {
+        const pw = $('ygPass').value; if (pw.length < 6) throw new Error('Passwords need at least 6 letters or numbers.');
+        const u = await HubAccount.user(), name = String((account() || {}).name || '').toLowerCase();
+        try { await u.linkWithCredential(firebase.auth.EmailAuthProvider.credential(name + '@users.ultranautic.app', pw)); }
+        catch (e) { if (e.code !== 'auth/provider-already-linked') throw new Error(e.code === 'auth/weak-password' ? 'Passwords need at least 6 letters or numbers.' : 'That password could not be saved. Try again.'); }
+        needPass = false; $('ygPassBox').style.display = 'none';
+      }
+      const r = await post('link-start', { channel: ch });
+      gateCh = r.channel; $('ygCode').textContent = r.code; gview('ygTwo');
+    } catch (e) { $('ygMsg').textContent = e.message; }
+    gbusy(false);
+  }
+  async function gateCheck() {
+    gbusy(true); $('ygMsg').textContent = 'Checking your channel…'; $('ygMsg').className = 'check';
+    try { const r = await post('link-check', { channel: gateCh }); keep(r.me); $('ygDoneT').textContent = 'Your account is linked to ' + (r.me.ytname || r.me.yt) + '. You can take the code out of your description now.'; gview('ygDone'); }
+    catch (e) { $('ygMsg').textContent = e.message; }
+    $('ygMsg').className = 'check bad'; gbusy(false);
+  }
+  function gateInit() {
+    $('ygNext').onclick = gateNext; $('ygCh').onkeydown = e => { if (e.key === 'Enter') gateNext(); };
+    $('ygBack').onclick = () => gview('ygOne'); $('ygCheck').onclick = gateCheck; $('ygGo').onclick = gateDone;
+    $('ygCancel').onclick = () => { $('ytGate').classList.remove('on'); gateGo = null; };
+    $('ygOut').onclick = () => HubAccount.signOut();
+    $('ygCopy').onclick = async () => { try { await navigator.clipboard.writeText($('ygCode').textContent); $('ygCopy').textContent = 'Copied'; setTimeout(() => $('ygCopy').textContent = 'Copy', 1500); } catch (e) { } };
+  }
 
   function shown(t) {
     build(); onPage = t;
     if (t === 'chat') { paintList(); }
     if (t === 'friends') { paintFriends(); }
   }
-  function init() { build(); setTimeout(hello, 2500); }
-  return { init, shown, profile, myYouTube, saveYouTube };
+  function init() { build(); gateInit(); }
+  return { init, shown, profile, gate };
 })();
