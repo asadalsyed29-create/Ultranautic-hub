@@ -131,12 +131,41 @@ const HubChat = (() => {
   });
   // notifications are required: the hub stays covered until they are on. Only a phone that really can't get them
   // (no support at all, or its push service keeps failing) gets a way past, and it is told why.
+  // step-by-step help for turning notifications on, for each kind of phone and computer
+  const GUIDES = [
+    ['xiaomi', 'Xiaomi, Redmi, POCO', ['Open your phone\'s Settings.', 'Tap Apps, then Manage apps, then Chrome.', 'Tap Notifications and turn them on.', 'Go back and turn Autostart on.', 'Tap Battery saver and pick No restrictions.', 'Still failing? Open Settings, then Connection & sharing, then Private DNS, and pick Off. Turn off any VPN or ad blocker too, since they can block Google\'s notification service.', 'Come back to the hub and tap Turn on.']],
+    ['samsung', 'Samsung', ['Open your phone\'s Settings.', 'Tap Apps, then Chrome.', 'Tap Notifications and turn on Allow notifications.', 'Go back, tap Battery and pick Unrestricted.', 'Still failing? Turn off Private DNS (Settings, Connections, More connection settings, Private DNS, Off), and any VPN or ad blocker.', 'Come back to the hub and tap Turn on.']],
+    ['android', 'Other Android phones', ['Press and hold the UltraNautic Hub icon on your home screen, then tap App info (or the i).', 'Tap Notifications and turn them on.', 'If it still doesn\'t work: in your phone\'s Settings, open Apps, then Chrome, and turn Notifications on there too.', 'Still failing? Turn off Private DNS (in Settings, search for Private DNS), and any VPN or ad blocker, since they can block Google\'s notification service.', 'Come back to the hub and tap Turn on.']],
+    ['iphone', 'iPhone and iPad', ['Open the hub in Safari.', 'Tap the Share button, then Add to Home Screen, then Add.', 'Open the hub from the new icon on your Home Screen (not from Safari).', 'Tap Turn on, then Allow.', 'Turned it off before? Open Settings, then Notifications, then UltraNautic Hub, and turn on Allow Notifications.']],
+    ['windows', 'Windows', ['In Chrome or Edge, click the small icon left of the web address.', 'Set Notifications to Allow, then reload the hub.', 'If none show up: open Windows Settings, then System, then Notifications, and turn notifications on for Chrome or Edge.', 'Tap Turn on in the hub.']],
+    ['mac', 'Mac', ['In Chrome, click the small icon left of the web address and set Notifications to Allow. In Safari: Safari menu, Settings, Websites, Notifications, Allow.', 'Open System Settings, then Notifications, then Google Chrome (or Safari), and turn on Allow notifications.', 'Reload the hub and tap Turn on.']],
+  ];
+  function myDevice() {
+    const u = navigator.userAgent;
+    if (/iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1)) return 'iphone';
+    if (/Android/.test(u)) return /Redmi|Xiaomi|\bMI\b|POCO|M210|2201|2211|2312/i.test(u) ? 'xiaomi' : /SM-|Samsung/i.test(u) ? 'samsung' : 'android';
+    if (/Windows/.test(u)) return 'windows';
+    if (/Mac/.test(u)) return 'mac';
+    return 'android';
+  }
+  function guideHtml() {
+    return `<div class="guide"><p><b>How to turn them on</b></p><div class="gTabs">${GUIDES.map(g => `<button data-g="${g[0]}">${esc(g[1])}</button>`).join('')}</div><ol class="gSteps"></ol></div>`;
+  }
+  function guideWire(box) {
+    const pick = k => { const g = GUIDES.find(x => x[0] === k) || GUIDES[2]; box.querySelectorAll('.gTabs button').forEach(b => b.classList.toggle('on', b.dataset.g === g[0])); box.querySelector('.gSteps').innerHTML = g[2].map(t => `<li>${esc(t)}</li>`).join(''); };
+    box.querySelectorAll('.gTabs button').forEach(b => b.onclick = () => pick(b.dataset.g));
+    pick(myDevice());
+    // Chrome can tell the exact phone model, which picks the right steps on a Xiaomi or Samsung
+    if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) navigator.userAgentData.getHighEntropyValues(['model']).then(v => { const m = v.model || ''; if (/Redmi|Xiaomi|POCO|^M2|^2[0-9]{3}/i.test(m)) pick('xiaomi'); else if (/^SM-/i.test(m)) pick('samsung'); }).catch(() => { });
+  }
   function askPush() {
     if (pushWanted() && pushCan() && Notification.permission === 'granted') return;
     const d = document.createElement('div'); d.className = 'ov on'; d.style.zIndex = 60;
     const no = !pushCan();
-    d.innerHTML = `<div class="hd"><h3>Notifications</h3></div><div class="bd"><p>${no ? 'The hub needs notifications, but this browser can\'t show them. On iPhone, add the hub to your Home Screen (Share, then Add to Home Screen) and open it from there.' : 'The hub needs notifications, so your phone can tell you when someone sends you a friend request, accepts yours, or messages you, even when the hub is closed.'}</p><p class="check bad pa-m"></p><div class="bar">${no ? '' : '<button class="pri pa-on">Turn on</button>'}<button class="pa-skip" style="display:${no ? '' : 'none'}">Continue without notifications</button></div></div>`;
-    document.body.append(d);
+    d.innerHTML = `<div class="hd"><h3>Notifications</h3></div><div class="bd"><p>${no ? 'The hub needs notifications, but this browser can\'t show them. On iPhone, add the hub to your Home Screen (Share, then Add to Home Screen) and open it from there.' : 'The hub needs notifications, so your phone can tell you when someone sends you a friend request, accepts yours, or messages you, even when the hub is closed.'}</p><p class="check bad pa-m"></p><div class="bar">${no ? '' : '<button class="pri pa-on">Turn on</button>'}<button class="pa-skip" style="display:${no ? '' : 'none'}">Continue without notifications</button>${String((account() || {}).name || '').toLowerCase() === 'outernautica' ? '<button class="pa-dec">Decline</button>' : ''}</div>${guideHtml()}</div>`;
+    document.body.append(d); guideWire(d);
+    // only Outernautica can say no (asked again the next time the hub opens)
+    const dec = d.querySelector('.pa-dec'); if (dec) dec.onclick = () => d.remove();
     d.querySelector('.pa-skip').onclick = () => d.remove();
     const on = d.querySelector('.pa-on'); if (!on) return;
     on.onclick = async () => {
@@ -144,7 +173,7 @@ const HubChat = (() => {
       try { await pushOn(); d.remove(); }
       catch (e) {
         m.className = 'check bad pa-m'; on.disabled = false; on.textContent = 'Try again';
-        m.textContent = Notification.permission === 'denied' ? 'Notifications are blocked for this site. Open the browser menu (⋮), then Settings, Site settings, Notifications, allow this site, and tap Try again.' : e.message;
+        m.textContent = Notification.permission === 'denied' ? 'Notifications are turned off for the hub. Follow the steps below, then tap Try again.' : 'Your phone didn\'t let the hub turn them on yet. Follow the steps below, then tap Try again.';
         // the phone's push service itself failed after several tries: let them in, the hub can't fix that phone
         if (Notification.permission === 'granted') d.querySelector('.pa-skip').style.display = '';
       }
