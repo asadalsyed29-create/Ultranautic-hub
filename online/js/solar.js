@@ -70,8 +70,10 @@ uniform float uOct;
 float fbm(vec3 p,float o){float v=0.0,a=0.5;for(int k=0;k<9;k++){if(float(k)>=o)break;v+=a*vn(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=0.5;}return v;}
 float rdg(vec3 p,float o){float v=0.0,a=0.5;for(int k=0;k<8;k++){if(float(k)>=o)break;float n=1.0-abs(vn(p)*2.0-1.0);v+=a*n*n;p=p*2.07+vec3(5.1,1.3,7.7);a*=0.5;}return v;}
 // Vaelor's rings: how thick the ring dust is at radius r (in planet radii)
+float RW=0.0; // how much radius one pixel covers (fine bands fade out instead of shimmering)
+float aaS(float f,float ph,float r){return sin(r*f+ph)*smoothstep(0.6,0.15,RW*f);}
 float ringD(float r){if(r<1.32||r>2.45)return 0.0;float x=(r-1.32)/1.13;
-  float d=0.45+0.25*sin(r*61.0)+0.15*sin(r*173.0+1.3)+0.1*sin(r*421.0);
+  float d=0.5+0.22*aaS(23.0,0.4,r)+0.14*aaS(61.0,0.0,r)+0.09*aaS(173.0,1.3,r)+0.05*aaS(421.0,0.0,r);
   d*=smoothstep(0.0,0.05,x)*smoothstep(1.0,0.93,x);
   d*=1.0-0.92*smoothstep(0.012,0.0,abs(r-1.95));   // the big dark gap
   d*=1.0-0.6*smoothstep(0.008,0.0,abs(r-2.28));    // a thin gap near the edge
@@ -104,7 +106,7 @@ void main(){
       vec3 st=mix(vec3(0.72,0.3,0.16),vec3(0.95,0.62,0.4),sw);st=mix(st,vec3(0.98,0.9,0.78),smoothstep(0.85,0.2,sd)*0.25);
       c=mix(c,st,smoothstep(1.6,1.05,sd));}
     alb=c;
-    if(uL.y*n.y<0.0||true){float t=-n.y/uL.y;if(t>0.0){vec3 q=n+uL*t;lit*=1.0-ringD(length(q.xz))*0.85;}} // the rings' shadow
+    {RW=0.004;float t=-n.y/uL.y;if(t>0.0){vec3 q=n+uL*t;lit*=1.0-ringD(length(q.xz))*0.85;}} // the rings' shadow
     vec3 col=alb*(lit*1.2+0.012)*mix(0.7,1.0,pow(max(dot(n,V),0.0),0.3));
     col+=vec3(0.9,0.8,0.65)*0.03*smoothstep(0.1,-0.3,nl)*max(n.y*sign(uL.y),0.0);  // light off the rings on the night side
     col=mix(col,uAtm*day,pow(1.0-max(dot(n,V),0.0),3.0)*0.4);
@@ -132,7 +134,7 @@ void main(){
     float lv=smoothstep(0.9,0.97,r);emit=lv*2.2+smoothstep(0.72,0.8,e)*0.8;emC=mix(vec3(1.0,0.25,0.03),vec3(1.0,0.65,0.2),lv);
     cloud=smoothstep(0.6,0.85,fbm(n*3.0+vec3(uT*0.003,0.0,0.0),4.0))*0.5;}
   else if(K==3){ // Oskarr: ice, frozen bands and blue cracks
-    float e=fbm(n*2.6,o),b=n.y*7.0+e*1.5;alb=mix(vec3(0.6,0.7,0.8),vec3(0.9,0.94,0.98),0.5+0.5*sin(b));
+    float e=fbm(n*2.6,o),b=n.y*7.0+e*1.5;alb=mix(vec3(0.5,0.6,0.7),vec3(0.78,0.83,0.88),0.5+0.5*sin(b));
     alb=mix(alb,vec3(0.32,0.5,0.72),smoothstep(0.035,0.0,abs(fbm(n*5.0,o)-0.5))*0.8);alb*=0.88+0.2*vn(n*80.0);spec=0.35;
     cloud=smoothstep(0.62,0.85,fbm(n*4.0,4.0))*0.35;}
   else if(K==4){ // Artex: plates of metal and city lights
@@ -162,13 +164,14 @@ void main(){vec3 P=vO;vec3 d=normalize(P-uE);float t=max(0.0,-dot(uE,d));vec3 c=
   gl_FragColor=vec4(col*g*(1.0-uFogK),0.0);}`;
   // Vaelor's rings: thin bands of ice and dust, in Vaelor's shadow where it blocks the sun
   const RING_FS = NOISE + `varying vec3 vO;uniform vec3 uL;uniform vec3 uE;uniform float uHalf;uniform float uFogK;
-void main(){vec3 P=vO;float r=length(P.xz);float dd=ringD(r);if(dd<0.01)discard;
+void main(){vec3 P=vO;float r=length(P.xz);RW=fwidth(r);float dd=ringD(r);if(dd<0.01)discard;
   float side=dot(P,uE);if(uHalf<0.5&&side>0.0)discard;if(uHalf>0.5&&side<=0.0)discard; // the far half before Vaelor, the near half after
   float tc=dot(-P,uL);vec3 cp=P+uL*tc;float sh=(tc>0.0&&length(cp)<1.0)?0.06:1.0;      // Vaelor's shadow
   vec3 V=normalize(uE-P);float fw=pow(max(dot(-V,uL),0.0),6.0);
-  float lit=abs(uL.y)*1.4+0.12+fw*0.8;float same=sign(uL.y)*sign(uE.y);lit*=same>0.0?1.0:0.55;
-  vec3 c=mix(vec3(0.62,0.54,0.44),vec3(0.95,0.9,0.8),0.5+0.5*sin(r*97.0))*(0.85+0.3*vn(vec3(r*300.0,0.0,0.0)));
-  gl_FragColor=vec4(c*lit*sh*(1.0-uFogK*0.7),dd*0.88);}`;
+  float lit=abs(uL.y)*1.2+0.42+fw*0.8;float same=sign(uL.y)*sign(uE.y);lit*=same>0.0?1.0:0.55;
+  vec3 c=mix(vec3(0.66,0.57,0.46),vec3(0.93,0.88,0.78),0.5+0.5*aaS(37.0,0.7,r))*(0.9+0.2*aaS(311.0,2.0,r));
+  c=mix(c,vec3(0.78,0.7,0.6),smoothstep(1.95,1.6,r)*0.5);
+  gl_FragColor=vec4(c*lit*sh*(1.0-uFogK*0.7),min(0.97,dd*1.05));}`;
   // inside Vaelor: layers of gas round you, thicker and darker the deeper you go, lightning in the clouds
   const GAS_VS = `varying vec2 vP;void main(){vP=position.xy;gl_Position=vec4(position.xy,0.99999,1.0);}`;
   const GAS_FS = NOISE + `varying vec2 vP;uniform vec3 uRight;uniform vec3 uUp;uniform vec3 uFwd;uniform vec2 uTan;uniform vec3 uE;uniform mat3 uR;uniform vec3 uL;uniform float uT;uniform float uFlash;
@@ -192,6 +195,9 @@ void main(){vec3 dw=normalize(uFwd+uRight*vP.x*uTan.x+uUp*vP.y*uTan.y);vec3 d=uR
   gl_FragColor=vec4(col,uFlash*0.5);}`;
 
   const AIR = [[0.3, 0.52, 1.0], [0.36, 0.7, 0.88], [0.75, 0.4, 0.2], [0.62, 0.76, 1.0], [0.42, 0.44, 0.5], [0.66, 0.8, 1.0]];
+  // a soft round glow (the sun's corona), always facing the camera
+  const GLOW_VS = `varying vec2 vU;void main(){vU=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
+  const GLOW_FS = `varying vec2 vU;uniform vec3 uCol;uniform float uA;void main(){float r=length(vU);if(r>1.0)discard;float g=pow(1.0-r,2.6)*0.9+pow(1.0-r,9.0)*1.6;gl_FragColor=vec4(uCol*g*uA,0.0);}`;
   // ---------- drawing them (adds a few calls to the three.js engine) ----------
   let gpu = null;
   function setup(G) {
@@ -204,9 +210,11 @@ void main(){vec3 dw=normalize(uFwd+uRight*vP.x*uTan.x+uUp*vP.y*uTan.y);vec3 d=uR
       if (kind === 'body') return new T.ShaderMaterial({ vertexShader: BODY_VS, fragmentShader: BODY_FS, depthWrite: false, uniforms: { uKind: { value: 0 }, uL: v3(), uE: v3(), uAtm: v3(), uT: { value: 0 }, uFog: v3(), uFogK: { value: 0 }, uOct: { value: 5 } } });
       if (kind === 'atm') return new T.ShaderMaterial({ vertexShader: BODY_VS, fragmentShader: ATM_FS, depthWrite: false, transparent: false, side: T.BackSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, uniforms: { uL: v3(), uE: v3(), uAtm: v3(), uS: { value: 1.05 }, uFogK: { value: 0 } } });
       if (kind === 'ring') return new T.ShaderMaterial({ vertexShader: BODY_VS, fragmentShader: RING_FS, depthWrite: false, transparent: false, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, uniforms: { uL: v3(), uE: v3(), uHalf: { value: 0 }, uFogK: { value: 0 }, uOct: { value: 3 } } });
+      if (kind === 'glow') return new T.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: GLOW_FS, depthWrite: false, transparent: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, uniforms: { uCol: v3(), uA: { value: 1 } } });
       return new T.ShaderMaterial({ vertexShader: GAS_VS, fragmentShader: GAS_FS, depthWrite: false, depthTest: false, uniforms: { uRight: G.U.uRight, uUp: G.U.uUp, uFwd: v3(), uTan: { value: new T.Vector2() }, uE: v3(), uR: { value: new T.Matrix3() }, uL: v3(), uT: G.U.uTime, uFlash: { value: 0 }, uOct: { value: 5 } } });
     };
-    gpu = { G, sphere, ring, quad, make, pools: { body: [], atm: [], ring: [], gas: [] }, used: { body: 0, atm: 0, ring: 0, gas: 0 }, frame: -1 };
+    const plane = new T.PlaneGeometry(2, 2);
+    gpu = { G, sphere, ring, quad, plane, make, pools: { body: [], atm: [], ring: [], gas: [], glow: [] }, used: { body: 0, atm: 0, ring: 0, gas: 0, glow: 0 }, frame: -1 };
     return gpu;
   }
   function mat(G, kind) { const P = setup(G); if (P.frame !== G.frames) { P.frame = G.frames; for (const k in P.used) P.used[k] = 0; } let m = P.pools[kind][P.used[kind]++]; if (!m) { m = P.make(kind); P.pools[kind].push(m); } return m; }
@@ -232,16 +240,16 @@ void main(){vec3 dw=normalize(uFwd+uRight*vP.x*uTan.x+uUp*vP.y*uTan.y);vec3 d=uR
       const Lw = nz(sub(S, b.at)), Lo = M4.apply3(Ti, Lw), Eo = M4.apply3(Ti, sub(E, b.at)).map(v => v / b.r);
       const fk = b.own ? fogK : 0, oct = (phone ? 4 : 5) + (b.d < b.r * 3 ? 2 : b.d < b.r * 8 ? 1 : 0);
       if (b.rings) { const m = mat(G, 'ring'), u = m.uniforms; set3(u.uL, Lo); set3(u.uE, Eo); u.uHalf.value = 0; u.uFogK.value = fk; put(G, gpu.ring, m, M); }
+      if (b.kind === 8) drawCorona(G, c, f, R3);
       const m = mat(G, 'body'), u = m.uniforms; u.uKind.value = b.kind; set3(u.uL, Lo); set3(u.uE, Eo); set3(u.uAtm, b.atm || [0, 0, 0]); u.uT.value = t; set3(u.uFog, fogC); u.uFogK.value = fk; u.uOct.value = oct;
       put(G, gpu.sphere, m, M);
       if (b.atm) { const S2 = 1 + b.th, ma = mat(G, 'atm'), ua = ma.uniforms; set3(ua.uL, Lo); set3(ua.uE, Eo); set3(ua.uAtm, b.atm); ua.uS.value = S2; ua.uFogK.value = fk; put(G, gpu.sphere, ma, M4.model(f.p, M4.mul3(R3, rot), s * S2)); }
       if (b.rings) { const m2 = mat(G, 'ring'), u2 = m2.uniforms; set3(u2.uL, Lo); set3(u2.uE, Eo); u2.uHalf.value = 1; u2.uFogK.value = fk; put(G, gpu.ring, m2, M); }
-      if (b.kind === 8) drawCorona(G, c, f);
     }
   }
-  function drawCorona(G, c, f) {
-    const R = G.__orbitR; if (!R || !R.coronaM) return; const Z = M4.rotX(Math.PI / 2), M = M4.mul3(M4.aim(nz(sub(c.eye, f.p))), Z);
-    G.blend(true); G.depthWrite(false); G.mat(0, 0, 0); G.fog(0); G.draw(R.corona2M, M4.model(f.p, M, f.s), 1, null, 1); G.draw(R.coronaM, M4.model(f.p, M, f.s), 1, null, 1); G.fog(); G.depthWrite(true); G.blend(false);
+  function drawCorona(G, c, f) { // drawn before the sun and anything nearer, so planets in front hide it
+    const M = M4.mul3(M4.aim(nz(sub(c.eye, f.p))), M4.rotX(-Math.PI / 2));
+    for (const [sc, col, a] of [[5.5, [1, 0.62, 0.3], 0.35], [2.4, [1, 0.8, 0.55], 0.7]]) { const m = mat(G, 'glow'), u = m.uniforms; set3(u.uCol, col); u.uA.value = a; put(G, gpu.plane, m, M4.model(f.p, M, f.s * sc)); }
   }
   // inside Vaelor: the gas layers fill the screen (instead of the sky)
   function drawGas(G, S, E, flash) {

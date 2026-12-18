@@ -262,7 +262,14 @@
       return true;
     };
     spaceTravel = travel;
-    Flight.init({ G: () => G, showToast, banner, Sound, prog, coinsX, travel, fx: (k, a) => fx(k, a) });
+    // the solar system: go on into another region with nothing in between (it happens at the start of the next frame)
+    const seam = (id, p, v, cam, after) => {
+      if (!G || G.seamReq || G.chase || G.mg || G.race || G.test && false) return false; const r = REGIONS[id]; if (!r || !r.built) return false;
+      if (r.pass && !isOwner() && !(window.Lorinix && Lorinix.hasPass())) return false;
+      G.seamReq = { id, p: [...p], v: v ? [...v] : [0, 0, 0], cam, after }; return true;
+    };
+    window.__seam = seam;
+    Flight.init({ G: () => G, showToast, banner, Sound, prog, coinsX, travel, seam, fx: (k, a) => fx(k, a) });
     BigMap.init({ travel, region: () => (G && G.region) || 'berekor', game: () => G && G.game, me: () => { if (!G || !G.body || !G.game) return null; const f = G.game.forward(); return { x: G.body.p[0], z: G.body.p[2], fx: f[0], fz: f[1] }; }, toast: t => showToast(t, 2500),
       // teleport to a place on the map: an exact spot (p = [x, y, z]) or the ground at x, z
       teleportTo: (x, z, y, name) => { if (!G) return false; if (G.chase || G.mg || G.race) { showToast('You can teleport again when this game is over', 2000); return false; } const T = G.game.T; G.body.p = [x, y !== undefined ? y : Math.max(T.ground(x, z), SEA) + 2.5, z]; G.body.v = [0, 0, 0]; G.body.path = null; G.body.tpCool = 1; G.game.cave = null; G.body.caveLock = null; Sound.play('tp'); showToast('Teleported to ' + (name || 'there'), 1500); return true; },
@@ -2065,6 +2072,7 @@
   let last = performance.now();
   function loop(now) {
     if (!G || !G.running) return;
+    if (G.seamReq) { const q = G.seamReq; G.seamReq = null; const srv = G.server; play(srv, q.id === 'berekor' ? null : q.id, q); if (!G || !G.running) return; } // a seamless region change (solar system)
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     // keep it smooth: draw the 3D a bit smaller when frames are slow, sharper again when there's room
     { const P = G.perf || (G.perf = { t: 0, n: 0, sum: 0, good: 0 }); P.sum += (now - (P.last || now)) / 1000; P.last = now; P.n++;
@@ -2104,6 +2112,10 @@
     ownerFrame(dt, now, b, m);
     if (G.chase && G.chase.anchor) { b.p = [...G.chase.anchor]; b.v = [0, 0, 0]; }
     if (!fishing && !skyHold && G.game.arena && G.game.arena.bounce(b)) Sound.play('boost');
+    if (SOL.on && !G.seamReq && !G.game.realm && !G.game.cave && !Flight.flying && !(window.Dretox && Dretox.driving)) { // rolled to the edge of the region: carry on into the next one
+      const L = LIMIT - 0.01, ex = Math.abs(b.p[0]) >= L ? Math.sign(b.p[0]) : 0, ez = Math.abs(b.p[2]) >= L ? Math.sign(b.p[2]) : 0;
+      if (ex || ez) { const X = SOL.across(G.region || 'berekor', [b.p[0] + ex * 0.5, b.p[1], b.p[2] + ez * 0.5]); if (X && X.id) window.__seam(X.id, X.p, [ex * 4, 0, ez * 4], null); else if (!G.edgeT || now - G.edgeT > 6000) { G.edgeT = now; showToast('This is the edge of ' + SOL.planetOf(G.region) + '\'s lands', 2500); } }
+    }
     const RR = G.game.realmAt(b.p);
     if (RR && RR.kind !== 'orbit' && b.p[1] < RR.o[1] - 70) { b.p = [...RR.start]; b.v = [0, 0, 0]; showToast('Whoops! Back to the start', 1200); }
     else if (!RR && (G.game.cave && G.game.cave.ship ? b.p[1] < G.game.cave.o[1] - 30 : (b.p[1] < -780 || (b.p[1] < -60 && b.p[1] > -150) || (G.game.cave && b.p[1] < G.game.cave.o[1] - 30)))) { respawn(); showToast('Oops! Back to your spawn point', 1500); }

@@ -3,7 +3,7 @@
 // floats in space. Fly straight up and the sky turns to space; fly down into a planet to land on it.
 // The owner's little ship (id null) still uses the old code in app.js.
 const Flight = (() => {
-  let A = null, S = null, pend = null, fadeEl = null, hudOn = false, lastG = null;
+  let A = null, S = null, pend = null, fadeEl = null, hudOn = false, lastG = null, keep = false;
   const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len = v => Math.hypot(v[0], v[1], v[2]), nz = v => { const l = len(v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
   const G = () => A && A.G();
@@ -14,7 +14,7 @@ const Flight = (() => {
   const toL = (s, w) => { const c = Math.cos(s.hd), n = Math.sin(s.hd), d = sub(w, s.p); return [d[0] * c + d[2] * n, d[1], -d[0] * n + d[2] * c]; };
   const angTo = (a, b) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
 
-  function fade(on, ms = 350) { if (!fadeEl) return; fadeEl.style.transition = 'opacity ' + ms + 'ms'; fadeEl.style.opacity = on ? 1 : 0; }
+  function fade(on, ms = 350) { if (!fadeEl || SOL.on) return; /* the solar system never fades to black */ fadeEl.style.transition = 'opacity ' + ms + 'ms'; fadeEl.style.opacity = on ? 1 : 0; }
   function init(api) {
     A = api;
     fadeEl = document.createElement('div'); fadeEl.id = 'shipFade'; fadeEl.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:40;transition:opacity .35s';
@@ -180,6 +180,45 @@ const Flight = (() => {
       G().body.p = [...S.p]; g.cam.yaw = Math.atan2(-Math.cos(S.hd), -Math.sin(S.hd)); g.cam.pitch = 0.15; g.shake = 0; S.busy = false; fade(false, 900); }, 320);
   }
 
+  // ---------- the solar system: no fades, the same view on both sides ----------
+  const camDir = g => { const c = g.cam; return [Math.sin(c.yaw) * Math.cos(c.pitch), Math.sin(c.pitch), Math.cos(c.yaw) * Math.cos(c.pitch)]; };
+  const setCamDir = (g, d) => { g.cam.yaw = Math.atan2(d[0], d[2]); g.cam.pitch = Math.asin(Math.max(-1, Math.min(1, d[1]))); };
+  function shipFrame(map) { // the ship's nose, velocity and the camera turned by map (a 3x3 rotation)
+    const g = game(), nose = M4.apply3(map, [Math.cos(S.hd), 0, Math.sin(S.hd)]), cd = M4.apply3(map, camDir(g));
+    S.v = M4.apply3(map, S.v); S.hd = Math.atan2(nose[2], nose[0]); setCamDir(g, cd);
+    const up = M4.apply3(map, [0, 1, 0]); g.camUp = up; // the horizon stays where it was, then slowly levels out
+    const n = nz(nose), u0 = nz([-n[0] * n[1], 1 - n[1] * n[1], -n[2] * n[1]]), u1 = nz(sub(up, n.map(v => v * (up[0] * n[0] + up[1] * n[1] + up[2] * n[2]))));
+    S.roll = Math.atan2((u0[1] * u1[2] - u0[2] * u1[1]) * n[0] + (u0[2] * u1[0] - u0[0] * u1[2]) * n[1] + (u0[0] * u1[1] - u0[1] * u1[0]) * n[2], u0[0] * u1[0] + u0[1] * u1[1] + u0[2] * u1[2]);
+  }
+  function toSpace() {
+    const g = game(), id = G().region || 'berekor', W = SOL.surfToSpace(id, S.p[0], S.p[1], S.p[2]); if (!W) return;
+    G().spaceFrom = { region: id, x: S.p[0], z: S.p[2] };
+    g.realm = g.realmGet('orbit'); S.p = [...W.p]; shipFrame(W.B); G().body.p = [...S.p]; g.cam.target = [...S.p]; S.reentry = W.k;
+    snd('spaceEnter'); A.showToast('Space! Fly to another planet, Vaelor the gas giant, or back down', 3500);
+    if (A.prog.mark('space', 'orbit')) setTimeout(() => { A.prog.give(500); A.prog.save(); A.showToast('First time in space! +' + A.coinsX(500) + ' coins', 3000); A.Sound.play('coin'); }, 1500);
+  }
+  function toPlanet(k) {
+    const P = SPACE_PLANETS[k], g = game(), at = SOL.spaceToSurf(k, S.p);
+    if (!at.region) { // over the day side (or off the edge of its lands): no ground to come down to
+      const n = nz(sub(S.p, P.at)); S.p = P.at.map((v, i) => v + n[i] * (P.r + SOL.HAND + 40)); const vr = S.v[0] * n[0] + S.v[1] * n[1] + S.v[2] * n[2]; if (vr < 0) S.v = S.v.map((v, i) => v - n[i] * vr * 1.3);
+      const now = performance.now(); if (now - (S.dayT || 0) > 5000) { S.dayT = now; A.showToast(regionsOfP(P.name).length ? P.name + '\'s lands are all on its night side. Fly round to the dark side to come down.' : P.name + ' has no land to come down to yet', 4000); }
+      return;
+    }
+    const W = SOL.surfToSpace(at.region, at.x, at.alt, at.z), BT = [W.B[0], W.B[3], W.B[6], W.B[1], W.B[4], W.B[7], W.B[2], W.B[5], W.B[8]];
+    const first = A.prog.mark('planets', P.name);
+    if (at.region === (G().region || 'berekor')) { g.realm = null; S.p = [at.x, at.alt, at.z]; shipFrame(BT); G().body.p = [...S.p]; g.cam.target = [...S.p]; snd('reentry'); A.showToast(P.name + ' · ' + REGIONS[at.region].name, 3000); }
+    else { const was = S; shipFrame(BT); const v = S.v, cy = g.cam.yaw, cp = g.cam.pitch, up = g.camUp; S.busy = true; keep = true;
+      if (!A.seam(at.region, [at.x, at.alt, at.z], v, { yaw: cy, pitch: cp }, G2 => { S = was; S.busy = false; S.p = [at.x, at.alt, at.z]; G2.body.p = [...S.p]; G2.me.ship = S.id; G2.game.realm = null; G2.game.camUp = up; G2.game.cam.target = [...S.p]; snd('reentry'); })) { keep = false; S.busy = false; } }
+    if (first) setTimeout(() => { A.prog.give(750); A.prog.save(); A.showToast('First visit to ' + P.name + ' from space! +' + A.coinsX(750) + ' coins', 3000); }, 2500);
+  }
+  const regionsOfP = name => SOL.regionsOf(name);
+  function seamEdge() { // flew off the edge of the region: carry on into the next one
+    const id = G().region || 'berekor', X = SOL.across(id, S.p); if (!X || !X.id) return false;
+    const was = S, np = X.p, g = game(), cy = g.cam.yaw, cp = g.cam.pitch; S.busy = true; keep = true;
+    if (!A.seam(X.id, np, S.v, { yaw: cy, pitch: cp }, G2 => { S = was; S.busy = false; S.p = [...np]; G2.body.p = [...np]; G2.me.ship = S.id; G2.game.cam.target = [...np]; })) { keep = false; S.busy = false; return false; }
+    return true;
+  }
+
   // ---------- flying ----------
   function fly(dt, ix, iy, up, down) {
     const g = game(), R = g.realm, cam = g.cam, D = S.D, b = G().body, SP = SHIPS[S.id].speed, space = !!(R && R.kind === 'orbit');
@@ -188,11 +227,14 @@ const Flight = (() => {
     S.hd += turn * dt;
     const thr = Math.max(-0.4, -iy), pa = Math.max(-0.9, Math.min(0.9, -(cam.pitch - 0.18) * 1.2)), nose = [Math.cos(S.hd) * Math.cos(pa), Math.sin(pa), Math.sin(S.hd) * Math.cos(pa)];
     let mult = 1;
-    if (!R) mult = 1 + 5 * ss(150, 1100, S.p[1]);
+    if (!R) mult = SOL.on ? 1 + 5 * ss(150, 1100, S.p[1]) + 10 * ss(1100, SOL.HAND, S.p[1]) : 1 + 5 * ss(150, 1100, S.p[1]);
     else if (space) { S.cruise = thr > 0.6 ? Math.min(1, S.cruise + dt / 4) : Math.max(0, S.cruise - dt); mult = 6 * (1 + 2 * S.cruise); }
     let sp = SP * mult;
-    if (space) for (const P of SPACE_PLANETS) if (P.at) { const ds = len(sub(S.p, P.at)) - P.r; sp = Math.min(sp, Math.max(SP * 1.5, ds * 0.9)); }
-    const vy = ((up ? 1 : 0) - (down ? 1 : 0)) * SP * 0.55 * (R ? 1 : 1 + 2.5 * ss(150, 1100, S.p[1]));
+    if (space && SOL.on) { // far from everything you can go very fast; it slows you down as you come near something
+      let dm = len(sub(S.p, R.sunAt)) - SUN_R; for (const P of SPACE_PLANETS) if (P.at) dm = Math.min(dm, Math.abs(len(sub(S.p, P.at)) - P.r)); const gd = len(sub(S.p, SOL.giantAt())) - SOL.GG.r; dm = Math.min(dm, Math.abs(gd));
+      sp *= 1 + Math.min(40, Math.max(0, dm - 3000) / 2500) * (0.3 + S.cruise * 0.7); if (gd < 0) sp = SP * (2.5 + 6 * S.cruise) * (1 - 0.6 * SOL.giantDepth(S.p)); }
+    else if (space) for (const P of SPACE_PLANETS) if (P.at) { const ds = len(sub(S.p, P.at)) - P.r; sp = Math.min(sp, Math.max(SP * 1.5, ds * 0.9)); }
+    const vy = ((up ? 1 : 0) - (down ? 1 : 0)) * SP * 0.55 * (R ? 1 : 1 + 2.5 * ss(150, 1100, S.p[1]) + (SOL.on ? 12 * ss(1100, SOL.HAND, S.p[1]) : 0));
     const tv = [nose[0] * thr * sp, nose[1] * thr * sp + vy, nose[2] * thr * sp], k = Math.min(1, dt * (space ? 1.2 : 1.8));
     S.v = S.v.map((v, i) => v + (tv[i] - v) * k);
     for (let i = 0; i < 3; i++) S.p[i] += S.v[i] * dt;
@@ -205,7 +247,11 @@ const Flight = (() => {
       S.legs += ((alt < 45 ? 1 : 0) - S.legs) * Math.min(1, dt * 2);
       if (alt < 0) { S.p[1] = gy + D.rest; if (S.v[1] < 0) S.v[1] = 0; if (Math.hypot(S.v[0], S.v[2]) < 4 && !thr) { S.v[0] *= 0.8; S.v[2] *= 0.8; } S.pitch *= 0.8; S.roll *= 0.8; }
     } else S.legs += (0 - S.legs) * Math.min(1, dt * 2);
-    if (!R) { // edges of the world, and up into space
+    if (!R && SOL.on) { // the solar system: fly off the edge into the next region, or up into space, with nothing in between
+      if (Math.abs(S.p[0]) > LIMIT || Math.abs(S.p[2]) > LIMIT) { if (!S.busy && !seamEdge()) { S.p[0] = Math.max(-LIMIT, Math.min(LIMIT, S.p[0])); S.p[2] = Math.max(-LIMIT, Math.min(LIMIT, S.p[2])); } }
+      if (S.p[1] > SOL.HAND * 0.35 && !S.hint) { S.hint = 1; A.showToast('Keep climbing to reach space!', 2500); }
+      if (S.p[1] >= SOL.HAND && !S.busy) toSpace();
+    } else if (!R) { // edges of the world, and up into space
       S.p[0] = Math.max(-LIMIT, Math.min(LIMIT, S.p[0])); S.p[2] = Math.max(-LIMIT, Math.min(LIMIT, S.p[2]));
       if (S.p[1] > 900 && !S.hint) { S.hint = 1; A.showToast('Keep climbing to reach space!', 2500); }
       if (S.p[1] >= 1460 && !S.busy) goSpace();
@@ -221,12 +267,15 @@ const Flight = (() => {
     const ds = sub(S.p, R.sunAt), dl = len(ds); if (dl < SUN_R * 1.3) { S.p = R.sunAt.map((v, i) => v + ds[i] / dl * SUN_R * 1.3); S.v = ds.map(v => v / dl * 80); if (now - (S.hotT || 0) > 2500) { S.hotT = now; A.fx('ouch', 'Too hot! Fly away from the sun'); } }
     // diving into a planet: fire and shaking, then you're through the clouds
     let shake = 0;
-    SPACE_PLANETS.forEach((P, k) => { if (!P.at || S.busy) return; const d = len(sub(S.p, P.at)), q = d / P.r;
+    SPACE_PLANETS.forEach((P, k) => { if (!P.at || S.busy) return; const d = len(sub(S.p, P.at)), q = SOL.on ? 1 + (d - P.r - SOL.HAND) / 20000 : d / P.r;
       if (q > 1.2 && S.reentry === k) S.reentry = -1;
       if (q < 1.12 && S.reentry !== k) { S.reentry = k; snd('reentry'); }
       if (q < 1.12) { shake = Math.max(shake, ss(1.12, 1.04, q)); const n = S.v, sp = len(n); if (sp > 20 && Math.random() < 0.9) { const fw = n.map(v => v / sp), at = S.p.map((v, i) => v + fw[i] * S.D.L * 0.55); for (let j = 0; j < 3; j++) g.fx.emit(at.map(v => v + (Math.random() - 0.5) * S.D.Wmax * 2), { v: fw.map(v => -v * 30 + (Math.random() - 0.5) * 8), life: 0.5, size: S.D.Wmax * (0.8 + Math.random()), col: Math.random() < 0.5 ? [1, 0.55, 0.15] : [1, 0.85, 0.4], a: 0.8, shape: 20, drag: 1, grow: 1.5 }); } }
-      if (SHIPS[S.id].space && q < 1.15) { const n = nz(sub(S.p, P.at)); S.p = P.at.map((v, i) => v + n[i] * P.r * 1.15); S.v = n.map(v => v * 20); if (now - (S.bigT || 0) > 4000) { S.bigT = now; A.showToast('Too big to land! Get up and tap Beam down to visit ' + P.name, 3500); } return; }
+      if (SHIPS[S.id].space && q < 1.15) { const n = nz(sub(S.p, P.at)); S.p = P.at.map((v, i) => v + n[i] * (SOL.on ? P.r + SOL.HAND + 3000 : P.r * 1.15)); S.v = n.map(v => v * 20); if (now - (S.bigT || 0) > 4000) { S.bigT = now; A.showToast('Too big to land! Get up and tap Beam down to visit ' + P.name, 3500); } return; }
+      if (SOL.on) { if (!S.busy && len(sub(S.p, P.at)) - P.r < SOL.HAND) toPlanet(k); return; }
       if (q < 1.03) enterPlanet(k); });
+    if (SOL.on && SOL.insideGiant(S.p)) { const dg = SOL.giantDepth(S.p); g.shake = Math.max(g.shake || 0, 0.15 + dg * 0.5); if (Math.random() < 0.5) { const fw = nz(S.v), at = S.p.map((v, i) => v + fw[i] * (30 + Math.random() * 60) + (Math.random() - 0.5) * 60); g.fx.emit(at, { v: fw.map(v => -v * 20), life: 1.2, size: 8 + Math.random() * 14, col: Math.random() < 0.5 ? [0.85, 0.7, 0.5] : [0.6, 0.45, 0.32], a: 0.35, shape: 20, drag: 0.5, grow: 2 }); }
+      if (!S.inGas) { S.inGas = true; A.showToast('Inside Vaelor: nothing but gas, all the way down', 3500); } } else if (S) S.inGas = false;
     g.shake = Math.max(g.shake || 0, shake * 1.4);
     if (!S.busy && len(sub(S.p, R.ripP)) < RIP.r * 0.9) warp('rift');
   }
@@ -235,7 +284,7 @@ const Flight = (() => {
   // returns true while the ship is holding the ball (flying), so normal rolling is skipped
   function step(dt, ix, iy, up, down) {
     const g = game(); if (!g) return false;
-    if (G() !== lastG) { lastG = G(); if (!pend) { S = null; } }
+    if (G() !== lastG) { lastG = G(); if (!pend && !keep) { S = null; } keep = false; }
     if (pend) { if (G().entered && G().body && (G().region || 'berekor') === pend.region && performance.now() - pend.at > 1500) arrived(); else return false; }
     if (!S) { hudOn = false; return false; }
     S.D = S.D || shipDesign(S.id); S.t += dt; const D = S.D, b = G().body, ease = x => x * x * (3 - 2 * x);
@@ -305,11 +354,12 @@ const Flight = (() => {
       g2.save(); g2.font = '600 13px system-ui'; g2.textAlign = 'center'; g2.fillStyle = 'rgba(8,12,20,.55)'; const tx = w / 2, ty = 70;
       const line = R && R.kind === 'orbit' ? Math.round(sp) + ' m/s' + (S.cruise > 0.05 ? '  ·  cruise ' + Math.round(S.cruise * 100) + '%' : '') : Math.round(sp * 3.6) + ' km/h  ·  ' + Math.round(R ? S.p[1] - R.o[1] : S.p[1]) + ' m up';
       const tw = g2.measureText(line).width + 24; g2.beginPath(); g2.roundRect ? g2.roundRect(tx - tw / 2, ty - 15, tw, 24, 6) : g2.rect(tx - tw / 2, ty - 15, tw, 24); g2.fill(); g2.fillStyle = '#e8f0ff'; g2.fillText(line, tx, ty + 2);
-      if (!R && S.p[1] > 300) { const k = ss(300, 1460, S.p[1]); g2.fillStyle = 'rgba(8,12,20,.45)'; g2.fillRect(tx - 80, ty + 14, 160, 4); g2.fillStyle = '#9ad8ff'; g2.fillRect(tx - 80, ty + 14, 160 * k, 4); g2.font = '11px system-ui'; g2.fillStyle = 'rgba(232,240,255,.85)'; g2.fillText(k > 0.98 ? 'Space!' : 'Space ' + Math.round(k * 100) + '%', tx, ty + 32); }
+      if (!R && S.p[1] > 300) { const k = ss(300, SOL.on ? SOL.HAND : 1460, S.p[1]); g2.fillStyle = 'rgba(8,12,20,.45)'; g2.fillRect(tx - 80, ty + 14, 160, 4); g2.fillStyle = '#9ad8ff'; g2.fillRect(tx - 80, ty + 14, 160 * k, 4); g2.font = '11px system-ui'; g2.fillStyle = 'rgba(232,240,255,.85)'; g2.fillText(k > 0.98 ? 'Space!' : 'Space ' + Math.round(k * 100) + '%', tx, ty + 32); }
       if (R && R.kind === 'orbit') {
         const mark = (p, name, sub2, col) => { const s = project(p[0], p[1], p[2]); if (!s || s[0] < 0 || s[1] < 0 || s[0] > cv.width || s[1] > cv.height) return; g2.strokeStyle = col; g2.lineWidth = 1.5; g2.beginPath(); g2.arc(s[0], s[1], 7, 0, 7); g2.stroke(); g2.fillStyle = 'rgba(232,240,255,.92)'; g2.font = '600 12px system-ui'; g2.fillText(name, s[0], s[1] - 13); g2.font = '11px system-ui'; g2.fillStyle = 'rgba(232,240,255,.6)'; g2.fillText(sub2, s[0], s[1] + 20); };
         const km = d => d > 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m';
         SPACE_PLANETS.forEach(P => { if (!P.at) return; const d = len(sub(P.at, S.p)) - P.r; if (d > 600) mark(P.at, P.name, km(d), P.air); });
+        if (SOL.on) { const ga = SOL.giantAt(), d = len(sub(ga, S.p)) - SOL.GG.r; if (d > 600) mark(ga, 'Vaelor', km(d), '#f2d29a'); }
         const dr = len(sub(R.ripP, S.p)); if (A.prog.has && A.prog.has('space', 'rift') || dr < 9000) mark(R.ripP, 'The Rip', km(dr), '#c08aff');
       }
       g2.restore();
@@ -318,7 +368,7 @@ const Flight = (() => {
   return {
     init, call, sendAway, getUp, step, opts, hook, beamDown,
     get canBeam() { return !!(S && S.inside && SHIPS[S.id].space && inOrbit() && nearPlanet() >= 0); },
-    get ship() { return S; }, get flying() { return !!(S && S.st === 'fly'); }, get inside() { return !!(S && S.st === 'parked' && S.inside); },
+    get ship() { return S; }, get busy() { return !!(S && S.busy); }, get flying() { return !!(S && S.st === 'fly'); }, get inside() { return !!(S && S.st === 'parked' && S.inside); },
     // decorating changed the furniture: rebuild the room and its walls
     redo() { if (!S) return; S.ver = (S.ver || 0) + 1; if (S.st === 'parked') solidify(S); },
     toW: (q) => S && toW(S, q), toL: (w) => S && toL(S, w), ghost: null,

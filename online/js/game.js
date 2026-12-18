@@ -609,7 +609,9 @@ class Game {
     if (this.cave) { zen = hor = fog = [0.015, 0.02, 0.035]; amb = [0.1, 0.11, 0.15]; gnd = [0.05, 0.05, 0.07]; sunC = [0, 0, 0]; fogD = 1 / 45; night = 0; }
     else if (typeof Flight !== 'undefined' && Flight.inside && Flight.ship.D.decks) { amb = [0.42, 0.43, 0.46]; gnd = [0.26, 0.26, 0.28]; sunC = sunC.map(v => v * 0.12); fog = [0.08, 0.09, 0.11]; fogD = 1 / 900; } // deep inside a mothership: its own lights
     else if (inSt) { amb = [0.24, 0.32, 0.36]; gnd = [0.12, 0.16, 0.18]; sunC = sunC.map(v => v * 0.3); fog = [0.05, 0.12, 0.14]; fogD = 1 / 110; }
-    const proj = M4.persp(this.fov, this.w / this.h, 0.25, 8000), view = M4.lookAt(c.eye, c.target, [0, 1, 0]);
+    // the camera's up: normally straight up; going between a region and space it starts tilted to match and levels out
+    const cu = this.camUp || [0, 1, 0]; if (this.camUp) { const k2 = 1 - Math.exp(-(o.dt || 0.016) * 1.2); this.camUp = this.camUp.map((v, i) => v + ([0, 1, 0][i] - v) * k2); const l = Math.hypot(...this.camUp); this.camUp = this.camUp.map(v => v / l); if (this.camUp[1] > 0.99995) this.camUp = null; }
+    const proj = M4.persp(this.fov, this.w / this.h, 0.25, 8000), view = M4.lookAt(c.eye, c.target, cu);
     this.vp = M4.mul(proj, view);
     const sa = o.sunAngle; let sun = [Math.cos(sa) * 0.5, Math.max(0.2, Math.sin(sa)), 0.55], sl = Math.hypot(...sun);
     let sd = [Math.cos(sa) * 0.6, Math.sin(sa), 0.55], sdl = Math.hypot(...sd);
@@ -636,7 +638,7 @@ class Game {
     }
     // camera directions (for the sky and the particles)
     const f = [c.target[0] - c.eye[0], c.target[1] - c.eye[1], c.target[2] - c.eye[2]], fl = Math.hypot(...f); f[0] /= fl; f[1] /= fl; f[2] /= fl;
-    const rt = [-f[2], 0, f[0]], rl = Math.hypot(...rt) || 1; rt[0] /= rl; rt[2] /= rl;
+    const rt = [f[1] * cu[2] - f[2] * cu[1], f[2] * cu[0] - f[0] * cu[2], f[0] * cu[1] - f[1] * cu[0]], rl = Math.hypot(...rt) || 1; rt[0] /= rl; rt[1] /= rl; rt[2] /= rl;
     const up = [rt[1] * f[2] - rt[2] * f[1], rt[2] * f[0] - rt[0] * f[2], rt[0] * f[1] - rt[1] * f[0]];
     // lights near the camera
     const L = [];
