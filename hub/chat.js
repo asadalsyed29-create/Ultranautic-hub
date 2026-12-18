@@ -6,7 +6,7 @@ const HubChat = (() => {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const account = () => { try { return JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { return null; } };
   const HUES = [200, 170, 260, 320, 20, 45, 140, 290];
-  const okImg = u => typeof u === 'string' && (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u) || /^https:\/\/lh\d\.googleusercontent\.com\/[^\s"'()<>]+$/.test(u));
+  const okImg = u => typeof u === 'string' && (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u) || /^https:\/\/lh\d\.googleusercontent\.com\/[^\s"'()<>]+$/.test(u) || /^https:\/\/yt3\.(googleusercontent|ggpht)\.com\/[^\s"'()<>]+$/.test(u));
   function avatar(p, size) {
     const n = (p && p.name) || '?';
     if (p && okImg(p.photo)) return `<div class="av" style="width:${size}px;height:${size}px"><img src="${esc(p.photo)}" alt="" referrerpolicy="no-referrer"></div>`;
@@ -36,7 +36,7 @@ const HubChat = (() => {
         s.onclose = () => { if (ws === s) ws = null; for (const [, w] of waiting) w.rej(new Error('The connection dropped. Try again.')); waiting.clear(); if (!done) rej(new Error('Could not reach the chat. Check your internet and try again.')); else { dropped = true; again(); } };
       });
       clearInterval(pingT); pingT = setInterval(() => { if (ws && ws.readyState === 1) ws.send('ping'); }, 30000);
-      call('hello', { photo: (account() || {}).photo || undefined }).then(r => { me = r.me; if (!me.linked && (account() || {}).ytid) { HubAccount.rename({ ytid: '', yt: '', ytname: '' }); gate(() => { }); } }).catch(() => { });
+      call('hello', { photo: (account() || {}).photo || undefined }).then(r => { me = r.me; if (me.linked) keep(me); if (!me.linked && (account() || {}).ytid) { HubAccount.rename({ ytid: '', yt: '', ytname: '' }); gate(() => { }); } }).catch(() => { });
       // after a drop, fill in what was missed
       if (dropped) { dropped = false; if (open) loadRoom(true); if (onPage === 'friends') paintFriends(); else if (onPage === 'chat') paintList(); }
     })().finally(() => { opening = null; });
@@ -81,7 +81,7 @@ const HubChat = (() => {
     const c = document.createElement('div'); c.className = 'page'; c.id = 'p-chat';
     c.innerHTML = `<p class="note" id="chatNote">Chat with everyone in the hub, or with your friends.</p><div class="plist" id="chatList"></div>`;
     const f = document.createElement('div'); f.className = 'page'; f.id = 'p-friends';
-    f.innerHTML = `<div class="bar"><input id="frQ" maxlength="20" placeholder="Search for a username" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="pri" id="frGo">Search</button></div>
+    f.innerHTML = `<div class="bar"><input id="frQ" maxlength="20" placeholder="Search for a name or username" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="pri" id="frGo">Search</button></div>
       <div class="plist" id="frFound"></div><div id="frLists"></div>`;
     const up = $('p-updates'); up.parentNode.insertBefore(c, up); up.parentNode.insertBefore(f, up);
     document.body.insertAdjacentHTML('beforeend', `
@@ -106,7 +106,7 @@ const HubChat = (() => {
   }
   const say = (box, t) => { $(box).innerHTML = `<p class="note">${esc(t)}</p>`; };
   function row(p, buttons) {
-    return `<div class="prow" data-uid="${esc(p.uid)}"><button class="pwho" data-prof="${esc(p.uid)}">${avatar(p, 40)}<span><b>${esc(p.name)}</b>${tag(p)}</span></button><div class="pbtns">${buttons || ''}</div></div>`;
+    return `<div class="prow" data-uid="${esc(p.uid)}"><button class="pwho" data-prof="${esc(p.uid)}">${avatar(p, 40)}<span><b>${esc(p.name)}</b>${p.yt || p.user ? `<small>${esc([p.yt && p.yt[0] === '@' ? p.yt : '', p.user && p.user !== p.name ? p.user : ''].filter(Boolean).join(' · '))}</small>` : ''}${tag(p)}</span></button><div class="pbtns">${buttons || ''}</div></div>`;
   }
   function stateButtons(p) {
     if (p.state === 'friend') return `<button class="pri" data-act="chat" data-uid="${esc(p.uid)}">Message</button>`;
@@ -161,7 +161,7 @@ const HubChat = (() => {
     try { r = await ask('friends'); friendsList = r.friends; } catch (e) { if (!friendsList.length) $('chatNote').textContent = e.message; }
     const everyone = { uid: 'all', name: 'Everyone' };
     $('chatList').innerHTML = `<div class="prow"><button class="pwho" data-open="all"><div class="av" style="width:40px;height:40px;background:#1b4a6e">${'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="9" r="3.2"/><circle cx="16.5" cy="10" r="2.6"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6M14.5 15.2c2.6-.4 4.9.9 5.6 3.8"/></svg>'}</div><span><b>Everyone</b><small>Everyone in the hub</small></span></button></div>`
-      + r.friends.map(p => `<div class="prow${unread.has(p.uid) ? ' new' : ''}"><button class="pwho" data-open="${esc(p.uid)}">${avatar(p, 40)}<span><b>${esc(p.name)}</b>${tag(p)}</span></button></div>`).join('')
+      + r.friends.map(p => `<div class="prow${unread.has(p.uid) ? ' new' : ''}"><button class="pwho" data-open="${esc(p.uid)}">${avatar(p, 40)}<span><b>${esc(p.name)}</b>${p.yt || p.user ? `<small>${esc([p.yt && p.yt[0] === '@' ? p.yt : '', p.user && p.user !== p.name ? p.user : ''].filter(Boolean).join(' · '))}</small>` : ''}${tag(p)}</span></button></div>`).join('')
       + (r.friends.length ? '' : '<p class="note">Add friends in the Friends tab to chat with them here.</p>');
     $('chatList').querySelectorAll('[data-open]').forEach(b => b.onclick = () => { const p = r.friends.find(x => x.uid === b.dataset.open) || everyone; openChat(p.uid, p.name, p); });
   }
@@ -223,7 +223,7 @@ const HubChat = (() => {
     if (!again) { $('profBody').innerHTML = '<p class="note">Loading…</p>'; $('profOv').classList.add('on'); history.pushState({ ov: 'prof' }, ''); }
     let r; try { r = await ask('profile', { uid }); } catch (e) { $('profBody').innerHTML = `<p class="note">${esc(e.message)}</p>`; return; }
     const p = r.person;
-    $('profBody').innerHTML = `<div class="prof">${avatar(p, 96)}<div><h2>${esc(p.name)}</h2>${tag(p)}</div></div>
+    $('profBody').innerHTML = `<div class="prof">${avatar(p, 96)}<div><h2>${esc(p.name)}</h2>${tag(p)}${p.user && p.user !== p.name ? `<div style="color:var(--dim)">Username: ${esc(p.user)}</div>` : ''}</div></div>
       ${p.yt ? `<p><a class="yt" href="${esc(ytUrl(p.yt))}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="2" y="5" width="20" height="14" rx="4" fill="#ff0000"/><path d="M10 9l5 3-5 3z" fill="#fff"/></svg>${esc(p.ytname || p.yt)}${p.ytname && p.yt[0] === '@' ? ` <span style="color:var(--dim);font-weight:400">${esc(p.yt)}</span>` : ''}</a></p>` : ''}
       <div class="bar">${stateButtons(p)}${p.state === 'friend' ? `<button data-act="remove" data-uid="${esc(p.uid)}">Remove friend</button>` : ''}</div>`;
     $('profBody').querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
@@ -243,7 +243,8 @@ const HubChat = (() => {
     if (!r.ok) throw new Error(j.error || 'Something went wrong. Try again.');
     return j;
   }
-  const keep = m => { HubAccount.rename({ ytid: m.linked ? 'yes' : '', yt: m.yt || '', ytname: m.ytname || '' }); me = m; };
+  // your channel's name and picture become your shown name and profile picture (your username stays for logging in)
+  const keep = m => { HubAccount.rename({ ytid: m.linked ? 'yes' : '', yt: m.yt || '', ytname: m.ytname || '', ytpic: m.linked ? m.photo || '' : '' }); me = m; };
   let gateGo = null, gateCh = '', needPass = false;
   function gview(v) { ['ygWait', 'ygOne', 'ygTwo', 'ygDone'].forEach(id => $(id).style.display = id === v ? '' : 'none'); $('ygMsg').textContent = ''; }
   function gbusy(on) { document.querySelectorAll('#ytGate button, #ytGate input').forEach(b => b.disabled = on); }

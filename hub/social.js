@@ -10,7 +10,7 @@ const HubSocial = (() => {
     out: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg>'
   };
   let user = null, db = null, me = null;
-  const okImg = u => typeof u === 'string' && (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u) || /^https:\/\/lh\d\.googleusercontent\.com\/[^\s"'()<>]+$/.test(u));
+  const okImg = u => typeof u === 'string' && (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u) || /^https:\/\/lh\d\.googleusercontent\.com\/[^\s"'()<>]+$/.test(u) || /^https:\/\/yt3\.(googleusercontent|ggpht)\.com\/[^\s"'()<>]+$/.test(u));
   function toast(t) { const d = el('div', 'toast', t); document.body.append(d); setTimeout(() => d.remove(), 2600); }
   const HUES = [200, 170, 260, 320, 20, 45, 140, 290];
   function avatar(p, size) {
@@ -24,7 +24,7 @@ const HubSocial = (() => {
   function paintMe() {
     const b = $('me'); b.innerHTML = '';
     const a = HubAccount.get(); if (!a) { b.style.display = 'none'; return; }
-    b.style.display = ''; const av = avatar(me || { shown: a.name, photo: a.photo }, 48); av.style.border = '0'; b.append(av);
+    b.style.display = ''; const av = avatar(a.ytid ? { shown: a.ytname || a.name, photo: a.ytpic } : me || { shown: a.name, photo: a.photo }, 48); av.style.border = '0'; b.append(av);
   }
   let goTab = () => { };
   const MENU = [['Settings', 'gear', () => openSettings()], ['Updates', 'news', () => goTab('updates')], ['Help', 'help', () => goTab('help')], ['Sign out', 'out', () => HubAccount.signOut()]];
@@ -55,7 +55,9 @@ const HubSocial = (() => {
   function showPic(p) { $('setPic').innerHTML = ''; $('setPic').append(avatar(p, 96)); }
   async function openSettings() {
     if (!(await ready())) return;
-    newPhoto = null; showPic(me); $('setMsg').textContent = '';
+    newPhoto = null; const ac = HubAccount.get() || {}; showPic(ac.ytid ? { shown: ac.ytname || ac.name, photo: ac.ytpic } : me); $('setMsg').textContent = '';
+    // a linked channel gives your picture and shown name
+    $('setPicBar').style.display = ac.ytid ? 'none' : ''; $('setPicNote').style.display = ac.ytid ? '' : 'none';
     $('setGoogle').style.display = /^https:\/\/lh\d\.googleusercontent\.com\//.test(user.photoURL || '') ? '' : 'none';
     $('setOv').classList.add('on'); history.pushState({ ov: 'set' }, '');
     const a = HubAccount.get() || {}; $('setYt').textContent = a.ytname ? a.ytname + (a.yt && a.yt[0] === '@' ? ' (' + a.yt + ')' : '') : 'None';
