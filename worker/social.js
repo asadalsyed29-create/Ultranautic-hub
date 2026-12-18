@@ -152,9 +152,11 @@ export class SocialStore extends DurableObject {
       return json({ code, channel: ch });
     }
     if (what === 'link-check' && req.method === 'POST') {
-      const ch = cleanYouTube(b.channel), c = this.rows(`SELECT code FROM codes WHERE uid = ?`, uid)[0];
+      const ch = cleanYouTube(b.channel), c = this.rows(`SELECT code, at FROM codes WHERE uid = ?`, uid)[0];
       if (!ch) return json({ error: 'Type your channel like @YourName, or paste your channel link.' }, 400);
       if (!c) return json({ error: 'Start again: tap Back and then Next.' }, 400);
+      // a code works for one hour only
+      if (Date.now() - c.at > 3600000) { this.sql.exec(`DELETE FROM codes WHERE uid = ?`, uid); return json({ error: 'That code ran out after an hour. Tap Back and Next to get a new one.' }, 400); }
       let info; try { info = await readChannel(ch); } catch (e) { return json({ error: e.message }, 400); }
       if (!info.description.toUpperCase().includes(c.code)) return json({ error: 'The code is not in that channel\'s description yet. Save the description on YouTube, wait a minute, then tap Check again.' }, 400);
       const other = this.rows(`SELECT uid FROM links WHERE ytid = ?`, info.id)[0];
