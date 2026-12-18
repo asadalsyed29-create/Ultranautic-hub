@@ -79,7 +79,7 @@ const HubChat = (() => {
 
   // ---------- phone notifications ----------
   // The hub's offline helper (sw.js) gets a push with no text in it, asks the server what's new (names only) and shows it.
-  const PUSH_BAR = id => `<div class="pushBar" id="${id}" style="display:none"><span>Get a notification on this phone when someone sends you a friend request, accepts yours, or messages you.</span><button class="pri">Turn on</button></div>`;
+  const PUSH_BAR = id => `<div class="pushBar" id="${id}" style="display:none"><span>Get a notification on this phone when someone sends you a friend request, accepts yours, or messages you.<em></em></span><button class="pri">Turn on</button></div>`;
   const pushCan = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const pushWanted = () => localStorage.getItem('ultranautic.push') === '1';
   function pushPaint() {
@@ -93,7 +93,15 @@ const HubChat = (() => {
     const raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
     let sub = await reg.pushManager.getSubscription();
     if (sub && sub.options && sub.options.applicationServerKey && btoa(String.fromCharCode(...new Uint8Array(sub.options.applicationServerKey))) !== btoa(String.fromCharCode(...raw))) { await sub.unsubscribe(); sub = null; }
-    if (!sub && make) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+    // a phone's push service sometimes fails the first time ("push service error"): start clean and try again a few times
+    for (let i = 0; !sub && make; i++) {
+      try { sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw }); }
+      catch (e) {
+        if (i >= 3) throw new Error(/push service/i.test(e.message) ? 'Your phone\'s notification service didn\'t answer. Make sure Google Play services is on and up to date, and that Chrome may run in the background (on Xiaomi: Settings, Apps, Chrome, Autostart on and Battery saver off). Then tap Turn on again.' : e.message);
+        const old = await reg.pushManager.getSubscription().catch(() => null); if (old) await old.unsubscribe().catch(() => { });
+        await new Promise(r => setTimeout(r, 1500 * (i + 1)));
+      }
+    }
     return sub;
   }
   async function pushOn() {
@@ -116,6 +124,16 @@ const HubChat = (() => {
     location.hash = d.hubGo;
     if (d.hubGo === 'chat' && d.who) ask('profile', { uid: d.who }).then(r => openChat(d.who, r.person.name, r.person)).catch(() => { });
   });
+  // asks once each time the hub opens, until notifications are on (Not now waits for the next open)
+  function askPush() {
+    if (!pushCan() || (pushWanted() && Notification.permission === 'granted') || Notification.permission === 'denied' || sessionStorage.getItem('ultranautic.pushAsked')) return;
+    sessionStorage.setItem('ultranautic.pushAsked', '1');
+    const d = document.createElement('div'); d.className = 'ov on'; d.style.zIndex = 60;
+    d.innerHTML = `<div class="hd"><h3>Notifications</h3></div><div class="bd"><p>Turn on notifications so your phone tells you when someone sends you a friend request, accepts yours, or messages you, even when the hub is closed.</p><p class="check bad pa-m"></p><div class="bar"><button class="pri pa-on">Turn on</button><button class="pa-no">Not now</button></div></div>`;
+    document.body.append(d);
+    d.querySelector('.pa-no').onclick = () => d.remove();
+    d.querySelector('.pa-on').onclick = async () => { const b = d.querySelector('.pa-on'), m = d.querySelector('.pa-m'); b.disabled = true; m.className = 'check pa-m'; m.textContent = 'Turning on…'; try { await pushOn(); d.remove(); } catch (e) { m.className = 'check bad pa-m'; m.textContent = e.message; b.disabled = false; } };
+  }
   function pushToggle() { (pushWanted() && Notification.permission === 'granted' ? pushOff() : pushOn()).catch(e => { toast(e.message); pushPaint(); }); }
   // ---------- friend chats sent while the lock was on (18 Dec 2026) ----------
   // The lock was taken off the same day; this only opens the few messages sent locked, with the key from log in.
@@ -208,7 +226,7 @@ const HubChat = (() => {
         <div class="bd" id="chatBody"><button id="chatOlder" style="display:none">Show older messages</button><div id="chatMsgs"></div></div>
         <div class="chatIn"><textarea id="chatText" rows="1" placeholder="Message"></textarea><button class="pri" id="chatSend">Send</button></div></div>
       <div class="ov" id="profOv"><div class="hd"><button id="profBack">Back</button><h3>Profile</h3></div><div class="bd" id="profBody"></div></div>`);
-    for (const id of ['chatPush', 'frPush']) $(id).querySelector('button').onclick = () => pushOn().catch(e => toast(e.message));
+    for (const id of ['chatPush', 'frPush']) $(id).querySelector('button').onclick = async () => { const bar = $(id), b = bar.querySelector('button'), m = bar.querySelector('em'); b.disabled = true; m.textContent = 'Turning on…'; try { await pushOn(); m.textContent = ''; } catch (e) { m.textContent = e.message; } b.disabled = false; };
     pushPaint();
     let qt = 0;
     $('frQ').oninput = () => { clearTimeout(qt); qt = setTimeout(search, 350); };
@@ -438,5 +456,5 @@ const HubChat = (() => {
     if (t === 'friends') { paintFriends(); paintAll(); }
   }
   function init() { build(); gateInit(); }
-  return { init, shown, profile, gate, pushToggle, pushPaint };
+  return { init, shown, profile, gate, pushToggle, pushPaint, askPush };
 })();

@@ -52,3 +52,5 @@ h3.sub{margin:20px 0 8px;font-size:15px;color:var(--dim)}
 
 .pushBar{display:flex;gap:10px;align-items:center;border:1px solid #21406a;background:rgba(7,26,51,.6);padding:10px 12px;margin:0 0 12px}
 .pushBar span{flex:1;font-size:13px;color:#b9c8dc}
+.pushBar em{display:block;font-style:normal;color:#ff9b9b;margin-top:6px}
+.pushBar em:empty{display:none}
