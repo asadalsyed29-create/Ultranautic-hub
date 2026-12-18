@@ -1,5 +1,5 @@
 // UltraNautic Hub: opens from the saved copy right away (works offline); a new CACHE name downloads the new version in the background
-const CACHE = 'ultranautic-hub-v41';
+const CACHE = 'ultranautic-hub-v42';
 // Cloudflare answers /x/index.html with a redirect to /x/; a saved redirect can't open a page, so keep a plain copy
 const clean = r => r && r.redirected ? r.blob().then(b => new Response(b, { status: r.status, statusText: r.statusText, headers: r.headers })) : Promise.resolve(r);
 const FILES = ['./', './index.html', './manifest.webmanifest', './icons/v2/hub2-192.png', './icons/v2/hub2-512.png', './icons/v2/hub2-touch.png', './icons/v2/hub2-64.png', './icons/v2/studio.jpg', './icons/v2/nauticx.jpg', './icons/v2/music.jpg', './icons/v2/online.jpg', './icons/v2/carrier.jpg', './hub/accounts.js', './hub/social.js', './hub/social.css', './hub/sky.js', './hub/move.js', './hub/tools.js', './hub/modreview.js', './hub/chat.js', './hub/chat.css'];
@@ -17,4 +17,24 @@ self.addEventListener('fetch', e => {
     if (hit) return clean(hit);
     try { const res = await fetch(req); if (res.ok) clean(res.clone()).then(x => c.put(req, x)); return clean(res); } catch (er) { return (await clean(await c.match('./index.html'))) || Response.error(); }
   }));
+});
+
+// phone notifications: a push carries no text, so ask the hub's server what's new (names only, never message text)
+self.addEventListener('push', e => e.waitUntil((async () => {
+  const scope = self.registration.scope, sub = await self.registration.pushManager.getSubscription();
+  let notes = [];
+  if (sub) try { const r = await fetch(new URL('api/social/inbox', scope), { method: 'POST', body: JSON.stringify({ ep: sub.endpoint }) }); notes = (await r.json()).notes || []; } catch (er) { }
+  const look = { icon: new URL('icons/v2/hub2-192.png', scope).href, badge: new URL('icons/v2/hub2-64.png', scope).href };
+  if (!notes.length) return self.registration.showNotification('UltraNautic Hub', Object.assign({ body: 'You have something new.', tag: 'hub', data: { go: 'friends' } }, look));
+  for (const n of notes) await self.registration.showNotification('UltraNautic Hub', Object.assign({ body: n.text, tag: n.kind + ':' + n.who, renotify: true, timestamp: n.at, data: { go: n.kind === 'msg' ? 'chat' : 'friends', who: n.who } }, look));
+})()));
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const d = e.notification.data || {}, url = new URL('./#' + (d.go || 'friends'), self.registration.scope).href;
+  e.waitUntil((async () => {
+    const wins = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const w = wins.find(c => new URL(c.url).pathname === new URL(self.registration.scope).pathname) || wins[0];
+    if (w) { await w.focus(); w.postMessage({ hubGo: d.go || 'friends', who: d.who || '' }); return; }
+    await clients.openWindow(url);
+  })());
 });

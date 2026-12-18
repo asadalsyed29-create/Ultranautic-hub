@@ -43,6 +43,14 @@ async function readChannel(ch) {
   return { id, title: str('title').slice(0, 100), description: str('description'), handle: own || (ch[0] === '@' ? ch : 'channel/' + id), pic };
 }
 
+// ---------- phone notifications (Web Push) ----------
+// A push carries no text at all: the phone wakes, asks /api/social/inbox for its new notes (names only, never
+// message text) and shows them. Only real push services may be saved as addresses.
+const PUSH_HOSTS = /^(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com|web\.push\.apple\.com|[a-z0-9.-]+\.push\.apple\.com)$/;
+const okEndpoint = e => { try { const u = new URL(e); return typeof e === 'string' && e.length <= 1000 && u.protocol === 'https:' && PUSH_HOSTS.test(u.hostname); } catch (x) { return false; } };
+const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const NOTE_TEXT = { ask: ' sent you a friend request.', yes: ' accepted your friend request.', msg: ' sent you a message.' };
+
 export class SocialStore extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -61,6 +69,12 @@ export class SocialStore extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS friends (a TEXT, b TEXT, state TEXT, at INTEGER, PRIMARY KEY (a, b)) WITHOUT ROWID`);
     // one row holds a group of messages of one chat (first..last are message ids)
     this.sql.exec(`CREATE TABLE IF NOT EXISTS batches (room TEXT, last INTEGER, first INTEGER, msgs TEXT, PRIMARY KEY (room, last)) WITHOUT ROWID`);
+    // phone notification addresses (one per phone), the notes they fetch, and the hub's own push key
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS subs (ep TEXT PRIMARY KEY, uid TEXT, seen INTEGER, at INTEGER) WITHOUT ROWID`);
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS subs_uid ON subs (uid)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY, uid TEXT, at INTEGER, kind TEXT, who TEXT, name TEXT)`);
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS notes_uid ON notes (uid, id)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS pushkey (k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID`);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     this.pending = new Map(); // room -> messages not saved yet
     this.seq = 0;
@@ -101,6 +115,45 @@ export class SocialStore extends DurableObject {
   card(p, me) { return p && { uid: p.uid, name: p.ytid && p.ytname ? p.ytname : p.name, user: p.name, photo: p.ytid && p.ytpic ? p.ytpic : p.photo || '', yt: p.ytid ? p.yt || '' : '', ytname: p.ytid ? p.ytname || '' : '', linked: !!p.ytid, admin: !!p.admin, owner: p.name.toLowerCase() === OWNER, state: p.uid === me ? 'me' : this.state(me, p.uid) }; }
   // sends to every open hub of these people
   push(uids, o) { const s = JSON.stringify(o); for (const u of new Set(uids)) for (const ws of this.ctx.getWebSockets(u)) { try { ws.send(s); } catch (e) { } } }
+  // the hub's push key, made once and kept (no secret to set up anywhere)
+  async vapid() {
+    if (this.vk) return this.vk;
+    let row = this.rows(`SELECT v FROM pushkey WHERE k = 'vapid'`)[0], v;
+    if (row) v = JSON.parse(row.v);
+    else {
+      const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+      v = { priv: await crypto.subtle.exportKey('jwk', k.privateKey), pub: b64u(await crypto.subtle.exportKey('raw', k.publicKey)) };
+      this.sql.exec(`INSERT OR REPLACE INTO pushkey VALUES ('vapid', ?)`, JSON.stringify(v));
+    }
+    v.key = await crypto.subtle.importKey('jwk', v.priv, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+    v.jwt = new Map();
+    return (this.vk = v);
+  }
+  async pushAuth(ep) {
+    const v = await this.vapid(), aud = new URL(ep).origin, now = Math.floor(Date.now() / 1000), c = v.jwt.get(aud);
+    if (c && c.exp - now > 3600) return c.h;
+    const enc = o => b64u(new TextEncoder().encode(JSON.stringify(o)));
+    const exp = now + 12 * 3600, body = enc({ typ: 'JWT', alg: 'ES256' }) + '.' + enc({ aud, exp, sub: 'https://ultranautic.asadalsyed29.workers.dev/' });
+    const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, v.key, new TextEncoder().encode(body));
+    const h = 'vapid t=' + body + '.' + b64u(sig) + ', k=' + v.pub;
+    v.jwt.set(aud, { exp, h });
+    return h;
+  }
+  // tells someone's phones that something happened, unless they are looking at the hub right now
+  async notify(uid, kind, who, name) {
+    if (this.ctx.getWebSockets(uid).some(ws => (ws.deserializeAttachment() || {}).vis)) return;
+    const subs = this.rows(`SELECT ep FROM subs WHERE uid = ?`, uid);
+    if (!subs.length) return;
+    this.sql.exec(`INSERT INTO notes (uid, at, kind, who, name) VALUES (?, ?, ?, ?, ?)`, uid, Date.now(), kind, who, String(name).slice(0, 100));
+    if (Math.random() < 0.02) this.sql.exec(`DELETE FROM notes WHERE at < ?`, Date.now() - 2 * 86400000);
+    await Promise.all(subs.map(async ({ ep }) => {
+      try {
+        const r = await fetch(ep, { method: 'POST', headers: { TTL: '86400', Urgency: 'high', Authorization: await this.pushAuth(ep), 'Content-Length': '0' } });
+        if (r.status === 404 || r.status === 410) this.sql.exec(`DELETE FROM subs WHERE ep = ?`, ep);
+        else if (!r.ok) console.log('push', r.status, await r.text());
+      } catch (e) { console.log('push', e && e.message); }
+    }));
+  }
   everyone(o) { const s = JSON.stringify(o); for (const ws of this.ctx.getWebSockets()) { try { ws.send(s); } catch (e) { } } }
 
   // ---------- saving messages in groups ----------
@@ -138,6 +191,17 @@ export class SocialStore extends DurableObject {
 
   // ---------- HTTP: opening the live connection, and the hello that puts you in search ----------
   async fetch(req) {
+    const path = new URL(req.url).pathname;
+    // these two need no sign-in: the phone's notification helper has no sign-in, only its own secret push address
+    if (path === '/api/social/vapid') return json({ key: (await this.vapid()).pub });
+    if (path === '/api/social/inbox' && req.method === 'POST') {
+      let ep = ''; try { ep = String(JSON.parse(await req.text() || '{}').ep || ''); } catch (e) { }
+      const s = this.rows(`SELECT uid, seen FROM subs WHERE ep = ?`, ep)[0];
+      if (!s) return json({ notes: [], gone: true });
+      const notes = this.rows(`SELECT id, kind, who, name, at FROM notes WHERE uid = ? AND id > ? AND at > ? ORDER BY id LIMIT 20`, s.uid, s.seen || 0, Date.now() - 86400000);
+      if (notes.length) this.sql.exec(`UPDATE subs SET seen = ? WHERE ep = ?`, notes[notes.length - 1].id, ep);
+      return json({ notes: notes.map(n => ({ kind: n.kind, who: n.who, text: n.name + (NOTE_TEXT[n.kind] || ''), at: n.at })) });
+    }
     const uid = req.headers.get('x-uid'), admin = req.headers.get('x-admin') === '1';
     if (!uid) return json({ error: 'Sign in first.' }, 401);
     const name = await this.nameOf(uid);
@@ -148,7 +212,7 @@ export class SocialStore extends DurableObject {
       const p = this.meet(uid, name, admin);
       const [client, server] = Object.values(new WebSocketPair());
       this.ctx.acceptWebSocket(server, [uid]);
-      server.serializeAttachment({ uid, name, admin: !!p.admin });
+      server.serializeAttachment({ uid, name, admin: !!p.admin, vis: true });
       return new Response(null, { status: 101, webSocket: client });
     }
     let b = {}; if (req.method === 'POST') { try { b = JSON.parse(await req.text() || '{}'); } catch (e) { } }
@@ -208,6 +272,17 @@ export class SocialStore extends DurableObject {
           const L = this.rows(`SELECT ${COLS}, low FROM people WHERE low > ? AND uid != ? AND ((low >= ? AND low < ?) OR (ytid IS NOT NULL AND ytlow >= ? AND ytlow < ?)) ORDER BY low LIMIT 51`, after, uid, q, q + '\uffff', q, q + '\uffff');
           return re({ people: L.slice(0, 50).map(p => this.card(p, uid)), more: L.length > 50 ? L[49].low : '' });
         }
+        // phone notifications: save or forget this phone's push address; vis = the hub is on screen right now
+        case 'push-on': {
+          const ep = String(m.ep || '');
+          if (!okEndpoint(ep)) return re({ error: 'This browser can\'t get notifications.' });
+          const top = this.rows(`SELECT MAX(id) AS n FROM notes WHERE uid = ?`, uid)[0];
+          const s = this.rows(`SELECT uid FROM subs WHERE ep = ?`, ep)[0];
+          if (!s || s.uid !== uid) this.sql.exec(`INSERT OR REPLACE INTO subs VALUES (?, ?, ?, ?)`, ep, uid, (top && top.n) || 0, Date.now());
+          return re({ on: true });
+        }
+        case 'push-off': { this.sql.exec(`DELETE FROM subs WHERE ep = ? AND uid = ?`, String(m.ep || ''), uid); return re({ on: false }); }
+        case 'vis': { me.vis = !!m.on; ws.serializeAttachment(me); return; }
         case 'profile': { const p = this.person(String(m.uid || '')); return p ? re({ person: this.card(p, uid) }) : re({ error: 'That player was not found.' }); }
 
         // your friends, the requests sent to you, and the ones you sent
@@ -225,13 +300,13 @@ export class SocialStore extends DurableObject {
               this.sql.exec(`DELETE FROM friends WHERE a = ? AND b = ?`, them, uid);
               this.sql.exec(`INSERT OR REPLACE INTO friends VALUES (?, ?, 'yes', ?), (?, ?, 'yes', ?)`, uid, them, Date.now(), them, uid, Date.now());
               this.push([them], { t: 'friends', news: shown + ' is your friend now.' }); this.push([uid], { t: 'friends' });
-              return re({ state: 'friend' });
+              re({ state: 'friend' }); return this.notify(them, 'yes', uid, shown);
             }
             if (m.t === 'accept') return re({ error: 'That friend request is gone.' });
             this.sql.exec(`INSERT OR REPLACE INTO friends VALUES (?, ?, 'ask', ?)`, uid, them, Date.now());
             this.push([them], { t: 'friends', news: shown + ' sent you a friend request.' });
             this.push([uid], { t: 'friends' });
-            return re({ state: 'asked' });
+            re({ state: 'asked' }); return this.notify(them, 'ask', uid, shown);
           }
           // decline a request, take back your own, or stop being friends
           this.sql.exec(`DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)`, uid, them, them, uid);
@@ -254,7 +329,9 @@ export class SocialStore extends DurableObject {
           await this.add(roomOf(uid, to), msg);
           if (to === 'all') this.everyone({ t: 'msg', to: 'all', msg });
           else { this.push([to], { t: 'msg', to: uid, msg }); this.push([uid], { t: 'msg', to, msg }); }
-          return re({ id: msg.id });
+          re({ id: msg.id });
+          if (to !== 'all') await this.notify(to, 'msg', uid, shown);
+          return;
         }
         // Outernautica and admins can take a message out of the Everyone chat
         case 'delete': {

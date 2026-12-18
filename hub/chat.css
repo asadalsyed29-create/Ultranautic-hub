@@ -49,3 +49,6 @@ h3.sub{margin:20px 0 8px;font-size:15px;color:var(--dim)}
 #ytGate .code button{min-height:38px}
 #setYt{font-weight:600}
 #ytGate .ygWarn{margin:8px 0 0;padding:8px 10px;border:1px solid #ff9d8a;color:#ffd3c9;font-weight:600;font-size:14px}
+
+.pushBar{display:flex;gap:10px;align-items:center;border:1px solid #21406a;background:rgba(7,26,51,.6);padding:10px 12px;margin:0 0 12px}
+.pushBar span{flex:1;font-size:13px;color:#b9c8dc}
