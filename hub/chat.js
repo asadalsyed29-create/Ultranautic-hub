@@ -739,5 +739,7 @@ const HubChat = (() => {
   let appNow = '';
   function app(a) { appNow = String(a || ''); if (ws && ws.readyState === 1) call('app', { app: appNow }).catch(() => { }); }
   const home = () => ask('home');
-  return { init, shown, profile, profileByName, gate, pushToggle, pushPaint, askPush, here, app, home, avatar, connect, openChat: (uid, name) => ask('profile', { uid }).then(r => openChat(uid, name, r.person)) };
+  const person = uid => ask('profile', { uid }).then(r => r.person);
+  const find = q => ask('search', { q }).then(r => r.people);
+  return { init, shown, profile, profileByName, gate, pushToggle, pushPaint, askPush, here, app, home, person, find, avatar, connect, openChat: (uid, name) => ask('profile', { uid }).then(r => openChat(uid, name, r.person)) };
 })();

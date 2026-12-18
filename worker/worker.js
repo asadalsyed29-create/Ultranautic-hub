@@ -79,6 +79,11 @@ export class ModStore extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS requests (rid TEXT PRIMARY KEY, uid TEXT, by TEXT, mod_id TEXT, name TEXT, about TEXT, parts INTEGER, bots INTEGER, thumb TEXT, data TEXT, at INTEGER, status TEXT)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS gallery (id TEXT PRIMARY KEY, rid TEXT, uid TEXT, by TEXT, name TEXT, about TEXT, parts INTEGER, bots INTEGER, thumb TEXT, data TEXT, at INTEGER)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)`);
+    // games made in NauticX that players publish to the hub: they wait for Outernautica's review like mods,
+    // then everyone can play them. A game's data is kept in pieces (no size limit), by key 'r:<rid>' or 'g:<id>'.
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS greqs (rid TEXT PRIMARY KEY, uid TEXT, by TEXT, game_id TEXT, name TEXT, about TEXT, icon TEXT, parts INTEGER, bots INTEGER, at INTEGER, status TEXT)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS games (id TEXT PRIMARY KEY, uid TEXT, by TEXT, name TEXT, about TEXT, icon TEXT, parts INTEGER, bots INTEGER, at INTEGER, plays INTEGER DEFAULT 0)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS gdata (k TEXT, n INTEGER, part TEXT, PRIMARY KEY (k, n)) WITHOUT ROWID`);
     // one test request, made once, so Outernautica can try accepting a mod
     // (bump SEED to send the test request again)
     const SEED = 'seeded2';
@@ -96,11 +101,57 @@ export class ModStore extends DurableObject {
   rescuePut(L) { this.sql.exec(`CREATE TABLE IF NOT EXISTS rescue_rows (room TEXT, last INTEGER, first INTEGER, msgs TEXT, PRIMARY KEY (room, last))`); for (const b of L) this.sql.exec(`INSERT OR REPLACE INTO rescue_rows VALUES (?, ?, ?, ?)`, b.room, b.last, b.first, b.msgs); }
   rescueTake() { this.sql.exec(`CREATE TABLE IF NOT EXISTS rescue_rows (room TEXT, last INTEGER, first INTEGER, msgs TEXT, PRIMARY KEY (room, last))`); const L = this.rows(`SELECT room, last, first, msgs FROM rescue_rows`); return L; }
 
+  putData(k, data) { this.sql.exec(`DELETE FROM gdata WHERE k = ?`, k); for (let i = 0, n = 0; i < data.length; i += 900000, n++) this.sql.exec(`INSERT INTO gdata VALUES (?, ?, ?)`, k, n, data.slice(i, i + 900000)); }
+  getData(k) { return this.rows(`SELECT part FROM gdata WHERE k = ? ORDER BY n`, k).map(r => r.part).join(''); }
+  moveData(from, to) { this.sql.exec(`DELETE FROM gdata WHERE k = ?`, to); this.sql.exec(`UPDATE gdata SET k = ? WHERE k = ?`, to, from); }
+  // everything about published games: /api/mods/games/...
+  async games(req, u, path, b, uid, by, owner) {
+    const [, what, id] = path, G = 'id, uid, by, name, about, icon, parts, bots, at, plays';
+    if (req.method === 'GET' && !what) return json({ games: this.rows(`SELECT ${G} FROM games ORDER BY at DESC`) });
+    if (req.method === 'GET' && what === 'one' && id) { const r = this.rows(`SELECT ${G} FROM games WHERE id = ?`, id)[0]; return r ? json(Object.assign(r, { data: this.getData('g:' + id) })) : json({ error: 'That game is not in the hub any more.' }, 404); }
+    if (req.method === 'POST' && what === 'play') { this.sql.exec(`UPDATE games SET plays = plays + 1 WHERE id = ?`, String(b.id || '')); return json({ ok: true }); }
+    if (!uid) return json({ error: 'Sign in first.' }, 401);
+    if (req.method === 'POST' && what === 'send') {
+      const gameId = String(b.id || '').slice(0, 40), name = String(b.name || '').trim().slice(0, 60), about = String(b.about || '').trim().slice(0, 500);
+      const data = typeof b.data === 'string' ? b.data : '', icon = typeof b.icon === 'string' && /^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(b.icon) ? b.icon : '';
+      if (!gameId || !name || !data) return json({ error: 'Save the game in My Games first.' }, 400);
+      if (!icon) return json({ error: 'Pick an icon for your game first.' }, 400);
+      try { const d = JSON.parse(data); if (!d || !d.S || !Array.isArray(d.S.items)) throw 0; } catch (e) { return json({ error: 'This game could not be read.' }, 400); }
+      const old = this.rows(`SELECT rid FROM greqs WHERE uid = ? AND game_id = ? AND status = 'wait'`, uid, gameId)[0];
+      const rid = old ? old.rid : 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      this.sql.exec(`INSERT OR REPLACE INTO greqs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'wait')`, rid, uid, by, gameId, name, about, icon, b.parts | 0, b.bots | 0, Date.now());
+      this.putData('r:' + rid, data);
+      return json({ ok: true, rid, again: !!old });
+    }
+    if (req.method === 'GET' && what === 'mine') return json({ sent: this.rows(`SELECT game_id, status, at FROM greqs WHERE uid = ? ORDER BY at`, uid) });
+    if (!owner) return json({ error: 'Only Outernautica can do that.' }, 403);
+    if (req.method === 'GET' && what === 'requests' && !id) return json({ requests: this.rows(`SELECT rid, by, game_id, name, about, icon, parts, bots, at FROM greqs WHERE status = 'wait' ORDER BY at`) });
+    if (req.method === 'GET' && what === 'requests') { const r = this.rows(`SELECT rid, by, name, about, icon, at FROM greqs WHERE rid = ?`, id)[0]; return r ? json(Object.assign(r, { data: this.getData('r:' + id) })) : json({ error: 'That request is gone.' }, 404); }
+    if (req.method === 'POST' && (what === 'accept' || what === 'decline')) {
+      const r = this.rows(`SELECT * FROM greqs WHERE rid = ? AND status = 'wait'`, String(b.rid || ''))[0];
+      if (!r) return json({ error: 'That request is gone.' }, 404);
+      if (what === 'accept') {
+        // one hub entry per game: a newer version replaces it and keeps its plays
+        const gid = 'p_' + r.uid.slice(0, 10) + '_' + r.game_id, had = this.rows(`SELECT plays FROM games WHERE id = ?`, gid)[0];
+        this.sql.exec(`INSERT OR REPLACE INTO games VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, gid, r.uid, r.by, r.name, r.about, r.icon, r.parts, r.bots, Date.now(), had ? had.plays : 0);
+        this.moveData('r:' + r.rid, 'g:' + gid);
+        this.sql.exec(`UPDATE greqs SET status = 'yes', icon = '' WHERE rid = ?`, r.rid);
+        return json({ ok: true, id: gid });
+      }
+      this.sql.exec(`DELETE FROM gdata WHERE k = ?`, 'r:' + r.rid);
+      this.sql.exec(`UPDATE greqs SET status = 'no', icon = '' WHERE rid = ?`, r.rid);
+      return json({ ok: true });
+    }
+    if (req.method === 'POST' && what === 'remove') { const g = String(b.id || ''); this.sql.exec(`DELETE FROM games WHERE id = ?`, g); this.sql.exec(`DELETE FROM gdata WHERE k = ?`, 'g:' + g); return json({ ok: true }); }
+    return json({ error: 'Not found' }, 404);
+  }
+
   async fetch(req) {
     const u = new URL(req.url), path = u.pathname.replace(/^\/api\/mods\//, '').split('/');
     const uid = req.headers.get('x-uid'), by = req.headers.get('x-name'), owner = req.headers.get('x-owner') === '1';
     let b = {}; if (req.method === 'POST') { try { b = JSON.parse(await req.text() || '{}'); } catch (e) { return json({ error: 'Bad request' }, 400); } }
     const [what, id] = path;
+    if (what === 'games') return this.games(req, u, path, b, uid, by, owner);
     const LIST = 'id, by, name, about, parts, bots, thumb, at';
 
     // everyone: the Mod Gallery

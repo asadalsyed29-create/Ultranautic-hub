@@ -220,7 +220,9 @@ export class SocialStore extends DurableObject {
       if (a.kind === 'friend') { const b = cards.get(a.ref) || this.card(this.person(a.ref), uid); if (!b) continue; o.with = { uid: b.uid, name: b.name }; }
       out.push(o);
     }
-    return { counts, friends: fr, acts: out };
+    const day = Date.now() - 86400000;
+    const stats = { badges: this.rows(`SELECT COUNT(*) AS n FROM acts WHERE kind = 'badge' AND at > ?`, day)[0].n, players: this.rows(`SELECT COUNT(*) AS n FROM people WHERE nameok IS NOT 0`)[0].n };
+    return { counts, friends: fr, acts: out, stats };
   }
   didBlock(a, b) { return this.rows(`SELECT 1 FROM blocks WHERE a = ? AND b = ?`, a, b).length > 0; }
   // either one blocked the other: no friend requests and no messages between them
