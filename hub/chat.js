@@ -87,18 +87,21 @@ const HubChat = (() => {
     for (const id of ['chatPush', 'frPush']) if ($(id)) $(id).style.display = show ? '' : 'none';
     if ($('setPushT')) { $('setPushT').textContent = !pushCan() ? 'This browser can\'t show notifications. On iPhone, add the hub to your Home Screen first.' : pushWanted() && Notification.permission === 'granted' ? 'On for this phone.' : Notification.permission === 'denied' ? 'Blocked. Allow notifications for this site in your browser settings.' : 'Off.'; $('setPush').textContent = pushWanted() && Notification.permission === 'granted' ? 'Turn off' : 'Turn on'; $('setPush').disabled = !pushCan(); }
   }
+  // a phone's push service can hang with no answer at all, so every step gives up after a while
+  const within = (ms, p, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(what)), ms))]);
+  const NO_ANSWER = 'Your phone\'s notification service didn\'t answer. Make sure Google Play services is on and up to date, and that Chrome may run in the background (on Xiaomi: Settings, Apps, Chrome, Autostart on and Battery saver set to No restrictions). Then tap Try again.';
   async function pushSub(make) {
-    const reg = await navigator.serviceWorker.ready;
-    const key = (await (await fetch('api/social/vapid', { cache: 'no-store' })).json()).key;
+    const reg = await within(10000, navigator.serviceWorker.ready, 'The hub is still getting ready. Close it, open it again, and tap Try again.');
+    const key = (await (await within(15000, fetch('api/social/vapid', { cache: 'no-store' }), 'No internet. Connect and try again.')).json()).key;
     const raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-    let sub = await reg.pushManager.getSubscription();
+    let sub = await within(10000, reg.pushManager.getSubscription(), NO_ANSWER).catch(() => null);
     if (sub && sub.options && sub.options.applicationServerKey && btoa(String.fromCharCode(...new Uint8Array(sub.options.applicationServerKey))) !== btoa(String.fromCharCode(...raw))) { await sub.unsubscribe(); sub = null; }
     // a phone's push service sometimes fails the first time ("push service error"): start clean and try again a few times
     for (let i = 0; !sub && make; i++) {
-      try { sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw }); }
+      try { sub = await within(20000, reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw }), 'push service: no answer'); }
       catch (e) {
-        if (i >= 3) throw new Error(/push service/i.test(e.message) ? 'Your phone\'s notification service didn\'t answer. Make sure Google Play services is on and up to date, and that Chrome may run in the background (on Xiaomi: Settings, Apps, Chrome, Autostart on and Battery saver off). Then tap Turn on again.' : e.message);
-        const old = await reg.pushManager.getSubscription().catch(() => null); if (old) await old.unsubscribe().catch(() => { });
+        if (i >= 2 || /no answer/.test(e.message)) throw new Error(/push service/i.test(e.message) ? NO_ANSWER : e.message);
+        const old = await within(5000, reg.pushManager.getSubscription(), 'x').catch(() => null); if (old) await within(5000, old.unsubscribe(), 'x').catch(() => { });
         await new Promise(r => setTimeout(r, 1500 * (i + 1)));
       }
     }
@@ -106,7 +109,7 @@ const HubChat = (() => {
   }
   async function pushOn() {
     if (!pushCan()) throw new Error('This browser can\'t show notifications. On iPhone, add the hub to your Home Screen first.');
-    if (await Notification.requestPermission() !== 'granted') { pushPaint(); throw new Error('Notifications are blocked. Allow them for this site in your browser settings.'); }
+    if (await within(60000, Notification.requestPermission(), 'No answer. Tap Try again.') !== 'granted') { pushPaint(); throw new Error('Notifications are blocked. Allow them for this site in your browser settings.'); }
     const sub = await pushSub(true);
     await ask('push-on', { ep: sub.endpoint });
     localStorage.setItem('ultranautic.push', '1'); pushPaint(); toast('Notifications are on.');
@@ -124,15 +127,26 @@ const HubChat = (() => {
     location.hash = d.hubGo;
     if (d.hubGo === 'chat' && d.who) ask('profile', { uid: d.who }).then(r => openChat(d.who, r.person.name, r.person)).catch(() => { });
   });
-  // asks once each time the hub opens, until notifications are on (Not now waits for the next open)
+  // notifications are required: the hub stays covered until they are on. Only a phone that really can't get them
+  // (no support at all, or its push service keeps failing) gets a way past, and it is told why.
   function askPush() {
-    if (!pushCan() || (pushWanted() && Notification.permission === 'granted') || Notification.permission === 'denied' || sessionStorage.getItem('ultranautic.pushAsked')) return;
-    sessionStorage.setItem('ultranautic.pushAsked', '1');
+    if (pushWanted() && pushCan() && Notification.permission === 'granted') return;
     const d = document.createElement('div'); d.className = 'ov on'; d.style.zIndex = 60;
-    d.innerHTML = `<div class="hd"><h3>Notifications</h3></div><div class="bd"><p>Turn on notifications so your phone tells you when someone sends you a friend request, accepts yours, or messages you, even when the hub is closed.</p><p class="check bad pa-m"></p><div class="bar"><button class="pri pa-on">Turn on</button><button class="pa-no">Not now</button></div></div>`;
+    const no = !pushCan();
+    d.innerHTML = `<div class="hd"><h3>Notifications</h3></div><div class="bd"><p>${no ? 'The hub needs notifications, but this browser can\'t show them. On iPhone, add the hub to your Home Screen (Share, then Add to Home Screen) and open it from there.' : 'The hub needs notifications, so your phone can tell you when someone sends you a friend request, accepts yours, or messages you, even when the hub is closed.'}</p><p class="check bad pa-m"></p><div class="bar">${no ? '' : '<button class="pri pa-on">Turn on</button>'}<button class="pa-skip" style="display:${no ? '' : 'none'}">Continue without notifications</button></div></div>`;
     document.body.append(d);
-    d.querySelector('.pa-no').onclick = () => d.remove();
-    d.querySelector('.pa-on').onclick = async () => { const b = d.querySelector('.pa-on'), m = d.querySelector('.pa-m'); b.disabled = true; m.className = 'check pa-m'; m.textContent = 'Turning on…'; try { await pushOn(); d.remove(); } catch (e) { m.className = 'check bad pa-m'; m.textContent = e.message; b.disabled = false; } };
+    d.querySelector('.pa-skip').onclick = () => d.remove();
+    const on = d.querySelector('.pa-on'); if (!on) return;
+    on.onclick = async () => {
+      const m = d.querySelector('.pa-m'); on.disabled = true; m.className = 'check pa-m'; m.textContent = 'Turning on…';
+      try { await pushOn(); d.remove(); }
+      catch (e) {
+        m.className = 'check bad pa-m'; on.disabled = false; on.textContent = 'Try again';
+        m.textContent = Notification.permission === 'denied' ? 'Notifications are blocked for this site. Open the browser menu (⋮), then Settings, Site settings, Notifications, allow this site, and tap Try again.' : e.message;
+        // the phone's push service itself failed after several tries: let them in, the hub can't fix that phone
+        if (Notification.permission === 'granted') d.querySelector('.pa-skip').style.display = '';
+      }
+    };
   }
   function pushToggle() { (pushWanted() && Notification.permission === 'granted' ? pushOff() : pushOn()).catch(e => { toast(e.message); pushPaint(); }); }
   // ---------- friend chats sent while the lock was on (18 Dec 2026) ----------
