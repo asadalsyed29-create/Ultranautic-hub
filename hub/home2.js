@@ -7,10 +7,10 @@ const HubHome2 = (() => {
   const account = () => { try { return JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { return null; } };
   const on = () => String((account() || {}).name || '').toLowerCase() === 'outernautica';
   const APPS = [
-    { key: 'online', name: 'Nautic Online', open: 'online/?app=1', poster: 'hub/home/poster-online.jpg?v=2', icon: 'icons/v2/online.jpg', still: 'hub/home/lorinix.jpg', verb: 'playing', kind: 'Online world' },
-    { key: 'studio', name: 'Nautic Studio', open: 'studio/', poster: 'hub/home/poster-studio.jpg?v=2', icon: 'icons/v2/studio.jpg', verb: 'making', kind: 'Video, drawing, 3D and music' },
-    { key: 'nauticx', name: 'NauticX', open: 'nauticx/index.html', poster: 'hub/home/poster-nauticx.jpg?v=2', icon: 'icons/v2/nauticx.jpg', verb: 'building', kind: 'Game maker' },
-    { key: 'carrier', name: 'Carrier Night', open: 'carrier/?app=1', poster: 'hub/home/poster-carrier.jpg?v=2', icon: 'icons/v2/carrier.jpg', still: 'hub/home/carrier.jpg', verb: 'playing', kind: 'Survival game', when: () => typeof carrierShown !== 'function' || carrierShown() }
+    { key: 'online', name: 'Nautic Online', open: 'online/?app=1', poster: 'hub/home/poster-online.jpg?v=3', icon: 'icons/v2/online.jpg', still: 'hub/home/lorinix.jpg', verb: 'playing', kind: 'Online world' },
+    { key: 'studio', name: 'Nautic Studio', open: 'studio/', poster: 'hub/home/poster-studio.jpg?v=3', icon: 'icons/v2/studio.jpg', verb: 'making', kind: 'Video, drawing, 3D and music' },
+    { key: 'nauticx', name: 'NauticX', open: 'nauticx/index.html', poster: 'hub/home/poster-nauticx.jpg?v=3', icon: 'icons/v2/nauticx.jpg', verb: 'building', kind: 'Game maker' },
+    { key: 'carrier', name: 'Carrier Night', open: 'carrier/?app=1', poster: 'hub/home/poster-carrier.jpg?v=3', icon: 'icons/v2/carrier.jpg', still: 'hub/home/carrier.jpg', verb: 'playing', kind: 'Survival game', when: () => typeof carrierShown !== 'function' || carrierShown() }
   ];
   const CARRIER_AT = Date.UTC(2027, 0, 25, 21, 0, 0);
   const app = k => APPS.find(a => a.key === k);
