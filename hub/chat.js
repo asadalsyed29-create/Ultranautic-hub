@@ -82,7 +82,7 @@ const HubChat = (() => {
     c.innerHTML = `<p class="note" id="chatNote">Chat with everyone in the hub, or with your friends.</p><div class="plist" id="chatList"></div>`;
     const f = document.createElement('div'); f.className = 'page'; f.id = 'p-friends';
     f.innerHTML = `<div class="bar"><input id="frQ" maxlength="20" placeholder="Search for a name or username" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="pri" id="frGo">Search</button></div>
-      <div class="plist" id="frFound"></div><div id="frLists"></div>`;
+      <div class="plist" id="frFound"></div><div id="frLists"></div><div class="plist" id="frAll"></div>`;
     const up = $('p-updates'); up.parentNode.insertBefore(c, up); up.parentNode.insertBefore(f, up);
     document.body.insertAdjacentHTML('beforeend', `
       <div class="ov" id="chatOv"><div class="hd"><button id="chatBack">Back</button><h3 id="chatTitle"></h3><button id="chatProf">Profile</button></div>
@@ -125,13 +125,14 @@ const HubChat = (() => {
     if (b) b.disabled = true;
     try { await ask(a, { uid }); } catch (e) { show('Something went wrong', e.message); }
     if (b) b.disabled = false;
-    if (onPage === 'friends') { paintFriends(); if ($('frQ').value.trim()) search(); }
+    if (onPage === 'friends') { paintFriends(); paintAll(); if ($('frQ').value.trim()) search(); }
     if ($('profOv').classList.contains('on')) profile(uid, true);
   }
 
   // ---------- Friends ----------
   async function search() {
     const q = $('frQ').value.trim();
+    $('frAll').style.display = q ? 'none' : '';
     if (!q) { $('frFound').innerHTML = ''; return; }
     say('frFound', 'Searching…');
     let r; try { r = await ask('search', { q }); } catch (e) { say('frFound', e.message); return; }
@@ -142,6 +143,17 @@ const HubChat = (() => {
       $('frFound').innerHTML = '<h3 class="sub">Players</h3>' + all.map(p => row(p, stateButtons(p))).join('') + (more ? '<button id="frMore">Show more</button>' : '');
       wire($('frFound'), all);
       if (more) $('frMore').onclick = async () => { $('frMore').disabled = true; try { const r2 = await ask('search', { q, after: more }); all = all.concat(r2.people); paint(r2.more); } catch (e) { toast(e.message); $('frMore').disabled = false; } };
+    };
+    paint(r.more);
+  }
+  // every player, to browse and add as friends
+  async function paintAll() {
+    let r; try { r = await ask('search', { q: '' }); } catch (e) { say('frAll', e.message); return; }
+    let all = r.people;
+    const paint = more => {
+      $('frAll').innerHTML = '<h3 class="sub">All players</h3>' + (all.length ? all.map(p => row(p, stateButtons(p))).join('') : '<p class="note">No other players yet.</p>') + (more ? '<button id="frAllMore">Show more</button>' : '');
+      wire($('frAll'), all);
+      if (more) $('frAllMore').onclick = async () => { $('frAllMore').disabled = true; try { const r2 = await ask('search', { q: '', after: more }); all = all.concat(r2.people); paint(r2.more); } catch (e) { toast(e.message); $('frAllMore').disabled = false; } };
     };
     paint(r.more);
   }
@@ -296,7 +308,7 @@ const HubChat = (() => {
   function shown(t) {
     build(); onPage = t;
     if (t === 'chat') { paintList(); }
-    if (t === 'friends') { paintFriends(); }
+    if (t === 'friends') { paintFriends(); paintAll(); }
   }
   function init() { build(); gateInit(); }
   return { init, shown, profile, gate };
