@@ -114,15 +114,16 @@ const Dretox = (() => {
   // ---------- driving ----------
   function drive(dt, ix, iy, up, down) {
     const g = game(), cam = g.cam, b = G().body, id = G().region || 'berekor';
-    if (D.auto && (Math.abs(ix) > 0.3 || iy > 0.3)) { D.auto = false; A.showToast('You took the wheel', 1200); }
-    let steer = Math.max(-1, Math.min(1, ix)), thr = Math.max(-0.3, -iy);
-    const mh = markerHere();
-    if (D.auto) {
+    let steer = 0, thr = 0; // it only drives itself to your marker
+    const mh = markerHere(), m = marker();
+    if (D.auto && m && m.region !== id && !D.trip && D.t > 2.5 && !G().seamReq) trip(m); // the marker is in another region: off it goes
+    if (D.auto && !D.trip) {
       if (!mh) D.auto = false;
       else { const dx = mh[0] - D.p[0], dz = mh[1] - D.p[2], dist = Math.hypot(dx, dz);
         steer = Math.max(-1, Math.min(1, angTo(D.hd, Math.atan2(dz, dx)) * 1.8)); thr = Math.min(1, Math.max(0.12, dist / 500)) * (1 - Math.min(0.6, Math.abs(steer) * 0.5));
-        if (dist < 22) { D.auto = false; thr = 0; setMarker(null); A.showToast('You\'re at your marker!', 2500); snd('discover'); } }
+        if (dist < 22) { D.auto = false; thr = 0; D.doneT = D.t; setMarker(null); A.showToast('You\'re at your marker!', 2500); snd('discover'); } }
     }
+    if (!D.auto && !D.trip && D.st === 'drive' && D.doneT !== undefined && D.t - D.doneT > 1.6 && Math.abs(D.sp) < 8) { D.doneT = undefined; getOut(); } // there: you hop out
     const turnK = 1.7 / (1 + Math.abs(D.sp) / 160);
     D.hd += steer * turnK * dt * (D.sp < -1 ? -1 : 1);
     const gy = ground(D.p[0], D.p[2]), wet = gy < SEA - 1.5;
@@ -164,14 +165,49 @@ const Dretox = (() => {
       if (D.t >= 1.4) { D.st = 'board'; D.t = 0; D.b0 = [...b.p]; snd('jump'); } return false; }
     if (D.st === 'board') { const k = Math.min(1, D.t / 0.9), seat = toW(SEAT); b.p = D.b0.map((v, i) => v + (seat[i] - v) * ease(k)); b.p[1] += Math.sin(k * Math.PI) * 2.4; b.v = [0, 0, 0];
       if (D.t >= 0.95) { D.st = 'drive'; D.t = 0; G().me.ship = true; D.camWas = g.cam.dist; g.cam.pitch = 0.22; g.cam.yaw = Math.atan2(-Math.cos(D.hd), -Math.sin(D.hd)); snd('seat'); hud(true); if (D.goNext) { D.goNext = false; go(); return true; }
-        A.showToast(Device.useTouch ? 'Joystick to drive and steer. Up and down buttons to rise and dive' : 'W/S to drive, A/D to steer, Space to rise, Shift to dive, U to get out', 4000); }
+        A.showToast(Device.useTouch ? 'The Dretox drives itself. Up and down buttons to rise and dive' : 'The Dretox drives itself. Space to rise, Shift to dive, U to get out', 4000); }
       return true; }
     if (D.st === 'surface') { D.depth = Math.max(0, D.depth - dt * 18); drive(dt, 0, 0, true, false); if (D.depth <= 0.05) leave(); return D.st !== 'away'; }
-    if (D.st === 'drive') { drive(dt, ix, iy, up, down); return true; }
+    if (D.st === 'drive') { if (D.trip && !D.trip.swapped) { D.sp *= 0.9; b.p = toW(SEAT); b.v = [0, 0, 0]; return true; } drive(dt, ix, iy, up, down); return true; }
     if (D.st === 'away') { D.sp = Math.max(D.sp, 20) + dt * 30; D.p[0] += Math.cos(D.hd) * D.sp * dt; D.p[2] += Math.sin(D.hd) * D.sp * dt; if (D.wet) D.p[1] -= dt * 4; else D.p[1] += dt * 14; if (D.t > 3) D = null; return false; }
     return false;
   }
-  function drive() { // from the planet map: get in (calling it if needed) and go to the marker
+  // ---------- going to another region: a travel screen while the Dretox takes you there ----------
+  function tripScreen() {
+    let el = document.getElementById('dxTrip'); if (el) return el;
+    el = document.createElement('div'); el.id = 'dxTrip';
+    el.style.cssText = 'position:fixed;inset:0;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at 50% 60%,#0d2a4a 0%,#06101f 70%);color:#e8f0ff;opacity:0;transition:opacity .35s;font-family:system-ui';
+    el.innerHTML = '<div style="width:64px;height:64px;color:#7fd8ff">' + icon('sub', 64) + '</div><div id="dxTripTo" style="font-size:22px;font-weight:800"></div><div id="dxTripSub" style="font-size:13px;opacity:.75"></div><div style="width:min(320px,70vw);height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden"><div id="dxTripBar" style="height:100%;width:0;background:linear-gradient(90deg,#3aa9d4,#8fe8ff)"></div></div>';
+    document.body.appendChild(el); return el;
+  }
+  function trip(m) {
+    const id = G().region || 'berekor', a = SOL.cell(id), b = SOL.cell(m.region); if (!a || !b) { D.auto = false; return; }
+    // you come out a little way before the marker, still driving toward it
+    const gx = (b.col - a.col) * 2 * LIMIT + m.x - D.p[0], gz = (b.row - a.row) * 2 * LIMIT + m.z - D.p[2], gl = Math.hypot(gx, gz) || 1, back = Math.min(420, gl * 0.5);
+    const np = [Math.max(-LIMIT + 30, Math.min(LIMIT - 30, m.x - gx / gl * back)), 0, Math.max(-LIMIT + 30, Math.min(LIMIT - 30, m.z - gz / gl * back))], hd = Math.atan2(gz, gx);
+    const el = tripScreen(), name = (REGIONS[m.region] || {}).name || m.region, t0 = performance.now(), MIN = 3200;
+    document.getElementById('dxTripTo').textContent = 'Travelling to ' + name; document.getElementById('dxTripSub').textContent = SOL.planetOf(m.region) + '  ·  ' + (gl / 1000).toFixed(1) + ' km by Dretox';
+    el.style.display = 'flex'; requestAnimationFrame(() => { el.style.opacity = 1; }); D.trip = { swapped: false }; snd('warp');
+    const keep = D, bar = document.getElementById('dxTripBar');
+    const tick = () => {
+      const k = Math.min(1, (performance.now() - t0) / MIN); bar.style.width = (k * 100).toFixed(1) + '%';
+      if (k > 0.35 && !keep.trip.swapped) { keep.trip.swapped = true; const g = game(), cy = g.cam.yaw, cp = g.cam.pitch;
+        const ok = A.seam(m.region, np, [0, 0, 0], { yaw: cy, pitch: cp }, G2 => { D = keep; D.hd = hd; D.p = [...np]; const gy = G2.game.T.ground(np[0], np[2]); D.wet = gy < SEA - 1.5; D.depth = D.wet ? Math.min(D.depth, Math.max(0, SEA - gy - 2.6)) : 0; D.p[1] = D.wet ? SEA + 0.15 - D.depth : gy + 1.3; D.sp = 40; lastG = G2;
+          G2.body.p = toW(SEAT); G2.me.ship = true; G2.game.cam.yaw = Math.atan2(-Math.cos(hd), -Math.sin(hd)); G2.game.cam.target = [...G2.body.p]; syncWay(true); });
+        if (ok) { keep.seaming = true; lastG = null; } else { keep.trip = null; el.style.opacity = 0; setTimeout(() => { el.style.display = 'none'; }, 400); A.showToast('Couldn\'t get to ' + name, 1800); keep.auto = false; return; } }
+      if (k < 1 || (G() && G().seamReq)) { requestAnimationFrame(tick); return; }
+      el.style.opacity = 0; setTimeout(() => { el.style.display = 'none'; }, 400); if (D === keep) D.trip = null;
+    };
+    requestAnimationFrame(tick);
+  }
+  // the submarine button: off to your marker, or out if you're already riding
+  function button() {
+    if (D && (D.st === 'drive' || D.st === 'surface')) { getOut(); return; }
+    const m = marker(), id = (G() && G().region) || 'berekor';
+    if (!m || SOL.planetOf(m.region) !== SOL.planetOf(id)) { A.showToast('Put a marker on the map, then the Dretox takes you there', 2400); if (typeof PlanetMap !== 'undefined') PlanetMap.open(); return; }
+    travel();
+  }
+  function travel() { // from the planet map: get in (calling it if needed) and go to the marker
     if (D && D.st === 'drive') { if (!D.auto) go(); return; }
     if (D && (D.st === 'arrive' || D.st === 'board')) { D.goNext = true; return; }
     if (call() && D) D.goNext = true;
@@ -180,14 +216,13 @@ const Dretox = (() => {
     if (!D || D.st !== 'drive') return; const m = marker();
     if (!m) { A.showToast('Set a marker on the map first', 1800); return; }
     if (!markerHere()) { A.showToast('Your marker is on another planet', 1800); return; }
-    D.auto = !D.auto; A.showToast(D.auto ? 'Driving to your marker in ' + (REGIONS[m.region] || {}).name + '…' : 'You took the wheel', 1600); hud(true);
+    D.auto = true; D.doneT = undefined; A.showToast('Off to your marker in ' + (REGIONS[m.region] || {}).name + '…', 1600); hud(true);
   }
 
   // ---------- the buttons and the speed display ----------
   function hud(on) {
     const $ = id => document.getElementById(id), out = $('dxOutBtn'), auto = $('dxGoBtn'); if (!out) return;
-    out.classList.toggle('hidden', !on); auto.classList.toggle('hidden', !on || !marker());
-    if (on) auto.lastChild.textContent = D && D.auto ? 'Stop' : 'Go to marker';
+    out.classList.toggle('hidden', !on); auto.classList.add('hidden');
   }
   function overlay(g2) {
     if (!D || D.st !== 'drive') return; const cv = g2.canvas, tx = cv.width / 2, ty = 70;
@@ -217,6 +252,6 @@ const Dretox = (() => {
     };
     return wrapped;
   }
-  return { init, call, getOut, go, drive, step, wrap, marker, setMarker, markerHere,
+  return { init, call, button, getOut, go, drive: travel, step, wrap, marker, setMarker, markerHere,
     get driving() { return !!(D && (D.st === 'drive' || D.st === 'surface' || D.st === 'board')); }, get out() { return !!D }, get state() { return D; } };
 })();

@@ -230,7 +230,7 @@
   $('wardBtn').innerHTML = icon('shirt', 22);
   $('shipBtn').innerHTML = icon('ship', 24); $('nailBtn').innerHTML = icon('nail', 24);
   if (window.NAUTIC_SOLAR) { // the Dretox (solar system beta): the submarine button calls it, and you can drive it to your marker
-    const sub = document.createElement('button'); sub.id = 'subBtn'; sub.title = 'Dretox'; sub.innerHTML = icon('sub', 26); sub.onclick = () => Dretox.call(); $('sideBtns').insertBefore(sub, $('shipBtn'));
+    const sub = document.createElement('button'); sub.id = 'subBtn'; sub.title = 'Dretox'; sub.innerHTML = icon('sub', 26); sub.onclick = () => Dretox.button(); $('sideBtns').insertBefore(sub, $('shipBtn'));
     const dx = document.createElement('div'); dx.id = 'dxBtns'; dx.innerHTML = '<button id="dxOutBtn" class="hidden" title="Get out (U)"></button><button id="dxGoBtn" class="hidden" title="Drive to your marker"></button>'; $('hud').appendChild(dx);
     $('dxOutBtn').innerHTML = icon('seat', 20) + '<span>Get out</span>'; $('dxGoBtn').innerHTML = icon('go', 20) + '<span>Go to marker</span>';
     $('dxOutBtn').onclick = () => Dretox.getOut(); $('dxGoBtn').onclick = () => Dretox.go();
