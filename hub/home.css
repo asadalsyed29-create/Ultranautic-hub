@@ -1,0 +1,60 @@
+/* UltraNautic Hub Home screen (owner beta): plain panels, square corners, like the rest of the hub */
+body.homeOn #tabs{display:none}
+body.homeOn .wrap{padding-bottom:84px}
+#bnav{display:none;position:fixed;left:0;right:0;bottom:0;z-index:8;background:#061428;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+body.homeOn #bnav{display:flex}
+#bnav button{flex:1;flex-direction:column;gap:2px;border:0;min-height:58px;padding:6px 0;color:var(--dim);font-size:11.5px}
+#bnav button.on{color:var(--acc)}
+#bnav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#bnav .dot{position:absolute;margin:-18px 0 0 18px;width:8px;height:8px;border-radius:50%;background:#ff7a5c;display:none}
+#p-home{padding-top:14px}
+.hmHero{position:relative}
+.hmSlides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border:1px solid var(--line)}
+.hmSlides::-webkit-scrollbar{display:none}
+.hmSlide{flex:none;width:100%;height:clamp(220px,46vw,340px);scroll-snap-align:start;position:relative;background:#061428 center/cover no-repeat}
+.hmSlide .in{position:absolute;left:0;right:0;bottom:0;padding:44px 14px 14px;background:linear-gradient(transparent,rgba(4,12,26,.86) 48%)}
+.hmSlide h2{margin:2px 0;font-size:22px;line-height:1.2}
+.hmSlide p{margin:0 0 10px;color:#d4e2f0;font-size:13.5px;max-width:560px}
+.hmTag{font-size:11.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--acc)}
+.hmChip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;background:rgba(6,20,40,.8);padding:3px 8px}
+.hmChip:before,.hmTile .g:before{content:"";width:8px;height:8px;border-radius:50%;background:#3fd66b;display:inline-block;flex:none}
+.hmDots{position:absolute;top:10px;right:10px;display:flex;gap:5px}
+.hmDots i{width:8px;height:8px;background:rgba(255,255,255,.4);cursor:pointer}
+.hmDots i.on{background:#fff}
+.hmHead{display:flex;align-items:baseline;gap:8px;margin:20px 0 8px}
+.hmHead h3{margin:0;font-size:16px;flex:1}
+.hmLink{border:0;min-height:0;padding:2px 0;color:var(--acc);font-size:13px}
+.hmLive{color:var(--dim);font-size:12.5px}
+.hmFriends{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.hmFriends::-webkit-scrollbar{display:none}
+.hmFr{flex:none;width:74px;flex-direction:column;gap:2px;border:0;padding:2px 0;min-height:0;position:relative}
+.hmFr .av{margin:0 auto}
+.hmFr.on .av{outline:2px solid #3fd66b;outline-offset:2px}
+.hmFr b{font-size:12px;font-weight:600;max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:4px}
+.hmFr span{font-size:10.5px;color:var(--dim);font-weight:400;max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:15px}
+.hmFr.on span{color:#7fe3a0}
+.hmPlus{font-size:26px;font-weight:400;color:var(--dim);background:transparent;border:1px dashed var(--line)}
+.hmGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.hmTile{position:relative;height:118px;background:#061428 center/cover no-repeat;border:1px solid var(--line);padding:0;display:block;text-align:left}
+.hmTile .in{position:absolute;left:0;right:0;bottom:0;padding:18px 9px 7px;background:linear-gradient(transparent,rgba(4,12,26,.92) 55%)}
+.hmTile b{display:block;font-size:14.5px}
+.hmTile span{font-size:12px;color:#cfe0f0;font-weight:400;display:inline-flex;align-items:center;gap:5px}
+.hmMods{background:#0d2442 radial-gradient(circle at 70% 30%,#1b4a6e,transparent 60%)}
+.hmFeed{background:var(--panel);border:1px solid var(--line)}
+.hmFeed .note{margin:0;padding:12px}
+.hmAct{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.hmAct:last-child{border-bottom:0}
+.hmAct .t{flex:1;font-size:13.5px;min-width:0}
+.hmAct .t b{font-weight:600}
+.hmAct .t div{font-size:11.5px;color:var(--dim)}
+.hmAct img.r{width:42px;height:42px;object-fit:cover;flex:none}
+.hmAct button{min-height:34px;padding:4px 14px}
+.hmUp{width:38px;height:38px;border-radius:8px;flex:none}
+.hmMore{display:flex;gap:8px;margin-top:14px}
+@media (min-width:760px){.hmGrid{grid-template-columns:repeat(3,1fr)}.hmTile{height:150px}}
+body.homeOn header img{width:44px;height:44px;border-radius:10px}
+body.homeOn header h1{font-size:19px;white-space:nowrap}
+body.homeOn header p{display:none}
+body.homeOn header .t{min-width:0;flex:1 1 0;overflow:hidden}
+body.homeOn header h1{overflow:hidden;text-overflow:ellipsis}
+body.homeOn #hubInstall{min-height:38px;padding:6px 12px;font-size:14px}
