@@ -64,3 +64,9 @@ button.bad{border-color:#a33;color:#ffb3b3}
 .rep .rw{margin:6px 0;font-style:italic}
 .rep .rc{margin:8px 0;font-size:13px;color:#b9c8dc;border-left:2px solid #21406a;padding-left:8px}
 .rep .rt{color:#fff;background:rgba(160,40,60,.25);padding:4px 6px;margin-top:4px}
+.guide{margin-top:22px;border-top:1px solid #21406a;padding-top:14px}
+.gTabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.gTabs button{font-size:13px;padding:6px 10px;min-height:0}
+.gTabs button.on{background:#3fd6c1;color:#04202a;border-color:#3fd6c1}
+.gSteps{padding-left:22px;line-height:1.55}
+.gSteps li{margin:6px 0}
