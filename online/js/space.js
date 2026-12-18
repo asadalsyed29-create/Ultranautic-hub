@@ -27,7 +27,7 @@ const RIFT_LAND = 760, HEX = 17;
 // sun so from the night side of each one you see the others and Vaelor, the ringed gas giant, high in the sky.
 // Each planet keeps the same side to the sun: its regions are on that night side (see solar.js).
 if (window.NAUTIC_SOLAR) {
-  Object.assign(REALMS.orbit, { o: [0, 170000, 0], half: [300000, 150000], fogD: 1 / 4000000 });
+  Object.assign(REALMS.orbit, { o: [0, 170000, 0], half: [370000, 150000], fogD: 1 / 4000000 });
   REALMS.rift.o = [0, -60000, 0];
   SUN_R = 26000;
   const L = { Nautara: [70000, 0.0, -2000, 12000], Kelar: [92000, 0.42, 3000, 10000], Vyrnox: [52000, -0.38, -4000, 11000], Oskarr: [128000, -0.3, 2500, 13000], Artex: [108000, -0.62, -1500, 10500], Lorinix: [150000, 0.55, 6000, 9000] };
@@ -237,6 +237,7 @@ function drawOrbitFar(R, G, c, t) {
   const eye = c.eye, Z = M4.rotX(Math.PI / 2); // turns a +y facing disc to face +z... used with aim (aim gives a +y axis)
   G.fog(0); G.tex(0); G.flat(0);
   const SOLG = !!(window.NAUTIC_SOLAR && G.isThree); // the sun, planets and their air are drawn by solar.js
+  if (SOLG && SOL.insideGiant(eye)) return; // inside Vaelor there is only gas
   // the sun
   let f = farAt(eye, R.sunAt, SUN_R); G.mat(0, 0, 0); if (!SOLG) G.draw(R.sunM, M4.model(f.p, M4.rotY(t * 0.01), f.s), 1, null, 1);
   // planets and the moon
@@ -248,7 +249,8 @@ function drawOrbitFar(R, G, c, t) {
   G.blend(true); G.depthWrite(false); G.mat(0, 0, 0);
   for (const n of R.neb) { const p = [eye[0] + n.d[0] * 6800, eye[1] + n.d[1] * 6800, eye[2] + n.d[2] * 6800]; G.draw(R.nebM, M4.model(p, M4.mul3(facing(eye, p), Z), n.s), n.a * 2, n.c, 1); }
   f = farAt(eye, R.sunAt, SUN_R); if (!SOLG) { const M = M4.mul3(facing(eye, f.p), Z); G.draw(R.corona2M, M4.model(f.p, M, f.s), 1, null, 1); G.draw(R.coronaM, M4.model(f.p, M, f.s), 1, null, 1); }
-  { const b = farAt(eye, R.sunAt, BELT.d + BELT.w); G.draw(R.beltM, M4.model(b.p, I3, b.s * BELT.d / (BELT.d + BELT.w)), 1, null, 0.2); }
+  { const b = farAt(eye, R.sunAt, BELT.d + BELT.w), bd = Math.abs(Math.hypot(eye[0] - R.o[0], eye[2] - R.o[2]) - BELT.d), bk = SOLG ? Math.min(1, Math.max(0, (bd - 12000) / 40000 + Math.abs(eye[1] - R.o[1]) / 60000)) : 1; // the dust haze fades out near the belt, where the rocks take over
+    if (bk > 0.01) G.draw(R.beltM, M4.model(b.p, I3, b.s * BELT.d / (BELT.d + BELT.w)), bk, null, 0.2); }
   G.mat(0, 0.1, 0.2);
   SPACE_PLANETS.forEach(P => { if (!P.mesh) return; const fp = P.drawn, s = fp.s / 1.1, d = fp.d;
     if (P.cloud) G.draw(P.cloud, M4.model(fp.p, M4.rotY(t * P.spin * 1.4), s * 1.012));

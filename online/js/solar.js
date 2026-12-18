@@ -10,7 +10,7 @@ const SOL = (() => {
   const on = !!window.NAUTIC_SOLAR;
   const HAND = 4200;              // how high above a region the sky turns into space
   const SPAN = Math.PI / 3;       // how much of a planet one region covers (60 degrees)
-  const GG = { name: 'Vaelor', d: 215000, a: 0.08, y: 1000, r: 30000, ring: [1.32, 2.45], tilt: [0.42, 0.3] };
+  const GG = { name: 'Vaelor', d: 275000, a: 0.08, y: 1000, r: 30000, ring: [1.32, 2.45], tilt: [0.42, 0.3] };
   const nz = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -183,12 +183,15 @@ void main(){vec3 dw=normalize(uFwd+uRight*vP.x*uTan.x+uUp*vP.y*uTan.y);vec3 d=uR
   vec3 deep=mix(vec3(0.42,0.3,0.2),vec3(0.16,0.05,0.03),smoothstep(0.0,0.6,depth));
   float sunK=exp(-depth*9.0);vec3 top=mix(vec3(0.85,0.75,0.6)*0.6,vec3(0.6,0.62,0.7)*0.5,0.3);
   vec3 col=mix(deep,top*(0.25+0.75*max(dot(normalize(e),uL),0.0)),sunK*smoothstep(-0.3,0.6,dot(d,normalize(e))));
-  float acc=0.0;vec3 sum=vec3(0.0);
-  for(int i=0;i<7;i++){float R=1.0-float(i)*0.06-0.015;if(R<0.05)break;float bq=dot(e,d),cq=dot(e,e)-R*R,disc=bq*bq-cq;if(disc<0.0)continue;float sq=sqrt(disc);
-    float t=-bq-sq;if(t<0.0)t=-bq+sq;if(t<0.0)continue;vec3 p=e+d*t;float lay=1.0-R;
-    float a=smoothstep(0.35,0.75,fbm(p*vec3(6.0,30.0,6.0)+float(i)*3.1+vec3(uT*0.01,0.0,0.0),5.0))*exp(-t*14.0);
-    vec3 lc=band(normalize(p),lay)*mix(0.15,1.0,exp(-lay*6.0))*(0.5+0.5*max(dot(normalize(p),uL),0.0)*exp(-lay*5.0));
-    sum+=lc*a*(1.0-acc);acc+=a*(1.0-acc);}
+  float acc=0.0;vec3 sum=vec3(0.0);float sp=0.016,base=floor(re/sp)*sp;float bq=dot(e,d),ee=dot(e,e);
+  // cloud decks fixed in the planet, about 480 m apart: the ones below you first (looking down), then the ones above
+  for(int j=0;j<10;j++){float i=float(j);bool up=j>=5;float R=up?base+(i-4.0)*sp:base-i*sp;if(R<0.05)continue;
+    float disc=bq*bq-(ee-R*R);if(disc<0.0)continue;float sq=sqrt(disc);float t=up?-bq+sq:-bq-sq;if(t<0.0)continue;
+    vec3 p=e+d*t;vec3 n=normalize(p);float lay=1.0-R;float id=floor(R/sp);
+    float cov=fbm(n*vec3(38.0,170.0,38.0)+vec3(uT*0.004,id*1.7,0.0),5.0);float a=smoothstep(0.42,0.72,cov)*exp(-t*16.0)*0.9;
+    float lit=0.55+0.45*smoothstep(0.4,0.8,fbm(n*vec3(80.0,300.0,80.0)+id,3.0));
+    vec3 lc=band(n,lay)*mix(0.12,1.0,exp(-lay*5.0))*(0.45+0.55*max(dot(n,uL),0.0)*exp(-lay*4.0))*lit*(up?0.8:1.0);
+    sum+=lc*a*(1.0-acc);acc+=a*(1.0-acc);if(acc>0.97)break;}
   col=mix(col,sum/max(acc,0.001),acc);
   col+=vec3(0.75,0.8,1.0)*uFlash*(0.5+0.5*fbm(d*5.0+uT,3.0));
   col+=vec3(1.0,0.45,0.12)*smoothstep(0.6,1.0,depth)*0.5*(0.6+0.4*fbm(d*3.0+uT*0.1,4.0)); // the heat from deep inside
