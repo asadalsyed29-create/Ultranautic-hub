@@ -5,5 +5,6 @@
   "compatibility_date": "2025-09-01",
   "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   "durable_objects": { "bindings": [{ "name": "MODS", "class_name": "ModStore" }, { "name": "SOCIAL", "class_name": "SocialStore" }] },
+  "previews": {}, // lets Cloudflare build previews for pull requests (it stops without this)
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ModStore"] }, { "tag": "v2", "new_sqlite_classes": ["SocialStore"] }]
 }
