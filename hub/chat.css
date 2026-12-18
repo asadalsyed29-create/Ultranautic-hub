@@ -54,3 +54,13 @@ h3.sub{margin:20px 0 8px;font-size:15px;color:var(--dim)}
 .pushBar span{flex:1;font-size:13px;color:#b9c8dc}
 .pushBar em{display:block;font-style:normal;color:#ff9b9b;margin-top:6px}
 .pushBar em:empty{display:none}
+.mmore{margin-left:auto;font-size:12px;padding:2px 8px;min-height:0}
+.mdel+.mmore{margin-left:6px}
+.bar.safe{margin-top:10px}
+button.bad{border-color:#a33;color:#ffb3b3}
+.sheetBtns{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.rep{border:1px solid #21406a;padding:10px 12px;margin:0 0 12px;background:rgba(7,26,51,.6)}
+.rep .rh{font-size:13px;color:#b9c8dc}
+.rep .rw{margin:6px 0;font-style:italic}
+.rep .rc{margin:8px 0;font-size:13px;color:#b9c8dc;border-left:2px solid #21406a;padding-left:8px}
+.rep .rt{color:#fff;background:rgba(160,40,60,.25);padding:4px 6px;margin-top:4px}
