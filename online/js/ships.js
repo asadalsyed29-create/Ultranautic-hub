@@ -279,7 +279,7 @@ function shipExterior(gl, id) {
       if (cx > D.xb - 1 && cy > D.f + 0.8 && cy < D.f + D.h + 0.4 && Math.abs(cz) < D.W(D.xb) + 1.5) col = SHC.glass;
       if (k === 3 && j % 4 === 0) col = glowC(c3);
       const n = (p, kk) => { const [r0, y0] = P[Math.max(0, kk - 1)], [r1, y1] = P[Math.min(P.length - 1, kk + 1)]; let nr = y1 - y0, ny = -(r1 - r0); const l = Math.hypot(nr, ny) || 1, rr = Math.hypot(p[0], p[2]) || 1; return [p[0] / rr * nr / l, ny / l, p[2] / rr * nr / l]; };
-      const i0 = mb.vert(A, n(A, k), col), i1 = mb.vert(B, n(B, k), col), i2 = mb.vert(C, n(C, k + 1), col), i3 = mb.vert(Dd, n(Dd, k + 1), col); mb.i.push(i0, i1, i2, i0, i2, i3);
+      const i0 = mb.vert(A, n(A, k), col), i1 = mb.vert(B, n(B, k), col), i2 = mb.vert(C, n(C, k + 1), col), i3 = mb.vert(Dd, n(Dd, k + 1), col); mb.i.push(i0, i2, i1, i0, i3, i2); // wound to face outward (seen from outside)
       tris.push([A, B, C], [A, C, Dd]);
     }
     for (let j = 0; j < 12; j++) { const a = j / 12 * 6.2832; lm.sph([Math.cos(a) * D.R * 0.995, 0, Math.sin(a) * D.R * 0.995], D.L * 0.006 + 0.08, 8, glowC(j % 3 ? c3 : [1, 1, 1, 1]), 0); }
@@ -304,11 +304,11 @@ function shipExterior(gl, id) {
       if (inDoor(cx, cy, cz)) continue;
       const col = paint(cx, cy, cz, (TH[j] + TH[j + 1]) / 2);
       const i0 = mb.vert(A, N[i][j], col), i1 = mb.vert(B, N[i][j + 1], col), i2 = mb.vert(C, N[i + 1][j + 1], col), i3 = mb.vert(Dd, N[i + 1][j], col);
-      mb.i.push(i0, i1, i2, i0, i2, i3); tris.push([A, B, C], [A, C, Dd]);
+      mb.i.push(i0, i2, i1, i0, i3, i2); tris.push([A, B, C], [A, C, Dd]); // wound to face outward, so the near side of the hull is drawn
     }
     // the flat back plate (round the engines) and the nose tip
     const tailC = [D.x0, D.at(D.x0).yc, 0], noseC = [D.x1, D.at(D.x1).yc, 0];
-    for (let j = 0; j < TH.length - 1; j++) { mb.tri(tailC, G[0][j + 1], G[0][j], SHC.dark, true); tris.push([tailC, G[0][j + 1], G[0][j]]); const n = G[X.length - 1]; mb.tri(noseC, n[j], n[j + 1], paint(D.x1, n[j][1], n[j][2], TH[j]), true); }
+    for (let j = 0; j < TH.length - 1; j++) { mb.tri(tailC, G[0][j], G[0][j + 1], SHC.dark, true); tris.push([tailC, G[0][j + 1], G[0][j]]); const n = G[X.length - 1]; mb.tri(noseC, n[j + 1], n[j], paint(D.x1, n[j][1], n[j][2], TH[j]), true); }
     // greebles on the back: vents along the spine, a sensor mast, little thrusters
     const nv = Math.max(3, Math.round(L / 6));
     for (let k = 0; k < nv; k++) { const x = D.x0 + L * (0.12 + 0.5 * k / nv), y = onTop(D, x), w = Math.max(0.4, D.at(x).w * 0.18), l = Math.max(0.5, L * 0.022);
@@ -328,16 +328,16 @@ function shipExterior(gl, id) {
     for (let a = 0; a < N; a++) for (let b = 0; b < 2; b++) {
       const x0 = w.x0 + (w.x1 - w.x0) * a / N, x1 = w.x0 + (w.x1 - w.x0) * (a + 1) / N, y0 = w.y0 + (w.y1 - w.y0) * b / 2, y1 = w.y0 + (w.y1 - w.y0) * (b + 1) / 2;
       const q = [P(x0, y0, off), P(x1, y0, off), P(x1, y1, off), P(x0, y1, off)], gc = lit ? [0.55, 0.62, 0.62, 0.9] : SHC.glass;
-      if (sd > 0) cm.quad(q[0], q[3], q[2], q[1], gc, true); else cm.quad(q[0], q[1], q[2], q[3], gc, true);
+      if (sd > 0) cm.quad(q[0], q[1], q[2], q[3], gc, true); else cm.quad(q[0], q[3], q[2], q[1], gc, true);
     }
-    const fr = (xa, xb, ya, yb) => { const q = [P(xa, ya, off * 0.6), P(xb, ya, off * 0.6), P(xb, yb, off * 0.6), P(xa, yb, off * 0.6)]; if (sd > 0) cm.quad(q[0], q[3], q[2], q[1], SHC.trim, true); else cm.quad(q[0], q[1], q[2], q[3], SHC.trim, true); };
+    const fr = (xa, xb, ya, yb) => { const q = [P(xa, ya, off * 0.6), P(xb, ya, off * 0.6), P(xb, yb, off * 0.6), P(xa, yb, off * 0.6)]; if (sd > 0) cm.quad(q[0], q[1], q[2], q[3], SHC.trim, true); else cm.quad(q[0], q[3], q[2], q[1], SHC.trim, true); };
     fr(w.x0 - F, w.x1 + F, w.y0 - F, w.y0); fr(w.x0 - F, w.x1 + F, w.y1, w.y1 + F); fr(w.x0 - F, w.x0, w.y0, w.y1); fr(w.x1, w.x1 + F, w.y0, w.y1);
   }
   // the doorways: a tunnel from the hull into the room, with a frame and warning stripes (motherships have an airlock
   // on each side of every deck as well; those are open to space behind a glowing field)
   for (const o of D.openings || [{ ...door, side: -1, main: true }]) {
     const sg = o.side, x0 = o.x - o.w, x1 = o.x + o.w, y0 = o.f ?? D.f, y1 = y0 + o.h, zi = sg * (Math.abs(o.z) + 0.02), zo = sg * (Math.abs(o.hz) + 0.12);
-    const Qd = (a, b, c, d, col) => sg < 0 ? pm.quad(a, b, c, d, col, true) : pm.quad(a, d, c, b, col, true), Tq = (a, b, c, d) => { if (sg < 0) tris.push([a, b, c], [a, c, d]); else tris.push([a, c, b], [a, d, c]); };
+    const Qd = (a, b, c, d, col) => sg < 0 ? pm.quad(a, d, c, b, col, true) : pm.quad(a, b, c, d, col, true), Tq = (a, b, c, d) => { if (sg < 0) tris.push([a, b, c], [a, c, d]); else tris.push([a, c, b], [a, d, c]); };
     Qd([x0, y1, zi], [x1, y1, zi], [x1, y1, zo], [x0, y1, zo], SHC.trim); Qd([x0, y0, zo], [x1, y0, zo], [x1, y0, zi], [x0, y0, zi], SHC.metal);
     Qd([x0, y0, zi], [x0, y1, zi], [x0, y1, zo], [x0, y0, zo], SHC.trim); Qd([x1, y0, zo], [x1, y1, zo], [x1, y1, zi], [x1, y0, zi], SHC.trim);
     Tq([x0, y0, zo], [x1, y0, zo], [x1, y0, zi], [x0, y0, zi]);
