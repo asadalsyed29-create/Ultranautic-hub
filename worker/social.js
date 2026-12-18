@@ -82,13 +82,44 @@ export class SocialStore extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY, uid TEXT, at INTEGER, kind TEXT, who TEXT, name TEXT)`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS notes_uid ON notes (uid, id)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS pushkey (k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID`);
-    // friend chats from before they were locked could be read here, so they are deleted once (2026-12-18)
-    if (!this.rows(`SELECT v FROM meta WHERE k = 'dmwipe'`).length) { this.sql.exec(`DELETE FROM batches WHERE room LIKE 'dm:%'`); this.sql.exec(`INSERT INTO meta VALUES ('dmwipe', '1')`); }
+    // 2026-12-18: the friend-chat lock (07:14 UTC) deleted the older friend chats. The lock is gone again, and this brings
+    // those chats back from Cloudflare's point-in-time backup, once, in three restarts (see rescue()).
+    // (the copy from before the wipe has no 'dmwipe' row: if something fails while that old copy is loaded, it must not be
+    // used for real, so the error is thrown and the next request starts over)
+    ctx.blockConcurrencyWhile(async () => {
+      const inOld = !this.rows(`SELECT v FROM meta WHERE k = 'dmwipe'`).length;
+      let go = false; try { go = await this.rescue(); } catch (e) { console.log('rescue', e && e.stack); if (inOld && this.rescuePhase !== 0) throw e; }
+      if (go) ctx.abort('rescue');
+    });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     this.pending = new Map(); // room -> messages not saved yet
     this.seq = 0;
   }
   rows(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
+  // 1: note "now", go back to just before the wipe. 2: copy the old friend chats out (into ModStore), go back to "now".
+  // 3: put the old friend chats in next to the newer ones. Where it is up to is kept in ModStore, which isn't rolled back.
+  async rescue() { // true = restart now (the backup to load is already chosen)
+    if (this.rows(`SELECT v FROM meta WHERE k = 'dmrescued'`).length) return false;
+    const R = this.env.MODS.get(this.env.MODS.idFromName('mods')), st = await R.rescueGet(), S = this.ctx.storage;
+    this.rescuePhase = st.phase || 0;
+    if (!st.phase) {
+      const now = await S.getCurrentBookmark(), old = await S.getBookmarkForTime(Date.UTC(2026, 11, 18, 7, 13));
+      await R.rescueSet({ phase: 1, now });
+      await S.onNextSessionRestoreBookmark(old); return true;
+    }
+    if (st.phase === 1) {
+      // whatever happens here, the next start goes back to "now"
+      await S.onNextSessionRestoreBookmark(st.now);
+      let n = 0; try { const L = this.rows(`SELECT room, last, first, msgs FROM batches WHERE room LIKE 'dm:%'`); await R.rescuePut(L); n = L.length; } catch (e) { console.log('rescue copy', e && e.stack); }
+      await R.rescueSet({ phase: 2, n }); return true;
+    }
+    if (st.phase === 2) for (const b of await R.rescueTake()) this.sql.exec(`INSERT OR IGNORE INTO batches VALUES (?, ?, ?, ?)`, b.room, b.last, b.first, b.msgs);
+    this.sql.exec(`INSERT OR REPLACE INTO meta VALUES ('dmrescued', ?)`, String(st.n || 0));
+    if (st.phase === 2) await R.rescueSet({ phase: 3, n: st.n });
+    return false;
+  }
+
+
   person(uid) { return this.rows(`SELECT ${COLS} FROM people WHERE uid = ?`, uid)[0] || null; }
 
   // a player's username, checked against usernames/{name} so nobody can pretend to be someone else (see names.js);
@@ -357,11 +388,9 @@ export class SocialStore extends DurableObject {
           return re({ msgs: this.history(roomOf(uid, to), +m.before || 9e18) });
         }
         case 'say': {
-          const to = String(m.to || 'all'), text = to !== 'all' ? String(m.text || '').slice(0, MAX_TEXT * 4 + 100) : String(m.text || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, MAX_TEXT);
+          const to = String(m.to || 'all'), text = String(m.text || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, MAX_TEXT);
           if (!text) return re({});
           if (to !== 'all' && this.state(uid, to) !== 'friend') return re({ error: 'You can only chat with friends.' });
-          // friend chats arrive already locked by the phone; this server can't read them and won't keep anything readable
-          if (to !== 'all' && !/^e1:[A-Za-z0-9+/=]{16}:[A-Za-z0-9+/=]+$/.test(text)) return re({ error: 'Close the hub and open it again to get the newest version, then send it again.' });
           const now = Date.now();
           const msg = { id: now * 1000 + (this.seq = (this.seq + 1) % 1000), uid, name: shown, admin: !!me.admin, owner, text, at: now };
           await this.add(roomOf(uid, to), msg);

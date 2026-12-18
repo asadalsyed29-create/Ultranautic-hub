@@ -117,11 +117,8 @@ const HubChat = (() => {
     if (d.hubGo === 'chat' && d.who) ask('profile', { uid: d.who }).then(r => openChat(d.who, r.person.name, r.person)).catch(() => { });
   });
   function pushToggle() { (pushWanted() && Notification.permission === 'granted' ? pushOff() : pushOn()).catch(e => { toast(e.message); pushPaint(); }); }
-  // ---------- locked friend chats ----------
-  // Friend chats are locked on the phone before they are sent, so only the two friends can read them (not the hub's
-  // server, and not whoever runs it). Every player has a key pair: the public half is on the server so friends can lock
-  // messages for them; the secret half stays on this device, and a copy locked with the player's password is on the
-  // server so their other devices can open it (the password itself is never sent anywhere but the sign-in).
+  // ---------- friend chats sent while the lock was on (18 Dec 2026) ----------
+  // The lock was taken off the same day; this only opens the few messages sent locked, with the key from log in.
   const Lock = (() => {
     const te = new TextEncoder(), td = new TextDecoder();
     const b64 = u => { let s = ''; u = new Uint8Array(u); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
@@ -186,24 +183,12 @@ const HubChat = (() => {
   })();
   // the password typed at sign-in opens the key right away, so most players never see the password box
   addEventListener('hubpassword', e => { const pw = e.detail; setTimeout(() => connect().then(() => Lock.has()).then(h => h || Lock.unlock(pw)).catch(() => { }), 0); });
-  // asks for the password once on this device, the first time a friend chat is opened
-  function askPass() {
-    return new Promise(res => {
-      const d = document.createElement('div'); d.className = 'ov on'; d.style.zIndex = 60;
-      d.innerHTML = `<div class="hd"><button class="pk-x">Back</button><h3>Private chats</h3></div><div class="bd"><p>Chats with friends are locked, so only you and your friend can read them. Type your hub password once on this device to open them.</p>
-        <input type="password" class="pk-p" maxlength="100" autocomplete="current-password" placeholder="Password" style="width:100%;box-sizing:border-box;padding:10px;font:inherit"><p class="check bad pk-m"></p><button class="pri pk-ok">Open my chats</button></div>`;
-      document.body.append(d);
-      const p = d.querySelector('.pk-p'), m = d.querySelector('.pk-m'), ok = d.querySelector('.pk-ok');
-      const go = async () => { if (!p.value) return; ok.disabled = true; m.textContent = 'Opening…'; try { await Lock.unlock(p.value); d.remove(); res(true); } catch (e) { m.textContent = e.message; ok.disabled = false; } };
-      ok.onclick = go; p.onkeydown = e => { if (e.key === 'Enter') go(); };
-      d.querySelector('.pk-x').onclick = () => { d.remove(); res(false); };
-      p.focus();
-    });
-  }
   // a message as the reader sees it (friend chats are opened here)
   async function readable(to, m) {
     if (to === 'all') return m;
-    let text; try { text = await Lock.open(to, m.text); } catch (e) { text = '(Locked. Open this chat to type your password.)'; }
+    // friend chats are plain again; only messages sent while the lock was on (18 Dec 2026) are opened here
+    if (!/^e1:/.test(String(m.text || ''))) return m;
+    let text; try { text = await Lock.open(to, m.text); } catch (e) { text = '(Locked message. Log out and back in to read it.)'; }
     return Object.assign({}, m, { text });
   }
 
@@ -326,8 +311,7 @@ const HubChat = (() => {
     $('chatProf').style.display = to === 'all' ? 'none' : '';
     $('chatMsgs').innerHTML = '<p class="note">Loading…</p>'; $('chatOlder').style.display = 'none';
     if (!$('chatOv').classList.contains('on')) { $('chatOv').classList.add('on'); history.pushState({ ov: 'chat' }, ''); }
-    if (to === 'all') return loadRoom(true);
-    Lock.has().then(h => h || askPass()).then(ok => { if (!open || open.to !== to) return; if (ok) loadRoom(true); else $('chatMsgs').innerHTML = '<p class="note">This chat is locked. Type your password to open it.</p>'; });
+    loadRoom(true);
   }
   async function loadRoom(fresh) {
     if (!open) return;
@@ -365,12 +349,6 @@ const HubChat = (() => {
     $('chatSend').disabled = true;
     try {
       let out = text;
-      if (open.to !== 'all') {
-        if (text.length > 100000) throw new Error('That message is too long.');
-        Lock.forget(open.to); // their key is read fresh, in case they only just set it up
-        try { out = await Lock.seal(open.to, text); }
-        catch (e) { throw new Error(e.message === 'nokey' ? open.name + ' has to open the newest hub once before you can send them messages.' : e.message === 'locked' ? 'Type your password to open your chats first.' : 'Could not lock the message. Try again.'); }
-      }
       await ask('say', { to: open.to, text: out }); t.value = ''; t.style.height = 'auto';
     }
     catch (e) { toast(e.message); }

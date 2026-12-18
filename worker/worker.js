@@ -90,6 +90,12 @@ export class ModStore extends DurableObject {
     this.last = new Map();
   }
   rows(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
+  // kept here for SocialStore's one-time friend-chat rescue (2026-12-18); only callable from the Worker's own code
+  rescueGet() { this.sql.exec(`CREATE TABLE IF NOT EXISTS rescue (k TEXT PRIMARY KEY, v TEXT)`); const r = this.rows(`SELECT v FROM rescue WHERE k = 'state'`)[0]; return r ? JSON.parse(r.v) : {}; }
+  rescueSet(st) { this.sql.exec(`CREATE TABLE IF NOT EXISTS rescue (k TEXT PRIMARY KEY, v TEXT)`); this.sql.exec(`INSERT OR REPLACE INTO rescue VALUES ('state', ?)`, JSON.stringify(st)); }
+  rescuePut(L) { this.sql.exec(`CREATE TABLE IF NOT EXISTS rescue_rows (room TEXT, last INTEGER, first INTEGER, msgs TEXT, PRIMARY KEY (room, last))`); for (const b of L) this.sql.exec(`INSERT OR REPLACE INTO rescue_rows VALUES (?, ?, ?, ?)`, b.room, b.last, b.first, b.msgs); }
+  rescueTake() { this.sql.exec(`CREATE TABLE IF NOT EXISTS rescue_rows (room TEXT, last INTEGER, first INTEGER, msgs TEXT, PRIMARY KEY (room, last))`); const L = this.rows(`SELECT room, last, first, msgs FROM rescue_rows`); return L; }
+
   async fetch(req) {
     const u = new URL(req.url), path = u.pathname.replace(/^\/api\/mods\//, '').split('/');
     const uid = req.headers.get('x-uid'), by = req.headers.get('x-name'), owner = req.headers.get('x-owner') === '1';
