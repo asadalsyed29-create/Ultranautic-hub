@@ -12,7 +12,11 @@ const PROJECT = 'ultranautic-a5f48', OWNER = 'outernautica';
 const MAX_TEXT = 100000, PAGE = 50, FLUSH_MS = 4000, BATCH = 200, BATCH_BYTES = 1000000;
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const roomOf = (a, b) => b === 'all' ? 'all' : 'dm:' + [a, b].sort().join(':');
-const COLS = 'uid, name, photo, yt, admin, ytid, ytname, ytpic, ytat, nameok, pub';
+const COLS = 'uid, name, photo, yt, admin, ytid, ytname, ytpic, ytat, nameok, pub, here, hereat';
+// profile extras: a banner picture (a small JPEG/WebP), badges earned in the apps, and where you are playing right now
+const okBanner = b => typeof b === 'string' && b.length <= 400000 && /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b);
+const BADGE = /^(studio|music|nauticx|online|carrier)\.[a-z0-9-]{2,24}$/;
+const HERE_MS = 10 * 60 * 1000; // someone who comes back within 10 minutes doesn't wake their followers again
 const okPhoto = p => typeof p === 'string' && p.length <= 30000 && (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p) || /^https:\/\/lh\d\.googleusercontent\.com\/[^\s"'()<>]+$/.test(p));
 
 // "@name", "youtube.com/@name" or "youtube.com/channel/UC..." -> "@name" or "channel/UC..."; '' clears it; null = can't be read
@@ -51,7 +55,7 @@ async function readChannel(ch) {
 const PUSH_HOSTS = /^(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com|web\.push\.apple\.com|[a-z0-9.-]+\.push\.apple\.com)$/;
 const okEndpoint = e => { try { const u = new URL(e); return typeof e === 'string' && e.length <= 1000 && u.protocol === 'https:' && PUSH_HOSTS.test(u.hostname); } catch (x) { return false; } };
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const NOTE_TEXT = { ask: ' sent you a friend request.', yes: ' accepted your friend request.', msg: ' sent you a message.', report: ' reported something in chat.' };
+const NOTE_TEXT = { ask: ' sent you a friend request.', yes: ' accepted your friend request.', msg: ' sent you a message.', report: ' reported something in chat.', online: ' is in Nautic Online now.' };
 
 export class SocialStore extends DurableObject {
   constructor(ctx, env) {
@@ -70,6 +74,10 @@ export class SocialStore extends DurableObject {
     // private chats are locked on the players' phones (hub/chat.js): pub = the player's public key, box = their secret key,
     // itself locked with their password, so this server can't open it (only a device that knows the password can)
     if (!cols.includes('pub')) { this.sql.exec(`ALTER TABLE people ADD COLUMN pub TEXT`); this.sql.exec(`ALTER TABLE people ADD COLUMN box TEXT`); }
+    if (!cols.includes('banner')) { this.sql.exec(`ALTER TABLE people ADD COLUMN banner TEXT`); this.sql.exec(`ALTER TABLE people ADD COLUMN badges TEXT`); this.sql.exec(`ALTER TABLE people ADD COLUMN here TEXT`); this.sql.exec(`ALTER TABLE people ADD COLUMN hereat INTEGER`); }
+    // "tell me when they're in Nautic Online": a = who wants to know, b = who they follow
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS watch (a TEXT, b TEXT, PRIMARY KEY (a, b)) WITHOUT ROWID`);
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS watch_b ON watch (b)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS links (ytid TEXT PRIMARY KEY, uid TEXT) WITHOUT ROWID`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS codes (uid TEXT PRIMARY KEY, code TEXT, at INTEGER) WITHOUT ROWID`);
@@ -166,7 +174,26 @@ export class SocialStore extends DurableObject {
     if (f.some(r => r.a === them)) return 'asks-me';  // they asked me
     return '';
   }
-  card(p, me) { return p && { uid: p.uid, name: p.ytid && p.ytname ? p.ytname : p.name, user: p.name, photo: p.ytid && p.ytpic ? p.ytpic : p.photo || '', yt: p.ytid ? p.yt || '' : '', ytname: p.ytid ? p.ytname || '' : '', linked: !!p.ytid, admin: !!p.admin, locks: !!p.pub, blocked: p.uid !== me && this.didBlock(me, p.uid), banned: this.isBanned(p.uid), owner: p.nameok !== 0 && p.name.toLowerCase() === OWNER, state: p.uid === me ? 'me' : this.state(me, p.uid) }; }
+  card(p, me) { return p && { uid: p.uid, name: p.ytid && p.ytname ? p.ytname : p.name, user: p.name, photo: p.ytid && p.ytpic ? p.ytpic : p.photo || '', yt: p.ytid ? p.yt || '' : '', ytname: p.ytid ? p.ytname || '' : '', linked: !!p.ytid, admin: !!p.admin, locks: !!p.pub, blocked: p.uid !== me && this.didBlock(me, p.uid), banned: this.isBanned(p.uid), owner: p.nameok !== 0 && p.name.toLowerCase() === OWNER, online: !!p.here, state: p.uid === me ? 'me' : this.state(me, p.uid) }; }
+  // everything a profile page shows on top of the card
+  full(p, me) {
+    const x = this.rows(`SELECT banner, badges, here FROM people WHERE uid = ?`, p.uid)[0] || {};
+    let badges = []; try { badges = JSON.parse(x.badges || '[]'); } catch (e) { }
+    return Object.assign(this.card(p, me), { banner: x.banner || '', badges, here: x.here || '', watching: me !== p.uid && !!this.rows(`SELECT a FROM watch WHERE a = ? AND b = ?`, me, p.uid).length });
+  }
+  // where someone is playing (a Nautic Online server link, without its password); '' = not playing
+  setHere(uid, link, shown) {
+    const p = this.rows(`SELECT here, hereat FROM people WHERE uid = ?`, uid)[0]; if (!p) return;
+    link = String(link || '').slice(0, 2000);
+    if (link && !/^[a-z0-9]{6,16}(\.[A-Za-z0-9_-]+)?$/.test(link)) return;
+    if ((p.here || '') === link) return;
+    const wake = link && !p.here && Date.now() - (p.hereat || 0) > HERE_MS;
+    this.sql.exec(`UPDATE people SET here = ?, hereat = ? WHERE uid = ?`, link, Date.now(), uid);
+    if (!wake) return;
+    const L = this.rows(`SELECT a FROM watch WHERE b = ?`, uid).map(r => r.a).filter(a => !this.blockedEither(a, uid));
+    this.push(L, { t: 'news', text: shown + ' is in Nautic Online now.', who: uid });
+    return Promise.all(L.map(a => this.notify(a, 'online', uid, shown)));
+  }
   didBlock(a, b) { return this.rows(`SELECT 1 FROM blocks WHERE a = ? AND b = ?`, a, b).length > 0; }
   // either one blocked the other: no friend requests and no messages between them
   blockedEither(a, b) { return this.rows(`SELECT 1 FROM blocks WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)`, a, b, b, a).length > 0; }
@@ -361,11 +388,40 @@ export class SocialStore extends DurableObject {
         }
         case 'push-off': { this.sql.exec(`DELETE FROM subs WHERE ep = ? AND uid = ?`, String(m.ep || ''), uid); return re({ on: false }); }
         case 'vis': { me.vis = !!m.on; ws.serializeAttachment(me); return; }
-        case 'profile': { const p = this.person(String(m.uid || '')); return p ? re({ person: this.card(p, uid) }) : re({ error: 'That player was not found.' }); }
+        // a profile: by uid, or by username (profile links)
+        case 'profile': {
+          let p = m.uid ? this.person(String(m.uid)) : null;
+          if (!p && m.name) p = this.rows(`SELECT ${COLS} FROM people WHERE low = ? AND nameok IS NOT 0`, String(m.name).toLowerCase().slice(0, 40))[0] || null;
+          return p ? re({ person: this.full(p, uid) }) : re({ error: 'That player was not found.' });
+        }
+        // your banner picture ('' takes it off)
+        case 'banner': {
+          const b = String(m.img || '');
+          if (b && !okBanner(b)) return re({ error: 'That picture could not be used. Try a different one.' });
+          if (b && this.isBanned(uid)) return re({ error: 'You were banned, so you can\'t change your banner.' });
+          this.sql.exec(`UPDATE people SET banner = ? WHERE uid = ?`, b, uid); return re({ ok: true });
+        }
+        // badges earned in the apps: the server keeps all of them, from every device
+        case 'badges': {
+          const p = this.rows(`SELECT badges FROM people WHERE uid = ?`, uid)[0]; if (!p) return re({ badges: [] });
+          let have = []; try { have = JSON.parse(p.badges || '[]'); } catch (e) { }
+          const add = (Array.isArray(m.ids) ? m.ids : []).map(String).filter(id => BADGE.test(id) && !have.includes(id));
+          if (add.length) { have = have.concat(add).slice(0, 200); this.sql.exec(`UPDATE people SET badges = ? WHERE uid = ?`, JSON.stringify(have), uid); }
+          return re({ badges: have });
+        }
+        // playing in Nautic Online now (the hub says so when the game joins or leaves a server)
+        case 'here': { await this.setHere(uid, m.link, shown); return re({}); }
+        // tell me when they're in Nautic Online
+        case 'watch': {
+          const them = String(m.uid || ''); if (!this.person(them) || them === uid) return re({ error: 'That player was not found.' });
+          if (m.on && this.blockedEither(uid, them)) return re({ error: 'You can\'t do that with a player who is blocked.' });
+          if (m.on) this.sql.exec(`INSERT OR IGNORE INTO watch VALUES (?, ?)`, uid, them); else this.sql.exec(`DELETE FROM watch WHERE a = ? AND b = ?`, uid, them);
+          return re({ on: !!m.on });
+        }
 
         // your friends, the requests sent to you, and the ones you sent
         case 'friends': {
-          const pick = (q, ...a) => this.rows(`SELECT p.uid, p.name, p.photo, p.yt, p.admin, p.ytid, p.ytname, p.ytpic, p.ytat, p.nameok, p.pub FROM friends f JOIN people p ON p.uid = ${q} ORDER BY p.low`, ...a).map(p => this.card(p, uid));
+          const pick = (q, ...a) => this.rows(`SELECT p.uid, p.name, p.photo, p.yt, p.admin, p.ytid, p.ytname, p.ytpic, p.ytat, p.nameok, p.pub, p.here, p.hereat FROM friends f JOIN people p ON p.uid = ${q} ORDER BY p.low`, ...a).map(p => this.card(p, uid));
           return re({ friends: pick(`f.b WHERE f.a = ? AND f.state = 'yes'`, uid), asks: pick(`f.a WHERE f.b = ? AND f.state = 'ask'`, uid), sent: pick(`f.b WHERE f.a = ? AND f.state = 'ask'`, uid) });
         }
         case 'ask': case 'accept': case 'decline': case 'remove': {
@@ -494,6 +550,11 @@ export class SocialStore extends DurableObject {
       }
     } catch (e) { console.log('social', e && e.stack); return re({ error: 'Something went wrong. Try again.' }); }
   }
-  async webSocketClose(ws, code) { try { ws.close(code === 1005 || code === 1006 ? 1000 : code, 'bye'); } catch (e) { } }
+  async webSocketClose(ws, code) {
+    try { ws.close(code === 1005 || code === 1006 ? 1000 : code, 'bye'); } catch (e) { }
+    // their last hub closed: they aren't playing any more
+    const me = ws.deserializeAttachment() || {};
+    if (me.uid && !this.ctx.getWebSockets(me.uid).some(w => w !== ws && w.readyState === 1)) this.sql.exec(`UPDATE people SET here = '', hereat = ? WHERE uid = ? AND here != ''`, Date.now(), me.uid);
+  }
   async webSocketError() { }
 }

@@ -168,5 +168,10 @@
 
   function check() { build(); const r = document.querySelector('#modSeg [data-v="requests"]'); if (r) r.style.display = owner() ? '' : 'none'; if (view === 'requests' && !owner()) { view = 'mine'; if ($('p-mods').classList.contains('on')) paint(); } }
   build();
-  window.HubModReview = { check, send, mine, shown: paint };
+  // from a player's profile: download a gallery mod, or open it to look around
+  async function grab(id, kind) {
+    const full = await call('gallery/' + encodeURIComponent(id));
+    if (kind === 'look') look(full.name + ' by ' + full.by, full.data); else download(full);
+  }
+  window.HubModReview = { check, send, mine, shown: paint, grab };
 })();

@@ -837,10 +837,14 @@
     onResize(); last = performance.now();
     showToast(Device.useTouch ? 'Joystick to roll · drag to look · jump button to jump' : 'WASD to roll · drag to look · Space to jump · the station is on your minimap!', 5000);
     requestAnimationFrame(loop);
+    tellHub(G.test ? '' : (() => { const l = serverLink(Object.assign({}, G.server, { pw: '' })); return l.length < 1900 ? l : serverLink(Object.assign({}, G.server, { pw: '', mods: [] })); })());
   }
+  // the hub shows on your profile that you're playing here, with a Join button (the password is never sent)
+  function tellHub(link) { try { if (parent !== window) parent.postMessage({ t: 'ultranautic', online: link }, location.origin); } catch (e) {} }
 
   function leave(msg) {
     if (!G) return;
+    tellHub('');
     if (G.test) { const id = G.server.mods[0] ? G.server.mods[0].id : ''; G.running = false; G.game.mods = null; if (window.NXRun) NXRun.stop(); location.href = G.server.mods[0] && G.server.mods[0].nx ? '../nauticx/?app=1&mod=1' : 'modmaker/?app=1&open=' + encodeURIComponent(id); return; }
     if (!G.test) saveWorld(); clearInterval(modTimer); if (G.game) G.game.mods = null; modSig = ''; G.running = false; Net.leave(); if (G.game) G.game.fpv = null; G = null;
     ['hud', 'chat', 'touch', 'buildToggle', 'bag', 'adminPanel'].forEach(id => $(id).classList.add('hidden'));

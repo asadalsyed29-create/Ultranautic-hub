@@ -36,6 +36,8 @@ const HubChat = (() => {
         s.onclose = () => { if (ws === s) ws = null; for (const [, w] of waiting) w.rej(new Error('The connection dropped. Try again.')); waiting.clear(); if (!done) rej(new Error('Could not reach the chat. Check your internet and try again.')); else { dropped = true; again(); } };
       });
       pushSync(); loadBlocks();
+      if (hereNow) call('here', { link: hereNow }).catch(() => { });
+      call('badges', { ids: HubBadges.mine() }).then(r => HubBadges.keep(r.badges)).catch(() => { });
       clearInterval(pingT); pingT = setInterval(() => { if (ws && ws.readyState === 1) ws.send('ping'); }, 30000);
       call('hello', { photo: (account() || {}).photo || undefined }).then(r => { me = r.me; if (me.linked) keep(me); if (!me.linked && (account() || {}).ytid) { HubAccount.rename({ ytid: '', yt: '', ytname: '' }); gate(() => { }); } }).catch(() => { });
       // after a drop, fill in what was missed
@@ -74,6 +76,7 @@ const HubChat = (() => {
     if (m.t === 'del') { const e = document.querySelector(`#chatMsgs [data-id="${m.id}"]`); if (e) e.remove(); return; }
     // your channel was linked to another account by its owner: link one again
     if (m.t === 'unlinked') { HubAccount.rename({ ytid: '', yt: '', ytname: '' }); gate(() => { }); return; }
+    if (m.t === 'news') { toast(m.text); return; }
     if (m.t === 'banned') { toast('You were banned from chat and friend requests.'); return; }
     if (m.t === 'report') { paintReportsRow(); return; }
     if (m.t === 'friends') { if (m.news) toast(m.news); if (onPage === 'friends') paintFriends(); if (onPage === 'chat') paintList(); }
@@ -126,6 +129,7 @@ const HubChat = (() => {
   // tapping a notification opens the right tab (and the chat with that friend)
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
     const d = e.data || {}; if (!d.hubGo) return;
+    if (/^u=/.test(d.hubGo)) { profile(d.hubGo.slice(2)); return; }
     location.hash = d.hubGo;
     if (d.hubGo === 'chat' && d.who) ask('profile', { uid: d.who }).then(r => openChat(d.who, r.person.name, r.person)).catch(() => { });
   });
@@ -512,19 +516,117 @@ const HubChat = (() => {
   }
 
   // ---------- a player's profile ----------
-  async function profile(uid, again) {
+  // Banner (Outernautica's is a liquid galaxy), picture, name, badges, their YouTube channel, joining them in Nautic
+  // Online, a note when they start playing it, the mods Outernautica accepted from them, and a link to the profile.
+  const okBanner = b => typeof b === 'string' && /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b);
+  const linkOf = p => new URL('./#p=' + encodeURIComponent(p.user || p.name), location.href.split('#')[0]).href;
+  const YT_ICON = '<svg viewBox="0 0 24 24" width="22" height="22"><rect x="2" y="5" width="20" height="14" rx="4" fill="#ff0000"/><path d="M10 9l5 3-5 3z" fill="#fff"/></svg>';
+  let profP = null;
+  function badgeGrid(p) {
+    const own = p.state === 'me', have = new Set(p.badges || []);
+    let html = '', n = 0;
+    if (p.owner) { const b = HubBadges.get('owner.galactic'); html += `<div class="pbapp"><div class="pbrow"><button class="pb gal" data-b="${b.id}"><img src="${HubBadges.img(b.id)}" alt=""><span>${esc(b.name)}</span></button></div></div>`; }
+    for (const [app, name] of HubBadges.APPS) {
+      const L = HubBadges.LIST.filter(b => b.app === app), got = L.filter(b => have.has(b.id));
+      n += got.length;
+      if (!own && !got.length) continue;
+      html += `<div class="pbapp"><div class="pbname">${esc(name)} <small>${got.length} of ${L.length}</small></div><div class="pbrow">${(own ? L : got).map(b => `<button class="pb${have.has(b.id) ? '' : ' off'}" data-b="${b.id}"><img src="${HubBadges.img(b.id)}" alt=""><span>${esc(b.name)}</span></button>`).join('')}</div></div>`;
+    }
+    if (!html) html = '<p class="note">No badges yet.</p>';
+    return { html, n };
+  }
+  async function profile(uid, again, byName) {
     build();
     if (!again) { $('profBody').innerHTML = '<p class="note">Loading…</p>'; $('profOv').classList.add('on'); history.pushState({ ov: 'prof' }, ''); }
-    let r; try { r = await ask('profile', { uid }); } catch (e) { $('profBody').innerHTML = `<p class="note">${esc(e.message)}</p>`; return; }
-    const p = r.person;
-    $('profBody').innerHTML = `<div class="prof">${avatar(p, 96)}<div><h2>${esc(p.name)}</h2>${tag(p)}${p.user && p.user !== p.name ? `<div style="color:var(--dim)">Username: ${esc(p.user)}</div>` : ''}</div></div>
-      ${p.yt ? `<p><a class="yt" href="${esc(ytUrl(p.yt))}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="2" y="5" width="20" height="14" rx="4" fill="#ff0000"/><path d="M10 9l5 3-5 3z" fill="#fff"/></svg>${esc(p.ytname || p.yt)}${p.ytname && p.yt[0] === '@' ? ` <span style="color:var(--dim);font-weight:400">${esc(p.yt)}</span>` : ''}</a></p>` : ''}
-      <div class="bar">${p.blocked ? '' : stateButtons(p)}${p.state === 'friend' ? `<button data-act="remove" data-uid="${esc(p.uid)}">Remove friend</button>` : ''}</div>
-      ${p.state === 'me' ? '' : `<div class="bar safe">${p.blocked ? `<button data-act="unblock">Unblock</button>` : `<button data-act="block">Block</button>`}<button data-act="report">Report</button>${me && (me.admin || me.owner) && !p.admin && !p.owner ? (p.banned ? `<button data-act="unban">Unban</button>` : `<button class="bad" data-act="ban">Ban</button>`) : ''}</div>${p.banned ? '<p class="check bad">Banned from chat and friend requests.</p>' : ''}${p.blocked ? '<p class="check">You blocked this player.</p>' : ''}`}`;
+    let r; try { r = await ask('profile', byName ? { name: byName } : { uid }); } catch (e) { $('profBody').innerHTML = `<p class="note">${esc(e.message)}</p>`; return; }
+    const p = profP = r.person, mine = p.state === 'me', bg = badgeGrid(p);
+    $('profBody').innerHTML = `<div class="pban${p.owner ? ' gx' : ''}"></div>
+      <div class="prof">${avatar(p, 96)}<div><h2>${esc(p.name)}</h2>${tag(p)}${p.user && p.user !== p.name ? `<div style="color:var(--dim)">Username: ${esc(p.user)}</div>` : ''}${p.here ? '<div class="phere">Playing Nautic Online now</div>' : ''}</div></div>
+      <div class="bar pacts">${p.blocked ? '' : stateButtons(p)}${p.state === 'friend' ? `<button data-act="remove" data-uid="${esc(p.uid)}">Remove friend</button>` : ''}
+        ${p.here && !mine ? '<button class="pri" data-x="join">Join in Nautic Online</button>' : ''}
+        ${p.yt ? `<a class="yt" href="${esc(ytUrl(p.yt))}" target="_blank" rel="noopener noreferrer">${YT_ICON}Visit channel${p.yt[0] === '@' ? ` <span>${esc(p.yt)}</span>` : ''}</a>` : ''}
+        ${!mine ? `<button data-x="watch">${p.watching ? 'Stop telling me when they play Nautic Online' : 'Tell me when they play Nautic Online'}</button>` : ''}
+        ${mine ? '<button data-x="link">Copy my profile link</button>' : ''}
+        ${mine && !p.owner ? `<button data-x="banner">${p.banner ? 'Change banner' : 'Add a banner'}</button>${p.banner ? '<button data-x="unbanner">Remove banner</button>' : ''}` : ''}</div>
+      ${p.state === 'me' ? '' : `<div class="bar safe">${p.blocked ? `<button data-act="unblock">Unblock</button>` : `<button data-act="block">Block</button>`}<button data-act="report">Report</button>${me && (me.admin || me.owner) && !p.admin && !p.owner ? (p.banned ? `<button data-act="unban">Unban</button>` : `<button class="bad" data-act="ban">Ban</button>`) : ''}</div>${p.banned ? '<p class="check bad">Banned from chat and friend requests.</p>' : ''}${p.blocked ? '<p class="check">You blocked this player.</p>' : ''}`}
+      <h3 class="sub">Badges <small>${bg.n + (p.owner ? 1 : 0)}</small></h3><div class="pbadges">${bg.html}</div><p class="pbinfo" id="pbInfo"></p>
+      <h3 class="sub">Accepted mods</h3><div id="profMods"><p class="note">Loading…</p></div>`;
+    // the banner
+    const ban = $('profBody').querySelector('.pban');
+    if (p.owner) ban.append(HubGalaxy.make());
+    else if (okBanner(p.banner)) { const i = new Image(); i.alt = ''; i.src = p.banner; ban.append(i); }
+    else ban.classList.add('none');
     $('profBody').querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
       if (b.dataset.act === 'chat') { history.back(); setTimeout(() => openChat(p.uid, p.name, p), 50); return; }
       if (['block', 'unblock', 'report', 'ban', 'unban'].includes(b.dataset.act)) return safety(b.dataset.act, p).then(() => profile(p.uid, true));
       act(b.dataset.act, p.uid, p, b);
+    });
+    $('profBody').querySelectorAll('[data-b]').forEach(b => b.onclick = () => {
+      const d = HubBadges.get(b.dataset.b); $('profBody').querySelectorAll('.pb.sel').forEach(x => x.classList.remove('sel')); b.classList.add('sel');
+      $('pbInfo').innerHTML = `<b>${esc(d.name)}</b> ${esc(d.desc)}.${b.classList.contains('off') ? ' <span>Not earned yet.</span>' : ''}`;
+    });
+    $('profBody').querySelectorAll('[data-x]').forEach(b => b.onclick = () => profAct(b.dataset.x, p, b));
+    profMods(p);
+  }
+  function profileByName(name) { return profile(null, false, name); }
+  async function profAct(x, p, b) {
+    if (x === 'join') { history.back(); setTimeout(() => openApp('online/?app=1&server=' + p.here), 60); return; }
+    if (x === 'link') {
+      const l = linkOf(p);
+      try { await navigator.clipboard.writeText(l); toast('Your profile link is copied.'); } catch (e) { show('Your profile link', l); }
+      return;
+    }
+    if (x === 'banner') { pickBanner(); return; }
+    b.disabled = true;
+    try {
+      if (x === 'unbanner') { await ask('banner', { img: '' }); return profile(p.uid, true); }
+      if (x === 'watch') {
+        const on = !p.watching; await ask('watch', { uid: p.uid, on });
+        // the note comes as a phone notification, so turn those on if they aren't yet
+        if (on && pushCan() && !(pushWanted() && Notification.permission === 'granted') && Notification.permission !== 'denied') pushOn().catch(() => { });
+        toast(on ? 'You\'ll get a notification when ' + p.name + ' plays Nautic Online.' : 'Okay, no more notifications about ' + p.name + '.');
+        return profile(p.uid, true);
+      }
+    } catch (e) { toast(e.message); }
+    b.disabled = false;
+  }
+  // a banner picture: cut to 3 by 1 and made small enough to keep on the server
+  function pickBanner() {
+    const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*';
+    f.onchange = async () => {
+      const file = f.files[0]; if (!file) return;
+      let data; try { data = await bannerJpeg(file); } catch (e) { toast('That picture could not be opened.'); return; }
+      try { await ask('banner', { img: data }); toast('Banner saved.'); if (profP) profile(profP.uid, true); } catch (e) { toast(e.message); }
+    };
+    f.click();
+  }
+  function bannerJpeg(file) {
+    return new Promise((res, rej) => {
+      const u = URL.createObjectURL(file), i = new Image();
+      i.onload = () => {
+        URL.revokeObjectURL(u);
+        const W = 1200, H = 400, c = document.createElement('canvas'); c.width = W; c.height = H;
+        const s = Math.max(W / i.naturalWidth, H / i.naturalHeight), w = i.naturalWidth * s, h = i.naturalHeight * s;
+        c.getContext('2d').drawImage(i, (W - w) / 2, (H - h) / 2, w, h);
+        let q = .86, d = c.toDataURL('image/jpeg', q); while (d.length > 380000 && q > .4) { q -= .1; d = c.toDataURL('image/jpeg', q); }
+        res(d);
+      };
+      i.onerror = () => { URL.revokeObjectURL(u); rej(new Error('bad')); }; i.src = u;
+    });
+  }
+  // the mods Outernautica put in the Mod Gallery from this player
+  async function profMods(p) {
+    const box = $('profMods'); let j;
+    try { const r = await fetch('api/mods/gallery?uid=' + encodeURIComponent(p.uid), { cache: 'no-store' }); j = await r.json(); if (!r.ok) throw new Error(j.error); }
+    catch (e) { if (box.isConnected) box.innerHTML = '<p class="note">Could not load the mods. Try again later.</p>'; return; }
+    if (!box.isConnected || !profP || profP.uid !== p.uid) return;
+    if (!j.mods.length) { box.innerHTML = `<p class="note">${p.state === 'me' ? 'None yet. Make a mod in the Mods tab and send it to review.' : 'None yet.'}</p>`; return; }
+    box.innerHTML = '<div class="plist">' + j.mods.map(m => `<div class="prow pmod">${/^data:image\/(jpeg|png|webp);base64,/.test(m.thumb || '') ? `<img src="${esc(m.thumb)}" alt="">` : ''}<span><b>${esc(m.name)}</b><small>${esc(m.about || '')}</small></span><div class="pbtns"><button class="pri" data-m="add" data-id="${esc(m.id)}">Download</button><button data-m="look" data-id="${esc(m.id)}">Look at it</button></div></div>`).join('') + '</div>';
+    box.querySelectorAll('[data-m]').forEach(b => b.onclick = async () => {
+      b.disabled = true;
+      try { if (b.dataset.m === 'look') { history.back(); setTimeout(() => HubModReview.grab(b.dataset.id, 'look'), 60); } else { await HubModReview.grab(b.dataset.id, 'add'); b.textContent = 'Downloaded'; return; } }
+      catch (e) { toast(e.message); }
+      b.disabled = false;
     });
   }
 
@@ -596,5 +698,9 @@ const HubChat = (() => {
     if (t === 'friends') { paintFriends(); paintAll(); }
   }
   function init() { build(); gateInit(); }
-  return { init, shown, profile, gate, pushToggle, pushPaint, askPush };
+  // where you are playing: the hub tells the server when Nautic Online joins or leaves a server
+  let hereNow = '';
+  function here(link) { link = String(link || ''); if (link === hereNow) return; hereNow = link; if (ws && ws.readyState === 1) call('here', { link }).catch(() => { }); else if (link) connect().catch(() => { }); }
+  HubBadges.onSend(ids => { if (ws && ws.readyState === 1) call('badges', { ids }).catch(() => { }); else connect().catch(() => { }); });
+  return { init, shown, profile, profileByName, gate, pushToggle, pushPaint, askPush, here };
 })();

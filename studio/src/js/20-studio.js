@@ -91,7 +91,7 @@ function railTools() {
   if (!c) return [
     T_('media', 'Media', 'media', lib('media')), T_('audio', 'Audio', 'audio', lib('audio')), T_('text', 'Text', 'text', lib('text')), T_('stickers', 'Stickers', 'sticker', lib('stickers')),
     T_('shapes', 'Shapes', 'shape', lib('shapes')), T_('effects', 'Effects', 'effect', lib('effects')), T_('trans', 'Transitions', 'transition', lib('trans')), T_('filters', 'Filters', 'filter', lib('filters')),
-    T_('adjust', 'Adjust', 'adjust', lib('adjust')), T_('camera', 'Camera', 'cam', addCameraClip), T_('draw', 'Draw', 'dbrush', lib('draw')), T_('canvas', 'Canvas', 'canvasbg', () => { SEL = null; RTAB = 'project'; renderInspector(); if (isMob()) openSheet('right'); requestAnimationFrame(() => insScrollTo('Background')); }),
+    T_('adjust', 'Adjust', 'adjust', lib('adjust')), T_('camera', 'Camera', 'cam', () => addCameraClip()), T_('draw', 'Draw', 'dbrush', lib('draw')), T_('canvas', 'Canvas', 'canvasbg', () => { SEL = null; RTAB = 'project'; renderInspector(); if (isMob()) openSheet('right'); requestAnimationFrame(() => insScrollTo('Background')); }),
     T_('ratio', 'Ratio', 'ratio', () => { SEL = null; RTAB = 'project'; renderInspector(); if (isMob()) openSheet('right'); }), T_('rec', 'Voiceover', 'mic', opRecord), T_('marker', 'Marker', 'marker', () => toggleMarker(T)), T_('beats', 'Beats', 'beat', beatsDialog), T_('guides', 'Guides', 'grid', guidesMenu)];
   const vis = ['video', 'image', 'text', 'sticker', 'shape'].includes(c.type), med = c.type === 'video' || c.type === 'image';
   const out = [T_('back', 'Back', 'back2', () => { SEL = null; SELKF = null; MSEL.clear(); closeSheets(); refreshAll(); })];
