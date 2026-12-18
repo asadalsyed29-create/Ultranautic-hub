@@ -272,7 +272,7 @@ void main(){vec3 dw=normalize(uFwd+uRight*vP.x*uTan.x+uUp*vP.y*uTan.y);vec3 d=uR
     if (game.cave) return null;
     const look = { E: null, B: null, own: -1 };
     if (!RL && c.eye[1] < SEA - 0.2) { // under the sea at night: dark blue-green water, only lit from above by Vaelor
-      v.fog = [0.012, 0.05, 0.075]; v.fogD = 1 / 46; v.amb = [0.07, 0.15, 0.2]; v.gnd = [0.03, 0.06, 0.08]; v.sunC = [0.05, 0.08, 0.09]; v.night = 0; return { three: false, under: true };
+      const dp = Math.max(0, SEA - c.eye[1]), k = Math.exp(-dp / 60); v.fog = [0.012 + 0.02 * k, 0.05 + 0.05 * k, 0.07 + 0.06 * k]; v.fogD = 1 / (58 + 30 * k); v.amb = [0.1, 0.2 + 0.06 * k, 0.25 + 0.06 * k]; v.gnd = [0.04, 0.08, 0.1]; v.sunC = [0.06 * k, 0.1 * k, 0.11 * k]; v.night = 0; return { three: false, under: true };
     }
     if (!RL) {
       const id = game.region || 'berekor', W = surfToSpace(id, c.eye[0], Math.max(0, c.eye[1]), c.eye[2]); if (!W) return null;

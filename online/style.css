@@ -339,6 +339,12 @@ body.menuOpen #touch,body.menuOpen #jumpBtn,body.menuOpen #downBtn,body.menuOpen
 body:not(.touch) #shipBtns{right:calc(12px + var(--sr))}
 #shipBtns button{display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:12px;font-weight:700;color:#08210f;background:linear-gradient(#7af0a0,#3ec46a);border:2px solid #1d6a3a;box-shadow:0 3px 0 #1d6a3a}
 #shipBtns button.hidden{display:none}
+#dxBtns{position:absolute;right:calc(124px + var(--sr));bottom:calc(22px + var(--sb));display:flex;flex-direction:column-reverse;gap:8px;pointer-events:auto;z-index:4}
+body:not(.touch) #dxBtns{right:calc(12px + var(--sr))}
+body.menuOpen #dxBtns{visibility:hidden}
+#dxBtns button{display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:12px;font-weight:700;color:#06202a;background:linear-gradient(#8fe8ff,#3aa9d4);border:2px solid #1b5f7a;box-shadow:0 3px 0 #1b5f7a}
+#dxBtns button.hidden{display:none}
+body.beta #subBtn{--c1:#7fd8ff;--c2:#1f5fa8;--glow:rgba(110,200,255,.45)}
 #decoBtn{background:linear-gradient(#ffd27a,#f0a030)!important;border-color:#8a5a10!important;box-shadow:0 3px 0 #8a5a10!important;color:#2a1800!important}
 .decoCard{cursor:pointer;min-height:52px;justify-content:center}
 
