@@ -5,6 +5,7 @@
 // The Worker (worker.js) checks the Firebase sign-in first and passes x-uid and x-admin.
 import { DurableObject } from 'cloudflare:workers';
 import { verifiedName } from './names.js';
+import { filterText } from './filter.js';
 
 const PROJECT = 'ultranautic-a5f48', OWNER = 'outernautica';
 // no caps on messages, friends or search; MAX_TEXT only keeps one message inside a database row (rows hold up to 2 MB)
@@ -54,7 +55,7 @@ async function readChannel(ch) {
 const PUSH_HOSTS = /^(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com|web\.push\.apple\.com|[a-z0-9.-]+\.push\.apple\.com)$/;
 const okEndpoint = e => { try { const u = new URL(e); return typeof e === 'string' && e.length <= 1000 && u.protocol === 'https:' && PUSH_HOSTS.test(u.hostname); } catch (x) { return false; } };
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const NOTE_TEXT = { ask: ' sent you a friend request.', yes: ' accepted your friend request.', msg: ' sent you a message.', online: ' is in Nautic Online now.' };
+const NOTE_TEXT = { ask: ' sent you a friend request.', yes: ' accepted your friend request.', msg: ' sent you a message.', report: ' reported something in chat.', online: ' is in Nautic Online now.' };
 
 export class SocialStore extends DurableObject {
   constructor(ctx, env) {
@@ -90,6 +91,11 @@ export class SocialStore extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY, uid TEXT, at INTEGER, kind TEXT, who TEXT, name TEXT)`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS notes_uid ON notes (uid, id)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS pushkey (k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID`);
+    // keeping chat safe: who blocked whom (a blocked b), banned players, and reports for Outernautica and admins
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS blocks (a TEXT, b TEXT, at INTEGER, PRIMARY KEY (a, b)) WITHOUT ROWID`);
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS blocks_b ON blocks (b)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS bans (uid TEXT PRIMARY KEY, at INTEGER, by TEXT, why TEXT) WITHOUT ROWID`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY, at INTEGER, by TEXT, who TEXT, room TEXT, msgid INTEGER, text TEXT, context TEXT, why TEXT, done INTEGER DEFAULT 0)`);
     // 2026-12-18: the friend-chat lock (07:14 UTC) deleted the older friend chats. The lock is gone again, and this brings
     // those chats back from Cloudflare's point-in-time backup, once, in three restarts (see rescue()).
     // (the copy from before the wipe has no 'dmwipe' row: if something fails while that old copy is loaded, it must not be
@@ -168,7 +174,7 @@ export class SocialStore extends DurableObject {
     if (f.some(r => r.a === them)) return 'asks-me';  // they asked me
     return '';
   }
-  card(p, me) { return p && { uid: p.uid, name: p.ytid && p.ytname ? p.ytname : p.name, user: p.name, photo: p.ytid && p.ytpic ? p.ytpic : p.photo || '', yt: p.ytid ? p.yt || '' : '', ytname: p.ytid ? p.ytname || '' : '', linked: !!p.ytid, admin: !!p.admin, locks: !!p.pub, owner: p.nameok !== 0 && p.name.toLowerCase() === OWNER, online: !!p.here, state: p.uid === me ? 'me' : this.state(me, p.uid) }; }
+  card(p, me) { return p && { uid: p.uid, name: p.ytid && p.ytname ? p.ytname : p.name, user: p.name, photo: p.ytid && p.ytpic ? p.ytpic : p.photo || '', yt: p.ytid ? p.yt || '' : '', ytname: p.ytid ? p.ytname || '' : '', linked: !!p.ytid, admin: !!p.admin, locks: !!p.pub, blocked: p.uid !== me && this.didBlock(me, p.uid), banned: this.isBanned(p.uid), owner: p.nameok !== 0 && p.name.toLowerCase() === OWNER, online: !!p.here, state: p.uid === me ? 'me' : this.state(me, p.uid) }; }
   // everything a profile page shows on top of the card
   full(p, me) {
     const x = this.rows(`SELECT banner, badges, here FROM people WHERE uid = ?`, p.uid)[0] || {};
@@ -184,9 +190,28 @@ export class SocialStore extends DurableObject {
     const wake = link && !p.here && Date.now() - (p.hereat || 0) > HERE_MS;
     this.sql.exec(`UPDATE people SET here = ?, hereat = ? WHERE uid = ?`, link, Date.now(), uid);
     if (!wake) return;
-    const L = this.rows(`SELECT a FROM watch WHERE b = ?`, uid).map(r => r.a);
+    const L = this.rows(`SELECT a FROM watch WHERE b = ?`, uid).map(r => r.a).filter(a => !this.blockedEither(a, uid));
     this.push(L, { t: 'news', text: shown + ' is in Nautic Online now.', who: uid });
     return Promise.all(L.map(a => this.notify(a, 'online', uid, shown)));
+  }
+  didBlock(a, b) { return this.rows(`SELECT 1 FROM blocks WHERE a = ? AND b = ?`, a, b).length > 0; }
+  // either one blocked the other: no friend requests and no messages between them
+  blockedEither(a, b) { return this.rows(`SELECT 1 FROM blocks WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)`, a, b, b, a).length > 0; }
+  isBanned(uid) { return this.rows(`SELECT 1 FROM bans WHERE uid = ?`, uid).length > 0; }
+  admins() { return this.rows(`SELECT uid FROM people WHERE admin = 1 OR (low = ? AND nameok IS NOT 0)`, OWNER).map(r => r.uid); }
+  // takes all of a player's messages out of the Everyone chat (when they are banned)
+  wipeAll(uid) {
+    const gone = [];
+    const p = this.pending.get('all'); if (p) { const keep = p.filter(m => m.uid !== uid); p.forEach(m => m.uid === uid && gone.push(m.id)); this.pending.set('all', keep); }
+    for (const r of this.rows(`SELECT last, msgs FROM batches WHERE room = 'all'`)) {
+      const list = JSON.parse(r.msgs), left = list.filter(m => m.uid !== uid);
+      if (left.length === list.length) continue;
+      list.forEach(m => m.uid === uid && gone.push(m.id));
+      this.sql.exec(`DELETE FROM batches WHERE room = 'all' AND last = ?`, r.last);
+      if (left.length) this.sql.exec(`INSERT OR REPLACE INTO batches VALUES ('all', ?, ?, ?)`, left[left.length - 1].id, left[0].id, JSON.stringify(left));
+    }
+    for (const id of gone) this.everyone({ t: 'del', to: 'all', id });
+    return gone.length;
   }
   // sends to every open hub of these people
   push(uids, o) { const s = JSON.stringify(o); for (const u of new Set(uids)) for (const ws of this.ctx.getWebSockets(u)) { try { ws.send(s); } catch (e) { } } }
@@ -335,6 +360,10 @@ export class SocialStore extends DurableObject {
     try {
       // chatting and adding friends need a linked YouTube channel
       if (['say', 'ask', 'accept'].includes(m.t) && !mine.ytid) return re({ error: 'Link your YouTube channel first.' });
+      const mod = owner || !!me.admin;
+      if (['say', 'ask', 'accept', 'report'].includes(m.t) && !mod && this.isBanned(uid)) return re({ error: 'You are banned from chat and friend requests.' });
+      if (['ask', 'accept'].includes(m.t) && this.blockedEither(uid, String(m.uid || ''))) return re({ error: 'You can\'t add this player.' });
+      if (m.t === 'say' && String(m.to || 'all') !== 'all' && this.blockedEither(uid, String(m.to))) return re({ error: 'You can\'t message this player.' });
       switch (m.t) {
         case 'hello': { const p = this.meet(uid, me.name, !!me.admin, m.photo); if (p.ytid && Date.now() - (p.ytat || 0) > 86400000) await this.refresh(p); return re({ me: this.card(this.person(uid), uid) }); }
 
@@ -369,6 +398,7 @@ export class SocialStore extends DurableObject {
         case 'banner': {
           const b = String(m.img || '');
           if (b && !okBanner(b)) return re({ error: 'That picture could not be used. Try a different one.' });
+          if (b && this.isBanned(uid)) return re({ error: 'You were banned, so you can\'t change your banner.' });
           this.sql.exec(`UPDATE people SET banner = ? WHERE uid = ?`, b, uid); return re({ ok: true });
         }
         // badges earned in the apps: the server keeps all of them, from every device
@@ -384,6 +414,7 @@ export class SocialStore extends DurableObject {
         // tell me when they're in Nautic Online
         case 'watch': {
           const them = String(m.uid || ''); if (!this.person(them) || them === uid) return re({ error: 'That player was not found.' });
+          if (m.on && this.blockedEither(uid, them)) return re({ error: 'You can\'t do that with a player who is blocked.' });
           if (m.on) this.sql.exec(`INSERT OR IGNORE INTO watch VALUES (?, ?)`, uid, them); else this.sql.exec(`DELETE FROM watch WHERE a = ? AND b = ?`, uid, them);
           return re({ on: !!m.on });
         }
@@ -442,9 +473,14 @@ export class SocialStore extends DurableObject {
           return re({ msgs: this.history(roomOf(uid, to), +m.before || 9e18) });
         }
         case 'say': {
-          const to = String(m.to || 'all'), text = String(m.text || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, MAX_TEXT);
+          const to = String(m.to || 'all'); let text = String(m.text || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, MAX_TEXT);
           if (!text) return re({});
           if (to !== 'all' && this.state(uid, to) !== 'friend') return re({ error: 'You can only chat with friends.' });
+          // the word filter looks at this player's last few messages here too, so a word split over messages is caught
+          const room = roomOf(uid, to), recent = this.history(room, 9e18).filter(x => x.uid === uid && Date.now() - x.at < 120000).slice(-5);
+          const f = filterText(text, recent);
+          if (f.joined) for (const x of recent.slice(-f.joined)) if (this.removeMsg(room, x.id)) { if (to === 'all') this.everyone({ t: 'del', to: 'all', id: x.id }); else this.push([uid, to], { t: 'del', to: 'dm', id: x.id }); }
+          text = f.text;
           const now = Date.now();
           const msg = { id: now * 1000 + (this.seq = (this.seq + 1) % 1000), uid, name: shown, admin: !!me.admin, owner, text, at: now };
           await this.add(roomOf(uid, to), msg);
@@ -453,6 +489,56 @@ export class SocialStore extends DurableObject {
           re({ id: msg.id });
           if (to !== 'all') await this.notify(to, 'msg', uid, shown);
           return;
+        }
+        // block: they can't friend you or message you, and you stop being friends; unblock undoes it
+        case 'block': case 'unblock': {
+          const them = String(m.uid || '');
+          if (!this.person(them) || them === uid) return re({ error: 'That player was not found.' });
+          if (m.t === 'block') { this.sql.exec(`INSERT OR REPLACE INTO blocks VALUES (?, ?, ?)`, uid, them, Date.now()); this.sql.exec(`DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)`, uid, them, them, uid); this.push([them, uid], { t: 'friends' }); }
+          else this.sql.exec(`DELETE FROM blocks WHERE a = ? AND b = ?`, uid, them);
+          return re({ blocks: this.rows(`SELECT b FROM blocks WHERE a = ?`, uid).map(r => r.b) });
+        }
+        case 'blocks': {
+          return re({ blocks: this.rows(`SELECT b FROM blocks WHERE a = ?`, uid).map(r => r.b), people: this.rows(`SELECT ${COLS} FROM blocks k JOIN people p ON p.uid = k.b WHERE k.a = ? ORDER BY p.low`, uid).map(p => this.card(p, uid)) });
+        }
+        // report a message (or a player): Outernautica and admins get it, with the messages around it, read from the chat itself
+        case 'report': {
+          const who = String(m.uid || ''), to = String(m.to || ''), id = +m.id || 0, why = String(m.why || '').slice(0, 500);
+          if (!this.person(who) || who === uid) return re({ error: 'That player was not found.' });
+          let text = '', context = [], room = '';
+          if (id && to) {
+            room = to === 'all' ? 'all' : roomOf(uid, to);
+            if (to !== 'all' && this.state(uid, to) !== 'friend' && to !== who) return re({ error: 'That message was not found.' });
+            const all = this.history(room, id + 1), hit = all.find(x => x.id === id);
+            if (!hit || hit.uid !== who) return re({ error: 'That message was not found.' });
+            text = hit.text; context = all.filter(x => x.id < id).slice(-6);
+          } else context = this.history('all', 9e18).filter(x => x.uid === who).slice(-6);
+          this.sql.exec(`INSERT INTO reports (at, by, who, room, msgid, text, context, why) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, Date.now(), uid, who, room, id, text, JSON.stringify(context.map(x => ({ name: x.name, uid: x.uid, text: x.text, at: x.at }))), why);
+          re({ ok: true });
+          const ads = this.admins().filter(a => a !== uid);
+          this.push(ads, { t: 'report' });
+          for (const a of ads) await this.notify(a, 'report', uid, shown);
+          return;
+        }
+        // ---------- Outernautica and admins ----------
+        case 'reports': {
+          if (!mod) return re({ error: 'Only Outernautica and admins can do that.' });
+          const L = this.rows(`SELECT * FROM reports WHERE done = 0 ORDER BY id DESC LIMIT 100`);
+          const cards = {}; for (const r of L) for (const u of [r.by, r.who]) if (!cards[u]) cards[u] = this.card(this.person(u), uid);
+          return re({ reports: L.map(r => ({ id: r.id, at: r.at, by: cards[r.by], who: cards[r.who], room: r.room === 'all' ? 'all' : r.room ? 'dm' : '', msgid: r.msgid, text: r.text, why: r.why, context: JSON.parse(r.context || '[]') })) });
+        }
+        case 'report-done': { if (!mod) return re({ error: 'Only Outernautica and admins can do that.' }); this.sql.exec(`UPDATE reports SET done = 1 WHERE id = ?`, +m.id || 0); return re({}); }
+        case 'ban': case 'unban': {
+          if (!mod) return re({ error: 'Only Outernautica and admins can do that.' });
+          const them = String(m.uid || ''), p = this.person(them);
+          if (!p) return re({ error: 'That player was not found.' });
+          if (m.t === 'unban') { this.sql.exec(`DELETE FROM bans WHERE uid = ?`, them); return re({ banned: false }); }
+          if (p.admin || (p.nameok !== 0 && p.name.toLowerCase() === OWNER)) return re({ error: 'Admins can\'t be banned.' });
+          this.sql.exec(`INSERT OR REPLACE INTO bans VALUES (?, ?, ?, ?)`, them, Date.now(), uid, String(m.why || '').slice(0, 500));
+          this.sql.exec(`UPDATE reports SET done = 1 WHERE who = ?`, them);
+          const n = m.wipe ? this.wipeAll(them) : 0;
+          this.push([them], { t: 'banned' });
+          return re({ banned: true, removed: n });
         }
         // Outernautica and admins can take a message out of the Everyone chat
         case 'delete': {

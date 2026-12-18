@@ -3,6 +3,7 @@
 cd "$(dirname "$0")"
 {
   printf '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">\n<meta name="theme-color" content="#121316">\n<title>Nautic Studio</title>\n<link rel="icon" href="icons/nautic10-192.png">\n<link rel="apple-touch-icon" href="icons/nautic10-touch.png">\n<meta name="mobile-web-app-capable" content="yes">\n'
+  cat src/gate.html
   printf '<style>\n'
   cat src/style.css
   cat src/studio.css
