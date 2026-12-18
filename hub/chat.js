@@ -35,6 +35,7 @@ const HubChat = (() => {
         s.onmessage = e => got(e.data);
         s.onclose = () => { if (ws === s) ws = null; for (const [, w] of waiting) w.rej(new Error('The connection dropped. Try again.')); waiting.clear(); if (!done) rej(new Error('Could not reach the chat. Check your internet and try again.')); else { dropped = true; again(); } };
       });
+      pushSync();
       clearInterval(pingT); pingT = setInterval(() => { if (ws && ws.readyState === 1) ws.send('ping'); }, 30000);
       call('hello', { photo: (account() || {}).photo || undefined }).then(r => { me = r.me; if (me.linked) keep(me); if (!me.linked && (account() || {}).ytid) { HubAccount.rename({ ytid: '', yt: '', ytname: '' }); gate(() => { }); } }).catch(() => { });
       // after a drop, fill in what was missed
@@ -46,6 +47,7 @@ const HubChat = (() => {
   function again() { if (!wanted || document.hidden) return; const d = Math.min(30000, 1000 * 2 ** tries++); setTimeout(() => { if (wanted && !document.hidden) { dropped = true; connect().catch(() => again()); } }, d); }
   document.addEventListener('visibilitychange', () => {
     clearTimeout(hideT);
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'vis', on: !document.hidden }));
     if (document.hidden) hideT = setTimeout(() => { if (ws) { const s = ws; ws = null; s.close(); } }, 120000);
     else if (wanted && !ws) { dropped = true; connect().catch(() => { }); }
   });
@@ -75,6 +77,46 @@ const HubChat = (() => {
     if (m.t === 'friends') { if (m.news) toast(m.news); if (onPage === 'friends') paintFriends(); if (onPage === 'chat') paintList(); }
   }
 
+  // ---------- phone notifications ----------
+  // The hub's offline helper (sw.js) gets a push with no text in it, asks the server what's new (names only) and shows it.
+  const PUSH_BAR = id => `<div class="pushBar" id="${id}" style="display:none"><span>Get a notification on this phone when someone sends you a friend request, accepts yours, or messages you.</span><button class="pri">Turn on</button></div>`;
+  const pushCan = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const pushWanted = () => localStorage.getItem('ultranautic.push') === '1';
+  function pushPaint() {
+    const show = pushCan() && !(pushWanted() && Notification.permission === 'granted');
+    for (const id of ['chatPush', 'frPush']) if ($(id)) $(id).style.display = show ? '' : 'none';
+    if ($('setPushT')) { $('setPushT').textContent = !pushCan() ? 'This browser can\'t show notifications. On iPhone, add the hub to your Home Screen first.' : pushWanted() && Notification.permission === 'granted' ? 'On for this phone.' : Notification.permission === 'denied' ? 'Blocked. Allow notifications for this site in your browser settings.' : 'Off.'; $('setPush').textContent = pushWanted() && Notification.permission === 'granted' ? 'Turn off' : 'Turn on'; $('setPush').disabled = !pushCan(); }
+  }
+  async function pushSub(make) {
+    const reg = await navigator.serviceWorker.ready;
+    const key = (await (await fetch('api/social/vapid', { cache: 'no-store' })).json()).key;
+    const raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && sub.options && sub.options.applicationServerKey && btoa(String.fromCharCode(...new Uint8Array(sub.options.applicationServerKey))) !== btoa(String.fromCharCode(...raw))) { await sub.unsubscribe(); sub = null; }
+    if (!sub && make) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+    return sub;
+  }
+  async function pushOn() {
+    if (!pushCan()) throw new Error('This browser can\'t show notifications. On iPhone, add the hub to your Home Screen first.');
+    if (await Notification.requestPermission() !== 'granted') { pushPaint(); throw new Error('Notifications are blocked. Allow them for this site in your browser settings.'); }
+    const sub = await pushSub(true);
+    await ask('push-on', { ep: sub.endpoint });
+    localStorage.setItem('ultranautic.push', '1'); pushPaint(); toast('Notifications are on.');
+  }
+  async function pushOff() {
+    localStorage.removeItem('ultranautic.push');
+    try { const sub = await pushSub(false); if (sub) { await ask('push-off', { ep: sub.endpoint }).catch(() => { }); await sub.unsubscribe(); } } catch (e) { }
+    pushPaint();
+  }
+  // on every connect: make sure this phone's address belongs to whoever is signed in now
+  async function pushSync() { try { if (pushCan() && pushWanted() && Notification.permission === 'granted') { const sub = await pushSub(true); if (sub) await call('push-on', { ep: sub.endpoint }); } } catch (e) { } }
+  // tapping a notification opens the right tab (and the chat with that friend)
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
+    const d = e.data || {}; if (!d.hubGo) return;
+    location.hash = d.hubGo;
+    if (d.hubGo === 'chat' && d.who) ask('profile', { uid: d.who }).then(r => openChat(d.who, r.person.name, r.person)).catch(() => { });
+  });
+  function pushToggle() { (pushWanted() && Notification.permission === 'granted' ? pushOff() : pushOn()).catch(e => { toast(e.message); pushPaint(); }); }
   // ---------- locked friend chats ----------
   // Friend chats are locked on the phone before they are sent, so only the two friends can read them (not the hub's
   // server, and not whoever runs it). Every player has a key pair: the public half is on the server so friends can lock
@@ -171,9 +213,9 @@ const HubChat = (() => {
   function build() {
     if ($('p-chat')) return;
     const c = document.createElement('div'); c.className = 'page'; c.id = 'p-chat';
-    c.innerHTML = `<p class="note" id="chatNote">Chat with everyone in the hub, or with your friends.</p><div class="plist" id="chatList"></div>`;
+    c.innerHTML = `${PUSH_BAR('chatPush')}<p class="note" id="chatNote">Chat with everyone in the hub, or with your friends.</p><div class="plist" id="chatList"></div>`;
     const f = document.createElement('div'); f.className = 'page'; f.id = 'p-friends';
-    f.innerHTML = `<div class="bar"><input id="frQ" maxlength="20" placeholder="Search for a name or username" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="pri" id="frGo">Search</button></div>
+    f.innerHTML = `${PUSH_BAR('frPush')}<div class="bar"><input id="frQ" maxlength="20" placeholder="Search for a name or username" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="pri" id="frGo">Search</button></div>
       <div class="plist" id="frFound"></div><div id="frLists"></div><div class="plist" id="frAll"></div>`;
     const up = $('p-updates'); up.parentNode.insertBefore(c, up); up.parentNode.insertBefore(f, up);
     document.body.insertAdjacentHTML('beforeend', `
@@ -181,6 +223,8 @@ const HubChat = (() => {
         <div class="bd" id="chatBody"><button id="chatOlder" style="display:none">Show older messages</button><div id="chatMsgs"></div></div>
         <div class="chatIn"><textarea id="chatText" rows="1" placeholder="Message"></textarea><button class="pri" id="chatSend">Send</button></div></div>
       <div class="ov" id="profOv"><div class="hd"><button id="profBack">Back</button><h3>Profile</h3></div><div class="bd" id="profBody"></div></div>`);
+    for (const id of ['chatPush', 'frPush']) $(id).querySelector('button').onclick = () => pushOn().catch(e => toast(e.message));
+    pushPaint();
     let qt = 0;
     $('frQ').oninput = () => { clearTimeout(qt); qt = setTimeout(search, 350); };
     $('frQ').onkeydown = e => { if (e.key === 'Enter') search(); };
@@ -416,5 +460,5 @@ const HubChat = (() => {
     if (t === 'friends') { paintFriends(); paintAll(); }
   }
   function init() { build(); gateInit(); }
-  return { init, shown, profile, gate };
+  return { init, shown, profile, gate, pushToggle, pushPaint };
 })();

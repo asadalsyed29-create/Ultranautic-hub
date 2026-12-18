@@ -60,7 +60,7 @@ const HubSocial = (() => {
     $('setPicBar').style.display = ac.ytid ? 'none' : ''; $('setPicNote').style.display = ac.ytid ? '' : 'none';
     $('setGoogle').style.display = /^https:\/\/lh\d\.googleusercontent\.com\//.test(user.photoURL || '') ? '' : 'none';
     $('setOv').classList.add('on'); history.pushState({ ov: 'set' }, '');
-    const a = HubAccount.get() || {}; $('setYt').textContent = a.ytname ? a.ytname + (a.yt && a.yt[0] === '@' ? ' (' + a.yt + ')' : '') : 'None';
+    HubChat.pushPaint(); const a = HubAccount.get() || {}; $('setYt').textContent = a.ytname ? a.ytname + (a.yt && a.yt[0] === '@' ? ' (' + a.yt + ')' : '') : 'None';
   }
   async function saveSettings() {
     const btn = $('setSave'); btn.disabled = true;
@@ -96,6 +96,7 @@ const HubSocial = (() => {
     $('setGoogle').onclick = () => { newPhoto = user.photoURL; showPic({ photo: newPhoto }); };
     $('setNone').onclick = () => { newPhoto = ''; showPic({ shown: me && me.shown }); };
     $('setOut').onclick = () => HubAccount.signOut();
+    $('setPush').onclick = () => HubChat.pushToggle();
     $('setYtChange').onclick = () => { history.back(); setTimeout(() => HubChat.gate(() => { }, true), 50); };
     addEventListener('popstate', () => { $('setOv').classList.remove('on'); closeMenu(); });
     // the saved account's picture shows straight away; fetch the newest one once online
