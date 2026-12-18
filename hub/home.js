@@ -1,4 +1,4 @@
-// UltraNautic Hub: the Home screen (owner-only beta for now). A featured row of the newest things, your friends and
+// UltraNautic Hub: the Home screen (for everyone since 18 Dec 2026). A featured row of the newest things, your friends and
 // where they are, every app with how many people are in it right now, and what your friends did lately.
 // Live numbers and friends come from the hub's Cloudflare Worker (worker/social.js, 'home' over the live connection);
 // new mods come from the Mod Gallery (/api/mods/gallery). Nothing here uses Firebase.
@@ -145,6 +145,6 @@ const HubHome = (() => {
     clearInterval(refreshT); refreshT = setInterval(() => { if (onHome && !document.hidden && !$('run').classList.contains('on')) load(); }, 30000);
   }
   // the beta is only for Outernautica until it's released
-  const on = () => isOwner();
+  const on = () => true;
   return { shown, opened, on, keyOf };
 })();
