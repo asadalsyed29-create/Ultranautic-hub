@@ -333,7 +333,7 @@ HubSocial.init({ tab: goTab }); HubChat.init();
 fetch('online/modmaker/', { method: 'HEAD', cache: 'no-store' }).then(r => { if (r.ok) $('modsTab').style.display = ''; }).catch(() => { });
 HubTools.check(); addEventListener('storage', HubTools.check); setInterval(HubTools.check, 60000);
 HubModReview.check(); addEventListener('storage', HubModReview.check); setInterval(HubModReview.check, 60000);
-HubAccount.init(() => HubChat.gate(() => { showCarrier(); showStudio(); HubTools.check(); HubModReview.check(); fromHash(); addEventListener('hashchange', fromHash); }));
+HubAccount.init(() => HubChat.gate(() => { showCarrier(); showStudio(); HubTools.check(); HubModReview.check(); fromHash(); addEventListener('hashchange', fromHash); HubChat.askPush(); }));
 // an app asks the hub to show one of its tabs
 addEventListener('message', e => { if (e.origin !== location.origin || !e.data || e.data.t !== 'ultranautic') return; if ($('run').classList.contains('on')) history.back(); if (e.data.tab) { tab(e.data.tab); } });
 // when a new version of the hub has downloaded, reload once so new apps show right away
