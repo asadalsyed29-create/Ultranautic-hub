@@ -140,6 +140,7 @@ const HubHome = (() => {
   }
 
   function shown(t) {
+    if (typeof HubHome2 !== 'undefined' && HubHome2.on()) { onHome = false; return HubHome2.shown(t); }
     onHome = t === 'home'; if (!onHome) return;
     build(); paint(); load(); loadMods();
     clearInterval(refreshT); refreshT = setInterval(() => { if (onHome && !document.hidden && !$('run').classList.contains('on')) load(); }, 30000);
