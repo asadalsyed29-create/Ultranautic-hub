@@ -80,7 +80,8 @@ export class SocialStore extends DurableObject {
   // (the Admin tag stays once given, so it isn't lost when that account signs in a different way)
   meet(uid, name, admin, photo) {
     const p = this.person(uid);
-    admin = !!admin || !!(p && p.admin);
+    // Outernautica's own account always has the Admin tag too
+    admin = !!admin || !!(p && p.admin) || String(name).toLowerCase() === OWNER;
     const ph = okPhoto(photo) ? photo : photo === '' ? '' : (p ? p.photo : '');
     if (!p) this.sql.exec(`INSERT INTO people (uid, name, low, photo, yt, admin) VALUES (?, ?, ?, ?, '', ?)`, uid, name, name.toLowerCase(), ph, admin ? 1 : 0);
     else if (p.name !== name || p.photo !== ph || !!p.admin !== admin) this.sql.exec(`UPDATE people SET name = ?, low = ?, photo = ?, admin = ? WHERE uid = ?`, name, name.toLowerCase(), ph, admin ? 1 : 0, uid);
@@ -144,10 +145,10 @@ export class SocialStore extends DurableObject {
     const what = new URL(req.url).pathname.replace(/^\/api\/social\//, '').split('/')[0];
     if (what === 'ws') {
       if (req.headers.get('upgrade') !== 'websocket') return json({ error: 'Use a WebSocket.' }, 426);
-      this.meet(uid, name, admin);
+      const p = this.meet(uid, name, admin);
       const [client, server] = Object.values(new WebSocketPair());
       this.ctx.acceptWebSocket(server, [uid]);
-      server.serializeAttachment({ uid, name, admin });
+      server.serializeAttachment({ uid, name, admin: !!p.admin });
       return new Response(null, { status: 101, webSocket: client });
     }
     let b = {}; if (req.method === 'POST') { try { b = JSON.parse(await req.text() || '{}'); } catch (e) { } }
