@@ -90,7 +90,7 @@ const HubAccount = (() => {
       const taken = await db.collection('usernames').doc(n.toLowerCase()).get();
       if (taken.exists) throw { code: 'taken' };
       const cred = await auth.createUserWithEmailAndPassword(n.toLowerCase() + MAILDOMAIN, p);
-      try { done(await claim(cred.user, n)); } catch (e) { await cred.user.delete().catch(() => { }); throw e; }
+      try { done(await claim(cred.user, n)); dispatchEvent(new CustomEvent('hubpassword', { detail: p })); } catch (e) { await cred.user.delete().catch(() => { }); throw e; }
     });
   }
   async function logIn() {
@@ -99,6 +99,7 @@ const HubAccount = (() => {
     await run(async () => {
       const cred = await auth.signInWithEmailAndPassword(n.toLowerCase() + MAILDOMAIN, p);
       done({ uid: cred.user.uid, name: (await nameOf(cred.user)) || n });
+      dispatchEvent(new CustomEvent('hubpassword', { detail: p })); // opens locked friend chats on this device (chat.js)
     });
   }
   async function google() {
