@@ -48,3 +48,4 @@ h3.sub{margin:20px 0 8px;font-size:15px;color:var(--dim)}
 #ytGate .code b{flex:1;font:700 22px ui-monospace,Consolas,monospace;letter-spacing:1px}
 #ytGate .code button{min-height:38px}
 #setYt{font-weight:600}
+#ytGate .ygWarn{margin:8px 0 0;padding:8px 10px;border:1px solid #ff9d8a;color:#ffd3c9;font-weight:600;font-size:14px}
