@@ -32,7 +32,7 @@ h3.sub{margin:20px 0 8px;font-size:15px;color:var(--dim)}
 .prof{display:flex;align-items:center;gap:16px;margin:8px 0 14px}
 .prof h2{margin:0;font-size:22px;display:inline}
 .yt{display:inline-flex;align-items:center;gap:8px;color:var(--tx);font-weight:600;text-decoration:none;border:1px solid var(--line);padding:8px 14px}
-#frMore{display:block;margin:4px auto 0;min-height:38px}
+#frMore,#frAllMore{display:block;margin:4px auto 0;min-height:38px}
 #ytGate{position:fixed;inset:0;z-index:29;background:var(--bg) linear-gradient(180deg,#071a33 0%,#0b3558 45%,#12506f 100%);display:none;overflow:auto}
 #ytGate.on{display:block}
 #ytGate .box{max-width:420px;margin:0 auto;padding:28px 16px 40px}

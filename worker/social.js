@@ -201,7 +201,8 @@ export class SocialStore extends DurableObject {
         // find players by the start of their username
         case 'search': {
           const q = String(m.q || '').toLowerCase().trim().slice(0, 100);
-          if (!q) return re({ people: [] });
+          // no search words: browse every player, 50 at a time
+          if (!q) { const L = this.rows(`SELECT ${COLS}, low FROM people WHERE low > ? AND uid != ? ORDER BY low LIMIT 51`, String(m.after || ''), uid); return re({ people: L.slice(0, 50).map(p => this.card(p, uid)), more: L.length > 50 ? L[49].low : '' }); }
           // 50 at a time; "Show more" asks for the next 50 after the last name shown
           const after = String(m.after || '');
           const L = this.rows(`SELECT ${COLS}, low FROM people WHERE low > ? AND uid != ? AND ((low >= ? AND low < ?) OR (ytid IS NOT NULL AND ytlow >= ? AND ytlow < ?)) ORDER BY low LIMIT 51`, after, uid, q, q + '\uffff', q, q + '\uffff');
