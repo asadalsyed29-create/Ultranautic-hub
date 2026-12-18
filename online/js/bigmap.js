@@ -601,6 +601,7 @@ void main(){
   }
 
   function open() {
+    if (window.NAUTIC_SOLAR && typeof PlanetMap !== 'undefined' && host.game() && !host.game().realm) return PlanetMap.open(); // the solar system beta: the whole planet
     build(); if (isOpen) return; isOpen = true; $('mapScreen').classList.remove('hidden'); placing = false; mode = 'region'; viewR = null; updateWayBtn();
     const ready = () => { const me = host.me(); showWorld(); if (me) { const k = isleAt(me.x, me.z); if (k >= 0) showIsle(k); } };
     viewR = null; if (loadedFor !== viewing()) data = null;
@@ -608,5 +609,5 @@ void main(){
     if (!raf) raf = requestAnimationFrame(frame);
   }
   function close() { if (!isOpen) return; isOpen = false; placing = false; $('mapScreen').classList.add('hidden'); ptrs.clear(); }
-  return { init(h) { host = h; build(); }, open, close, toggle() { isOpen ? close() : open(); }, get isOpen() { return isOpen; }, preload: () => load().catch(() => {}) };
+  return { init(h) { host = h; build(); }, open, close, toggle() { if (typeof PlanetMap !== 'undefined' && PlanetMap.isOpen) return PlanetMap.close(); isOpen ? close() : open(); }, get isOpen() { return isOpen; }, preload: () => load().catch(() => {}) };
 })();

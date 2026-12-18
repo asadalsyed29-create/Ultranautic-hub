@@ -222,7 +222,7 @@ void main(){vec2 p=vUV;float r=length(p),a=0.0,s=vS,add=0.0;vec3 col=vC.rgb;
 // The sky: a soft gradient, the sun, the moon and stars at night.
 const SKY_VS = `attribute vec3 aP;varying vec2 vP;void main(){vP=aP.xy;gl_Position=vec4(aP.xy,0.9999,1.0);}`;
 const SKY_FS = PREC + `varying vec2 vP;uniform vec3 uRight;uniform vec3 uUp;uniform vec3 uFwd;uniform vec2 uTan;uniform vec3 uSun;uniform vec3 uZen;uniform vec3 uHor;uniform vec3 uSunC;uniform float uNight;uniform float uTime;
-uniform float uBeta;uniform vec4 uPl[5];uniform vec4 uPlL[5];
+uniform float uBeta;uniform vec4 uPl[5];uniform vec4 uPlL[5];uniform float uSolar;uniform mat3 uStarR;
 float h3(vec3 q){return fract(sin(dot(q,vec3(12.9898,78.233,37.719)))*43758.5453);}
 float pn3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
   return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
@@ -247,13 +247,15 @@ void main(){vec3 d=normalize(uFwd+uRight*vP.x*uTan.x+uUp*vP.y*uTan.y);
   c+=uSunC*(pow(s,90.0)*0.5+pow(s,10.0)*0.14);
   if(uBeta>0.5){c+=uSunC*(pow(s,600.0)*0.9+pow(s,2200.0)*1.2)*step(0.0,d.y+0.03);c=mix(c,vec3(1.0,0.98,0.9)*1.3+uSunC*0.25,smoothstep(0.99905,0.9993,s)*step(0.0,d.y+0.03));}
   else c=mix(c,uSunC*1.15+vec3(0.1),smoothstep(0.9991,0.9995,s)*step(0.0,d.y+0.02));
-  if(uNight>0.02&&d.y>0.0){vec3 q=d*90.0;vec3 cl=floor(q);float h=h3(cl);float st=step(0.9955,h)*smoothstep(0.6,0.0,length(fract(q)-0.5));
-    c+=st*uNight*(0.6+0.4*sin(uTime*2.0+h*60.0))*smoothstep(0.0,0.25,d.y);
+  if(uNight>0.02&&(d.y>0.0||uSolar>1.5)){vec3 sdir=uSolar>0.5?uStarR*d:d;vec3 q=sdir*90.0;vec3 cl=floor(q);float h=h3(cl);float st=step(0.9955,h)*smoothstep(0.6,0.0,length(fract(q)-0.5));
+    c+=st*uNight*(0.6+0.4*sin(uTime*2.0+h*60.0))*(uSolar>1.5?1.0:smoothstep(0.0,0.25,d.y));
+    if(uSolar>0.5){vec3 q2=sdir*260.0;float h2=h3(floor(q2));c+=step(0.985,h2)*smoothstep(0.5,0.0,length(fract(q2)-0.5))*uNight*0.35*(uSolar>1.5?1.0:smoothstep(0.0,0.2,d.y))*mix(vec3(1.0,0.85,0.7),vec3(0.75,0.85,1.0),h3(floor(q2)+3.0));
+      float mw=pow(max(0.0,1.0-abs(dot(sdir,normalize(vec3(0.3,0.85,0.42))))),9.0)*(0.5+0.5*pn3(sdir*7.0));c+=vec3(0.16,0.15,0.2)*mw*uNight*(uSolar>1.5?1.0:smoothstep(0.0,0.3,d.y));} // fainter stars and the glow of the galaxy
     vec3 m=normalize(vec3(-uSun.x,max(0.35,-uSun.y+0.5),-uSun.z));float ms=dot(d,m);
-    if(ms>0.998){vec3 mT=normalize(cross(m,vec3(0.0,1.0,0.0))),mB=cross(mT,m);vec2 mq=vec2(dot(d,mT),dot(d,mB))/0.0475;float mr=length(mq);
+    if(uSolar<0.5&&ms>0.998){vec3 mT=normalize(cross(m,vec3(0.0,1.0,0.0))),mB=cross(mT,m);vec2 mq=vec2(dot(d,mT),dot(d,mB))/0.0475;float mr=length(mq);
       if(mr<1.0){float mz=sqrt(1.0-mr*mr);vec3 mp=vec3(mq,mz);float mar=fbm(mp*2.2+4.0);vec3 mc=mix(vec3(0.55,0.55,0.53),vec3(0.85,0.84,0.8),smoothstep(0.42,0.56,mar));
         mc*=0.8+0.2*pn3(mp*14.0);mc*=mix(0.82,1.0,mz);c=mix(c,mc*1.05,smoothstep(1.0,0.96,mr)*uNight);}}
-    c+=vec3(0.5,0.6,0.8)*pow(max(ms,0.0),400.0)*0.12*uNight;}
+    if(uSolar<0.5)c+=vec3(0.5,0.6,0.8)*pow(max(ms,0.0),400.0)*0.12*uNight;}
   if(uBeta>0.5){float dayV=smoothstep(0.6,0.0,uNight);for(int i=0;i<5;i++){vec4 P=uPl[i];if(P.w<=0.0)continue;float cp=dot(d,P.xyz);if(cp<cos(P.w*1.15))continue;
     vec3 T=normalize(cross(P.xyz,vec3(0.0,1.0,0.0))+vec3(0.0001));vec3 B=cross(T,P.xyz);vec2 q=vec2(dot(d,T),dot(d,B))/P.w;float r=length(q);
     float hz=smoothstep(-0.01,0.05,d.y)*smoothstep(0.995,0.97,s);

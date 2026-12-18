@@ -229,6 +229,12 @@
   $('bagBtn').innerHTML = icon('bag', 22);
   $('wardBtn').innerHTML = icon('shirt', 22);
   $('shipBtn').innerHTML = icon('ship', 24); $('nailBtn').innerHTML = icon('nail', 24);
+  if (window.NAUTIC_SOLAR) { // the Dretox (solar system beta): the submarine button calls it, and you can drive it to your marker
+    const sub = document.createElement('button'); sub.id = 'subBtn'; sub.title = 'Dretox'; sub.innerHTML = icon('sub', 26); sub.onclick = () => Dretox.call(); $('sideBtns').insertBefore(sub, $('shipBtn'));
+    const dx = document.createElement('div'); dx.id = 'dxBtns'; dx.innerHTML = '<button id="dxOutBtn" class="hidden" title="Get out (U)"></button><button id="dxGoBtn" class="hidden" title="Drive to your marker"></button>'; $('hud').appendChild(dx);
+    $('dxOutBtn').innerHTML = icon('seat', 20) + '<span>Get out</span>'; $('dxGoBtn').innerHTML = icon('go', 20) + '<span>Go to marker</span>';
+    $('dxOutBtn').onclick = () => Dretox.getOut(); $('dxGoBtn').onclick = () => Dretox.go();
+  }
   $('nailBtn').onclick = () => toggleNail();
   $('wardClose').innerHTML = icon('close', 18); $('bagClose').innerHTML = icon('close', 18);
   $('gateInstall').textContent = 'Open UltraNautic Hub'; document.querySelectorAll('#gateIos .gIc').forEach(e => { e.innerHTML = icon('share', 16); });
@@ -262,7 +268,16 @@
       return true;
     };
     spaceTravel = travel;
-    Flight.init({ G: () => G, showToast, banner, Sound, prog, coinsX, travel, fx: (k, a) => fx(k, a) });
+    // the solar system: go on into another region with nothing in between (it happens at the start of the next frame)
+    const seam = (id, p, v, cam, after) => {
+      if (!G || G.seamReq || G.chase || G.mg || G.race || G.test && false) return false; const r = REGIONS[id]; if (!r || !r.built) return false;
+      if (r.pass && !isOwner() && !(window.Lorinix && Lorinix.hasPass())) return false;
+      G.seamReq = { id, p: [...p], v: v ? [...v] : [0, 0, 0], cam, after }; return true;
+    };
+    window.__seam = seam;
+    Flight.init({ G: () => G, showToast, banner, Sound, prog, coinsX, travel, seam, fx: (k, a) => fx(k, a) });
+    Dretox.init({ G: () => G, showToast, Sound, seam });
+    PlanetMap.init({ G: () => G, toast: (t, ms) => showToast(t, ms), Sound });
     BigMap.init({ travel, region: () => (G && G.region) || 'berekor', game: () => G && G.game, me: () => { if (!G || !G.body || !G.game) return null; const f = G.game.forward(); return { x: G.body.p[0], z: G.body.p[2], fx: f[0], fz: f[1] }; }, toast: t => showToast(t, 2500),
       // teleport to a place on the map: an exact spot (p = [x, y, z]) or the ground at x, z
       teleportTo: (x, z, y, name) => { if (!G) return false; if (G.chase || G.mg || G.race) { showToast('You can teleport again when this game is over', 2000); return false; } const T = G.game.T; G.body.p = [x, y !== undefined ? y : Math.max(T.ground(x, z), SEA) + 2.5, z]; G.body.v = [0, 0, 0]; G.body.path = null; G.body.tpCool = 1; G.game.cave = null; G.body.caveLock = null; Sound.play('tp'); showToast('Teleported to ' + (name || 'there'), 1500); return true; },
@@ -730,19 +745,21 @@
     return s[1] < g + 0.4 ? [s[0], g + 1.5, s[2]] : s;
   }
 
-  async function play(server, region) {
+  async function play(server, region, seam) {
     const name = myName(); if (!name) return;
+    const old = seam ? G : null; // seamless region change (solar system): no menu, no fade; the old world is swapped out in one go
     region = window.NAUTIC_NEW && region && REGIONS[region] && REGIONS[region].built && region !== 'berekor' ? region : null;
     VOLCANO.on = !!window.NAUTIC_NEW && !region;
     saveKey = (server ? 'srvworld.' + server.id : 'world5') + (region ? '.' + region : '');
     Sound.start();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    $('serversBtn').disabled = true; menuMsg('Entering the world…');
-    if (Device.useTouch) { try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch (e) {} }
+    if (!seam) $('serversBtn').disabled = true; if (!seam) menuMsg('Entering the world…');
+    if (Device.useTouch && !seam) { try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch (e) {} }
     modSig = ''; clearInterval(modTimer);
     const s = saved(), B = new Builds(); if (BUILDING) B.load(s.parts, s.wires);
-    let game;
-    try { game = new Game($('game'), $('ov'), SEED, B, region); }
+    let game, oldGeos = null;
+    if (old) { old.running = false; if (old.game) { old.game.mods = null; old.game.fpv = null; } Net.leave(); if (old.game && old.game.gfx.geos) { oldGeos = old.game.gfx.geos; old.game.gfx.geos = new Set(); } }
+    try { game = new Game($('game'), $('ov'), SEED, B, region, old && old.game ? { gfx: old.game.gfx } : null); }
     catch (e) { console.error(e); $('serversBtn').disabled = false; menuMsg('Your device can\'t show 3D graphics (WebGL). Try another browser.'); return; }
     game.radius = Device.type === 'phone' ? 4 : Device.type === 'tablet' ? 5 : 6; game.near = Device.type === 'phone' ? 1.3 : 2.3;
     if (Device.type !== 'computer') { game.maxDpr = 1.5; game.maxClouds = 1400; game.maxLights = 5; } else game.maxDpr = 1.25;
@@ -752,7 +769,7 @@
     if (window.Cumulus && !Cumulus.h) Cumulus.init({ prog, questCheck, toast: showToast, Sound });
     if (window.Lorinix && !Lorinix.h) Lorinix.init({ prog, questCheck, toast: showToast, Sound, isOwner, renderBag: () => renderBag(), travel: id => spaceTravel && spaceTravel(id, null) });
     const circ = new Circuits(B); for (const l of s.levers || []) circ.levers.add(l);
-    const spawn = region ? defaultSpawn() : (server && server.test && safeSpawn(game, server.at)) || safeSpawn(game, store.json('spawn6', null)) || defaultSpawn();
+    const spawn = seam && seam.p ? [seam.p[0], seam.p[1] - 1, seam.p[2]] : region ? defaultSpawn() : (server && server.test && safeSpawn(game, server.at)) || safeSpawn(game, store.json('spawn6', null)) || defaultSpawn();
     const body = game.newBody([spawn[0] + (Math.random() - .5), spawn[1] + 1, spawn[2] + (Math.random() - .5)]);
     G = {
       role: null, myId: null, players: new Map(), mgBots: new Map(), B, game, circ, body,
@@ -767,6 +784,16 @@
       names: new Map((s.names || []).filter(e => Array.isArray(e) && typeof e[0] === 'string' && typeof e[1] === 'string')), pending: new Set(),
     };
     G.me = { id: 'me', ...G.profile, p: body.p, R: body.R, r: body.r };
+    if (old) { // carry over what you had: the time of day, your bag, effects, the camera
+      for (const k of ['dayStart', 'inv', 'tool', 'cat', 'building', 'effects', 'wx', 'perf']) G[k] = old[k];
+      G.me.fly = old.me.fly; G.me.ship = old.me.ship; G.spaceFrom = old.spaceFrom; G.quiet = true;
+      if (seam.v) body.v = [...seam.v]; body.p = [...seam.p]; G.me.p = body.p; body.tpCool = 0.5;
+      Object.assign(game.cam, { yaw: old.game.cam.yaw, pitch: old.game.cam.pitch, dist: old.game.cam.dist }, seam.cam || {});
+      game.scale = old.game.scale; game.resize();
+      G.entered = true; G.running = true; G.seamFrom = old.region || 'berekor';
+      if (oldGeos) setTimeout(() => { for (const g of oldGeos) g.dispose(); }, 0); // three.js puts back anything the new world still uses
+      if (seam.after) seam.after(G);
+    }
     G.test = !!(server && server.test); G.modPow = {}; G.chatHist = G.test ? [] : loadChat();
     loadMods(server);
     await connectWorld(true);
@@ -1849,6 +1876,7 @@
     if (k === 'r') { respawn(); return; }
     if (k === 'o') { $('wardBtn').click(); return; }
     if (k === 'v') { toggleShip(); return; }
+    if (window.NAUTIC_SOLAR && k === 'u' && Dretox.driving) { Dretox.getOut(); return; }
     if (window.NAUTIC_GC && k === 'u') { if (Flight.flying) Flight.getUp(); else unbuckle(); return; }
     if (k === 'n') { toggleNail(); return; }
     if (k === 'm') { $('musicBtn').click(); return; }
@@ -1941,7 +1969,7 @@
     Sound.play('boost'); showToast('Here comes your ship!', 1500);
   }
   function unbuckle() {}
-  function updShipBtns() { const R = G && G.game.realm; $('unbuckleBtn').classList.toggle('hidden', !Flight.flying); $('decoBtn').classList.toggle('hidden', !Flight.inside); $('stBtn').classList.toggle('hidden', !(R && R.kind === 'orbit' && !Flight.inside && !Flight.flying)); $('beamBtn').classList.toggle('hidden', !Flight.canBeam); const db = $('downBtn'); if (db) db.classList.toggle('hidden', !(Device.useTouch && (Flight.flying || (G.ship && G.ship.st === 'fly') || G.me.fly))); }
+  function updShipBtns() { const R = G && G.game.realm; $('unbuckleBtn').classList.toggle('hidden', !Flight.flying); $('decoBtn').classList.toggle('hidden', !Flight.inside); $('stBtn').classList.toggle('hidden', !(R && R.kind === 'orbit' && !Flight.inside && !Flight.flying)); $('beamBtn').classList.toggle('hidden', !Flight.canBeam); const db = $('downBtn'); if (db) db.classList.toggle('hidden', !(Device.useTouch && (Flight.flying || (G.ship && G.ship.st === 'fly') || G.me.fly || (typeof Dretox !== 'undefined' && Dretox.driving)))); }
   function leaveShip() {
     const S = G.ship, b = G.body, game = G.game; if (!S) return;
     const was = S.st; S.st = 'away'; S.t = 0; G.me.ship = false; game.fpv = null;
@@ -2053,6 +2081,7 @@
   let last = performance.now();
   function loop(now) {
     if (!G || !G.running) return;
+    if (G.seamReq) { const q = G.seamReq; G.seamReq = null; const srv = G.server; play(srv, q.id === 'berekor' ? null : q.id, q); if (!G || !G.running) return; } // a seamless region change (solar system)
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     // keep it smooth: draw the 3D a bit smaller when frames are slow, sharper again when there's room
     { const P = G.perf || (G.perf = { t: 0, n: 0, sum: 0, good: 0 }); P.sum += (now - (P.last || now)) / 1000; P.last = now; P.n++;
@@ -2081,7 +2110,9 @@
     if (gfx) { if (gfx.float) gset.add('balloon'); if (gfx.glide) gset.add('glider'); if (gfx.dive) gset.add('snorkel'); if (gfx.glow) gset.add('lantern'); }
     if ((G.ship && G.ship.st === 'fly') || (window.NAUTIC_GC && Flight.flying)) { ix = stick.id !== null ? stick.x : ix; }
     if (window.NAUTIC_GC) G.game.shipHook = Flight.hook;
-    const flown = window.NAUTIC_GC && Flight.step(dt, ix, iy, input.up, input.down), fo = window.NAUTIC_GC ? Flight.opts() : {};
+    if (window.NAUTIC_SOLAR) G.game.shipHook = Dretox.wrap(window.NAUTIC_GC ? Flight.hook : null);
+    const flown = (window.NAUTIC_GC && Flight.step(dt, ix, iy, input.up, input.down)) || (window.NAUTIC_SOLAR && Dretox.step(dt, ix, iy, input.up, input.down)), fo = window.NAUTIC_GC ? Flight.opts() : {};
+    if (window.NAUTIC_SOLAR && Dretox.driving !== G.dxWas) { G.dxWas = Dretox.driving; const db = $('downBtn'); if (db) db.classList.toggle('hidden', !(Device.useTouch && (Dretox.driving || Flight.flying || G.me.fly))); }
     for (const k of m.og || []) gset.add(k);
     if (G.chase && !G.chase.update(dt, b, now, G.nail)) endChase();
     if (G.game.park) G.game.park.update(dt, b, input, now, parkUI);
@@ -2092,9 +2123,13 @@
     ownerFrame(dt, now, b, m);
     if (G.chase && G.chase.anchor) { b.p = [...G.chase.anchor]; b.v = [0, 0, 0]; }
     if (!fishing && !skyHold && G.game.arena && G.game.arena.bounce(b)) Sound.play('boost');
+    if (SOL.on && !G.seamReq && !G.game.realm && !G.game.cave && !Flight.flying && !(typeof Dretox !== 'undefined' && Dretox.driving)) { // rolled to the edge of the region: carry on into the next one
+      const L = LIMIT - 0.01, ex = Math.abs(b.p[0]) >= L ? Math.sign(b.p[0]) : 0, ez = Math.abs(b.p[2]) >= L ? Math.sign(b.p[2]) : 0;
+      if (ex || ez) { const X = SOL.across(G.region || 'berekor', [b.p[0] + ex * 0.5, b.p[1], b.p[2] + ez * 0.5]); if (X && X.id) window.__seam(X.id, X.p, [ex * 4, 0, ez * 4], null); else if (!G.edgeT || now - G.edgeT > 6000) { G.edgeT = now; showToast('This is the edge of ' + SOL.planetOf(G.region) + '\'s lands', 2500); } }
+    }
     const RR = G.game.realmAt(b.p);
     if (RR && RR.kind !== 'orbit' && b.p[1] < RR.o[1] - 70) { b.p = [...RR.start]; b.v = [0, 0, 0]; showToast('Whoops! Back to the start', 1200); }
-    else if (!RR && (G.game.cave && G.game.cave.ship ? b.p[1] < G.game.cave.o[1] - 30 : (b.p[1] < -780 || (b.p[1] < -60 && b.p[1] > -150) || (G.game.cave && b.p[1] < G.game.cave.o[1] - 30)))) { respawn(); showToast('Oops! Back to your spawn point', 1500); }
+    else if (!RR && !(typeof Dretox !== 'undefined' && Dretox.driving) && (G.game.cave && G.game.cave.ship ? b.p[1] < G.game.cave.o[1] - 30 : (b.p[1] < -780 || (b.p[1] < -60 && b.p[1] > -150) || (G.game.cave && b.p[1] < G.game.cave.o[1] - 30)))) { respawn(); showToast('Oops! Back to your spawn point', 1500); }
     m.p = b.p; m.R = b.R; m.r = b.r; m.tp = b.p; m.glow = !!G.effects.glow || gset.has('lantern') || gset.has('aura'); m.big = !!G.effects.big;
     const a = 1 - Math.pow(0.0008, dt); // others glide to where they are and roll
     for (const p of G.players.values()) if (p !== m) {
@@ -2130,7 +2165,7 @@
       Net.toAll({ t: 'state', phase: dayPhase(), wt: worldT(), p: [...G.players.values()].map(p => [p.id, +p.p[0].toFixed(2), +p.p[1].toFixed(2), +p.p[2].toFixed(2), !!p.fly, !!p.big, !!p.glow, typeof p.ship === 'string' ? p.ship : !!p.ship]) });
     }
 
-    const ph = dayPhase(), sun = Math.cos(ph * Math.PI * 2);
+    const ph = SOL.on ? 0.5 : dayPhase(), sun = Math.cos(ph * Math.PI * 2); // the solar system: always midnight
     const dark = Math.max(0, Math.min(0.72, (-sun + 0.15) * 0.85)); G.dark = dark;
     const hrs = (ph * 24 + 12) % 24;
     const night = dark > 0.3; if (night !== G.wasNight) { G.wasNight = night; $('clockIc').innerHTML = icon(night ? 'moon' : 'sun', 15); }

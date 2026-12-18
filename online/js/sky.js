@@ -119,6 +119,7 @@ function fillClouds(out, list, eye, tint, flash, maxN) {
 // the clouds of one weather cell
 function cloudsInCell(N, T, i, j, force) {
   const cx = (i + 0.5) * CLOUD_CELL, cz = (j + 0.5) * CLOUD_CELL; let w = force != null ? force : weatherAt(N, cx, cz), out = [];
+  if (window.NAUTIC_SOLAR && force == null) w = Math.min(w, 0.28 + w * 0.2); // the solar system's night sky is mostly clear, so the planets show
   // near a giant cloud spire no cloud reaches its top, so its summit is always above the clouds
   const spires = typeof landsOf === 'function' ? (landsOf(T.theme || (VOLCANO.on ? 'berekor' : '')) || []).filter(I => I.kind === 'cloudspire') : [];
   const nearSpire = spires.some(I => Math.hypot(I.x - cx, I.z - cz) < 2600);
