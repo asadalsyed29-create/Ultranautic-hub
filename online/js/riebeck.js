@@ -1,0 +1,103 @@
+// Riebeck and the ship: two finished 3D models the owner was given permission to use, standing near the main plaza.
+// Owner only for now. Loaded only when needed (they are big files) and drawn straight into the Three.js scene.
+// Ship model: "Outer Wilds : The ship" by courgeon (https://sketchfab.com/courgeon), CC-BY-NC-4.0.
+// Riebeck model: the rigged model the owner was sent (models/riebeck.glb).
+const Riebeck = window.Riebeck = {
+  maskU: { value: 1 }, on: false, h: null, gfx: null, group: null, rb: null, ship: null, p: null, yaw: 0, near: false, talking: false,
+  // where they stand in Berekor: on the grass east of the main plaza, the ship behind him
+  AT: { x: 45, z: 7, shipX: 57, shipZ: 2, shipScale: 2.2, scale: 1, shipYaw: -2.2 },
+  LINES: [[1, "I don't know why I'm here but the dev wanted me here"]],
+  init(h) {
+    this.h = h; this.on = !!window.NAUTIC_BETA; if (!this.on) return;
+    this.btn = Talk.asker('Talk to Riebeck', () => this.talk());
+    this.who = { name: 'Riebeck', title: '', draw: (g, S) => { if (this.pic) g.drawImage(this.pic, 0, 0, S, S); } };
+  },
+  // ---------- loading ----------
+  load(gfx) {
+    if (this.loading || !gfx || !gfx.scenes || !window.THREE) return; this.loading = true;
+    const T = THREE, go = () => {
+      const L = new T.GLTFLoader();
+      L.load('models/riebeck.glb?v1', g => { this.rb = this.prep(g.scene, true); this.portrait(); this.attach(); }, undefined, e => console.warn('riebeck', e));
+      L.load('models/ship.glb?v1', g => { this.ship = this.prep(g.scene, false); this.attach(); }, undefined, e => console.warn('ship', e));
+    };
+    if (T.GLTFLoader) go(); else { const s = document.createElement('script'); s.src = 'js/lib/GLTFLoader.js?v=r147'; s.onload = go; document.head.append(s); }
+  },
+  prep(o, rigged) {
+    const T = THREE;
+    if (rigged) { // the model comes in a T-pose: let the arms hang down
+      o.updateMatrixWorld(true);
+      for (const [n, sg] of [['Bone008L', -1], ['Bone008R', 1]]) {
+        const b = o.getObjectByName(n); if (!b) continue;
+        const pq = new T.Quaternion(); b.parent.getWorldQuaternion(pq);
+        const w = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), sg * 1.0);
+        b.quaternion.premultiply(pq.clone().invert().multiply(w).multiply(pq));
+      }
+    }
+    o.traverse(m => {
+      if (!m.isMesh) return;
+      m.castShadow = true; m.receiveShadow = true; m.frustumCulled = !m.isSkinnedMesh;
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+        // there's no reflection map in the game, so fully metal parts would look black: keep them mostly painted
+        if (mat.metalness > 0.35) mat.metalness = 0.35;
+        // the game draws without colour management, so read the colour pictures as they are
+        for (const k of ['map', 'emissiveMap']) if (mat[k]) { mat[k].encoding = T.LinearEncoding; mat[k].needsUpdate = true; }
+        // the picture's alpha is the game's glow mask: only the ship's lamps glow
+        mat.onBeforeCompile = sh => { sh.uniforms.uRbMask = this.maskU; sh.fragmentShader = 'uniform float uRbMask;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = mix(1.0, ' + (mat.emissive && mat.emissive.getHex() ? 'clamp(max(totalEmissiveRadiance.r,max(totalEmissiveRadiance.g,totalEmissiveRadiance.b)),0.0,1.0)' : '0.0') + ', uRbMask);'); };
+        mat.needsUpdate = true;
+      }
+    });
+    o.matrixAutoUpdate = true;
+    return o;
+  },
+  // the picture in the talking box: his head and shoulders, from the model itself
+  portrait() {
+    try {
+      const T = THREE, S = 156, c = document.createElement('canvas'); c.width = c.height = S;
+      const R = new T.WebGLRenderer({ canvas: c, antialias: true, alpha: false }); R.outputEncoding = T.LinearEncoding;
+      const sc = new T.Scene(); sc.add(new T.HemisphereLight(0xeef2ff, 0x6a5a48, 0.95)); const d = new T.DirectionalLight(0xffffff, 0.8); d.position.set(1.5, 3, 4); sc.add(d);
+      sc.add(this.rb); this.rb.position.set(0, 0, 0); this.rb.rotation.set(0, 0, 0); this.rb.scale.setScalar(1); this.rb.updateMatrixWorld(true);
+      const cam = new T.PerspectiveCamera(30, 1, 0.05, 50); cam.position.set(0.35, 2.05, 3.1); cam.lookAt(0, 1.75, 0);
+      R.setClearColor(0xdce8f2, 1); this.maskU.value = 0; R.render(sc, cam); this.maskU.value = 1;
+      const out = document.createElement('canvas'); out.width = out.height = S; out.getContext('2d').drawImage(c, 0, 0); this.pic = out;
+      sc.remove(this.rb); R.dispose(); R.forceContextLoss();
+    } catch (e) { console.warn('riebeck picture', e); }
+  },
+  // put them in this game's scene (a new one is made when you travel)
+  attach() {
+    const gfx = this.gfx; if (!gfx || !gfx.scenes) return; const T = THREE;
+    if (!this.group) {
+      this.group = new T.Group(); this.group.matrixAutoUpdate = true;
+      this.hemi = new T.HemisphereLight(0xffffff, 0x444444, 1);
+    }
+    if (this.group.parent !== gfx.scenes[0]) { gfx.scenes[0].add(this.group); gfx.scenes[0].add(this.hemi); }
+    if (this.rb && this.rb.parent !== this.group) this.group.add(this.rb);
+    if (this.ship && this.ship.parent !== this.group) this.group.add(this.ship);
+  },
+  // ---------- each frame ----------
+  tick(G, dt) {
+    const gm = G && G.game, here = this.on && gm && !gm.realm && !gm.cave && !G.region && !(gm.shipHook && gm.shipHook.aboard && gm.shipHook.aboard());
+    if (gm && gm.gfx !== this.gfx) { this.gfx = gm.gfx; if (here) this.load(this.gfx); this.attach(); }
+    if (!here) { this.hide(); return; }
+    if (!this.loading) this.load(this.gfx);
+    const T = gm.T, A = this.AT;
+    if (!this.p) { this.p = [A.x, T.ground(A.x, A.z), A.z]; this.sp = [A.shipX, T.ground(A.shipX, A.shipZ), A.shipZ]; this.yaw = Math.atan2(-A.x, -A.z); }
+    const me = G.body.p, d = Math.hypot(me[0] - this.p[0], me[1] - this.p[1] - 1.2, me[2] - this.p[2]);
+    // he turns to look at you when you come close
+    const want = d < 16 ? Math.atan2(me[0] - this.p[0], me[2] - this.p[2]) : Math.atan2(-this.p[0], -this.p[2]);
+    let dy = want - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.yaw += dy * Math.min(1, dt * 3);
+    if (this.group) {
+      const far = Math.hypot(me[0] - this.p[0], me[2] - this.p[2]) > 700;
+      this.group.visible = !far && !gm.under;
+      if (this.rb) { this.rb.position.set(this.p[0], this.p[1], this.p[2]); this.rb.rotation.set(0, this.yaw, 0); this.rb.scale.setScalar(A.scale); }
+      if (this.ship) { this.ship.position.set(this.sp[0], this.sp[1] - 0.2, this.sp[2]); this.ship.rotation.set(0, A.shipYaw, 0); this.ship.scale.setScalar(A.shipScale); }
+      // light them like the world around them: the game's own sky, ground and sun colours
+      const S = this.gfx.S; if (S) { const lo = v => Math.max(v, 0.2); this.hemi.color.setRGB(lo(S.sky[0]), lo(S.sky[1]), lo(S.sky[2]) + 0.04); this.hemi.groundColor.setRGB(S.ground[0], S.ground[1], S.ground[2]); this.hemi.intensity = 1.1;
+        const sun = this.gfx.sun; sun.color.setRGB(S.sunC[0], S.sunC[1], S.sunC[2]); sun.intensity = 1; }
+    }
+    this.near = d < 9 && !Talk.on; this.show(this.near);
+    if (this.talking && d > 20) Talk.close();
+  },
+  hide() { if (this.group) this.group.visible = false; this.show(false); },
+  show(v) { if (!this.btn) return; const want = v ? '' : 'none'; if (this.btn.style.display !== want) this.btn.style.display = want; },
+  talk() { this.talking = true; this.show(false); Talk.say(this.who, this.LINES, [{ t: 'Bye', alt: true, f: () => Talk.close() }], () => { this.talking = false; }); },
+};
