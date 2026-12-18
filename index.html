@@ -142,7 +142,7 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
 
   <div class="page" id="p-updates"><div class="log">
     <section><div class="d">18 December 2026</div><h3>Link your YouTube channel</h3><ul>
-      <li>Every player now links their <b>YouTube channel</b>, so everyone knows who is who. Your channel shows on your profile.</li>
+      <li>Every player now links their <b>YouTube channel</b>, so everyone knows who is who. Your channel's <b>name and picture</b> become your name and picture in the hub, chat and search. Your username stays for logging in.</li>
       <li>Sign in with Google is gone. Accounts made with Google pick a password when they link their channel.</li>
     </ul></section>
     <section><div class="d">12 December 2026</div><h3>Chat and friends</h3><ul>
@@ -204,7 +204,7 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
 
   <div class="page" id="p-help"><div class="log">
     <section><h3>Your account</h3><ul><li>Type a username and a password, then tap Make account. Next time, tap Log in with the same username and password.</li><li>Nobody else can take your username. To change account, tap Sign out at the top.</li></ul></section>
-    <section><h3>Your YouTube channel</h3><ul><li>Every player links a YouTube channel. Type your channel, then put the code the hub gives you into your channel's description and tap Check.</li><li>The hub only reads your channel's public page. It never asks for your YouTube password.</li><li>To link a different channel, tap your picture, then Settings.</li></ul></section>
+    <section><h3>Your YouTube channel</h3><ul><li>Your channel's name and picture are what other players see.</li><li>Every player links a YouTube channel. Type your channel, then put the code the hub gives you into your channel's description and tap Check.</li><li>The hub only reads your channel's public page. It never asks for your YouTube password.</li><li>To link a different channel, tap your picture, then Settings.</li></ul></section>
     <section><h3>Chat and friends</h3><ul><li>Open Friends, type a username and tap Add friend. When they accept, they show in your Chat tab.</li><li>The Everyone chat is for everyone in the hub. Chats with friends are only for the two of you.</li><li>To add your YouTube channel, tap your picture, then Settings.</li></ul></section>
     <section><h3>Download the hub</h3><ul><li>Tap Download at the top. On iPhone use Safari, tap Share, then “Add to Home Screen”.</li><li>After that every app opens from the hub, even with no internet.</li></ul></section>
     <section><h3>Go back to the hub</h3><ul><li>Use your phone's back button, or tap the small “Hub” tab at the top of the screen.</li></ul></section>
@@ -253,7 +253,8 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
 
 <div class="ov" id="setOv"><div class="hd"><button id="setBack">Back</button><h3>Settings</h3><button class="pri" id="setSave">Save</button></div><div class="bd">
   <label>Profile picture</label><div id="setPic"></div>
-  <div class="bar"><button id="setUpload">Pick a picture</button><button id="setGoogle" style="display:none">Use my Google picture</button><button id="setNone">No picture</button></div>
+  <p class="check" id="setPicNote" style="display:none">Your picture and name come from your YouTube channel.</p>
+  <div class="bar" id="setPicBar"><button id="setUpload">Pick a picture</button><button id="setGoogle" style="display:none">Use my Google picture</button><button id="setNone">No picture</button></div>
   <input type="file" id="setFile" accept="image/*" hidden>
   <label>YouTube channel</label><div id="setYt"></div>
   <div class="bar" style="margin-top:8px"><button id="setYtChange">Link a different channel</button></div>
