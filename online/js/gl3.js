@@ -28,6 +28,8 @@ function gl3WorldFS() {
   rep('void main(){', GL3_TEXFN + 'void main(){');
   rep('#endif\n  float d=max(dot(n,uSun),0.0);', '#endif\n  vec3 tm=vec3(1.0);if(uTex>0.5&&uTexOn>0.5&&uOutline<=0.0&&abs(vC.a-0.995)>0.002){gRock=abs(vC.a-0.991)<0.0012?1.0:0.0;tm=texDet(vC.rgb*uTint,n,length(vR));}\n  float d=max(dot(n,uSun),0.0);');
   rep('if(uTex>0.5)c=detail(c,n,length(vR));', 'if(uTex>0.5){if(uTexOn>0.5)c*=tm;else c=detail(c,n,length(vR));}');
+  // the detailed world round the player (js/detail-world.js): the plain decorations inside its circle step aside, with the same dither the detailed ones fade in with
+  rep('void main(){\n', 'uniform vec4 uZH;\nvoid main(){\n  if(uZH.z>0.0){float zd=length(vW.xz-uZH.xy);float zn=fract(sin(dot(floor(vW.xz*14.0),vec2(12.9898,78.233)))*43758.5453);if(zd<uZH.z*(uZH.w+(1.0-uZH.w)*zn))discard;}\n');
   return s;
 }
 const GL3_TEXFN = `precision highp sampler2DArray;
@@ -273,13 +275,25 @@ class GL3 {
         uniforms: Object.assign({}, this.lightsU, { uSun: U.uSun, uSunC: U.uSunC, uSky: U.uSky, uGround: U.uGround, uFog: U.uFog, uL: U.uL, uLC: U.uLC,
           uTexA: U.uTexA, uTexOn: U.uTexOn,
           uFogD: { value: 0 }, uAlpha: { value: 1 }, uTint: { value: new T.Vector3(1, 1, 1) }, uGlow: { value: 0 }, uToon: { value: 0 }, uRim: { value: 0 }, uSpec: { value: 0 },
-          uOutline: { value: 0 }, uOutCol: { value: new T.Vector3(0.1, 0.1, 0.16) }, uTex: { value: 0 }, uFlat: { value: 1 }, uMask: { value: 1 }, uObj: { value: 0 }, uObjR: { value: new T.Matrix3() } }) });
+          uOutline: { value: 0 }, uOutCol: { value: new T.Vector3(0.1, 0.1, 0.16) }, uTex: { value: 0 }, uFlat: { value: 1 }, uMask: { value: 1 }, uObj: { value: 0 }, uObjR: { value: new T.Matrix3() }, uZH: { value: new T.Vector4() } }) });
       this.wMats.push(m);
     }
     const u = m.uniforms, st = this.st;
     u.uToon.value = st.toon; u.uRim.value = st.rim; u.uSpec.value = st.spec; u.uTex.value = st.tex; u.uFlat.value = st.flat; u.uObj.value = st.obj || 0;
     u.uFogD.value = this.fogOver == null ? this.S.fogD : this.fogOver;
+    if (st.zh) u.uZH.value.fromArray(st.zh); else u.uZH.value.set(0, 0, 0, 0);
     return m;
+  }
+  // the next things drawn step aside inside the detailed world's circle [x, z, radius, where the fade starts (0-1)]; null = off
+  zoneHide(z) { this.st.zh = z || null; }
+  // their shadows step aside too
+  _zhDepth(z) {
+    if (!this.zhDepth) this.zhDepth = new Map(); // one per circle (the shadows are drawn after the whole frame)
+    let dm = this.zhDepth.get(z);
+    if (!dm) this.zhDepth.set(z, dm = new THREE.ShaderMaterial({ uniforms: { uZH: { value: new THREE.Vector4() } },
+      vertexShader: '#include <common>\nvarying vec2 vXZ;void main(){vec4 w=modelMatrix*vec4(position,1.0);vXZ=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}',
+      fragmentShader: '#include <common>\n#include <packing>\nuniform vec4 uZH;varying vec2 vXZ;void main(){float zd=length(vXZ-uZH.xy);float zn=fract(sin(dot(floor(vXZ*14.0),vec2(12.9898,78.233)))*43758.5453);if(zd<uZH.z*(uZH.w+(1.0-uZH.w)*zn))discard;gl_FragColor=packDepthToRGBA(gl_FragCoord.z);}' }));
+    dm.uniforms.uZH.value.fromArray(z); return dm;
   }
   draw(m, model, alpha = 1, tint, glow = 0) {
     if (!m || !m.n || !m.geo) return;
@@ -289,6 +303,7 @@ class GL3 {
     const o = this._mesh(m.geo, mat); this._setM(o, model);
     if (this.st.obj && model) u.uObjR.value.set(model[0], model[4], model[8], model[1], model[5], model[9], model[2], model[6], model[10]);
     o.castShadow = !tr && this.layer === 0; o.receiveShadow = true;
+    if (this.st.zh) o.customDepthMaterial = this._zhDepth(this.st.zh); else if (o.customDepthMaterial) o.customDepthMaterial = undefined;
     this.tris += m.n / 3; this.calls++;
   }
   outline(m, model, w = 0.03, col) {

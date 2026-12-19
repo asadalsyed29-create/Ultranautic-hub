@@ -310,6 +310,8 @@ function buildTerrainChunk(gl, T, cx, cz, decos) {
   }
   // decorations (their own mesh, drawn with cartoon shading)
   const colliders = [], dmb = new MeshBuilder(), lmb = new MeshBuilder(); lmb.lod = true; // full detail for close, simple for far
+  // with the detailed world on (js/detail-world.js), the trees, grass tufts and flowers it redraws in detail go in meshes of their own, which step aside near you
+  const split = typeof Detail !== 'undefined' && Detail.active, rmbT = split ? new MeshBuilder() : null, rmbG = split ? new MeshBuilder() : null;
   const noCol = [];
   const N = T.N;
   for (let j = 0; j < CN; j++) for (let i = 0; i < CN; i++) {
@@ -321,10 +323,13 @@ function buildTerrainChunk(gl, T, cx, cz, decos) {
     if (!T.theme && ((Math.abs(x - 100) < 72 && Math.abs(z + 160) < 72) || (x > -580 && x < -458 && z > -14 && z < 18))) continue; // the game arena, the fishing pier and its bait shop
     const y = T.ground(x, z); if (y < SEA - 0.3 && info.b !== 7 && info.b !== 0) continue;
     const s = 0.8 + N.hash(gx, gz, 504) * 0.6, rot = N.hash(gx, gz, 505) * 6.28;
-    decorate(dmb, colliders, info.b, r, x, y, z, s, rot, N.hash(gx, gz, 506), decos);
+    // the owner's detailed zone round Riebeck (js/riebeck-zone.js draws its own detailed ground, grass and trees there): only the trees' colliders stay
+    if (window.RB_ZONE && !REGION_NOW && Math.hypot(x - RB_ZONE.x, z - RB_ZONE.z) < RB_ZONE.r) { if (info.b === 2 && r < 0.024) colliders.push({ x, z, y0: y - 1, y1: y + 6 * s, r: (r < 0.018 ? 0.4 : 0.35) * s }); continue; }
+    const dk = split ? Detail.kind(info.b, r, N.hash(gx, gz, 506)) : null;
+    decorate(dk ? (dk.tree ? rmbT : rmbG) : dmb, colliders, info.b, r, x, y, z, s, rot, N.hash(gx, gz, 506), decos);
     if (r < 0.13 || info.b === 8) decorate(lmb, noCol, info.b, r, x, y, z, s, rot, N.hash(gx, gz, 506), decos); // far away only the bigger things
   }
-  return { mesh: mb.build(gl), deco: dmb.build(gl), decoLo: lmb.build(gl), colliders };
+  return { mesh: mb.build(gl), deco: dmb.build(gl), decoLo: lmb.build(gl), decoT: rmbT ? rmbT.build(gl) : null, decoG: rmbG ? rmbG.build(gl) : null, colliders };
 }
 
 // trees, rocks, flowers... by biome. colliders get {x,z,y0,y1,r} upright cylinders

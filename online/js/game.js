@@ -668,7 +668,7 @@ class Game {
       want.sort((a, b) => a[0] - b[0]);
       const t0 = performance.now();
       for (const [, x, z] of want) { if (performance.now() - t0 > (o.budget || 10)) break; const ch = buildTerrainChunk(G, this.T, x, z); ch.items = this.chunkItems(x, z); this.chunks.set(x + ',' + z, ch); }
-      for (const [kk, ch] of this.chunks) { const [x, z] = kk.split(',').map(Number); if (Math.hypot(x - ccx, z - ccz) > RAD + 2.5) { G.free(ch.mesh); G.free(ch.deco); G.free(ch.decoLo); this.chunks.delete(kk); } }
+      for (const [kk, ch] of this.chunks) { const [x, z] = kk.split(',').map(Number); if (Math.hypot(x - ccx, z - ccz) > RAD + 2.5) { G.free(ch.mesh); G.free(ch.deco); G.free(ch.decoLo); G.free(ch.decoT); G.free(ch.decoG); this.chunks.delete(kk); } }
       this.St.update(G, c.target[0], c.target[2], RAD * CHUNK + 60);
     }
     // parts
@@ -689,7 +689,9 @@ class Game {
     this.stat('ground');
     // trees, plants and rocks: clean low-poly faces
     G.flat(1); G.mat(1, 0.18, 0.06); G.tex(2);
-    if (!this.under) for (const [kk, ch] of this.chunks) { const [x, z] = kk.split(',').map(Number), d = Math.hypot(x - ccx, z - ccz); if (chunkVis(x, z)) G.draw(d <= (this.near || 2.3) ? ch.deco : ch.decoLo); }
+    if (!this.under) for (const [kk, ch] of this.chunks) { const [x, z] = kk.split(',').map(Number), d = Math.hypot(x - ccx, z - ccz); if (chunkVis(x, z)) { const nr = d <= (this.near || 2.3); G.draw(nr ? ch.deco : ch.decoLo);
+      // the trees and grass the detailed world redraws near you (js/detail-world.js): drawn plain only outside its circles
+      if (nr && (ch.decoT || ch.decoG)) { const zt = window.Detail && Detail.zones(); if (zt && G.zoneHide) G.zoneHide(zt[0]); G.draw(ch.decoT); if (zt && G.zoneHide) G.zoneHide(zt[1]); G.draw(ch.decoG); if (G.zoneHide) G.zoneHide(null); } } }
     G.mat(0, 0, 0.06);
     if (this.cave) { G.draw(this.cave.mesh); if (this.cave.deco) G.draw(this.cave.deco); }
     if (RL) {
@@ -704,6 +706,7 @@ class Game {
     // big places and structures
     G.mat(0, 0.12, 0.2); G.tex(4);
     for (const s of this.landmarks) {
+      if (window.Detail && Detail.covers(s.key)) continue; // drawn in detail instead (js/detail-world.js)
       if (s.station && !this.under) { // the giant station shows through the haze from far away
         if (!vis(s.x, s.z, 3000)) continue;
         if (!inSt) G.fog(Math.min(fogD, 1 / 1500));
