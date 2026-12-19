@@ -629,7 +629,7 @@
     w.innerHTML = '<div><b>⚠ Warning</b><p>If your phone goes to sleep or you switch to another app, your character leaves the world after 15 seconds. When you come back, you join again by yourself.</p><span><button class="mini go">OK</button></span></div>';
     w.querySelector('button').onclick = () => w.remove(); document.body.appendChild(w); }
   // opened from a server link (the hub passes it along)
-  { const q = new URLSearchParams(location.search).get('server'); if (q) { const sv = parseServer(q); if (sv) setTimeout(() => { if (myName()) joinServer(sv); else { srvTab = 'mine'; openServers(); } }, 600); } }
+  { const q = new URLSearchParams(location.search).get('server'); if (q === 'main') setTimeout(() => { if (myName()) { Servers.lobbyLeave(); play(); } }, 600); else if (q) { const sv = parseServer(q); if (sv) setTimeout(() => { if (myName()) joinServer(sv); else { srvTab = 'mine'; openServers(); } }, 600); } }
   nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') openServers(); });
 
   // Nautic Online is played inside UltraNautic Hub (the hub opens it with ?app=1); a plain browser tab sends you to the hub
@@ -838,7 +838,8 @@
     onResize(); last = performance.now();
     showToast(Device.useTouch ? 'Joystick to roll · drag to look · jump button to jump' : 'WASD to roll · drag to look · Space to jump · the station is on your minimap!', 5000);
     requestAnimationFrame(loop);
-    tellHub(G.test ? '' : (() => { const l = serverLink(Object.assign({}, G.server, { pw: '' })); return l.length < 1900 ? l : serverLink(Object.assign({}, G.server, { pw: '', mods: [] })); })());
+    // the big open world is 'main'; a server is its id and details (never its password), without the web address in front
+    tellHub(G.test ? '' : !G.server ? 'main' : (() => { const l = serverLink(Object.assign({}, G.server, { pw: '' })).replace(/^.*#online=/, ''); return l.length < 1900 ? l : serverLink(Object.assign({}, G.server, { pw: '', mods: [] })).replace(/^.*#online=/, ''); })());
   }
   // the hub shows on your profile that you're playing here, with a Join button (the password is never sent)
   function tellHub(link) { try { if (parent !== window) parent.postMessage({ t: 'ultranautic', online: link }, location.origin); } catch (e) {} }
