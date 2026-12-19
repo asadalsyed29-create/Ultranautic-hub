@@ -63,6 +63,13 @@ const Detail = window.Detail = {
     if (!T.theme && ((Math.abs(x - 100) < 72 && Math.abs(z + 160) < 72) || (x > -580 && x < -458 && z > -14 && z < 18))) return true;
     return false;
   },
+  // no detailed tree growing through a rebuilt structure (its footprint radius is in DetailProps.FOOT)
+  onStruct(gm, x, z) {
+    if (gm.T.theme || !gm.St || typeof DetailProps === 'undefined' || !DetailProps.FOOT) return false;
+    const rx = Math.floor(x / 192), rz = Math.floor(z / 192), c = this.pc = this.pc || new Map(), key = rx + ',' + rz;
+    let pl = c.get(key); if (pl === undefined) { try { pl = gm.St.plan(rx, rz); } catch (e) { pl = null; } c.set(key, pl); if (c.size > 64) c.delete(c.keys().next().value); }
+    const f = pl && DetailProps.FOOT[pl.type]; return !!f && Math.hypot(x - pl.x, z - pl.z) < f;
+  },
   // ---------- small helpers ----------
   h2(a, b, s) { return RbZone.h2(a | 0, b | 0, s); },
   rnd(seed) { let a = (Math.floor(seed * 1e9) | 1) >>> 0; return () => { a ^= a << 13; a >>>= 0; a ^= a >>> 17; a ^= a << 5; a >>>= 0; return (a % 100000) / 100000; }; },
@@ -481,7 +488,7 @@ void main(){
       const r = N0.hash(gi, gj, 501); if (r >= 0.125) continue;
       const info = T.info(gi * CL, gj * CL), r2 = N0.hash(gi, gj, 506), dk = this.kind(info.b, r, r2); if (!dk || !dk.tree) continue;
       const x = gi * CL + 0.6 + N0.hash(gi, gj, 502) * (CL - 1.2), z = gj * CL + 0.6 + N0.hash(gi, gj, 503) * (CL - 1.2);
-      if (this.bare(T, info, x, z)) continue; const y = T.ground(x, z); if (y < SEA - 0.3 && info.b !== 7 && info.b !== 0) continue;
+      if (this.bare(T, info, x, z) || this.onStruct(gm, x, z)) continue; const y = T.ground(x, z); if (y < SEA - 0.3 && info.b !== 7 && info.b !== 0) continue;
       list.push({ dk, x, y, z, s: (0.8 + N0.hash(gi, gj, 504) * 0.6) * dk.k, seed: r2 * 0.7 + N0.hash(gi, gj, 505) * 0.3 });
     }
     if (!list.length) return;
