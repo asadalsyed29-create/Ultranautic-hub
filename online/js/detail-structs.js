@@ -365,8 +365,62 @@ Object.assign(DetailProps, {
   },
 
   // ---------- the structures ----------
-  FOOT: { pyramid: 20, pod: 15, igloo: 11 },
+  FOOT: { pyramid: 20, pod: 15, igloo: 11, frozen: 13 },
   ST: {
+
+    // Ice palace: a six-sided platform of cut ice blocks with a polished floor of slabs and faint glowing seams, a ramp
+    // up; six faceted ice spires (a glowing core seen through a clear shell, crystal clusters round their feet) joined
+    // by pointed ice arches hung with icicles; a carved ice throne with a tall spiked back; snow drifted round it.
+    frozen(D, K, p) {
+      const T = THREE, ice = K.H('#b8d8ee', 1.15), iceL = K.H('#dcEEfa', 1.15), iceD = K.H('#8ab4d4', 1.1), glow = [0.45, 0.85, 1, 0.8], clear = [0.7, 0.88, 1, 0.42], sn = K.H('#eef3f8', 1.25);
+      const facet = g => { const n = g.toNonIndexed(); n.computeVertexNormals(); return n; };
+      const R0 = 9.5, ang = k => k / 6 * 6.2832 + 0.52, hx = (k, r) => [Math.cos(ang(k)) * r, Math.sin(ang(k)) * r];
+      // the platform: a hexagon of laid ice blocks round a core, a bevelled lip, slabs on top
+      this.add(K.S.plain, new T.CylinderGeometry(R0 - 0.1, R0 + 0.2, 1.5, 6, 1, false, Math.PI / 2 - 0.52), K.at(0, 0.05, 0), iceD);
+      for (let k = 0; k < 6; k++) { const [x0, z0] = hx(k, R0 + 0.05), [x1, z1] = hx(k + 1, R0 + 0.05), L = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(z1 - z0, x1 - x0);
+        for (let c = 0; c < 3; c++) { let x = -(c % 2) * 0.6; for (let q = 0; x < L; q++) { const w = 1.0 + K.r(q + c * 20, 1600 + k) * 0.8, xa = Math.max(0, x), xb = Math.min(L, x + w); x += w; if (xb - xa < 0.2) continue;
+          this.add(K.S.plain, this.rbox(xb - xa - 0.04, 0.44, 0.3, 0.04), K.at(x0, 0, z0, -a).multiply(this.M((xa + xb) / 2, -0.45 + c * 0.47, 0)), this.vary(c === 2 ? iceL : ice, K.r(q, 1610 + k + c), 0.06)); } } }
+      { const g = new T.CylinderGeometry(R0 + 0.15, R0 + 0.15, 0.16, 6, 1, false, Math.PI / 2 - 0.52); this.add(K.S.plain, g, K.at(0, 0.76, 0), iceL); }
+      for (let i = -8; i <= 8; i++) for (let j = -8; j <= 8; j++) { const x = i * 1.0, z = j * 1.0 + (i % 2) * 0.5; if (Math.hypot(x, z) > 7.9) continue;
+        this.add(K.S.plain, this.rbox(0.97, 0.06, 0.97, 0.02), K.at(x, 0.86, z), this.vary(K.r(i * 31 + j, 1620) > 0.5 ? iceL : ice, K.r(i * 17 + j, 1621), 0.05)); }
+      for (let k = 0; k < 3; k++) for (let r = 2.5; r < 8.5; r += 2.8) this.add(K.S.plain, new T.TorusGeometry(r, 0.025, 4, 6, 6.2832).rotateX(Math.PI / 2).rotateY(0.52 + k * 0), K.at(0, 0.9, 0), glow);
+      K.prism(0, -0.6, 0, 9.0, 1.5, 12);
+      // the ramp up on the flat side facing +x
+      { const g = new T.BufferGeometry(); this.add(K.S.plain, new T.BoxGeometry(3.4, 0.2, 3.2).translate(0, -0.1, 0), K.at(9.6, 0.42, 0, 0, 0, -0.27), ice);
+        for (let k = 0; k < 6; k++) this.add(K.S.plain, this.rbox(0.5, 0.06, 3.1, 0.02), K.at(8.4 + k * 0.5, 0.82 - k * 0.135, 0, 0, 0, -0.27), this.vary(iceL, K.r(k, 1625), 0.05));
+        for (const sd of [-1, 1]) { this.add(K.S.plain, facet(new T.ConeGeometry(0.35, 1.6, 6)), K.at(11.1, 0.6, sd * 1.9), iceL); K.prism(11.1, 0, sd * 1.9, 0.35, 1.4, 6); }
+        K.quad([8.1, 0.85, -1.6], [8.1, 0.85, 1.6], [11.3, 0.0, 1.6], [11.3, 0.0, -1.6]); }
+      // the spires
+      for (let k = 0; k < 6; k++) { const [x, z] = hx(k, 8), h = 7 + (k % 3) * 2.5, a = ang(k);
+        this.add(K.S.glass, facet(new T.CylinderGeometry(0.82, 1.12, h, 6, 1, true)), K.at(x, 0.8 + h / 2, z, a), clear);
+        this.add(K.S.plain, facet(new T.CylinderGeometry(0.62, 0.9, h, 6)), K.at(x, 0.8 + h / 2, z, a + 0.5), [0.66, 0.86, 1.0, 1]);
+        this.add(K.S.plain, new T.CylinderGeometry(0.16, 0.24, h - 0.4, 6), K.at(x, 1.0 + h / 2, z, a), glow);
+        this.add(K.S.plain, facet(new T.ConeGeometry(0.84, 3.4, 6)), K.at(x, 0.8 + h + 1.7, z, a), iceL);
+        for (let q = 0; q < 3; q++) { const y = 0.8 + h * (0.3 + q * 0.25); this.add(K.S.plain, facet(new T.CylinderGeometry(1.0 - q * 0.08, 1.0 - q * 0.08, 0.14, 6)), K.at(x, y, z, a), iceL); }
+        for (let q = 0; q < 7; q++) { const b = K.r(q, 1630 + k) * 6.28, L = 0.8 + K.r(q, 1631 + k) * 1.4, tl = 0.4 + K.r(q, 1632 + k) * 0.5;
+          this.add(K.S.plain, facet(new T.ConeGeometry(0.16 + L * 0.06, L, 6)), K.at(x + Math.cos(b) * 1.0, 0.8 + L * 0.4, z + Math.sin(b) * 1.0, b, 0, 0).multiply(this.M(0, 0, 0, 0, Math.sin(b) * tl, -Math.cos(b) * tl)), this.vary(iceL, K.r(q, 1633), 0.08)); }
+        K.prism(x, 0.8, z, 1.1, h + 1.5, 6);
+        // the arch to the next spire: a pointed arch cut from an ice slab, icicles along its underside
+        const [nx, nz] = hx(k + 1, 8), mx = (x + nx) / 2, mz = (z + nz) / 2, L = Math.hypot(nx - x, nz - z) - 2.0, w = L / 2, F = K.at(mx, 0.8, mz, -Math.atan2(nz - z, nx - x));
+        const pa = this.ptArch(null, w, 3.6, 2.6), po = this.ptArch(null, w + 0.5, 3.6, 3.2), band = [[-w - 0.5, 3.0], ...po, [w + 0.5, 3.0], [w, 3.0], ...pa.slice().reverse(), [-w, 3.0]];
+        const g = new T.ExtrudeGeometry(new T.Shape(band.map(([a2, b]) => new T.Vector2(a2, b))), { depth: 0.6, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 2, curveSegments: 4 });
+        this.add(K.S.plain, g, F.clone().multiply(this.M(0, 0, -0.3)), iceL);
+        for (let q = 0; q < po.length - 1; q += 2) { const [ax, ay] = po[q]; this.add(K.S.plain, facet(new T.ConeGeometry(0.12, 0.7, 5)), F.clone().multiply(this.M(ax * 1.02, ay + 0.3, 0, 0, 0, -ax * 0.12)), iceL); }
+        this.add(K.S.plain, new T.TubeGeometry(new T.CatmullRomCurve3(pa.map(([a2, b]) => new T.Vector3(a2, b, 0))), 24, 0.06, 5, false), F.clone(), glow);
+        for (let q = 1; q < pa.length - 1; q += 1) { const [ax, ay] = pa[q], Lq = 0.25 + K.r(q, 1640 + k) * 0.7; this.add(K.S.glass, new T.ConeGeometry(0.06, Lq, 5).rotateX(Math.PI), F.clone().multiply(this.M(ax, ay - Lq / 2 - 0.02, (K.r(q, 1641) - 0.5) * 0.3)), clear); }
+        K.box(F.clone().multiply(this.M(0, 5.5, 0)), L + 0.6, 3.6, 0.5); }
+      // the throne: a carved seat, armrests, a tall back with crystal spikes, glowing inlays, steps
+      { for (let k = 0; k < 2; k++) this.add(K.S.plain, this.rbox(4.0 - k * 0.6, 0.25, 3.4 - k * 0.6, 0.05), K.at(0, 1.0 + k * 0.25, 0.1 - k * 0.15), this.vary(iceL, k * 0.4, 0.04));
+        this.add(K.S.plain, this.rbox(2.6, 0.7, 2.0, 0.08), K.at(0, 1.65, -0.15), ice); this.add(K.S.plain, this.rbox(2.3, 0.14, 1.8, 0.05), K.at(0, 2.05, -0.1), iceL);
+        this.add(K.S.plain, this.rbox(2.7, 3.4, 0.5, 0.1), K.at(0, 3.5, -1.0), ice);
+        for (const sx of [-1, 1]) { this.add(K.S.plain, this.rbox(0.36, 0.7, 1.9, 0.08), K.at(sx * 1.3, 2.45, -0.15), iceL); this.add(K.S.plain, new T.SphereGeometry(0.2, 10, 8), K.at(sx * 1.3, 2.85, 0.75), glow); }
+        for (let q = 0; q < 7; q++) { const x = -1.2 + q * 0.4, Lq = 1.0 + (3 - Math.abs(q - 3)) * 0.55; this.add(K.S.plain, facet(new T.ConeGeometry(0.2, Lq, 6)), K.at(x, 5.2 + Lq / 2, -1.0), q % 2 ? iceL : [0.6, 0.85, 1, 1]); }
+        this.add(K.S.plain, new T.TorusGeometry(0.55, 0.05, 6, 24), K.at(0, 3.9, -0.74), glow); this.add(K.S.plain, facet(new T.OctahedronGeometry(0.3)), K.at(0, 3.9, -0.7), glow);
+        K.box(K.at(0, 1.6, -0.1), 2.7, 1.6, 2.1); K.box(K.at(0, 3.5, -1.0), 2.7, 3.6, 0.5); }
+      // drifts round the foot
+      const st = K.S.stone; K.S.stone = K.S.snow; for (let k = 0; k < 9; k++) { const a = k * 0.698 + 0.3 + K.r(k, 1650) * 0.3; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.4) continue; this.rock(K, K.at(Math.cos(a) * (10.8 + K.r(k, 1651)), -0.15, Math.sin(a) * (10.8 + K.r(k, 1651)), a), 2.2 + K.r(k, 1652), 0.8, 1.3, sn, k + 120); } K.S.stone = st;
+      K.light(0, 4, 0, 14, [0.5, 0.85, 1]);
+    },
 
     // Snow fort: walls of cut snow blocks with battlements and a gate, drifts piled against them, two round snow towers
     // with icicles under the parapet and cloth flags, a block igloo with an entrance tunnel and a warm glow inside,
