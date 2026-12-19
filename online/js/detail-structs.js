@@ -7,7 +7,7 @@ Object.assign(DetailProps, {
   kit(D, p, base) {
     const T = THREE, self = this, B = base ? base.B0 : this.M(p.x, p.y, p.z, p.rot), V = new T.Vector3();
     const K = {
-      D, p, B, H: this.hex.bind(this), S: base ? base.S : { stone: this.batch(), wood: this.batch(), plain: this.batch(), fabric: this.batch(), glass: this.batch(), straw: this.batch() },
+      D, p, B, H: this.hex.bind(this), S: base ? base.S : { stone: this.batch(), wood: this.batch(), plain: this.batch(), fabric: this.batch(), glass: this.batch(), straw: this.batch(), bark: this.batch() },
       tris: base ? base.tris : [], lights: base ? base.lights : [], ivy: base ? base.ivy : [], extra: base ? base.extra : [],
       at: (x, y, z, ry = 0, rx = 0, rz = 0, s = 1) => B.clone().multiply(self.M(x, y, z, ry, rx, rz, s)),
       wp: (x, y, z) => { V.set(x, y, z).applyMatrix4(B); return [V.x, V.y, V.z]; },
@@ -30,11 +30,12 @@ Object.assign(DetailProps, {
     const T = THREE, MT = this.mats(D), out = [];
     for (const k of ['stone', 'wood', 'plain', 'fabric']) if (K.S[k].I.length) out.push(this.mesh(K.S[k], MT[k]));
     if (K.S.straw.I.length) out.push(this.mesh(K.S.straw, this.strawMat(D)));
+    if (K.S.bark.I.length) { this.TM = this.TM || {}; this.TM.bark = this.TM.bark || D.mk(3, { map: D.mats.bark.uniforms.uDMap.value, bump: 0.06, zone: { value: new THREE.Vector4(0, 0, 1e9, 1) } }); out.push(this.mesh(K.S.bark, this.TM.bark)); }
     if (K.S.glass.I.length) { const g = this.mesh(K.S.glass, MT.glass || this.glassMat(D, MT)); g.castShadow = false; g.renderOrder = 5; out.push(g); }
     if (K.ivy.length) { // ivy: leaf cards hung on the walls
       const lg = new T.BufferGeometry(); for (const a in D.mats.cardGeo.attributes) lg.setAttribute(a, D.mats.cardGeo.attributes[a]); lg.setIndex(D.mats.cardGeo.index); lg.dispose = () => {};
       const im = new T.InstancedMesh(lg, this.cardMat(D, 'leaf'), K.ivy.length), Cl = new T.Color();
-      K.ivy.forEach(([m, g], i) => { im.setMatrixAt(i, m); Cl.setRGB(0.3 * g, 0.55 * g, 0.28 * g); im.setColorAt(i, Cl); });
+      K.ivy.forEach(([m, g, c], i) => { im.setMatrixAt(i, m); c = c || [0.3, 0.55, 0.28]; Cl.setRGB(c[0] * g, c[1] * g, c[2] * g); im.setColorAt(i, Cl); });
       im.castShadow = im.receiveShadow = true; im.customDepthMaterial = this.cutDepth(D.mats.tex.leaf); im.frustumCulled = false; out.push(im);
     }
     for (const t of K.extra) out.push(...t.objs, ...(t.extra || []).flatMap(e => e.objs));
@@ -307,8 +308,89 @@ Object.assign(DetailProps, {
     this.add(K.S.plain, new T.ConeGeometry(0.16, 0.5, 8), K.at(x, y + h + 0.1, z), K.H('#2f3440'));
   },
 
+  // a tapering limb along a smooth curve through local points (r0 at the start, r1 at the end), bark wrapped round it
+  limb(K, k, pts, r0, r1, col, n = 10, segs = 0) {
+    const T = THREE, cv = new T.CatmullRomCurve3(pts.map(q => new T.Vector3(...q))), S = segs || Math.max(6, Math.round(cv.getLength() / 0.5)), fr = cv.computeFrenetFrames(S, false), P = [], U = [], I = [], L = cv.getLength();
+    for (let i = 0; i <= S; i++) { const t = i / S, c = cv.getPointAt(t), N = fr.normals[i], B = fr.binormals[i], r = r0 + (r1 - r0) * t;
+      for (let j = 0; j <= n; j++) { const a = j / n * 6.2832, w = r * (1 + 0.06 * Math.sin(a * 3 + t * 9)); P.push(c.x + (N.x * Math.cos(a) + B.x * Math.sin(a)) * w, c.y + (N.y * Math.cos(a) + B.y * Math.sin(a)) * w, c.z + (N.z * Math.cos(a) + B.z * Math.sin(a)) * w); U.push(j / n * Math.max(1, Math.round(r * 4)), t * L / 1.5); } }
+    for (let i = 0; i < S; i++) for (let j = 0; j < n; j++) { const a = i * (n + 1) + j, b = a + n + 1; I.push(a, b, a + 1, a + 1, b, b + 1); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
+    this.add(K.S[k], g, K.B.clone(), col, 'own');
+  },
+  // a canopy of leaf sprays over an ellipsoid (local centre c, radii rr), with a dark core so it reads as dense
+  canopy(K, c, rr, n, seed, col = [0.36, 0.62, 0.3]) {
+    const T = THREE, Q = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), Sc = new T.Vector3(), Bq = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().extractRotation(K.B));
+    this.add(K.S.plain, new T.SphereGeometry(1, 16, 10).scale(rr[0] * 0.88, rr[1] * 0.8, rr[2] * 0.88), K.at(c[0], c[1], c[2]), K.H('#2a4a24', 1.0));
+    for (let i = 0; i < n; i++) { const u = K.r(i, seed) * 2 - 1, a = K.r(i, seed + 1) * 6.2832, sq = Math.sqrt(1 - u * u), d = 0.82 + K.r(i, seed + 2) * 0.22;
+      const x = Math.cos(a) * sq, y = u, z = Math.sin(a) * sq; if (y < -0.75 && K.r(i, seed + 3) > 0.3) continue;
+      V.set(c[0] + x * rr[0] * d, c[1] + y * rr[1] * d, c[2] + z * rr[2] * d).applyMatrix4(K.B);
+      E.set(-0.3 - K.r(i, seed + 4) * 0.9 + (y > 0.3 ? -0.4 : 0), Math.atan2(x, z) + (K.r(i, seed + 5) - 0.5) * 1.2, (K.r(i, seed + 6) - 0.5) * 0.6, 'YXZ'); Q.setFromEuler(E);
+      Sc.setScalar(0.8 + K.r(i, seed + 7) * 0.7); const g = (0.75 + K.r(i, seed + 8) * 0.4) * (0.8 + 0.25 * y);
+      K.ivy.push([new T.Matrix4().compose(V.clone(), Bq.clone().multiply(Q), Sc.clone()), g, col]); }
+  },
+
   // ---------- the structures ----------
   ST: {
+
+    // Treehouse village: a huge banyan with a fluted, buttressed trunk, six great limbs, prop roots dropping to the
+    // ground and hanging aerial roots, a dense canopy of leaves; a plank ramp spiralling round the trunk to a deck, rope
+    // bridges up to two round treehouses (plank walls, shingled cones, doors and windows, railed decks on posts), lanterns.
+    bigtree(D, K, p) {
+      const T = THREE, bark = K.H('#a8988a', 1.25), barkD = K.H('#857868', 1.2), oak = K.H('#7a5232', 1.12), oakD = K.H('#5a3c24', 1.12), iron = K.H('#2f3440'), rope = K.H('#c8b088', 1.05);
+      // the trunk: fluted, flaring into buttress roots at the foot
+      { const g = new T.CylinderGeometry(1, 1, 17, 48, 34, true), ps = g.attributes.position, uv = g.attributes.uv;
+        for (let i = 0; i < ps.count; i++) { const x = ps.getX(i), z = ps.getZ(i), y = ps.getY(i) + 7.0, a = Math.atan2(z, x), t = (y + 1.5) / 17;
+          let r = 3.0 + 1.6 * Math.max(0, 1 - (y + 1) / 3.5) ** 2 + 0.6 * Math.max(0, (y - 11.5) / 4) ** 1.5;
+          r *= 1 + 0.12 * Math.sin(a * 7 + y * 0.25) + (0.35 * Math.max(0, Math.sin(a * 5 + 0.7)) ** 3) * Math.max(0, 1 - (y + 1) / 4);
+          ps.setXYZ(i, Math.cos(a) * r, y, Math.sin(a) * r); uv.setXY(i, uv.getX(i) * 12, t * 6); }
+        g.computeVertexNormals(); this.add(K.S.bark, g, K.at(0, 0, 0), bark, 'own'); K.prism(0, -1, 0, 3.1, 16.5, 16);
+        this.add(K.S.bark, new T.CircleGeometry(3.6, 24).rotateX(-Math.PI / 2), K.at(0, 15.45, 0), barkD, 1); }
+      // the limbs, their prop roots and hanging roots, and the canopy
+      for (let k = 0; k < 6; k++) { const a = k * 1.05 + 0.2, c = Math.cos(a), sn = Math.sin(a), bx = c * 11, bz = sn * 11;
+        this.limb(K, 'bark', [[c * 2.2, 12.5, sn * 2.2], [c * 4.5, 15.2, sn * 4.5], [c * 7.5, 16.6, sn * 7.5], [bx, 17.2, bz], [c * 13.5, 17.6, sn * 13.5]], 1.25, 0.3, bark, 12);
+        this.limb(K, 'bark', [[c * 6.5, 16.2, sn * 6.5], [c * 7.5 + sn * 2.5, 17.8, sn * 7.5 - c * 2.5], [c * 8 + sn * 4.5, 18.6, sn * 8 - c * 4.5]], 0.45, 0.15, bark, 8);
+        if (k % 2 === 0) this.limb(K, 'bark', [[bx * 0.8, 17.0, bz * 0.8], [bx * 0.8 + 0.2, 9, bz * 0.8], [bx * 0.8, 1.5, bz * 0.8], [bx * 0.8, -0.6, bz * 0.8]], 0.32, 0.55, barkD, 9);
+        for (let q = 0; q < 5; q++) { const t = 0.45 + q * 0.12, x = c * 11 * t + (K.r(q, k + 1000) - 0.5) * 1.5, z = sn * 11 * t + (K.r(q, k + 1001) - 0.5) * 1.5, L = 3 + K.r(q, k + 1002) * 6;
+          this.limb(K, 'bark', [[x, 16.4, z], [x + 0.1, 16.4 - L / 2, z + 0.05], [x, 16.4 - L, z]], 0.06, 0.03, K.H('#8a7a5a', 1.1), 5, 6); }
+        this.canopy(K, [bx, 18.6, bz], [5.6, 2.6, 5.6], 950, 1010 + k * 10); }
+      this.canopy(K, [0, 19.8, 0], [8.2, 3.4, 8.2], 1600, 1080);
+      // the ramp spiralling up the trunk to the first deck (radial planks on joists, rails both sides, posts)
+      const r0 = 3.6, r1 = 5.6, top = 7.35, N = 28, turn = 2 * Math.PI;
+      for (let k = 0; k < N; k++) { const a0 = k / N * turn, a1 = (k + 1) / N * turn, y0 = k / N * top, y1 = (k + 1) / N * top, P = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
+        K.quad(P(a0, r0, y0), P(a0, r1, y0), P(a1, r1, y1), P(a1, r0, y1)); K.quad(P(a0, r1, y0), P(a0, r1, y0 + 1.0), P(a1, r1, y1 + 1.0), P(a1, r1, y1)); K.quad(P(a0, r0, y0), P(a1, r0, y1), P(a1, r0, y1 + 1.0), P(a0, r0, y0 + 1.0));
+        for (let q = 0; q < 3; q++) { const am = a0 + (a1 - a0) * (q + 0.5) / 3, ym = y0 + (y1 - y0) * (q + 0.5) / 3; this.add(K.S.wood, this.rbox(r1 - r0 + 0.1, 0.06, 0.32, 0.01), K.at(Math.cos(am) * (r0 + r1) / 2, ym - 0.03, Math.sin(am) * (r0 + r1) / 2, Math.PI / 2 - am, 0, 0).multiply(this.M(0, 0, 0, Math.PI / 2, Math.atan2(top / N, (a1 - a0) * (r0 + r1) / 2) * 0, 0)), this.vary(oak, K.r(k * 3 + q, 1100), 0.1), 0.5); }
+        for (const r of [r0 + 0.05, r1 - 0.05]) { this.bar(K, 'wood', P(a0, r, y0 + 0.95), P(a1, r, y1 + 0.95), 0.05, oak, 6); this.bar(K, 'wood', P(a0, r, y0 - 0.1), P(a0, r, y0 + 1.0), 0.05, oakD, 6); }
+        if (k % 3 === 0) this.bar(K, 'wood', P(a0, r1 - 0.2, -0.5), P(a0, r1 - 0.2, y0 - 0.1), 0.1, oakD, 7); }
+      // the first deck (a hatch left open where the ramp comes up), its rail, and lanterns
+      { const aH = 1.5 * Math.PI; for (let k = 0; k < 40; k++) { const a0 = k / 40 * 6.2832, a1 = (k + 1) / 40 * 6.2832, am = (a0 + a1) / 2, ri = am > aH ? 0.5 + 5.0 : 3.0; if (am > aH) continue;
+          this.add(K.S.wood, this.rbox(r1 + 0.1 - ri, 0.08, 0.86, 0.01), K.at(Math.cos(am) * (ri + r1) / 2, top - 0.04, Math.sin(am) * (ri + r1) / 2, -am), this.vary(oak, K.r(k, 1110), 0.1), 0.5);
+          const P = (a, r) => [Math.cos(a) * r, top, Math.sin(a) * r]; K.quad(P(a0, ri), P(a1, ri), P(a1, r1), P(a0, r1));
+          if (!(am < 0.5 || Math.abs(am - 3.9) < 0.35)) { this.bar(K, 'wood', [Math.cos(a0) * r1, top, Math.sin(a0) * r1], [Math.cos(a0) * r1, top + 1, Math.sin(a0) * r1], 0.05, oakD, 6); this.bar(K, 'wood', [Math.cos(a0) * r1, top + 1, Math.sin(a0) * r1], [Math.cos(a1) * r1, top + 1, Math.sin(a1) * r1], 0.045, oak, 6);
+            K.quad([Math.cos(a0) * r1, top, Math.sin(a0) * r1], [Math.cos(a1) * r1, top, Math.sin(a1) * r1], [Math.cos(a1) * r1, top + 1.05, Math.sin(a1) * r1], [Math.cos(a0) * r1, top + 1.05, Math.sin(a0) * r1]); } }
+        for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * aH; this.bar(K, 'wood', [Math.cos(a) * 3.1, top - 1.8, Math.sin(a) * 3.1], [Math.cos(a) * r1, top - 0.1, Math.sin(a) * r1], 0.09, oakD, 6); } }
+      // the treehouses
+      const pod = (x, y, z, r, roof, seed, openA) => {
+        const Q = K.sub(x, y, z), R = r + 1.2;
+        for (let k = 0; k < 28; k++) { const a = (k + 0.5) / 28 * 6.2832; this.add(Q.S.wood, this.rbox(R - 0.3, 0.07, 2 * R * Math.sin(Math.PI / 28) + 0.02, 0.01), Q.at(Math.cos(a) * (R + 0.3) / 2, 0.32, Math.sin(a) * (R + 0.3) / 2, -a), this.vary(oak, K.r(k, seed), 0.1), 0.5); }
+        this.add(Q.S.wood, new T.CylinderGeometry(R, R, 0.25, 28, 1, true), Q.at(0, 0.18, 0), oakD, 0.5); Q.prism(0, 0, 0, R, 0.36, 16);
+        for (let k = 0; k < 4; k++) { const a = k / 4 * 6.2832 + 0.4; this.bar(Q, 'wood', [Math.cos(a) * (R - 0.5), -0.1, Math.sin(a) * (R - 0.5)], [Math.cos(a) * 0.6, -2.4, Math.sin(a) * 0.6], 0.1, oakD, 6); }
+        this.bar(Q, 'wood', [0, 0.1, 0], [0, -y - 0.5, 0], 0.32, oakD, 10);
+        const nb = Math.round(6.2832 * r / 0.24); for (let k = 0; k < nb; k++) { const a = (k + 0.5) / nb * 6.2832; let d = a - openA; while (d > Math.PI) d -= 6.2832; while (d < -Math.PI) d += 6.2832;
+          if (Math.abs(d + Math.PI) < 0.0 ) continue; this.add(Q.S.wood, this.rbox(0.23, 2.6, 0.06, 0.008), Q.at(Math.cos(a) * r, 0.35 + 1.3, Math.sin(a) * r, Math.PI / 2 - a), this.vary(K.H('#a07a52', 1.12), K.r(k, seed + 1), 0.1), 0.5); }
+        this.add(Q.S.plain, new T.CylinderGeometry(r - 0.06, r - 0.06, 2.6, 24), Q.at(0, 1.65, 0), K.H('#3a2a1e')); Q.prism(0, 0.35, 0, r, 2.7, 14);
+        for (const y2 of [0.5, 2.8]) this.add(Q.S.wood, new T.TorusGeometry(r + 0.02, 0.07, 6, 32).rotateX(Math.PI / 2), Q.at(0, y2, 0), oakD, 0.5);
+        this.coneRoof(Q, 0, 2.95, 0, r + 0.7, 2.4, roof, seed + 2);
+        const ad = openA + Math.PI; this.door(Q, Q.at(Math.cos(openA) * (r + 0.04), 0.36, Math.sin(openA) * (r + 0.04), Math.PI / 2 - openA), 0.9, 1.9, '#5a3a22', { step: false });
+        for (const da of [1.3, -1.3, Math.PI]) { const a = openA + da; this.win(Q, Q.at(Math.cos(a) * (r + 0.05), 1.9, Math.sin(a) * (r + 0.05), Math.PI / 2 - a), 0.55, 0.55, { shutters: '#5a6a3a' }); }
+        for (let k = 0; k < 24; k++) { const a0 = k / 24 * 6.2832, a1 = (k + 1) / 24 * 6.2832; let d = (a0 + a1) / 2 - Math.atan2(0, 0); const P = (a, yy) => [Math.cos(a) * (R - 0.08), yy, Math.sin(a) * (R - 0.08)];
+          this.bar(Q, 'wood', P(a0, 0.35), P(a0, 1.35), 0.04, oakD, 5); this.bar(Q, 'wood', P(a0, 1.35), P(a1, 1.35), 0.04, oak, 5); this.bar(Q, 'wood', P(a0, 0.85), P(a1, 0.85), 0.025, rope, 4); }
+        return Q; };
+      pod(10, 9, 3, 1.8, '#9a3a2e', 1120, Math.PI / 2 + 0.3); pod(-8, 11, -6.5, 1.6, '#3a4a6a', 1130, -0.4);
+      // rope bridges: plank treads on two ropes, rope hand-lines on posts
+      for (const [A, B] of [[[5.3, 7.35, 1.2], [8.6, 9.35, 2.2]], [[-3.8, 7.35, -3.6], [-6.7, 11.35, -5.3]]]) this.plankRamp(K, A, B, 1.4, { seed: 1140, posts: false });
+      for (const [x, y, z] of [[4, 8.6, -4], [-5, 8.6, 3], [10, 10.6, 5]]) { this.bar(K, 'plain', [x, y + 0.9, z], [x, y + 0.3, z], 0.015, iron, 4); this.add(K.S.plain, new T.BoxGeometry(0.24, 0.3, 0.24), K.at(x, y + 0.15, z), [1, 0.86, 0.55, 0.8]); this.add(K.S.plain, new T.ConeGeometry(0.22, 0.16, 4).rotateY(Math.PI / 4), K.at(x, y + 0.38, z), iron); }
+      K.light(0, 9, 4, 10, [1, 0.8, 0.45]); K.light(10, 11, 3, 7, [1, 0.8, 0.45]);
+    },
 
     // A-frame lodge: two steep roof slopes of cedar shingles down to the ground on exposed rafters, a glazed front
     // gable with a door, a furnished room and a sleeping loft seen through the glass (stove, table, rug, shelves), a plank
