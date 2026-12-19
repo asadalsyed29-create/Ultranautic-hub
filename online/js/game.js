@@ -521,7 +521,7 @@ class Game {
   setWeather(w) { this.wxForce = w; this.cloudCells.clear(); }
   // a lightning strike under a thunderstorm cloud (cl), seen from 'at'
   strike(cl, at) {
-    const R = (STORM_KINDS[cl.kind] || STORM_KINDS.cb).bolt * cl.s, a = Math.random() * 6.283, d = Math.random() * R, bx = cl.x + (cl.kind === 'supercell' ? 400 * cl.s : 0) + Math.cos(a) * d, bz = cl.z + Math.sin(a) * d;
+    const R = (cl.storm ? STORM_KINDS.cb : (STORM_KINDS[cl.kind] || STORM_KINDS.cb)).bolt * cl.s, a = Math.random() * 6.283, d = Math.random() * R, bx = cl.x + (cl.kind === 'supercell' && !cl.storm ? 400 * cl.s : 0) + Math.cos(a) * d, bz = cl.z + Math.sin(a) * d;
     const gy = Math.max(this.T.ground(bx, bz), SEA), top = cl.y - 5, mb = new MeshBuilder(), col = glowC(hex('#e8f0ff'));
     const bolt = (p0, p1, n, w, depth) => {
       let prev = p0;
@@ -572,6 +572,7 @@ class Game {
         if (!list) { list = cloudsInCell(this.T.N, this.T, i, j, this.wxForce); for (const cl of list) { const ms = this.cloudM[cl.kind]; cl.puffs = ms[cl.v % ms.length]; } this.cloudCells.set(key, list); if (this.cloudCells.size > 80) this.cloudCells.delete(this.cloudCells.keys().next().value); }
         for (const cl of list) near.push({ ...cl, x: cl.x + W + Math.sin(t * 0.012 + cl.ph) * 40 });
       }
+      if (window.Storms) Storms.add(near, this.T, c.target, t); // thunderstorms that form, grow, travel and die
       if (Math.hypot(c.target[0] - CLOUD_SEA.x, c.target[2] - CLOUD_SEA.z) < 2600) near.push(this.cloudSea || (this.cloudSea = cloudSea(this.T.N)));
       // landmark smoke, steam and cloud rings (they move, so they're made fresh every frame)
       for (const s of this.landmarks) { if (!s || (!s.plumes && !s.ring)) continue; const dx = s.x - c.target[0], dz = s.z - c.target[2]; if (dx * dx + dz * dz > 5000 * 5000) continue;
@@ -590,7 +591,7 @@ class Game {
     const CF = this.cloudFlash;
     if (CF) { CF.f -= (o.dt || 0.016) * 1.4; if (CF.f <= 0) this.cloudFlash = null; else { const fl = CF.f * (0.55 + 0.45 * Math.abs(Math.sin(CF.f * 23))); for (const cl of near) { if (!STORM_KINDS[cl.kind] && cl.kind !== 'nimbo') continue; const R = (cl.kind === 'supercell' ? 1600 : 500) * cl.s, d = Math.hypot(cl.x - CF.x, cl.z - CF.z); if (d < R) cl.fl = fl * (1 - d / R * 0.6); } } }
     let rainK = 0, stormNear = null, underStorm = false, stormD = 1e9;
-    for (const cl of near) { const SK = STORM_KINDS[cl.kind]; if (cl.kind !== 'nimbo' && !SK) continue; const rx = cl.kind === 'supercell' ? cl.x + 500 * cl.s : cl.x, d = Math.hypot(rx - c.target[0], cl.z - c.target[2]), R = (SK ? SK.rain : 400) * cl.s; rainK = Math.max(rainK, Math.min(1, (1 - d / R) * 1.8)); if (SK && d < SK.near * cl.s && d < stormD) { stormNear = cl; stormD = d; if (d < R) underStorm = true; } }
+    for (const cl of near) { const SK = STORM_KINDS[cl.kind]; if (cl.kind !== 'nimbo' && !SK) continue; const rx = cl.kind === 'supercell' && !cl.storm ? cl.x + 500 * cl.s : cl.x, d = Math.hypot(rx - c.target[0], cl.z - c.target[2]), R = (SK ? (cl.storm ? SK.rain * (cl.kind === 'supercell' ? 0.35 : 1) : SK.rain) : 400) * cl.s; rainK = Math.max(rainK, Math.min(1, (1 - d / R) * 1.8) * (cl.rk ?? 1)); if (SK && cl.bolt !== false && d < (cl.storm ? STORM_KINDS.cb : SK).near * cl.s && d < stormD) { stormNear = cl; stormD = d; if (d < R) underStorm = true; } }
     if (c.target[1] > 220) rainK = 0;
     this.rain += (rainK - this.rain) * Math.min(1, (o.dt || 0.016) * 0.5); this.weather = this.rain > 0.15 ? (underStorm ? 'Stormy' : 'Rainy') : stormNear ? 'Storm nearby' : null;
     if (this.rain > 0.01) { const r = this.rain; sunC = sunC.map(v => v * (1 - r * 0.55)); zen = L3(zen, L3([0.36, 0.4, 0.48], [0.03, 0.04, 0.08], k), r * 0.75); hor = L3(hor, L3([0.58, 0.61, 0.67], [0.06, 0.07, 0.12], k), r * 0.75); fog = hor; fogD *= 1 + r * 0.9; amb = amb.map(v => v * (1 - r * 0.2)); }
