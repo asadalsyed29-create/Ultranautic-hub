@@ -11,8 +11,8 @@ const Detail = window.Detail = {
   zT: [0, 0, 0, 0.7], zG: [0, 0, 0, 0.72], // circles: [x, z, radius, where the fade starts]
   // ---------- on or off ----------
   wanted() {
-    if (!window.NAUTIC_BETA) return false;
-    try { return localStorage.getItem('nautic.detail') !== 'off'; } catch (e) { return true; }
+    // on unless you switched it off (or picked Low graphics and never chose)
+    try { const v = localStorage.getItem('nautic.detail'); if (v) return v !== 'off'; return localStorage.getItem('funz.gfx') !== 'low'; } catch (e) { return true; }
   },
   setWanted(on) { try { localStorage.setItem('nautic.detail', on ? 'on' : 'off'); } catch (e) {} this.dirty = true; },
   // how far and how thick, by device: phones get a smaller circle and fewer blades so they stay smooth
@@ -250,7 +250,7 @@ void main(){
     // a new world (you travelled), a new renderer, or the switch moved: start over
     if (gm && (gfx !== this.gfx || gm.T !== this.T || this.dirty)) {
       this.clear(); this.dirty = false;
-      if (this.gfx !== gfx) { this.mats = null; this.group = null; if (typeof DetailProps !== 'undefined') DetailProps.MT = DetailProps.CM = null; }
+      if (this.gfx !== gfx) { this.mats = null; this.group = null; if (typeof DetailProps !== 'undefined') DetailProps.MT = DetailProps.CM = DetailProps.TM = DetailProps.CD = null; }
       this.gfx = gfx; this.T = gm.T;
       const want = this.wanted() && gfx && gfx.isThree && !!gfx.src;
       if (want !== this.active) { this.active = want; this.rechunk(gm); }

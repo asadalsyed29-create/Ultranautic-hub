@@ -298,8 +298,8 @@
       const row = document.createElement('div'); row.className = 'xSeg';
       for (const [v, n] of [['auto', 'Auto'], ['low', 'Low'], ['mid', 'Medium'], ['high', 'High']]) { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', Gq() === v); b.onclick = () => { try { v === 'auto' ? localStorage.removeItem('funz.gfx') : localStorage.setItem('funz.gfx', v); } catch (e) {} renderSet(); showToast('Graphics change the next time you join a server', 2200); }; row.appendChild(b); }
       body.appendChild(row);
-      // the detailed world round you (js/detail-world.js): owner only while it's being tried out
-      if (window.Detail && window.NAUTIC_BETA) {
+      // the detailed world round you (js/detail-world.js)
+      if (window.Detail) {
         t('World detail'); const dr = document.createElement('div'); dr.className = 'xSeg';
         for (const [v, n] of [[true, 'Detailed'], [false, 'Normal']]) { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', Detail.wanted() === v); b.onclick = () => { Detail.setWanted(v); renderSet(); }; dr.appendChild(b); }
         body.appendChild(dr);
