@@ -5,7 +5,7 @@
 const Riebeck = window.Riebeck = {
   maskU: { value: 1 }, on: false, h: null, gfx: null, group: null, rb: null, ship: null, p: null, yaw: 0, near: false, talking: false,
   // where they stand in Berekor: on the grass east of the main plaza, the ship behind him
-  AT: { x: 45, z: 7, shipX: 57, shipZ: 2, shipScale: 2.2, scale: 1, shipYaw: -2.2 },
+  AT: { x: 45, z: 7, shipX: 57, shipZ: 2, shipScale: 2.2, scale: 1, shipYaw: -2.2, zoneX: 51, zoneZ: 4.5, zoneR: 22 },
   LINES: [[1, "I don't know why I'm here but the dev wanted me here"]],
   init(h) {
     this.h = h; this.on = !!window.NAUTIC_BETA; if (!this.on) return;
@@ -65,9 +65,8 @@ const Riebeck = window.Riebeck = {
   attach() {
     const gfx = this.gfx; if (!gfx || !gfx.scenes) return; const T = THREE;
     if (!this.group) {
-      // a plain wooden log, low-poly like the game's trees: bark round the side, pale cut wood on the ends
-      const bark = new T.MeshStandardMaterial({ color: 0x6a4a32, roughness: 0.95, flatShading: true }), cut = new T.MeshStandardMaterial({ color: 0xb48a5c, roughness: 0.9, flatShading: true });
-      this.log = new T.Mesh(new T.CylinderGeometry(0.27, 0.29, 1.7, 9), [bark, cut, cut]); this.log.castShadow = this.log.receiveShadow = true; this.prep(this.log, false);
+      // his log, in detail (js/riebeck-zone.js)
+      this.log = RbZone.log((o, r) => this.prep(o, r));
       this.group = new T.Group(); this.group.matrixAutoUpdate = true;
       this.hemi = new T.HemisphereLight(0xffffff, 0x444444, 1);
     }
@@ -83,6 +82,9 @@ const Riebeck = window.Riebeck = {
     if (!this.loading) this.load(this.gfx);
     const T = gm.T, A = this.AT;
     if (!this.p) { this.p = [A.x, T.ground(A.x, A.z), A.z]; this.sp = [A.shipX, T.ground(A.shipX, A.shipZ), A.shipZ]; this.yaw = Math.atan2(-A.x, -A.z); }
+    // the detailed zone: a circle round him and the ship where the ground and grass are drawn in fine detail
+    if (!this.zone && this.group) { this.zone = RbZone.build(T, (x, z) => T.ground(x, z), A.zoneX, A.zoneZ, A.zoneR, (o, r) => this.prep(o, r)); this.group.add(this.zone.group); }
+    if (this.zone) this.zone.wind.value += dt;
     const me = G.body.p, d = Math.hypot(me[0] - this.p[0], me[1] - this.p[1] - 1.2, me[2] - this.p[2]);
     // he turns to look at you when you come close
     if (this.group) {
