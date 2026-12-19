@@ -94,7 +94,9 @@ class Terrain {
     this.flat = true;
   }
   // height + biome numbers at a point
-  info(x, z) {
+  // the land at (x, z), with Berekor's caves and ravines cut into it (js/caves.js)
+  info(x, z) { const o = this.info0(x, z); if (!this.theme && !this.noCarve && !this.raw && window.CaveSites) CaveSites.carve(this, x, z, o); return o; }
+  info0(x, z) {
     if (this.theme) return this.infoTheme(x, z);
     if (VOLCANO.on && !this.raw) return this.infoBerekorLands(x, z); // owner only: every island a giant landmark (js/lands.js)
     const N = this.N, d0 = Math.hypot(x, z), dS = Math.hypot(x - STATION.x, z - STATION.z);
@@ -322,6 +324,7 @@ function buildTerrainChunk(gl, T, cx, cz, decos) {
     if (!T.theme && Math.abs(x - 120) < 62 && Math.abs(z + 40) < 56) continue; // the Fun Park deck and its ramps
     if (!T.theme && ((Math.abs(x - 100) < 72 && Math.abs(z + 160) < 72) || (x > -580 && x < -458 && z > -14 && z < 18))) continue; // the game arena, the fishing pier and its bait shop
     const y = T.ground(x, z); if (y < SEA - 0.3 && info.b !== 7 && info.b !== 0) continue;
+    if (!T.theme && window.CaveSites && (info.cave || T.info(x, z).cave)) continue; // nothing grows in the caves and ravines
     const s = 0.8 + N.hash(gx, gz, 504) * 0.6, rot = N.hash(gx, gz, 505) * 6.28;
     // the owner's detailed zone round Riebeck (js/riebeck-zone.js draws its own detailed ground, grass and trees there): only the trees' colliders stay
     if (window.RB_ZONE && !REGION_NOW && Math.hypot(x - RB_ZONE.x, z - RB_ZONE.z) < RB_ZONE.r) { if (info.b === 2 && r < 0.024) colliders.push({ x, z, y0: y - 1, y1: y + 6 * s, r: (r < 0.018 ? 0.4 : 0.35) * s }); continue; }

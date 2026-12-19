@@ -605,6 +605,9 @@ class Game {
     if (!this.under && c.eye[1] < SEA - 0.2) { fog = [0.08, 0.3, 0.42]; fogD = 1 / 38; amb = [0.25, 0.42, 0.5]; sunC = sunC.map(v => v * 0.5); } // under the water
     if (RL) { zen = RL.zen; hor = RL.hor; fog = RL.fog; fogD = RL.fogD; amb = RL.amb; gnd = RL.amb.map(v => v * 0.5); sunC = RL.sunC; night = RL.stars ? 1 : 0; }
     if (window.NAUTIC_GC && !RL && !this.cave && c.eye[1] > 300) { const h = Math.min(1, (c.eye[1] - 300) / 1150), h2 = h * h * (3 - 2 * h); zen = L3(zen, [0.0, 0.0, 0.015], h2); hor = L3(hor, [0.05, 0.08, 0.2], h2 * 0.85); fog = L3(fog, hor, h2); fogD *= 1 - h2 * 0.85; night = Math.max(night, h2 * 0.9); } // high up the sky turns to space
+    // inside a great cavern (js/caves.js): the light fades to the cave's own as you go in
+    const CV = !this.cave && !this.under && window.CaveSites ? CaveSites.inside(this.T, me.p) : null; this.inCavern = CV && CV.k > 0.3 ? CV.S : null;
+    if (CV && CV.k > 0) { const q = CV.k; zen = L3(zen, [0.015, 0.02, 0.035], q); hor = L3(hor, [0.015, 0.02, 0.035], q); fog = hor; amb = L3(amb, [0.15, 0.16, 0.21], q); gnd = L3(gnd, [0.07, 0.07, 0.09], q); sunC = sunC.map(v => v * (1 - q)); fogD += (1 / 140 - fogD) * q; }
     if (this.cave) { zen = hor = fog = [0.015, 0.02, 0.035]; amb = [0.1, 0.11, 0.15]; gnd = [0.05, 0.05, 0.07]; sunC = [0, 0, 0]; fogD = 1 / 45; night = 0; }
     else if (typeof Flight !== 'undefined' && Flight.inside && Flight.ship.D.decks) { amb = [0.42, 0.43, 0.46]; gnd = [0.26, 0.26, 0.28]; sunC = sunC.map(v => v * 0.12); fog = [0.08, 0.09, 0.11]; fogD = 1 / 900; } // deep inside a mothership: its own lights
     else if (inSt) { amb = [0.24, 0.32, 0.36]; gnd = [0.12, 0.16, 0.18]; sunC = sunC.map(v => v * 0.3); fog = [0.05, 0.12, 0.14]; fogD = 1 / 110; }
@@ -646,7 +649,7 @@ class Game {
     if (this.mods && !this.under) for (const l of this.mods.lights()) addL(l.p, l.r, l.c);
     for (const [kk, part] of this.B.parts) if (part.id === 60 && this.active(kk)) { const [x, y, z] = unkey(kk); addL([x + 0.5, y + 0.6, z + 0.5], 9, [1, 0.85, 0.5]); }
     for (const p of players) if (p.glow) addL([p.p[0], p.p[1] + 0.4, p.p[2]], 10, [0.5, 0.85, 1]);
-    if (this.cave) addL([me.p[0], me.p[1] + 1.2, me.p[2]], 10, [0.6, 0.55, 0.45]);
+    if (this.cave || this.inCavern) addL([me.p[0], me.p[1] + 1.2, me.p[2]], 10, [0.6, 0.55, 0.45]);
     if (this.shipHook) this.shipHook.lights(addL);
     L.sort((a, b) => a[3] - b[3]);
     const lp = new Float32Array(32), lc = new Float32Array(24), lk = this.cave || inSt || (typeof Flight !== 'undefined' && Flight.inside) ? 1 : Math.min(1, o.dark / 0.45) * 0.85 + 0.15;
