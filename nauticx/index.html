@@ -280,6 +280,7 @@ body.playing.ctrl #ctrlexit{display:block}body.playing.ctrl.mob #downb{display:g
 </style></head><body>
 <div id="app">
  <div id="top">
+  <button class="tb" id="b_hub" style="display:none" title="Back to the hub">Hub</button>
   <div id="logo">Nautic<b>X</b></div>
   <button class="tb" id="b_file">📁<span class="lbl"> File</span></button>
   <button class="tb" id="b_games">📚<span class="lbl"> My Games</span></button>
@@ -7288,6 +7289,7 @@ P.addEventListener('keydown',e=>{if(e.key==='Escape'){P.classList.remove('on','r
 window.bxHelp=(topic)=>{P.classList.add('on');P.classList.remove('read');if(topic){const i=T.findIndex(t=>t[0].toLowerCase()===String(topic).toLowerCase());if(i>=0){cur=i;P.classList.add('read');}}list();};
 window.bxHelpTopics=T;
 /* the Help button, next to Settings */
+{const hb=document.getElementById('b_hub');if(hb&&parent!==window){hb.style.display='';hb.onclick=()=>{try { parent.postMessage({ t: 'ultranautic' }, location.origin); } catch (e) { }};}}
 const sb=document.getElementById('b_settings');
 if(sb&&!document.getElementById('b_help')){const b=document.createElement('button');b.className='tb';b.id='b_help';b.title='Help';
  b.innerHTML='<span class="icw"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.3a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.2-2.5 3.8M12 17v.01"></path></svg></span><span class="lbl"> Help</span>';
@@ -7717,6 +7719,54 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
     if(gui||(S.guis&&S.guis.length))earn('nauticx.gui');
     if(S.animations&&S.animations.length)earn('nauticx.animator');
   }catch(e){}},5000);
+})();
+</script>
+<script>
+// UltraNautic Hub: publish a game from My Games to the hub (Outernautica reviews it first; the player picks its icon),
+// and play a published game (?game=<id>) or a game waiting for review (?greq=<rid>, Outernautica's Test) in play-only mode.
+(function(){
+  const H=()=>{try{return parent!==window&&parent.HubGames?parent.HubGames:null;}catch(e){return null;}};
+  const q=location.search,gm=q.match(/[?&]game=([A-Za-z0-9_-]{3,80})/),rq=q.match(/[?&]greq=([A-Za-z0-9_-]{3,80})/);
+  if(!window.BX_MODMODE&&/[?&]library=1/.test(q))setTimeout(()=>{try{openLibrary();}catch(e){}},300);
+  if((gm||rq)&&!window.BX_MODMODE){
+    // play only: someone else's game never replaces your own saved place
+    window.BX_PLAYONLY=true;const _save=save;save=function(){if(window.BX_PLAYONLY)return;return _save.apply(this,arguments);};
+    const _stop=stopPlay;stopPlay=function(){if(window.BX_PLAYONLY){try{parent.postMessage({t:'ultranautic'},location.origin);}catch(e){}return;}return _stop.apply(this,arguments);};
+    setTimeout(async()=>{const h=H();if(!h){bxAlert('Open this game from UltraNautic Hub.');return;}
+      try{const g=await h.load(rq?'req':'game',(rq||gm)[1]);if(G)_stop();restore(g.data);hist=[];fut=[];startPlay();updateToolbar();}
+      catch(e){bxAlert(e.message||'This game could not be opened.');}},400);
+    return;
+  }
+  if(window.BX_MODMODE)return;
+  // the icon: a picture of the game, a picture from the phone, or one made in the icon maker
+  function pickIcon(g){return new Promise(res=>{const d=document.createElement('div');
+    d.style.cssText='position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px';
+    d.innerHTML='<div style="background:#1e2229;border:1px solid #3a4150;color:#e8ecf2;width:min(420px,100%);padding:16px;font:14px system-ui,sans-serif"><div style="font-weight:700;font-size:16px;margin-bottom:4px">Pick an icon for your game</div><div style="color:#9aa4b2;margin-bottom:12px">Players see it in the hub.</div><div style="display:flex;gap:12px;align-items:center;margin-bottom:12px"><div id="gpPrev" style="width:96px;height:96px;background:#0d1015 center/cover;border:1px solid #3a4150;flex:none"></div><div style="display:flex;flex-direction:column;gap:6px;flex:1"><button class="tb" data-k="shot">Use a picture of the game</button><button class="tb" data-k="up">Upload a picture</button><button class="tb" data-k="make">Make one</button></div></div><div style="display:flex;justify-content:flex-end;gap:8px"><button class="tb" data-k="no">Cancel</button><button class="tb" data-k="ok" style="background:#2f6fed;border-color:#2f6fed;color:#fff">Next</button></div></div>';
+    document.body.appendChild(d);let icon=g.icon||'';const prev=()=>{d.querySelector('#gpPrev').style.backgroundImage=icon?'url("'+icon+'")':'none';};prev();
+    const square=(src,cb)=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=256;const k=Math.max(256/im.width,256/im.height),x=c.getContext('2d');x.drawImage(im,(256-im.width*k)/2,(256-im.height*k)/2,im.width*k,im.height*k);cb(c.toDataURL('image/jpeg',0.86));};im.onerror=()=>bxAlert('That file is not a picture.');im.src=src;};
+    d.onclick=e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;
+      if(k==='no'){d.remove();res(null);}
+      if(k==='ok'){if(!icon){bxAlert('Pick an icon first.');return;}d.remove();res(icon);}
+      if(k==='shot'){if(!g.thumb){bxAlert('This game has no picture yet. Open it, then save it in My Games again.');return;}square(g.thumb,u=>{icon=u;prev();});}
+      if(k==='up'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const file=f.files[0];if(!file)return;const r=new FileReader();r.onload=()=>square(r.result,u=>{icon=u;prev();});r.readAsDataURL(file);};f.click();}
+      if(k==='make'){const o={props:{IconShapes:g.iconShapes||undefined}};d.style.display='none';iconMaker(o);
+        const t=setInterval(()=>{if(document.getElementById('icmk'))return;clearInterval(t);d.style.display='flex';if(o.props.Icon){icon=o.props.Icon;g.iconShapes=o.props.IconShapes;prev();}},250);}
+    };});}
+  async function publish(id,btn){const h=H();if(!h){bxAlert('Open NauticX from UltraNautic Hub to publish a game.');return;}
+    const L=libGet(),g=L.find(x=>x.id===id);if(!g)return;
+    const icon=await pickIcon(g);if(!icon)return;g.icon=icon;
+    const about=await bxPrompt('Publish "'+g.name+'" to the hub? Outernautica looks at it first. If it is accepted, everyone can play it.\n\nSay what your game is about (you can leave this empty):',g.about||'');if(about==null){libPut(L);return;}
+    g.about=String(about).trim().slice(0,500);libPut(L);btn.disabled=true;btn.textContent='Sending…';
+    try{await bxAlert(await h.send({id:g.id,name:g.name,about:g.about,data:g.data,icon:g.icon,parts:g.parts,bots:g.bots}));}catch(e){await bxAlert(e.message||'Could not send it. Try again.');}
+    openLibrary();}
+  const _open=openLibrary;openLibrary=function(){const r=_open.apply(this,arguments);
+    const h=H();if(!h)return r;
+    document.querySelectorAll('#libbody button[data-a="play"]').forEach(b=>{const row=b.parentNode;if(row.parentNode.querySelector('.gpPub'))return;
+      const w=document.createElement('div');w.className='lgb gpPub';const p=document.createElement('button');p.textContent='Publish to the hub';p.style.flex='1';p.onclick=()=>publish(b.dataset.id,p);w.appendChild(p);row.after(w);});
+    h.mine().then(sent=>{const W={wait:'Waiting for review',yes:'Published in the hub',no:'Not accepted'},last={};for(const x of sent)last[x.game_id]=x.status;
+      document.querySelectorAll('#libbody .gpPub button').forEach(p=>{const b=p.parentNode.previousElementSibling.querySelector('button[data-a="play"]');const st=b&&last[b.dataset.id];if(!st)return;const t=document.createElement('div');t.className='lgd';t.textContent=W[st]||'';p.parentNode.before(t);});}).catch(()=>{});
+    return r;};
+  try{$('b_games').onclick=openLibrary;$('libsearch').oninput=openLibrary;$('f_lib').onclick=()=>{$('filemenu').style.display='none';openLibrary();};}catch(e){}
 })();
 </script>
 </body></html>

@@ -98,7 +98,7 @@ function lorBridge(mb, dmb, a, b, w, k) {
   const L = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.ceil(L / 0.9), ux = (b[0] - a[0]) / L, uz = (b[2] - a[2]) / L, px = -uz, pz = ux, wood = hex('#7a5638'), wood2 = hex('#6a4a30'), rope = hex('#b8a27a');
   const P = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * Math.min(2, L * 0.03), a[2] + (b[2] - a[2]) * t];
   for (let s = 0; s < n; s++) { const p0 = P(s / n), p1 = P((s + 0.86) / n), c = s % 3 === 1 ? wood2 : shadeC(wood, 0.92 + (s * 7 % 5) * 0.03);
-    mb.quad([p0[0] - px * w, p0[1], p0[2] - pz * w], [p1[0] - px * w, p1[1], p1[2] - pz * w], [p1[0] + px * w, p1[1], p1[2] + pz * w], [p0[0] + px * w, p0[1], p0[2] + pz * w], c);
+    mb.quad([p0[0] - px * w, p0[1], p0[2] - pz * w], [p0[0] + px * w, p0[1], p0[2] + pz * w], [p1[0] + px * w, p1[1], p1[2] + pz * w], [p1[0] - px * w, p1[1], p1[2] - pz * w], c); // facing up, so you see the planks from above
     const p2 = P((s + 1) / n); mb.quad([p1[0] - px * w, p1[1] - 0.05, p1[2] - pz * w], [p2[0] - px * w, p2[1] - 0.05, p2[2] - pz * w], [p2[0] + px * w, p2[1] - 0.05, p2[2] + pz * w], [p1[0] + px * w, p1[1] - 0.05, p1[2] + pz * w], shadeC(wood2, 0.6)); }
   // under-beams
   for (const sd of [-1, 1]) for (let s = 0; s < 8; s++) { const p0 = P(s / 8), p1 = P((s + 1) / 8); MB.tube(dmb, [[p0[0] + px * w * sd * 0.8, p0[1] - 0.2, p0[2] + pz * w * sd * 0.8], [p1[0] + px * w * sd * 0.8, p1[1] - 0.2, p1[2] + pz * w * sd * 0.8]], () => 0.16, 4, wood2); }
@@ -271,13 +271,11 @@ const Lorinix = window.Lorinix = {
     this.who = {};
     for (const k of Object.keys(LOR_LINES)) { const L = LOR_LINES[k]; this.who[k] = { key: k, name: L.name, title: L.title, voice: n => 'voice/' + k + '/' + pad(n) + '.mp3?v1', draw: k === 'tobin' ? (g, S) => this.drawTobin2D(g, S) : (g, S) => Talk.drawBands(g, S, LOR_SIL[k]) }; }
   },
-  // his picture in the talking box: a round face, a hat with goggles, a red scarf
+  // his picture in the talking box: a plain round ball (no face, no scarf) in a wide hat with goggles on it, like his model
   drawTobin2D(g, S) {
     const c = S / 2, r = S * 0.3; g.fillStyle = '#dce8f2'; g.fillRect(0, 0, S, S);
-    g.fillStyle = '#d9a066'; g.beginPath(); g.arc(c, c + S * 0.08, r, 0, 7); g.fill(); g.strokeStyle = '#151515'; g.lineWidth = S * 0.02; g.stroke();
-    g.fillStyle = '#b8382c'; g.beginPath(); g.ellipse(c, c + S * 0.31, r * 0.95, r * 0.24, 0, 0, 7); g.fill(); g.stroke(); g.fillRect(c + r * 0.3, c + S * 0.33, r * 0.28, r * 0.6);
-    g.fillStyle = '#151515'; for (const sx of [-1, 1]) { g.beginPath(); g.arc(c + sx * r * 0.36, c + S * 0.06, S * 0.035, 0, 7); g.fill(); }
-    g.beginPath(); g.arc(c, c + S * 0.12, r * 0.4, 0.25, 2.9); g.lineWidth = S * 0.018; g.stroke();
+    const sh = g.createRadialGradient(c - r * 0.35, c + S * 0.08 - r * 0.2, r * 0.1, c, c + S * 0.08, r); sh.addColorStop(0, '#e8b27a'); sh.addColorStop(1, '#c08850');
+    g.fillStyle = sh; g.beginPath(); g.arc(c, c + S * 0.08, r, 0, 7); g.fill(); g.strokeStyle = '#151515'; g.lineWidth = S * 0.02; g.stroke();
     g.fillStyle = '#4a3426'; g.fillRect(c - r * 1.25, c - r * 0.55, r * 2.5, S * 0.05); g.fillRect(c - r * 0.7, c - r * 1.25, r * 1.4, r * 0.75); g.fillStyle = '#b8382c'; g.fillRect(c - r * 0.7, c - r * 0.68, r * 1.4, S * 0.04);
     g.strokeStyle = '#8a7a5a'; g.lineWidth = S * 0.025; for (const sx of [-1, 1]) { g.beginPath(); g.arc(c + sx * r * 0.34, c - r * 0.9, S * 0.05, 0, 7); g.stroke(); }
   },

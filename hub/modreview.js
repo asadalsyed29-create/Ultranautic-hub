@@ -1,5 +1,5 @@
-// The Mods tab: My Mods (mods you made), Mod Gallery (mods Outernautica accepted), Downloaded mods, and Requests (Outernautica only).
-// A player taps "Send to review" on one of their mods; it waits in Requests until Outernautica accepts it (then it shows in the
+// The Mods tab: My Mods (mods you made), Mod Gallery (mods Outernautica accepted) and Downloaded mods.
+// A player taps "Send to review" on one of their mods; it waits in Outernautica's Inbox (mod requests) until Outernautica accepts it (then it shows in the
 // Mod Gallery) or declines it. Requests and the gallery are kept by the hub's Cloudflare Worker at /api/mods/.
 // Mods themselves are made in NauticX's mod maker and saved on the device in 'nauticx-mod-library' (downloads have ids gal_...).
 (() => {
@@ -45,7 +45,7 @@
     });
   }
 
-  const VIEWS = [['mine', 'My Mods'], ['gallery', 'Mod Gallery'], ['downloaded', 'Downloaded mods'], ['requests', 'Requests']];
+  const VIEWS = [['mine', 'My Mods'], ['gallery', 'Mod Gallery'], ['downloaded', 'Downloaded mods']];
   let view = 'mine';
   function build() {
     if ($('p-mods')) return;
@@ -57,13 +57,12 @@
   }
   const say = t => { $('modList').innerHTML = `<p class="note">${esc(t)}</p>`; };
   function paint() {
-    if (view === 'requests' && !owner()) view = 'mine';
-    document.querySelectorAll('#modSeg button').forEach(b => { b.classList.toggle('on', b.dataset.v === view); if (b.dataset.v === 'requests') b.style.display = owner() ? '' : 'none'; });
+    document.querySelectorAll('#modSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === view));
     $('modBar').innerHTML = view === 'mine' ? '<button class="pri" id="modNew">New mod</button><button id="modOpen">Open the mod maker</button>' : '<button id="modRefresh">Refresh</button>';
-    $('modNote').textContent = { mine: 'Mods you made on this device. Tap Send to review to ask Outernautica to put one in the Mod Gallery.', gallery: 'Mods that players made, picked by Outernautica. Download one to use it in your Nautic Online servers.', downloaded: 'Mods you downloaded from the Mod Gallery. Pick them when you make a Nautic Online server.', requests: 'Mods that players sent to review. Accept a mod to put it in the Mod Gallery.' }[view];
+    $('modNote').textContent = { mine: 'Mods you made on this device. Tap Send to review to ask Outernautica to put one in the Mod Gallery.', gallery: 'Mods that players made, picked by Outernautica. Download one to use it in your Nautic Online servers.', downloaded: 'Mods you downloaded from the Mod Gallery. Pick them when you make a Nautic Online server.' }[view];
     if ($('modNew')) { $('modNew').onclick = newMod; $('modOpen').onclick = () => openApp('nauticx/?app=1&mod=1'); }
     if ($('modRefresh')) $('modRefresh').onclick = paint;
-    ({ mine: showMine, gallery: showGallery, downloaded: showDownloaded, requests: showRequests })[view]();
+    ({ mine: showMine, gallery: showGallery, downloaded: showDownloaded })[view]();
   }
 
   // ---------- My Mods ----------
@@ -135,13 +134,13 @@
     });
   }
 
-  // ---------- Requests (Outernautica) ----------
-  async function showRequests() {
+  // ---------- mod requests (Outernautica, shown in the Inbox) ----------
+  async function showRequests(box) {
+    const say = t => { box.innerHTML = `<p class="note">${esc(t)}</p>`; };
     say('Loading…');
     let j; try { j = await call('requests', null, true); } catch (e) { say(e.message); return; }
-    if (view !== 'requests') return;
+    if (!box.isConnected) return;
     if (!j.requests.length) { say('No mod requests right now.'); return; }
-    const box = $('modList');
     box.innerHTML = j.requests.map(m => card(m, 'By ' + m.by, 'Sent ' + when(m.at) + '.', `<button data-r="look" data-id="${esc(m.rid)}">Try it</button><button class="pri" data-r="accept" data-id="${esc(m.rid)}">Accept</button><button data-r="decline" data-id="${esc(m.rid)}">Decline</button>`)).join('');
     box.querySelectorAll('button[data-r]').forEach(b => b.onclick = async () => {
       const rid = b.dataset.id, m = j.requests.find(x => x.rid === rid), a = b.dataset.r;
@@ -149,7 +148,7 @@
       b.disabled = true;
       try {
         if (a === 'look') { const full = await call('requests/' + encodeURIComponent(rid), null, true); look(full.name + ' by ' + full.by, full.data); }
-        else { await call(a, { rid }); show(a === 'accept' ? 'Accepted' : 'Declined', a === 'accept' ? '"' + m.name + '" is in the Mod Gallery now.' : '"' + m.name + '" was declined.'); showRequests(); }
+        else { await call(a, { rid }); show(a === 'accept' ? 'Accepted' : 'Declined', a === 'accept' ? '"' + m.name + '" is in the Mod Gallery now.' : '"' + m.name + '" was declined.'); dispatchEvent(new Event('hubfeedback')); }
       } catch (e) { show('Something went wrong', e.message); }
       b.disabled = false;
     });
@@ -166,12 +165,12 @@
     try { const u = await HubAccount.user(); if (!u) return []; const r = await fetch(API + 'mine', { headers: { authorization: 'Bearer ' + await u.getIdToken() }, cache: 'no-store' }); return r.ok ? (await r.json()).sent : []; } catch (e) { return []; }
   }
 
-  function check() { build(); const r = document.querySelector('#modSeg [data-v="requests"]'); if (r) r.style.display = owner() ? '' : 'none'; if (view === 'requests' && !owner()) { view = 'mine'; if ($('p-mods').classList.contains('on')) paint(); } }
+  function check() { build(); }
   build();
   // from a player's profile: download a gallery mod, or open it to look around
   async function grab(id, kind) {
     const full = await call('gallery/' + encodeURIComponent(id));
     if (kind === 'look') look(full.name + ' by ' + full.by, full.data); else download(full);
   }
-  window.HubModReview = { check, send, mine, shown: paint, grab };
+  window.HubModReview = { check, send, mine, shown: paint, grab, requests: showRequests };
 })();

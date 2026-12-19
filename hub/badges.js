@@ -63,7 +63,8 @@ const HubBadges = (() => {
     ['carrier.home', 'Dream home', 'Have 100 things built on your carrier']
   ];
   const OWNER_BADGE = ['owner.galactic', 'Galactic owner', 'The owner of UltraNautic Hub'];
-  const BY_ID = new Map(LIST.concat([OWNER_BADGE]).map(b => [b[0], { id: b[0], name: b[1], desc: b[2], app: b[0].split('.')[0] }]));
+  const CITIZEN_BADGE = ['supporter.citizen', 'Galactic citizens', 'A supporter of Outernautica'];
+  const BY_ID = new Map(LIST.concat([OWNER_BADGE, CITIZEN_BADGE]).map(b => [b[0], { id: b[0], name: b[1], desc: b[2], app: b[0].split('.')[0] }]));
   const K = 'ultranautic.badges';
   const json = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } };
   const img = id => 'hub/badges/' + id.replace('.', '-') + '.webp';
@@ -85,7 +86,7 @@ const HubBadges = (() => {
     return out;
   }
   // every badge earned on this device
-  function mine() { return [...new Set(Object.keys(json(K, {})).concat(fromSaves()))].filter(id => BY_ID.has(id) && id !== OWNER_BADGE[0]); }
+  function mine() { return [...new Set(Object.keys(json(K, {})).concat(fromSaves()))].filter(id => BY_ID.has(id) && id !== OWNER_BADGE[0] && id !== CITIZEN_BADGE[0]); }
   // the server's list (from every device) is kept here too
   function keep(ids) {
     const b = json(K, {}); let ch = false;

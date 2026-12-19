@@ -1,0 +1,45 @@
+/* the reworked Apps section (Outernautica's beta) */
+#ap2{display:none}
+#p-apps.ap2On #ap2{display:block}
+#p-apps.ap2On>.apps,#p-apps.ap2On>.note{display:none}
+.ap2Show{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -16px}
+.ap2Show::-webkit-scrollbar{display:none}
+.ap2Slide{flex:none;width:100%;height:300px;scroll-snap-align:start;background:#061428 center/cover;position:relative;border-bottom:1px solid var(--line)}
+.ap2Slide .in{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:flex-end;gap:12px;padding:60px 16px 14px;background:linear-gradient(transparent,rgba(4,12,26,.92) 55%)}
+.ap2Slide img{width:64px;height:64px;object-fit:cover;border:1px solid var(--line);flex:none}
+.ap2Slide .t{flex:1;min-width:0;display:flex;flex-direction:column}
+.ap2Slide .t>i{font-style:normal;font-size:11.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--acc)}
+.ap2Slide .t b{font-size:22px;line-height:1.2}
+.ap2Slide .t span{font-size:13px;color:#cfe0f0;margin-top:2px}
+.ap2Slide .t em{font-style:normal;font-size:12px;font-weight:700;margin-top:5px;display:flex;align-items:center;gap:5px}
+.ap2Slide .pri{flex:none;min-width:84px}
+.ap2Dots{display:flex;justify-content:center;gap:6px;margin:10px 0 4px}
+.ap2Dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.ap2Dots i.on{background:var(--acc)}
+.ap2Head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:14px 0 10px}
+.ap2Head h2{margin:0;font-size:20px}
+.ap2Seg{display:flex;gap:6px;margin:0 0 12px}
+.ap2Seg button{min-height:36px;padding:6px 16px;font-size:14px}
+.ap2Seg button.on{background:var(--acc);color:#04201b;border-color:var(--acc)}
+#ap2List{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.ap2Card{background:var(--panel);border:1px solid var(--line);padding:12px}
+.ap2Card .top{display:flex;gap:12px;align-items:center}
+.ap2Card .top img{width:72px;height:72px;object-fit:cover;border:1px solid var(--line);flex:none}
+.ap2Card .t{flex:1;min-width:0}
+.ap2Card .t>i{font-style:normal;font-size:11.5px;color:var(--dim)}
+.ap2Card .t b{display:block;font-size:17px}
+.ap2Card .st{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--dim);margin-top:2px}
+.ap2Card .st .live{color:var(--tx);font-weight:600;display:flex;align-items:center;gap:5px}
+.ap2Card p{margin:10px 0 0;font-size:13.5px;color:var(--dim);line-height:1.45}
+.ap2Card .bd{margin-top:10px}
+.ap2Card .bd .row{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-bottom:4px}
+.ap2Card .bd .bar{height:6px;background:#061428;border:1px solid var(--line)}
+.ap2Card .bd .bar i{display:block;height:100%;background:linear-gradient(90deg,#3fd6c0,#7fe3ff)}
+.ap2Mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-bottom:20px}
+.ap2Mod{justify-content:flex-start;gap:10px;padding:6px;min-height:0;text-align:left}
+.ap2Mod img,.ap2Mod .ph{width:48px;height:48px;object-fit:cover;flex:none;background:#061428}
+.ap2Mod span{display:flex;flex-direction:column;min-width:0}
+.ap2Mod b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ap2Mod i{font-style:normal;font-size:11.5px;color:var(--dim);font-weight:400}
+@media (min-width:760px){.ap2Slide{height:380px}}
+.ap2Mods .note{grid-column:1/-1}

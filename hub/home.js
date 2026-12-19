@@ -126,7 +126,7 @@ const HubHome = (() => {
   function onClick(e) {
     const t = e.target.closest('[data-f],[data-app],[data-go],[data-uid],[data-join],[data-dot]'); if (!t) return;
     if (t.dataset.dot) { const s = $('hmSlides'); clearInterval(slideT); s.scrollTo({ left: +t.dataset.dot * s.clientWidth, behavior: 'smooth' }); return; }
-    if (t.dataset.join) { openApp('online/?app=1&server=' + t.dataset.join); return; }
+    if (t.dataset.join) { openApp('online/?app=1&server=' + encodeURIComponent(t.dataset.join)); return; }
     if (t.dataset.f) {
       const f = FEATURED.filter(x => !x.when || x.when())[+t.dataset.f]; if (!f) return;
       if (f.app) openApp(app(f.app).open);
@@ -140,6 +140,7 @@ const HubHome = (() => {
   }
 
   function shown(t) {
+    if (typeof HubHome2 !== 'undefined' && HubHome2.on()) { onHome = false; return HubHome2.shown(t); }
     onHome = t === 'home'; if (!onHome) return;
     build(); paint(); load(); loadMods();
     clearInterval(refreshT); refreshT = setInterval(() => { if (onHome && !document.hidden && !$('run').classList.contains('on')) load(); }, 30000);

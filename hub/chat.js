@@ -65,6 +65,7 @@ const HubChat = (() => {
   const ask = async (t, o) => { await connect(); return call(t, o); };
   function got(data) {
     let m; try { m = JSON.parse(data); } catch (e) { return; }
+    if (m.t === 'feedback' || m.t === 'feedback-reply') { dispatchEvent(new CustomEvent('hubfeedback', { detail: m.t })); return; }
     if (m.t === 're') { const w = waiting.get(m.tag); if (!w) return; waiting.delete(m.tag); m.error ? w.rej(new Error(m.error)) : w.res(m); return; }
     if (m.t === 'msg') {
       const mine = m.msg.uid === (me && me.uid);
@@ -79,7 +80,7 @@ const HubChat = (() => {
     if (m.t === 'unlinked') { HubAccount.rename({ ytid: '', yt: '', ytname: '' }); gate(() => { }); return; }
     if (m.t === 'news') { toast(m.text); return; }
     if (m.t === 'banned') { toast('You were banned from chat and friend requests.'); return; }
-    if (m.t === 'report') { paintReportsRow(); return; }
+    if (m.t === 'report') { dispatchEvent(new CustomEvent('hubfeedback', { detail: 'report' })); return; }
     if (m.t === 'friends') { if (m.news) toast(m.news); if (onPage === 'friends') paintFriends(); if (onPage === 'chat') paintList(); }
   }
 
@@ -298,7 +299,7 @@ const HubChat = (() => {
   function build() {
     if ($('p-chat')) return;
     const c = document.createElement('div'); c.className = 'page'; c.id = 'p-chat';
-    c.innerHTML = `${PUSH_BAR('chatPush')}<div class="plist" id="chatReports"></div><p class="note" id="chatNote">Chat with everyone in the hub, or with your friends.</p><div class="plist" id="chatList"></div>`;
+    c.innerHTML = `${PUSH_BAR('chatPush')}<p class="note" id="chatNote">Chat with everyone in the hub, or with your friends.</p><div class="plist" id="chatList"></div>`;
     const f = document.createElement('div'); f.className = 'page'; f.id = 'p-friends';
     f.innerHTML = `${PUSH_BAR('frPush')}<div class="bar"><input id="frQ" maxlength="20" placeholder="Search for a name or username" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="pri" id="frGo">Search</button></div>
       <div class="plist" id="frFound"></div><div id="frLists"></div><div class="plist" id="frAll"></div>`;
@@ -384,7 +385,7 @@ const HubChat = (() => {
       }
       if (a === 'unblock') { await ask('unblock', { uid: p.uid }); blocks.delete(p.uid); toast(p.name + ' is unblocked.'); }
       if (a === 'report') {
-        const r = await sheet('Report ' + p.name, m ? 'Outernautica and the admins will see this message and the ones before it. Say what\'s wrong (you can leave this empty):' : 'Outernautica and the admins will see their last messages. Say what\'s wrong:', [{ k: 1, label: 'Send report', cls: 'pri' }], 'What happened?');
+        const r = await sheet('Report ' + p.name, m ? 'Outernautica will see this message and the ones before it. Say what\'s wrong (you can leave this empty):' : 'Outernautica will see their last messages. Say what\'s wrong:', [{ k: 1, label: 'Send report', cls: 'pri' }], 'What happened?');
         if (!r || r.k !== 1) return;
         await ask('report', { uid: p.uid, to: m ? (open ? open.to : 'all') : '', id: m ? m.id : 0, why: r.text });
         toast('Report sent. Thank you.');
@@ -401,42 +402,6 @@ const HubChat = (() => {
     } catch (e) { toast(e.message); }
   }
   function hideBlocked() { document.querySelectorAll('#chatMsgs .msg').forEach(d => { const b = d.querySelector('[data-prof]'); if (b && blocks.has(b.dataset.prof)) d.style.display = 'none'; }); }
-  // Outernautica and admins: the reports waiting
-  async function paintReportsRow() {
-    const box = $('chatReports'); if (!box) return;
-    if (!me) { try { me = (await ask('hello', {})).me; } catch (e) { return; } }
-    if (!(me && (me.admin || me.owner))) { box.innerHTML = ''; return; }
-    let r; try { r = await ask('reports'); } catch (e) { return; }
-    box.innerHTML = `<div class="prow${r.reports.length ? ' new' : ''}"><button class="pwho" id="repOpen"><div class="av" style="width:40px;height:40px;background:#6e1b2a">!</div><span><b>Reports</b><small>${r.reports.length ? r.reports.length + ' waiting' : 'None waiting'}</small></span></button></div>`;
-    $('repOpen').onclick = () => openReports();
-  }
-  async function openReports() {
-    let d = $('repOv');
-    if (!d) { document.body.insertAdjacentHTML('beforeend', '<div class="ov" id="repOv" style="z-index:60"><div class="hd"><button id="repBack">Back</button><h3>Reports</h3></div><div class="bd" id="repBody"></div></div>'); d = $('repOv'); $('repBack').onclick = () => history.back(); addEventListener('popstate', () => $('repOv').classList.remove('on')); }
-    if (!d.classList.contains('on')) { d.classList.add('on'); history.pushState({ ov: 'rep' }, ''); }
-    $('repBody').innerHTML = '<p class="note">Loading…</p>';
-    let r; try { r = await ask('reports'); } catch (e) { $('repBody').innerHTML = `<p class="note">${esc(e.message)}</p>`; return; }
-    if (!r.reports.length) { $('repBody').innerHTML = '<p class="note">No reports waiting.</p>'; return; }
-    const when_ = t => new Date(t).toLocaleString();
-    $('repBody').innerHTML = r.reports.map(x => `<div class="rep" data-id="${x.id}">
-      <div class="rh"><b>${esc(x.who ? x.who.name : '?')}</b> reported by ${esc(x.by ? x.by.name : '?')} · ${esc(when_(x.at))}${x.room === 'dm' ? ' · in a friend chat' : x.room === 'all' ? ' · in Everyone' : ''}</div>
-      ${x.why ? `<div class="rw">“${esc(x.why)}”</div>` : ''}
-      <div class="rc">${x.context.map(c => `<div><b>${esc(c.name)}:</b> ${esc(c.text.slice(0, 400))}</div>`).join('')}${x.text ? `<div class="rt"><b>${esc(x.who ? x.who.name : '')}:</b> ${esc(x.text.slice(0, 2000))}</div>` : ''}</div>
-      <div class="bar"><button data-k="prof">Profile</button>${x.room === 'all' && x.msgid ? '<button data-k="del">Delete message</button>' : ''}<button class="bad" data-k="ban">Ban</button><button data-k="done">Dismiss</button></div></div>`).join('');
-    $('repBody').querySelectorAll('.rep').forEach(el => {
-      const x = r.reports.find(y => y.id === +el.dataset.id);
-      el.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => {
-        try {
-          if (b.dataset.k === 'prof') return profile(x.who.uid);
-          if (b.dataset.k === 'del') { await ask('delete', { id: x.msgid }); b.remove(); toast('Deleted.'); return; }
-          if (b.dataset.k === 'ban') { await safety('ban', x.who); }
-          if (b.dataset.k === 'done') await ask('report-done', { id: x.id });
-          openReports(); paintReportsRow();
-        } catch (e) { toast(e.message); }
-      });
-    });
-  }
-
   // ---------- Friends ----------
   async function search() {
     const q = $('frQ').value.trim();
@@ -480,7 +445,6 @@ const HubChat = (() => {
 
   // ---------- Chat list ----------
   async function paintList() {
-    paintReportsRow();
     let r = { friends: friendsList };
     try { r = await ask('friends'); friendsList = r.friends; } catch (e) { if (!friendsList.length) $('chatNote').textContent = e.message; }
     const everyone = { uid: 'all', name: 'Everyone' };
@@ -559,6 +523,7 @@ const HubChat = (() => {
     const own = p.state === 'me', have = new Set(p.badges || []);
     let html = '', n = 0;
     if (p.owner) { const b = HubBadges.get('owner.galactic'); html += `<div class="pbapp"><div class="pbrow"><button class="pb gal" data-b="${b.id}"><img src="${HubBadges.img(b.id)}" alt=""><span>${esc(b.name)}</span></button></div></div>`; }
+    if (p.supporter) { const b = HubBadges.get('supporter.citizen'); html += `<div class="pbapp"><div class="pbrow"><button class="pb gal cit" data-b="${b.id}"><img src="${HubBadges.img(b.id)}" alt=""><span>${esc(b.name)}</span></button></div></div>`; }
     for (const [app, name] of HubBadges.APPS) {
       const L = HubBadges.LIST.filter(b => b.app === app), got = L.filter(b => have.has(b.id));
       n += got.length;
@@ -573,20 +538,21 @@ const HubChat = (() => {
     if (!again) { $('profBody').innerHTML = '<p class="note">Loading…</p>'; $('profOv').classList.add('on'); history.pushState({ ov: 'prof' }, ''); }
     let r; try { r = await ask('profile', byName ? { name: byName } : { uid }); } catch (e) { $('profBody').innerHTML = `<p class="note">${esc(e.message)}</p>`; return; }
     const p = profP = r.person, mine = p.state === 'me', bg = badgeGrid(p);
-    $('profBody').innerHTML = `<div class="pban${p.owner ? ' gx' : ''}"></div>
+    $('profBody').innerHTML = `<div class="pban${p.owner || p.supporter ? ' gx' : ''}"></div>
       <div class="prof">${avatar(p, 96)}<div><h2>${esc(p.name)}</h2>${tag(p)}${p.user && p.user !== p.name ? `<div style="color:var(--dim)">Username: ${esc(p.user)}</div>` : ''}${p.here ? '<div class="phere">Playing Nautic Online now</div>' : ''}</div></div>
       <div class="bar pacts">${p.blocked ? '' : stateButtons(p)}${p.state === 'friend' ? `<button data-act="remove" data-uid="${esc(p.uid)}">Remove friend</button>` : ''}
         ${p.here && !mine ? '<button class="pri" data-x="join">Join in Nautic Online</button>' : ''}
         ${p.yt ? `<a class="yt" href="${esc(ytUrl(p.yt))}" target="_blank" rel="noopener noreferrer">${YT_ICON}Visit channel${p.yt[0] === '@' ? ` <span>${esc(p.yt)}</span>` : ''}</a>` : ''}
         ${!mine ? `<button data-x="watch">${p.watching ? 'Stop telling me when they play Nautic Online' : 'Tell me when they play Nautic Online'}</button>` : ''}
         ${mine ? '<button data-x="link">Copy my profile link</button>' : ''}
-        ${mine && !p.owner ? `<button data-x="banner">${p.banner ? 'Change banner' : 'Add a banner'}</button>${p.banner ? '<button data-x="unbanner">Remove banner</button>' : ''}` : ''}</div>
+        ${mine && !p.owner && !p.supporter ? `<button data-x="banner">${p.banner ? 'Change banner' : 'Add a banner'}</button>${p.banner ? '<button data-x="unbanner">Remove banner</button>' : ''}` : ''}</div>
       ${p.state === 'me' ? '' : `<div class="bar safe">${p.blocked ? `<button data-act="unblock">Unblock</button>` : `<button data-act="block">Block</button>`}<button data-act="report">Report</button>${me && (me.admin || me.owner) && !p.admin && !p.owner ? (p.banned ? `<button data-act="unban">Unban</button>` : `<button class="bad" data-act="ban">Ban</button>`) : ''}</div>${p.banned ? '<p class="check bad">Banned from chat and friend requests.</p>' : ''}${p.blocked ? '<p class="check">You blocked this player.</p>' : ''}`}
-      <h3 class="sub">Badges <small>${bg.n + (p.owner ? 1 : 0)}</small></h3><div class="pbadges">${bg.html}</div><p class="pbinfo" id="pbInfo"></p>
+      <h3 class="sub">Badges <small>${bg.n + (p.owner ? 1 : 0) + (p.supporter ? 1 : 0)}</small></h3><div class="pbadges">${bg.html}</div><p class="pbinfo" id="pbInfo"></p>
       <h3 class="sub">Accepted mods</h3><div id="profMods"><p class="note">Loading…</p></div>`;
     // the banner
     const ban = $('profBody').querySelector('.pban');
     if (p.owner) ban.append(HubGalaxy.make());
+    else if (p.supporter) ban.append(HubGalaxy.make('star'));
     else if (okBanner(p.banner)) { const i = new Image(); i.alt = ''; i.src = p.banner; ban.append(i); }
     else ban.classList.add('none');
     $('profBody').querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
@@ -603,7 +569,7 @@ const HubChat = (() => {
   }
   function profileByName(name) { return profile(null, false, name); }
   async function profAct(x, p, b) {
-    if (x === 'join') { history.back(); setTimeout(() => openApp('online/?app=1&server=' + p.here), 60); return; }
+    if (x === 'join') { history.back(); setTimeout(() => openApp('online/?app=1&server=' + encodeURIComponent(p.here)), 60); return; }
     if (x === 'link') {
       const l = linkOf(p);
       try { await navigator.clipboard.writeText(l); toast('Your profile link is copied.'); } catch (e) { show('Your profile link', l); }
@@ -739,5 +705,7 @@ const HubChat = (() => {
   let appNow = '';
   function app(a) { appNow = String(a || ''); if (ws && ws.readyState === 1) call('app', { app: appNow }).catch(() => { }); }
   const home = () => ask('home');
-  return { init, shown, profile, profileByName, gate, pushToggle, pushPaint, askPush, here, app, home, avatar, connect, openChat: (uid, name) => ask('profile', { uid }).then(r => openChat(uid, name, r.person)) };
+  const person = uid => ask('profile', { uid }).then(r => r.person);
+  const find = q => ask('search', { q }).then(r => r.people);
+  return { rpc: ask, ban: p => safety('ban', p), init, shown, profile, profileByName, gate, pushToggle, pushPaint, askPush, here, app, home, person, find, avatar, connect, openChat: (uid, name) => ask('profile', { uid }).then(r => openChat(uid, name, r.person)) };
 })();
