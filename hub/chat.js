@@ -15,6 +15,8 @@ const HubChat = (() => {
   }
   const tag = p => p && p.admin ? '<span class="tag">Admin</span>' : '';
   const ytUrl = yt => 'https://www.youtube.com/' + (yt[0] === '@' ? yt : yt.replace(/^channel\//, 'channel/'));
+  // the notification sound: a black hole (NASA Chandra's sonification of the black hole in the Perseus galaxy cluster)
+  const ding = (() => { let a = null; return () => { try { if (!a) a = new Audio('hub/sounds/blackhole.mp3'); a.volume = .85; a.currentTime = 0; a.play().catch(() => { }); } catch (e) { } }; })();
   function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 3000); }
 
   // ---------- the live connection ----------
@@ -65,23 +67,23 @@ const HubChat = (() => {
   const ask = async (t, o) => { await connect(); return call(t, o); };
   function got(data) {
     let m; try { m = JSON.parse(data); } catch (e) { return; }
-    if (m.t === 'feedback' || m.t === 'feedback-reply') { dispatchEvent(new CustomEvent('hubfeedback', { detail: m.t })); return; }
+    if (m.t === 'feedback' || m.t === 'feedback-reply') { ding(); toast(m.t === 'feedback' ? 'Something new in your Inbox.' : 'Outernautica answered what you sent.'); dispatchEvent(new CustomEvent('hubfeedback', { detail: m.t })); return; }
     if (m.t === 're') { const w = waiting.get(m.tag); if (!w) return; waiting.delete(m.tag); m.error ? w.rej(new Error(m.error)) : w.res(m); return; }
     if (m.t === 'msg') {
       const mine = m.msg.uid === (me && me.uid);
       readable(m.to, m.msg).then(msg => {
         if (open && open.to === m.to) addMsg(msg);
-        else if (m.to !== 'all' && !mine) { unread.add(m.to); paintDots(); toast(msg.name + ': ' + msg.text.slice(0, 80)); }
+        else if (m.to !== 'all' && !mine) { unread.add(m.to); paintDots(); toast(msg.name + ': ' + msg.text.slice(0, 80)); ding(); }
       });
       return;
     }
     if (m.t === 'del') { const e = document.querySelector(`#chatMsgs [data-id="${m.id}"]`); if (e) e.remove(); return; }
     // your channel was linked to another account by its owner: link one again
     if (m.t === 'unlinked') { HubAccount.rename({ ytid: '', yt: '', ytname: '' }); gate(() => { }); return; }
-    if (m.t === 'news') { toast(m.text); return; }
+    if (m.t === 'news') { toast(m.text); ding(); return; }
     if (m.t === 'banned') { toast('You were banned from chat and friend requests.'); return; }
-    if (m.t === 'report') { dispatchEvent(new CustomEvent('hubfeedback', { detail: 'report' })); return; }
-    if (m.t === 'friends') { if (m.news) toast(m.news); if (onPage === 'friends') paintFriends(); if (onPage === 'chat') paintList(); }
+    if (m.t === 'report') { ding(); toast('Something new in your Inbox.'); dispatchEvent(new CustomEvent('hubfeedback', { detail: 'report' })); return; }
+    if (m.t === 'friends') { if (m.news) { toast(m.news); ding(); } if (onPage === 'friends') paintFriends(); if (onPage === 'chat') paintList(); }
   }
 
   // ---------- phone notifications ----------
