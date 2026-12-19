@@ -16,19 +16,20 @@ const RbZone = window.RbZone = {
   clamp(v, a = 0, b = 1) { return v < a ? a : v > b ? b : v; },
   // ---------- pictures ----------
   // makes a colour picture and a bump (normal) picture from a painter that gives [r, g, b, height] for each pixel
-  paint(W, H, f, bump) {
+  // lin: for the detailed world's own shader (js/detail-world.js): colours as painted, and the height kept in the alpha
+  paint(W, H, f, bump, lin) {
     const T = THREE, col = new Uint8Array(W * H * 4), ht = new Float32Array(W * H);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const o = y * W + x, c = f(x / W, y / H); col[o * 4] = c[0]; col[o * 4 + 1] = c[1]; col[o * 4 + 2] = c[2]; col[o * 4 + 3] = 255; ht[o] = c[3]; }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const o = y * W + x, c = f(x / W, y / H); col[o * 4] = c[0]; col[o * 4 + 1] = c[1]; col[o * 4 + 2] = c[2]; col[o * 4 + 3] = lin ? Math.max(0, Math.min(255, c[3] * 255)) : 255; ht[o] = c[3]; }
     const nor = new Uint8Array(W * H * 4), at = (x, y) => ht[((y + H) % H) * W + ((x + W) % W)];
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const dx = (at(x + 1, y) - at(x - 1, y)) * bump, dy = (at(x, y + 1) - at(x, y - 1)) * bump, l = Math.hypot(dx, dy, 1), o = (y * W + x) * 4;
       nor[o] = (-dx / l * 0.5 + 0.5) * 255; nor[o + 1] = (dy / l * 0.5 + 0.5) * 255; nor[o + 2] = (1 / l * 0.5 + 0.5) * 255; nor[o + 3] = 255;
     }
-    const mk = (d, srgb) => { const t = new T.DataTexture(d, W, H, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.flipY = false; if (srgb) t.encoding = T.sRGBEncoding; t.needsUpdate = true; return t; };
+    const mk = (d, srgb) => { const t = new T.DataTexture(d, W, H, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.flipY = false; if (srgb && !lin) t.encoding = T.sRGBEncoding; t.needsUpdate = true; return t; };
     return { map: mk(col, true), normalMap: mk(nor, false) };
   },
   // grass and soil seen from close up: three greens in drifts, clover leaves, thin dry blades, bits of bare soil
-  groundPics(S) {
+  groundPics(S, lin) {
     const P = 8, rnd = (i, s) => this.h2(i, s, 91);
     // the little things drawn over the base: clover leaves and dry blades, put down once
     const clover = [], blades = [];
@@ -58,10 +59,10 @@ const RbZone = window.RbZone = {
         }
       }
       return [r, g, b, h];
-    }, 3.2);
+    }, 3.2, lin);
   },
   // bark: deep furrows running along the log, rough plates between them, a few patches of moss
-  barkPics(W, H) {
+  barkPics(W, H, lin) {
     return this.paint(W, H, (u, v) => {
       const warp = this.fbm(u * 6, v * 2, 6, 21, 3) * 0.08, ridge = this.fbm((u + warp) * 18, v * 3, 18, 23, 4);
       const fur = Math.pow(this.clamp(1 - Math.abs(ridge - 0.5) * 3.2), 1.6), plate = this.fbm(u * 40, v * 14, 40, 29, 3);
@@ -70,7 +71,7 @@ const RbZone = window.RbZone = {
       const grey = this.clamp((plate - 0.6) * 3) * h; r = this.mix(r, 128, grey * 0.4); g = this.mix(g, 118, grey * 0.4); b = this.mix(b, 104, grey * 0.4);
       const moss = this.clamp((this.fbm(u * 5, v * 2.5, 5, 31, 4) - 0.6) * 5) * (0.5 + h * 0.5); r = this.mix(r, 70, moss * 0.85); g = this.mix(g, 104, moss * 0.85); b = this.mix(b, 38, moss * 0.85); h += moss * 0.15;
       return [r, g, b, h];
-    }, 6);
+    }, 6, lin);
   },
   // the cut ends: growth rings, a dark heart, cracks from the middle, bark round the rim
   ringPics(S) {

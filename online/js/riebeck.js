@@ -3,7 +3,8 @@
 // Ship model: "Outer Wilds : The ship" by courgeon (https://sketchfab.com/courgeon), CC-BY-NC-4.0.
 // Riebeck model: the rigged model the owner was sent (models/riebeck.glb).
 // the detailed zone round him and the ship: the world leaves its own trees, bushes and flowers out of this circle (see terrain.js)
-if (window.NAUTIC_BETA) window.RB_ZONE = { x: 51, z: 4.5, r: 22 };
+// (with the detailed world on, js/detail-world.js does the whole world round you instead, so the zone isn't needed)
+if (window.NAUTIC_BETA && !(window.Detail && Detail.wanted())) window.RB_ZONE = { x: 51, z: 4.5, r: 22 };
 const Riebeck = window.Riebeck = {
   maskU: { value: 1 }, on: false, h: null, gfx: null, group: null, rb: null, ship: null, p: null, yaw: 0, near: false, talking: false,
   // where they stand in Berekor: on the grass east of the main plaza, the ship behind him
@@ -85,7 +86,7 @@ const Riebeck = window.Riebeck = {
     const T = gm.T, A = this.AT;
     if (!this.p) { this.p = [A.x, T.ground(A.x, A.z), A.z]; this.sp = [A.shipX, T.ground(A.shipX, A.shipZ), A.shipZ]; this.yaw = Math.atan2(-A.x, -A.z); }
     // the detailed zone: a circle round him and the ship where the ground and grass are drawn in fine detail
-    if (!this.zone && this.group) { this.zone = RbZone.build(T, (x, z) => T.ground(x, z), A.zoneX, A.zoneZ, A.zoneR, (o, r) => this.prep(o, r)); this.group.add(this.zone.group); }
+    if (!this.zone && this.group && window.RB_ZONE) { this.zone = RbZone.build(T, (x, z) => T.ground(x, z), A.zoneX, A.zoneZ, A.zoneR, (o, r) => this.prep(o, r)); this.group.add(this.zone.group); }
     if (this.zone) { this.zone.wind.value += dt; this.zone.leafW.value += dt; }
     const me = G.body.p, d = Math.hypot(me[0] - this.p[0], me[1] - this.p[1] - 1.2, me[2] - this.p[2]);
     // he turns to look at you when you come close
