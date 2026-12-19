@@ -129,7 +129,90 @@ const RbZone = window.RbZone = {
     const wind = { value: 0 }, prevB = bm.onBeforeCompile;
     bm.onBeforeCompile = sh => { prevB(sh); sh.uniforms.uWind = wind; sh.vertexShader = 'uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec3 ip = vec3(instanceMatrix[3][0], 0.0, instanceMatrix[3][2]); float s = sin(uWind * 1.6 + ip.x * 0.7 + ip.z * 0.5) + 0.4 * sin(uWind * 3.7 + ip.x * 2.1); transformed.x += s * 0.07 * position.y * position.y; transformed.z += s * 0.04 * position.y * position.y; }'); };
     g.add(blades);
-    return { group: g, wind };
+    // the trees: the same spots where the world would have put its own (it leaves them out of this circle), now in detail
+    const TN = T3.N, CELL = 4, spots = [];
+    for (let gz = Math.floor((cz - R) / CELL); gz <= Math.ceil((cz + R) / CELL); gz++) for (let gx = Math.floor((cx - R) / CELL); gx <= Math.ceil((cx + R) / CELL); gx++) {
+      const r = TN.hash(gx, gz, 501), x = gx * CELL + 0.6 + TN.hash(gx, gz, 502) * (CELL - 1.2), z = gz * CELL + 0.6 + TN.hash(gx, gz, 503) * (CELL - 1.2);
+      if (Math.hypot(x - cx, z - cz) >= R || r >= 0.024 || T3.info(gx * CELL, gz * CELL).b !== 2) continue;
+      spots.push({ kind: r < 0.018 ? 'leafy' : 'blossom', x, z, y: ground(x, z), s: (0.8 + TN.hash(gx, gz, 504) * 0.6) * (r < 0.018 ? 1.25 : 1.1), seed: TN.hash(gx, gz, 506) });
+    }
+    const leafW = { value: 0 };
+    for (const sp of spots) g.add(this.tree(sp, prep, leafW));
+    return { group: g, wind, leafW, spots };
+  },
+  // a single leaf (or a five-petal blossom) on a clear background, for the leaf cards
+  leafPic(kind) {
+    const T = THREE, S = 128, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
+    if (kind === 'blossom') {
+      for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283 - 1.57; x.save(); x.translate(64, 64); x.rotate(a); const gr = x.createRadialGradient(0, 30, 2, 0, 30, 30); gr.addColorStop(0, '#fff6fa'); gr.addColorStop(1, '#f6c2d8'); x.fillStyle = gr;
+        x.beginPath(); x.moveTo(0, 6); x.bezierCurveTo(-26, 20, -20, 56, -4, 58); x.lineTo(0, 52); x.lineTo(4, 58); x.bezierCurveTo(20, 56, 26, 20, 0, 6); x.fill(); x.strokeStyle = 'rgba(200,110,150,0.35)'; x.lineWidth = 1; x.beginPath(); x.moveTo(0, 10); x.lineTo(0, 46); x.stroke(); x.restore(); }
+      x.fillStyle = '#d8a038'; for (let k = 0; k < 9; k++) { const a = k * 0.7; x.beginPath(); x.arc(64 + Math.cos(a) * 7, 64 + Math.sin(a) * 7, 2.2, 0, 7); x.fill(); } x.fillStyle = '#b07a30'; x.beginPath(); x.arc(64, 64, 4, 0, 7); x.fill();
+    } else {
+      x.translate(64, 120); const gr = x.createLinearGradient(-30, 0, 30, -110); gr.addColorStop(0, '#5f9a3c'); gr.addColorStop(1, '#a6cf62'); x.fillStyle = gr;
+      x.beginPath(); x.moveTo(0, -6); x.bezierCurveTo(-44, -40, -34, -96, 0, -116); x.bezierCurveTo(34, -96, 44, -40, 0, -6); x.fill();
+      x.strokeStyle = 'rgba(40,70,20,0.55)'; x.lineWidth = 2.2; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -112); x.stroke(); x.lineWidth = 1.1;
+      for (let k = 1; k < 7; k++) { const yy = -14 - k * 14; for (const sd of [-1, 1]) { x.beginPath(); x.moveTo(0, yy); x.quadraticCurveTo(sd * 12, yy - 6, sd * (26 - k * 2.4), yy - 16); x.stroke(); } }
+      x.strokeStyle = '#4a3a22'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, 6); x.lineTo(0, -6); x.stroke();
+    }
+    const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t;
+  },
+  // a tree grown from its seed: a trunk that flares into roots, branches that split three times, twigs, and a few thousand leaves
+  tree(sp, prep, leafW) {
+    const T = THREE, rand = (() => { let a = Math.floor(sp.seed * 1e9) | 1; return () => { a ^= a << 13; a ^= a >>> 17; a ^= a << 5; return ((a >>> 0) % 100000) / 100000; }; })();
+    const S = sp.s, bl = sp.kind === 'blossom', P = [], Nn = [], U = [], I = [], ends = [];
+    // a bent, tapering tube along three points
+    const tube = (a, m, b, r0, r1, vOff) => {
+      const RS = 9, LS = 6, base = P.length / 3, A = new T.Vector3(...a), M = new T.Vector3(...m), B = new T.Vector3(...b), cur = new T.QuadraticBezierCurve3(A, M, B);
+      let prevN = null;
+      for (let i = 0; i <= LS; i++) {
+        const t = i / LS, p = cur.getPoint(t), tg = cur.getTangent(t).normalize();
+        let n = prevN ? prevN.clone().sub(tg.clone().multiplyScalar(prevN.dot(tg))).normalize() : new T.Vector3(1, 0, 0).cross(tg).lengthSq() > 0.01 ? new T.Vector3(1, 0, 0).cross(tg).normalize() : new T.Vector3(0, 0, 1).cross(tg).normalize();
+        prevN = n; const bn = tg.clone().cross(n); let r = r0 + (r1 - r0) * t; if (vOff === 0 && t < 0.18) r *= 1 + (0.18 - t) * 4.5; // roots flare out at the foot
+        for (let j = 0; j <= RS; j++) { const ang = j / RS * 6.283, lump = 1 + 0.08 * Math.sin(ang * 3 + t * 7 + sp.seed * 20), d = n.clone().multiplyScalar(Math.cos(ang)).add(bn.clone().multiplyScalar(Math.sin(ang)));
+          P.push(p.x + d.x * r * lump, p.y + d.y * r * lump, p.z + d.z * r * lump); Nn.push(d.x, d.y, d.z); U.push(j / RS * Math.max(1, Math.round(r * 14)) * 0.5, vOff + t * A.distanceTo(B) / 1.6); }
+      }
+      for (let i = 0; i < LS; i++) for (let j = 0; j < RS; j++) { const k = base + i * (RS + 1) + j, k2 = k + RS + 1; I.push(k, k2, k + 1, k + 1, k2, k2 + 1); }
+    };
+    const grow = (from, dir, len, rad, depth) => {
+      const to = from.clone().add(dir.clone().multiplyScalar(len)), mid = from.clone().lerp(to, 0.5).add(new T.Vector3(rand() - 0.5, rand() * 0.4, rand() - 0.5).multiplyScalar(len * 0.18));
+      tube(from.toArray(), mid.toArray(), to.toArray(), rad, rad * 0.68, depth === 0 ? 0 : rand());
+      if (depth >= 3) { ends.push([to, rad]); return; }
+      const kids = depth === 0 ? 4 : 2 + (rand() < 0.5 ? 1 : 0);
+      for (let k = 0; k < kids; k++) {
+        const around = k / kids * 6.283 + rand() * 0.9, tilt = depth === 0 ? 0.75 + rand() * 0.35 : 0.45 + rand() * 0.5;
+        const side = new T.Vector3(Math.cos(around), 0, Math.sin(around)), nd = dir.clone().multiplyScalar(Math.cos(tilt)).add(side.multiplyScalar(Math.sin(tilt))).add(new T.Vector3(0, 0.25, 0)).normalize();
+        const at = depth === 0 ? from.clone().lerp(to, 0.82 + k * 0.05) : to;
+        grow(at, nd, len * (depth === 0 ? 0.62 : 0.72) * (0.85 + rand() * 0.3), rad * 0.62, depth + 1);
+      }
+    };
+    const trunkH = (bl ? 2.3 : 2.9) * S;
+    grow(new T.Vector3(sp.x, sp.y - 0.3, sp.z), new T.Vector3((rand() - 0.5) * 0.12, 1, (rand() - 0.5) * 0.12).normalize(), trunkH, (bl ? 0.2 : 0.26) * S, 0);
+    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(Nn, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); geo.setIndex(I);
+    if (!this.barkT) this.barkT = this.barkPics(256, 512);
+    const wood = new T.Mesh(geo, new T.MeshStandardMaterial({ map: this.barkT.map, normalMap: this.barkT.normalMap, normalScale: new T.Vector2(1.4, 1.4), roughness: 0.95, color: bl ? 0xb89a92 : 0xffffff }));
+    wood.castShadow = wood.receiveShadow = true; prep(wood, false);
+    // the leaves: little cards gathered round every twig end, a dense crown
+    const tex = bl ? (this.blossomT || (this.blossomT = this.leafPic('blossom'))) : (this.leafT || (this.leafT = this.leafPic('leaf')));
+    const card = new T.PlaneGeometry(1, 1); card.translate(0, 0.5, 0);
+    const lm = new T.MeshStandardMaterial({ map: tex, alphaTest: 0.45, side: T.DoubleSide, roughness: 0.8 });
+    const per = Math.round((bl ? 150 : 210) * (window.Device && Device.type === 'computer' ? 1 : 0.65)), n = ends.length * per, leaves = new T.InstancedMesh(card, lm, n);
+    const M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), Sc = new T.Vector3(), C = new T.Color(); let i = 0;
+    for (const [e] of ends) for (let k = 0; k < per; k++) {
+      const u = rand() * 6.283, v = Math.acos(2 * rand() - 1), rr = Math.cbrt(rand()) * (bl ? 1.05 : 1.35) * S;
+      V.set(e.x + Math.sin(v) * Math.cos(u) * rr, e.y + Math.cos(v) * rr * 0.7 + 0.15 * S, e.z + Math.sin(v) * Math.sin(u) * rr);
+      E.set(rand() * 6.283, rand() * 6.283, rand() * 6.283); Q.setFromEuler(E); const sz = (bl ? 0.24 : 0.34) * (0.75 + rand() * 0.5); Sc.set(sz * (bl ? 1 : 0.75), sz, sz); M.compose(V, Q, Sc); leaves.setMatrixAt(i, M);
+      const k2 = rand(); if (bl) C.setRGB(1, this.mix(0.85, 1, k2), this.mix(0.9, 1, k2)); else C.setRGB(this.mix(0.8, 1.1, k2), this.mix(0.85, 1.05, k2), this.mix(0.75, 0.95, k2)); if (!bl && rand() < 0.04) C.setRGB(1.25, 1.05, 0.55); leaves.setColorAt(i, C); i++;
+    }
+    leaves.castShadow = true; leaves.receiveShadow = true; prep(leaves, false); leaves.frustumCulled = false;
+    // leaves flutter a little in the wind
+    const prevL = lm.onBeforeCompile;
+    lm.onBeforeCompile = sh => { prevL(sh); sh.uniforms.uLeafW = leafW; sh.vertexShader = 'uniform float uLeafW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float ph = instanceMatrix[3][0] * 1.3 + instanceMatrix[3][1] * 0.9 + instanceMatrix[3][2] * 1.7; transformed.x += sin(uLeafW * 2.3 + ph) * 0.06 * position.y; transformed.z += cos(uLeafW * 1.9 + ph) * 0.05 * position.y; }'); };
+    const g = new T.Group(); g.add(wood, leaves);
+    // fallen blossom petals under the cherry
+    if (bl) { const pc = 160, pet = new T.InstancedMesh(new T.CircleGeometry(0.035, 5).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: 0xffd6e6, roughness: 0.9 }), pc);
+      for (let k = 0; k < pc; k++) { const a = rand() * 6.283, d = Math.sqrt(rand()) * 2.6 * S, px = sp.x + Math.cos(a) * d, pz = sp.z + Math.sin(a) * d; E.set(0, rand() * 6.283, 0); Q.setFromEuler(E); V.set(px, sp.y + 0.09 + rand() * 0.02, pz); Sc.set(1, 1, 1); M.compose(V, Q, Sc); pet.setMatrixAt(k, M); }
+      pet.receiveShadow = true; prep(pet, false); pet.frustumCulled = false; g.add(pet); }
+    return g;
   },
   // his log, in detail: a slightly uneven trunk with deep bark and two sawn ends with growth rings
   log(prep) {
