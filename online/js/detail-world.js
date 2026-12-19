@@ -57,6 +57,7 @@ const Detail = window.Detail = {
   bare(T, info, x, z) {
     if (info.b === 9 || info.b === 10 || info.b === 15 || info.special) return true;
     if (info.b === 11 && Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.rim + 4) return true;
+    if (!T.theme && !REGION_NOW && Math.hypot(x, z) < 34) return true; // no trees growing through the plaza hall's walls
     if (!T.theme && Math.abs(x - 120) < 62 && Math.abs(z + 40) < 56) return true;
     if (!T.theme && ((Math.abs(x - 100) < 72 && Math.abs(z + 160) < 72) || (x > -580 && x < -458 && z > -14 && z < 18))) return true;
     return false;
@@ -289,16 +290,33 @@ void main(){
     const home = !gm.T.theme && !gm.region;
     if (home && !this.plazaObjs && here) {
       try {
-        this.plazaObjs = DetailProps.plaza(this, SPAWN_H);
-        // the plaza is a real building now: walls with doorways and a glass dome (its walls are solid)
-        const hall = DetailProps.hall(this, SPAWN_H, Math.atan2(STATION.z, STATION.x)); this.plazaObjs.push(...hall.objs);
-        if (gm.St && gm.St.grid) { this.hallOwner = { key: 'plaza-hall' }; this.hallGrid = gm.St.grid; gm.St.grid.add(hall.tris, this.hallOwner); }
-        for (const o of this.plazaObjs) { o.matrixAutoUpdate = false; this.group.add(o); }
+        // the plaza is a real building: a domed hall with one doorway, furnished inside (its walls and things are solid)
+        const pz = DetailProps.plaza(this, SPAWN_H, Math.atan2(STATION.z, STATION.x));
+        this.plazaObjs = pz.objs; this.plazaTris = pz.tris; this.plazaLights = pz.lights;
+        for (const o of this.plazaObjs) { o.matrixAutoUpdate = false; o.updateMatrixWorld(true); this.group.add(o); }
       } catch (e) { console.warn('detail plaza', e); this.plazaObjs = []; }
     }
     this.plazaOn = !!(here && home && this.plazaObjs && this.plazaObjs.length);
     if (this.plazaObjs) for (const o of this.plazaObjs) o.visible = this.plazaOn;
+    this.plazaSolid(gm, this.plazaOn);
     if (this.bPool && this.bFrame !== undefined && this.gfx.frames - this.bFrame > 1) for (const b of this.bPool) b.visible = false; // not drawn last frame
+  },
+  // while the detailed plaza is shown, the plain one's fountain, benches, lamps and arch stop being solid (its paving stays)
+  // and the hall's walls and furniture take over; its lights become the hall's. Put back exactly when it goes.
+  plazaSolid(gm, on) {
+    if (!!this.hallOwner === on) return;
+    const grid = gm.St && gm.St.grid, lm = (gm.landmarks || []).find(s => s && s.key === 'plaza'); if (!grid) return;
+    if (on) {
+      this.hallGrid = grid; this.hallOwner = { key: 'plaza-hall' }; this.hallLM = lm;
+      const tris = [...this.plazaTris];
+      if (lm && lm.gridTris) { this.lmTris = [...lm.gridTris]; grid.remove(lm); tris.push(...this.lmTris.filter(t => t.yhi - t.ylo < 0.02 && Math.abs(t.ylo - SPAWN_H - 0.16) < 0.03)); }
+      if (lm) { this.lmLights = lm.lights; lm.lights = this.plazaLights || []; }
+      grid.add(tris, this.hallOwner);
+    } else {
+      this.hallGrid.remove(this.hallOwner); this.hallOwner = null;
+      const L = this.hallLM; if (L) { if (this.lmTris) this.hallGrid.add(this.lmTris, L); if (this.lmLights) L.lights = this.lmLights; }
+      this.lmTris = this.lmLights = this.hallLM = null;
+    }
   },
   // the world asks before drawing a plain landmark: true = drawn here in detail instead
   covers(key) { return this.active && key === 'plaza' && !!this.plazaOn; },
@@ -320,7 +338,7 @@ void main(){
   clear() {
     for (const t of [...this.tiles.values()]) this.drop(t); this.jobs = [];
     for (const o of this.plazaObjs || []) { if (o.parent) o.parent.remove(o); if (o.geometry) o.geometry.dispose(); } this.plazaObjs = null; this.plazaOn = false;
-    if (this.hallOwner && this.hallGrid) this.hallGrid.remove(this.hallOwner); this.hallOwner = null;
+    if (this.hallOwner) this.plazaSolid({ St: { grid: this.hallGrid } }, false); this.plazaTris = this.plazaLights = null;
     for (const b of this.bPool || []) if (b.parent) b.parent.remove(b); this.bPool = [];
   },
   // ---------- a tile's ground, grass and flowers ----------
