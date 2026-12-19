@@ -5,7 +5,8 @@ const HubHome2 = (() => {
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const account = () => { try { return JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { return null; } };
-  const on = () => String((account() || {}).name || '').toLowerCase() === 'outernautica';
+  // released to everyone (user, 2026-12-19)
+  const on = () => true;
   const APPS = [
     { key: 'online', name: 'Nautic Online', open: 'online/?app=1', poster: 'hub/home/poster-online.jpg?v=3', icon: 'icons/v2/online.jpg', still: 'hub/home/lorinix.jpg', verb: 'playing', kind: 'Online world' },
     { key: 'studio', name: 'Nautic Studio', open: 'studio/', poster: 'hub/home/poster-studio.jpg?v=3', icon: 'icons/v2/studio.jpg', verb: 'making', kind: 'Video, drawing, 3D and music' },
