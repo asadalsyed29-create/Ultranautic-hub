@@ -353,8 +353,109 @@ Object.assign(DetailProps, {
   },
 
   // ---------- the structures ----------
-  FOOT: { pyramid: 20 },
+  FOOT: { pyramid: 20, pod: 15 },
   ST: {
+
+    // Crashed starship: a long scorched trench ploughed through the ground with soil thrown up both sides; the back
+    // half (panelled hull, two engine bells still glowing, swept wings, a tail fin) and the front half tipped nose
+    // down with a cracked canopy, both torn open at the break with ribs and loose cables showing and small fires
+    // burning; bent panels scattered round; a survivor's camp with a tent, crates, a fire ring and a beacon mast.
+    pod(D, K, p) {
+      const T = THREE, hullC = K.H('#c4c8cc', 1.12), hullD = K.H('#9098a4', 1.1), acc = K.H('#c8462e', 1.1), dark = K.H('#24262a'), soot = K.H('#3a3430', 1.05), soil = K.H('#6a5640', 1.1), soilD = K.H('#4a3c2e', 1.05);
+      // the trench: dark ploughed soil, thrown-up berms, clods
+      for (let k = 0; k < 16; k++) { const x = -26 + k * 1.45, w = 2.6 + k * 0.08;
+        this.add(K.S.plain, new T.CircleGeometry(1, 14).rotateX(-Math.PI / 2), K.at(x, 0.03 + k * 0.001, (K.r(k, 1300) - 0.5) * 0.3, K.r(k, 1301) * 3, 0, 0, [1.3, 1, w]), k > 11 ? soot : soilD);
+        for (const sd of [-1, 1]) { this.rock(K, K.at(x, -0.05, sd * (w + 0.4 + K.r(k, 1302 + sd) * 0.5), K.r(k, 1303) * 6), 1.0 + K.r(k, 1304) * 0.5, 0.35 + k * 0.025, 0.8, this.sCol(K, soil, k, 1305 + sd), k * 2 + sd);
+          if (k % 2) this.rock(K, K.at(x + 0.7, 0.05, sd * (w + 1.6 + K.r(k, 1306) * 1.5), K.r(k, 1307) * 6), 0.25, 0.18, 0.22, soilD, k + 40); } }
+      for (let k = 0; k < 10; k++) { const a = K.r(k, 1310) * 6.28, d = 6 + K.r(k, 1311) * 5; this.add(K.S.plain, new T.CircleGeometry(1, 12).rotateX(-Math.PI / 2), K.at(Math.cos(a) * d * 0.5, 0.025, Math.sin(a) * d * 0.4, a, 0, 0, [1.2 + K.r(k, 1312), 1, 0.8]), soot); }
+      // a hull made of panels: a profile r(t) along local x from x0 to x1, NS rings, 14 sectors, a slightly different
+      // shade on every panel, dark seams; a torn end (at x1 if torn > 0) with jagged panels, ribs and loose cables
+      const hull = (F, x0, x1, rf, NS, torn, seed) => { const NA = 14;
+        for (let i = 0; i < NS; i++) for (let j = 0; j < NA; j++) { const t0 = i / NS, t1 = (i + 1) / NS, last = torn && i === NS - 1, ext = last ? (K.r(j, seed) - 0.3) * 0.6 : 0, t1e = t1 + ext / (x1 - x0);
+          const prof = [[rf(t0), x0 + (x1 - x0) * t0], [rf((t0 + t1) / 2) * 1.01, x0 + (x1 - x0) * (t0 + t1) / 2], [rf(Math.min(1, t1e)), x0 + (x1 - x0) * t1e]];
+          const g = new T.LatheGeometry(prof.map(([r, y]) => new T.Vector2(Math.max(0.01, r), y)), 3, j / NA * 6.2832, 6.2832 / NA).rotateZ(-Math.PI / 2);
+          const ph = (j + 0.5) / NA * 6.2832, side = Math.abs(Math.cos(ph)) < 0.12, bottom = Math.sin(ph) < -0.6;
+          this.add(K.S.plain, g, F.clone(), last ? soot : side ? acc : (c => [c[0] * (0.97 + K.r(i * NA + j, seed + 1) * 0.06), c[1] * (0.97 + K.r(i * NA + j, seed + 1) * 0.06), c[2] * (0.97 + K.r(i * NA + j, seed + 1) * 0.06)])(bottom ? hullD : (last || i >= NS - 2) && torn && K.r(j, seed + 3) > 0.5 ? K.H('#8a8a88', 1.1) : hullC), 1); }
+        for (let i = 1; i < NS; i++) { const t = i / NS, x = x0 + (x1 - x0) * t; this.add(K.S.plain, new T.TorusGeometry(rf(t) + 0.003, 0.012, 4, 28).rotateY(Math.PI / 2), F.clone().multiply(this.M(x, 0, 0)), K.H('#7a808a')); }
+        for (let j = 0; j < NA; j += 7) { const ph = j / NA * 6.2832, pts = []; for (let k = 0; k <= 6; k++) { const t = k / 6 * (torn ? 0.92 : 1), r = rf(t) + 0.01; pts.push(new T.Vector3(x0 + (x1 - x0) * t, Math.sin(ph) * r, Math.cos(ph) * r).applyMatrix4(F).toArray()); }
+          this.limb(K, 'plain', pts.map(q => { const v = new T.Vector3(...q).applyMatrix4(K.B.clone().invert()); return v.toArray(); }), 0.012, 0.012, K.H('#7a808a'), 4, 12); }
+        if (torn) { const rT = rf(1);
+          this.add(K.S.plain, new T.CircleGeometry(rT * 0.97, 20).rotateY(Math.PI / 2 * Math.sign(x1 - x0) * -1), F.clone().multiply(this.M(x1 - Math.sign(x1 - x0) * 0.35, 0, 0)), dark);
+          for (const dx of [0.05, 0.25]) this.add(K.S.plain, new T.TorusGeometry(rT * 0.96, 0.06, 5, 24).rotateY(Math.PI / 2), F.clone().multiply(this.M(x1 - Math.sign(x1 - x0) * dx, 0, 0)), hullD);
+          for (let c = 0; c < 7; c++) { const a = K.r(c, seed + 5) * 6.28, r = rT * (0.3 + K.r(c, seed + 6) * 0.5), dir = Math.sign(x1 - x0), A = [x1 - dir * 0.3, Math.sin(a) * r, Math.cos(a) * r], L = 0.6 + K.r(c, seed + 7) * 1.0;
+            const pts = [A, [A[0] + dir * L * 0.5, A[1] - 0.2, A[2] + 0.1], [A[0] + dir * L * 0.8, A[1] - L * 0.6, A[2] + 0.2], [A[0] + dir * L, A[1] - L * 1.1, A[2] + 0.3]].map(q => new T.Vector3(...q).applyMatrix4(F).applyMatrix4(K.B.clone().invert()).toArray());
+            pts[3][1] = Math.max(pts[3][1], 0.05); pts[2][1] = Math.max(pts[2][1], 0.15);
+            this.limb(K, 'plain', pts, 0.03, 0.03, K.H(['#c8a43a', '#a83a2a', '#2a5aa8', '#2a2a2a'][c % 4], 1.05), 5, 10); }
+          for (let k = 0; k < 9; k++) { const a = k / 9 * 6.28, r = rT * 0.98, dir = Math.sign(x1 - x0); this.add(K.S.plain, new T.BoxGeometry(0.5 + K.r(k, seed + 9) * 0.5, 0.03, 0.4), F.clone().multiply(this.M(x1 + dir * 0.2, Math.sin(a) * r, Math.cos(a) * r, 0, -a, dir * (0.4 + K.r(k, seed + 10) * 0.5))), soot); } } };
+      // the back half
+      const F1 = K.at(-4.5, 1.6, 0).multiply(this.M(0, 0, 0, 0.12, 0, 0.05)), B1 = (x, y, z, ry = 0, rx = 0, rz = 0) => F1.clone().multiply(this.M(x, y, z, ry, rx, rz));
+      hull(F1, -5, 1.2, t => 1.9 + t * 0.2 - Math.pow(1 - t, 6) * 0.25, 6, 1, 1320);
+      this.add(K.S.plain, new T.CircleGeometry(1.62, 24).rotateY(-Math.PI / 2), B1(-4.98, 0, 0), hullD);
+      for (const sd of [-1, 1]) { const E = B1(-5.0, -0.3, sd * 1.0);
+        this.add(K.S.plain, this.lathe([[0.62, 0], [0.7, 0.3], [0.82, 0.9], [0.9, 1.25], [0.85, 1.3], [0.7, 1.0], [0.55, 0.35], [0.5, 0.05]], 24).rotateZ(Math.PI / 2), E.clone(), K.H('#5a5e66', 1.1));
+        this.add(K.S.plain, new T.TorusGeometry(0.88, 0.05, 6, 24).rotateY(Math.PI / 2), E.clone().multiply(this.M(-1.27, 0, 0)), K.H('#8a6a4a', 1.05));
+        this.add(K.S.plain, new T.CircleGeometry(0.55, 20).rotateY(-Math.PI / 2), E.clone().multiply(this.M(-0.2, 0, 0)), [0.35, 0.85, 1, 0.8]);
+        for (let q = 0; q < 8; q++) { const a = q / 8 * 6.28; this.add(K.S.plain, new T.BoxGeometry(0.5, 0.04, 0.12), E.clone().multiply(this.M(-0.55, Math.sin(a) * 0.48, Math.cos(a) * 0.48, 0, -a, 0)), dark); } }
+      for (const sd of [-1, 1]) { // a swept wing with a thick root, flaps, a red tip and hazard stripes
+        const sh = new T.Shape([[-3.5, 1.3], [0.6, 1.5], [-1.4, 7.4], [-4.3, 7.4]].map(([x, z]) => new T.Vector2(x, z)));
+        const g = new T.ExtrudeGeometry(sh, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.08, bevelSegments: 2 }).rotateX(Math.PI / 2); if (sd < 0) g.scale(1, 1, -1);
+        this.add(K.S.plain, g, B1(0, -0.45, 0, 0, 0, 0), hullC, 1);
+        for (let k = 0; k < 3; k++) this.add(K.S.plain, new T.BoxGeometry(0.9, 0.06, 1.6), B1(-3.9 + k * 0.05, -0.55, sd * (2.4 + k * 1.7), sd * -0.05), this.sCol(K, hullD, k, 1330));
+        for (let k = 0; k < 6; k++) this.add(K.S.plain, new T.BoxGeometry(0.42, 0.25, 0.35), B1(-4.1 + k * 0.45, -0.58, sd * 7.45, 0, 0, 0), k % 2 ? K.H('#e8c03a', 1.1) : dark);
+        this.add(K.S.plain, new T.SphereGeometry(0.1, 8, 6), B1(-1.5, -0.55, sd * 7.65), sd > 0 ? [0.3, 1, 0.4, 0.8] : [1, 0.25, 0.2, 0.8]);
+        K.box(B1(-2.0, -0.55, sd * 4.4), 3.6, 0.5, 6.2); }
+      { const sh = new T.Shape([[-4.6, 1.5], [-1.8, 1.5], [-3.6, 4.6], [-4.9, 4.6]].map(([x, y]) => new T.Vector2(x, y)));
+        this.add(K.S.plain, new T.ExtrudeGeometry(sh, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.06, bevelSegments: 2 }), B1(0, 0, -0.07), hullC, 1);
+        this.add(K.S.plain, new T.BoxGeometry(1.35, 0.3, 0.3), B1(-4.25, 4.5, 0), acc); K.box(B1(-3.4, 3.0, 0), 2.6, 3.2, 0.4); }
+      K.box(B1(-1.9, 0, 0), 6.4, 3.8, 3.8);
+      this.fire(K, K.at(-3.2, 0.1, 2.6), 0.35, 0.9, 10, 1340); this.fire(K, K.at(-2.6, 0.1, -2.2), 0.25, 0.6, 8, 1341);
+      // the front half, nose down, cracked canopy
+      const F2 = K.at(4.8, 1.0, 1.0).multiply(this.M(0, 0, 0, -0.35, 0, -0.22)), B2 = (x, y, z, ry = 0, rx = 0, rz = 0) => F2.clone().multiply(this.M(x, y, z, ry, rx, rz));
+      hull(F2, -1.2, 6.2, t => { const u = 1 - t; return 0.15 + 1.9 * Math.sqrt(Math.max(0, 1 - Math.pow(t, 2.4))) * (0.9 + 0.1 * u); }, 7, 0, 1350);
+      // the break at its back end (it faces -x here)
+      { const rT = 2.0; this.add(K.S.plain, new T.CircleGeometry(rT * 0.97, 20).rotateY(-Math.PI / 2), B2(-0.85, 0, 0), dark);
+        for (const dx of [-1.15, -0.95]) this.add(K.S.plain, new T.TorusGeometry(rT * 0.96, 0.06, 5, 24).rotateY(Math.PI / 2), B2(dx, 0, 0), hullD);
+        for (let k = 0; k < 12; k++) { const a = k / 12 * 6.28; this.add(K.S.plain, new T.BoxGeometry(0.4 + K.r(k, 1355) * 0.6, 0.03, 0.45), B2(-1.35, Math.sin(a) * 1.95, Math.cos(a) * 1.95, 0, -a, -(0.3 + K.r(k, 1356) * 0.6)), soot); }
+        for (let c = 0; c < 6; c++) { const a = K.r(c, 1357) * 6.28, r = 0.4 + K.r(c, 1358) * 1.0, A = new T.Vector3(-1.0, Math.sin(a) * r, Math.cos(a) * r).applyMatrix4(F2).applyMatrix4(K.B.clone().invert());
+          this.limb(K, 'plain', [A.toArray(), [A.x - 0.5, A.y - 0.3, A.z + 0.1], [A.x - 0.8, Math.max(0.15, A.y - 0.9), A.z + 0.3], [A.x - 1.0, 0.05, A.z + 0.4]], 0.03, 0.03, K.H(['#c8a43a', '#a83a2a', '#2a5aa8'][c % 3], 1.05), 5, 10); }
+        this.fire(K, K.at(1.9, 0.1, 2.4), 0.3, 0.7, 9, 1359); }
+      { const C2 = B2(2.4, 1.3, 0), gl = new T.SphereGeometry(1, 28, 14, 0, 6.2832, 0, Math.PI / 2);
+        this.add(K.S.glass, gl, C2.clone().multiply(this.M(0, 0, 0, 0, 0, 0, [1.5, 0.85, 0.95])), [0.35, 0.6, 0.75, 0.35]);
+        this.add(K.S.plain, new T.TorusGeometry(1, 0.05, 6, 32).rotateX(Math.PI / 2), C2.clone().multiply(this.M(0, 0.01, 0, 0, 0, 0, [1.5, 1, 0.95])), dark);
+        for (const a of [-0.5, 0, 0.5]) this.add(K.S.plain, new T.TorusGeometry(1, 0.035, 4, 24, Math.PI), C2.clone().multiply(this.M(a * 1.2, 0, 0, Math.PI / 2, 0, 0, [1, 0.72, 0.95 * Math.sqrt(1 - a * a * 0.58)])), dark);
+        for (let k = 0; k < 9; k++) { const a = K.r(k, 1360) * 3, b = K.r(k, 1361) * 1.2; this.add(K.S.plain, new T.BoxGeometry(0.4 + K.r(k, 1362) * 0.5, 0.015, 0.015), C2.clone().multiply(this.M(Math.cos(a) * 0.5 - 0.3, 0.55 + b * 0.08, Math.sin(a) * 0.5, a, 0, 0.3)), [0.9, 0.95, 1, 1]); }
+        this.add(K.S.plain, new T.BoxGeometry(1.4, 0.5, 1.2), C2.clone().multiply(this.M(-0.2, 0.15, 0)), K.H('#3a3e46'));
+        for (let k = 0; k < 5; k++) this.add(K.S.plain, new T.BoxGeometry(0.08, 0.06, 0.12), C2.clone().multiply(this.M(0.45, 0.42, -0.4 + k * 0.2)), k % 2 ? [1, 0.6, 0.2, 0.8] : [0.3, 0.9, 1, 0.8]); }
+      K.box(B2(2.5, 0, 0), 7.2, 3.4, 3.4);
+      // bent panels and bits thrown round
+      for (let k = 0; k < 14; k++) { const a = K.r(k, 1370) * 6.28, d = 6.5 + K.r(k, 1371) * 7; const x = Math.cos(a) * d, z = Math.sin(a) * d; if (Math.hypot(x - 6, z - 12) < 2.5 || Math.hypot(x - 6, z - 9) < 3) continue;
+        const g = new T.BoxGeometry(0.8 + K.r(k, 1372) * 1.0, 0.04, 0.6 + K.r(k, 1373) * 0.6, 6, 1, 1), ps = g.attributes.position; for (let i = 0; i < ps.count; i++) ps.setY(i, ps.getY(i) + Math.sin(ps.getX(i) * 2.5 + k) * 0.12); g.computeVertexNormals();
+        this.add(K.S.plain, g, K.at(x, 0.02, z, a, (K.r(k, 1374) - 0.5) * 0.2, (K.r(k, 1375) - 0.5) * 0.5), k % 4 ? this.sCol(K, hullC, k, 1376) : k % 8 ? acc : soot); }
+      // the camp: a ridge tent with poles and guy ropes, a sleeping roll, crates, a fire ring, the beacon mast
+      { const TF = K.at(6, 0, 9, -0.5), at = (x, y, z, ry = 0, rx = 0, rz = 0) => TF.clone().multiply(this.M(x, y, z, ry, rx, rz)), orng = K.H('#d8702a', 1.1);
+        for (const sd of [-1, 1]) { const g = new T.PlaneGeometry(3.0, 2.2, 6, 4), ps = g.attributes.position; for (let i = 0; i < ps.count; i++) ps.setZ(i, Math.sin((ps.getY(i) / 2.2 + 0.5) * Math.PI) * 0.06 + Math.sin(ps.getX(i) * 3) * 0.015); g.computeVertexNormals();
+          this.add(K.S.fabric, g, at(0, 0.9, sd * 0.6, 0, sd * -0.95, 0), orng, 1); }
+        for (const sx of [-1.45, 1.45]) { const sh = new T.Shape([new T.Vector2(-1.22, 0), new T.Vector2(1.22, 0), new T.Vector2(0, 1.78)]); this.add(K.S.fabric, new T.ShapeGeometry(sh), at(sx, 0, 0, sx > 0 ? Math.PI / 2 : -Math.PI / 2), sx > 0 ? K.H('#b85a1e', 1.1) : K.H('#2a1e16'), 1);
+          { const c = Math.cos(-0.5), sn = Math.sin(-0.5), px = 6 + c * sx * 1.05, pz = 9 - sn * sx * 1.05; this.bar(K, 'plain', [px, 0, pz], [px, 1.85, pz], 0.025, K.H('#8a8f98')); }
+          this.limb(K, 'plain', [at(sx, 1.8, 0).elements.slice(12, 15), at(sx * 1.6, 0.9, 0).elements.slice(12, 15), at(sx * 2.2, 0.02, 0).elements.slice(12, 15)].map(q => new T.Vector3(...q).applyMatrix4(K.B.clone().invert()).toArray()), 0.01, 0.01, K.H('#d8d0b8'), 3, 6); }
+        for (const sd of [-1, 1]) for (const x of [-1, 1]) { const A = at(x, 1.0, sd * 0.65).elements, Bp = at(x * 1.1, 0.02, sd * 1.9).elements; this.limb(K, 'plain', [[A[12], A[13], A[14]], [Bp[12], Bp[13], Bp[14]]].map(q => new T.Vector3(...q).applyMatrix4(K.B.clone().invert()).toArray()), 0.008, 0.008, K.H('#d8d0b8'), 3, 2); }
+        this.add(K.S.fabric, new T.CylinderGeometry(0.22, 0.22, 1.6, 12).rotateZ(Math.PI / 2), at(0.1, 0.22, 2.0, 0.3), K.H('#3a5a3a', 1.1), 1);
+        K.box(at(0, 0.9, 0), 3.0, 1.8, 2.4); }
+      for (const [x, z, r, s] of [[3.4, 10.5, 0.2, 1], [3.9, 11.4, 0.6, 0.8], [2.9, 11.2, 1.1, 0.7]]) { const F = K.at(x, s / 2, z, r);
+        this.add(K.S.wood, this.rbox(s, s, s, 0.03), F.clone(), K.H('#8a6a44', 1.1), 0.6);
+        for (const y of [-0.3, 0, 0.3]) for (const sd of [-1, 1]) this.add(K.S.wood, new T.BoxGeometry(s * 1.02, s * 0.06, 0.03), F.clone().multiply(this.M(0, y * s, sd * s * 0.5)), K.H('#6a4a2e', 1.1), 0.6);
+        for (const sd of [-1, 1]) this.add(K.S.plain, new T.BoxGeometry(s * 1.03, s * 1.03, 0.05), F.clone().multiply(this.M(sd * s * 0.44, 0, 0, 0, 0, 0)).multiply(this.M(0, 0, 0, 0, 0, 0, [0.08, 1, 1.02])), K.H('#5a5e66'));
+        K.box(F, s, s, s); }
+      { const fx = 4.2, fz = 7.2; for (let k = 0; k < 9; k++) { const a = k / 9 * 6.28; this.rock(K, K.at(fx + Math.cos(a) * 0.55, 0.05, fz + Math.sin(a) * 0.55, a), 0.16, 0.12, 0.14, K.H('#7a7670'), k + 70); }
+        for (let k = 0; k < 4; k++) this.bar(K, 'bark', [fx + Math.cos(k * 1.6) * 0.4, 0.06, fz + Math.sin(k * 1.6) * 0.4], [fx - Math.cos(k * 1.6) * 0.15, 0.25, fz - Math.sin(k * 1.6) * 0.15], 0.05, K.H('#6a4a32', 1.1));
+        this.fire(K, K.at(fx, 0.08, fz), 0.25, 0.55, 8, 1380); K.light(fx, 0.8, fz, 6, [1, 0.6, 0.3]); }
+      { const bx = 9, bz = 6; this.bar(K, 'plain', [bx, 0, bz], [bx, 3.2, bz], 0.07, K.H('#6a6e76'));
+        for (let k = 0; k < 3; k++) { const a = k * 2.1; this.bar(K, 'plain', [bx, 1.6, bz], [bx + Math.cos(a) * 1.2, 0, bz + Math.sin(a) * 1.2], 0.04, K.H('#5a5e66')); this.bar(K, 'plain', [bx, 3.0, bz], [bx + Math.cos(a + 1) * 1.6, 0, bz + Math.sin(a + 1) * 1.6], 0.006, K.H('#c8c0a8'), 3); }
+        this.add(K.S.plain, new T.BoxGeometry(0.5, 0.35, 0.3), K.at(bx, 1.1, bz + 0.12), K.H('#e8c03a', 1.1)); this.add(K.S.plain, new T.BoxGeometry(0.1, 0.06, 0.02), K.at(bx - 0.1, 1.15, bz + 0.28), [0.3, 1, 0.4, 0.8]);
+        this.add(K.S.plain, new T.CylinderGeometry(0.16, 0.16, 0.08, 12), K.at(bx, 3.24, bz), K.H('#3a3e46')); this.add(K.S.glass, new T.SphereGeometry(0.18, 12, 8, 0, 6.2832, 0, Math.PI / 2), K.at(bx, 3.28, bz), [1, 0.3, 0.3, 0.4]);
+        this.add(K.S.plain, new T.SphereGeometry(0.1, 10, 6), K.at(bx, 3.33, bz), [1, 0.2, 0.25, 0.8]); K.prism(bx, 0, bz, 0.12, 3.3, 6); }
+      K.light(-9, 1.2, 0, 8, [0.4, 0.9, 1]); K.light(9, 3.4, 6, 8, [1, 0.3, 0.3]); K.light(-2.8, 1, 2.4, 6, [1, 0.55, 0.25]);
+    },
 
     // Sun temple: a great sandstone platform of laid blocks with a moulded edge and a wide stair, a hall with a carved
     // frieze, latticed windows and tall carved doors under a pointed arch, an arcaded porch of slender columns, a drum
