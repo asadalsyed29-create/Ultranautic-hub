@@ -44,9 +44,9 @@ const HubHome2 = (() => {
   // ---------- your profile at the top ----------
   function paintMe() {
     const a = account() || {}, p = me || { name: a.ytname || a.name || '', photo: a.photo || '' };
-    const ban = $('h2Ban'); ban.innerHTML = '';
-    if (me && me.owner && typeof HubGalaxy !== 'undefined') ban.append(HubGalaxy.make());
-    else if (me && /^data:image\/jpeg;base64,/.test(me.banner || '')) { const i = new Image(); i.alt = ''; i.src = me.banner; ban.append(i); }
+    const ban = $('h2Ban');
+    if (me && me.owner && typeof HubGalaxy !== 'undefined') { if (!ban.querySelector('canvas.galaxy')) { ban.innerHTML = ''; ban.append(HubGalaxy.make()); } }
+    else { ban.innerHTML = ''; if (me && /^data:image\/jpeg;base64,/.test(me.banner || '')) { const i = new Image(); i.alt = ''; i.src = me.banner; ban.append(i); } }
     $('h2Pic').innerHTML = HubChat.avatar(p, 84);
     $('h2Name').textContent = p.name || '';
     $('h2Tag').textContent = me && me.owner ? 'Galactic owner' : me && me.admin ? 'Admin' : me && me.yt ? me.yt : '';
