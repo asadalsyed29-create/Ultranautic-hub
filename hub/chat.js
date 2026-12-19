@@ -523,6 +523,7 @@ const HubChat = (() => {
     const own = p.state === 'me', have = new Set(p.badges || []);
     let html = '', n = 0;
     if (p.owner) { const b = HubBadges.get('owner.galactic'); html += `<div class="pbapp"><div class="pbrow"><button class="pb gal" data-b="${b.id}"><img src="${HubBadges.img(b.id)}" alt=""><span>${esc(b.name)}</span></button></div></div>`; }
+    if (p.supporter) { const b = HubBadges.get('supporter.citizen'); html += `<div class="pbapp"><div class="pbrow"><button class="pb gal cit" data-b="${b.id}"><img src="${HubBadges.img(b.id)}" alt=""><span>${esc(b.name)}</span></button></div></div>`; }
     for (const [app, name] of HubBadges.APPS) {
       const L = HubBadges.LIST.filter(b => b.app === app), got = L.filter(b => have.has(b.id));
       n += got.length;
@@ -537,20 +538,21 @@ const HubChat = (() => {
     if (!again) { $('profBody').innerHTML = '<p class="note">Loading…</p>'; $('profOv').classList.add('on'); history.pushState({ ov: 'prof' }, ''); }
     let r; try { r = await ask('profile', byName ? { name: byName } : { uid }); } catch (e) { $('profBody').innerHTML = `<p class="note">${esc(e.message)}</p>`; return; }
     const p = profP = r.person, mine = p.state === 'me', bg = badgeGrid(p);
-    $('profBody').innerHTML = `<div class="pban${p.owner ? ' gx' : ''}"></div>
+    $('profBody').innerHTML = `<div class="pban${p.owner || p.supporter ? ' gx' : ''}"></div>
       <div class="prof">${avatar(p, 96)}<div><h2>${esc(p.name)}</h2>${tag(p)}${p.user && p.user !== p.name ? `<div style="color:var(--dim)">Username: ${esc(p.user)}</div>` : ''}${p.here ? '<div class="phere">Playing Nautic Online now</div>' : ''}</div></div>
       <div class="bar pacts">${p.blocked ? '' : stateButtons(p)}${p.state === 'friend' ? `<button data-act="remove" data-uid="${esc(p.uid)}">Remove friend</button>` : ''}
         ${p.here && !mine ? '<button class="pri" data-x="join">Join in Nautic Online</button>' : ''}
         ${p.yt ? `<a class="yt" href="${esc(ytUrl(p.yt))}" target="_blank" rel="noopener noreferrer">${YT_ICON}Visit channel${p.yt[0] === '@' ? ` <span>${esc(p.yt)}</span>` : ''}</a>` : ''}
         ${!mine ? `<button data-x="watch">${p.watching ? 'Stop telling me when they play Nautic Online' : 'Tell me when they play Nautic Online'}</button>` : ''}
         ${mine ? '<button data-x="link">Copy my profile link</button>' : ''}
-        ${mine && !p.owner ? `<button data-x="banner">${p.banner ? 'Change banner' : 'Add a banner'}</button>${p.banner ? '<button data-x="unbanner">Remove banner</button>' : ''}` : ''}</div>
+        ${mine && !p.owner && !p.supporter ? `<button data-x="banner">${p.banner ? 'Change banner' : 'Add a banner'}</button>${p.banner ? '<button data-x="unbanner">Remove banner</button>' : ''}` : ''}</div>
       ${p.state === 'me' ? '' : `<div class="bar safe">${p.blocked ? `<button data-act="unblock">Unblock</button>` : `<button data-act="block">Block</button>`}<button data-act="report">Report</button>${me && (me.admin || me.owner) && !p.admin && !p.owner ? (p.banned ? `<button data-act="unban">Unban</button>` : `<button class="bad" data-act="ban">Ban</button>`) : ''}</div>${p.banned ? '<p class="check bad">Banned from chat and friend requests.</p>' : ''}${p.blocked ? '<p class="check">You blocked this player.</p>' : ''}`}
-      <h3 class="sub">Badges <small>${bg.n + (p.owner ? 1 : 0)}</small></h3><div class="pbadges">${bg.html}</div><p class="pbinfo" id="pbInfo"></p>
+      <h3 class="sub">Badges <small>${bg.n + (p.owner ? 1 : 0) + (p.supporter ? 1 : 0)}</small></h3><div class="pbadges">${bg.html}</div><p class="pbinfo" id="pbInfo"></p>
       <h3 class="sub">Accepted mods</h3><div id="profMods"><p class="note">Loading…</p></div>`;
     // the banner
     const ban = $('profBody').querySelector('.pban');
     if (p.owner) ban.append(HubGalaxy.make());
+    else if (p.supporter) ban.append(HubGalaxy.make('star'));
     else if (okBanner(p.banner)) { const i = new Image(); i.alt = ''; i.src = p.banner; ban.append(i); }
     else ban.classList.add('none');
     $('profBody').querySelectorAll('[data-act]').forEach(b => b.onclick = () => {

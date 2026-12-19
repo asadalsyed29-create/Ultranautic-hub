@@ -156,6 +156,7 @@ const HubFeedback = (() => {
   }
   addEventListener('hubfeedback', () => { if (owner()) { check(); const p = $('p-inbox'); if (p && p.classList.contains('on')) page(); } });
 
+  let modsOpen = false;
   async function page() {
     const box = $('p-inbox'); if (!box) return;
     if (!owner()) { box.innerHTML = '<p class="note">Only Outernautica has an Inbox.</p>'; return; }
@@ -175,10 +176,13 @@ const HubFeedback = (() => {
         <button data-go="mods"><b>${w.mods}</b><span>Mod request${w.mods === 1 ? '' : 's'}</span></button>
         <button data-go="games"><b>${w.games}</b><span>Game request${w.games === 1 ? '' : 's'}</span></button>
         <button data-go="chat"><b>Chat</b><span>Your messages</span></button>
-      </div>` + seg('fbF', F, filter) + (L.length ? L.map(x => x.chat ? chatCard(x) : card(x)).join('') : '<p class="note">Nothing here.</p>');
+      </div><div id="fbModReq" class="apps"${modsOpen ? '' : ' style="display:none"'}></div>` + seg('fbF', F, filter) + (L.length ? L.map(x => x.chat ? chatCard(x) : card(x)).join('') : '<p class="note">Nothing here.</p>');
+    // mod requests open right here in the Inbox
+    const mr = $('fbModReq');
+    if (modsOpen) HubModReview.requests(mr);
     box.querySelectorAll('.fbWait button').forEach(b => b.onclick = () => {
+      if (b.dataset.go === 'mods') { modsOpen = !modsOpen; mr.style.display = modsOpen ? '' : 'none'; if (modsOpen) HubModReview.requests(mr); return; }
       goTab(b.dataset.go);
-      if (b.dataset.go === 'mods') setTimeout(() => { const v = document.querySelector('#modSeg [data-v="requests"]'); if (v) v.click(); }, 50);
     });
     $('fbF').querySelectorAll('button').forEach(b => b.onclick = () => { filter = b.dataset.k; page(); });
     box.querySelectorAll('.fbItem').forEach(el => {

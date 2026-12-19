@@ -8,6 +8,8 @@ import { verifiedName } from './names.js';
 import { filterText } from './filter.js';
 
 const PROJECT = 'ultranautic-a5f48', OWNER = 'outernautica';
+// Outernautica's supporters (Galactic citizens): their badge and the live liquid star banner. Usernames, lower case.
+const SUPPORTERS = ['giggle_n5u', 'real_goldpipe', 'tangent_frommathband'];
 // no caps on messages, friends or search; MAX_TEXT only keeps one message inside a database row (rows hold up to 2 MB)
 const MAX_TEXT = 100000, PAGE = 50, FLUSH_MS = 4000, BATCH = 200, BATCH_BYTES = 1000000;
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -183,7 +185,7 @@ export class SocialStore extends DurableObject {
     if (f.some(r => r.a === them)) return 'asks-me';  // they asked me
     return '';
   }
-  card(p, me) { return p && { uid: p.uid, name: p.ytid && p.ytname ? p.ytname : p.name, user: p.name, photo: p.ytid && p.ytpic ? p.ytpic : p.photo || '', yt: p.ytid ? p.yt || '' : '', ytname: p.ytid ? p.ytname || '' : '', linked: !!p.ytid, admin: !!p.admin, locks: !!p.pub, blocked: p.uid !== me && this.didBlock(me, p.uid), banned: this.isBanned(p.uid), owner: p.nameok !== 0 && p.name.toLowerCase() === OWNER, online: !!p.here, state: p.uid === me ? 'me' : this.state(me, p.uid) }; }
+  card(p, me) { return p && { uid: p.uid, name: p.ytid && p.ytname ? p.ytname : p.name, user: p.name, photo: p.ytid && p.ytpic ? p.ytpic : p.photo || '', yt: p.ytid ? p.yt || '' : '', ytname: p.ytid ? p.ytname || '' : '', linked: !!p.ytid, admin: !!p.admin, locks: !!p.pub, blocked: p.uid !== me && this.didBlock(me, p.uid), banned: this.isBanned(p.uid), owner: p.nameok !== 0 && p.name.toLowerCase() === OWNER, supporter: p.nameok !== 0 && SUPPORTERS.includes(p.name.toLowerCase()), online: !!p.here, state: p.uid === me ? 'me' : this.state(me, p.uid) }; }
   // everything a profile page shows on top of the card
   full(p, me) {
     const x = this.rows(`SELECT banner, badges, here FROM people WHERE uid = ?`, p.uid)[0] || {};
