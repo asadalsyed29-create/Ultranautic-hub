@@ -287,8 +287,16 @@ void main(){
   props(gm, here, p) {
     if (typeof DetailProps === 'undefined') return;
     const home = !gm.T.theme && !gm.region;
-    if (home && !this.plazaObjs && here && Math.hypot(p[0], p[2]) < 400) { try { this.plazaObjs = DetailProps.plaza(this, SPAWN_H); for (const o of this.plazaObjs) { o.matrixAutoUpdate = false; this.group.add(o); } } catch (e) { console.warn('detail plaza', e); this.plazaObjs = []; } }
-    this.plazaOn = !!(here && home && this.plazaObjs && this.plazaObjs.length && Math.hypot(p[0], p[2]) < 380);
+    if (home && !this.plazaObjs && here) {
+      try {
+        this.plazaObjs = DetailProps.plaza(this, SPAWN_H);
+        // the plaza is a real building now: walls with doorways and a glass dome (its walls are solid)
+        const hall = DetailProps.hall(this, SPAWN_H, Math.atan2(STATION.z, STATION.x)); this.plazaObjs.push(...hall.objs);
+        if (gm.St && gm.St.grid) { this.hallOwner = { key: 'plaza-hall' }; this.hallGrid = gm.St.grid; gm.St.grid.add(hall.tris, this.hallOwner); }
+        for (const o of this.plazaObjs) { o.matrixAutoUpdate = false; this.group.add(o); }
+      } catch (e) { console.warn('detail plaza', e); this.plazaObjs = []; }
+    }
+    this.plazaOn = !!(here && home && this.plazaObjs && this.plazaObjs.length);
     if (this.plazaObjs) for (const o of this.plazaObjs) o.visible = this.plazaOn;
     if (this.bPool && this.bFrame !== undefined && this.gfx.frames - this.bFrame > 1) for (const b of this.bPool) b.visible = false; // not drawn last frame
   },
@@ -312,6 +320,7 @@ void main(){
   clear() {
     for (const t of [...this.tiles.values()]) this.drop(t); this.jobs = [];
     for (const o of this.plazaObjs || []) { if (o.parent) o.parent.remove(o); if (o.geometry) o.geometry.dispose(); } this.plazaObjs = null; this.plazaOn = false;
+    if (this.hallOwner && this.hallGrid) this.hallGrid.remove(this.hallOwner); this.hallOwner = null;
     for (const b of this.bPool || []) if (b.parent) b.parent.remove(b); this.bPool = [];
   },
   // ---------- a tile's ground, grass and flowers ----------

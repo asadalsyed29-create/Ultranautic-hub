@@ -163,6 +163,64 @@ const DetailProps = window.DetailProps = {
       im.geometry.setAttribute('aUvOff', new T.InstancedBufferAttribute(uvo, 2)); im.frustumCulled = false; out.push(im); }
     return out;
   },
+  // ---------- the plaza hall: the plaza becomes a real building ----------
+  // a 16-sided hall round the paving: stone walls with four arched doorways (one lined up with the station arch) and tall
+  // arched windows between, pilasters and a cornice, then a shallow glass dome on iron ribs with a little lantern on top.
+  // Returns the meshes and the wall triangles (so you can't roll through the walls).
+  hall(D, y, sa) {
+    const T = THREE, MT = this.mats(D), H = this.hex.bind(this), M = this.M.bind(this), S = { stone: this.batch(), glass: this.batch(), iron: this.batch() }, tris = [];
+    const N = 16, R = 25, TH = 0.8, WH = 9.2, step = 6.2832 / N, chord = 2 * R * Math.sin(step / 2) + 0.02, wall = H('#e6dfcf', 1.22), base = H(BC.stoneD, 1.1), trim = H('#c9c2b2', 1.1);
+    const glass = [0.62, 0.78, 0.86, 0.22], iron = H('#2f3440', 1.05);
+    const panel = (w, h, hole) => { // a flat wall panel with an arched opening cut out
+      const sh = new T.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(w / 2, h); sh.lineTo(-w / 2, h); sh.lineTo(-w / 2, 0);
+      if (hole) { const [hw, y0, y1] = hole, hp = new T.Path(); hp.moveTo(-hw / 2, y0); hp.lineTo(hw / 2, y0); hp.lineTo(hw / 2, y1 - hw / 2); hp.absarc(0, y1 - hw / 2, hw / 2, 0, Math.PI, false); hp.lineTo(-hw / 2, y0); sh.holes.push(hp); }
+      const g = new T.ExtrudeGeometry(sh, { depth: TH, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 1, curveSegments: 16 }); g.translate(0, 0, -TH / 2); return g;
+    };
+    const tri = (a, b, c) => tris.push([a, b, c]);
+    for (let i = 0; i < N; i++) {
+      const a = sa + i * step, cx = Math.cos(a) * R, cz = Math.sin(a) * R, ry = -a + Math.PI / 2, door = i % 4 === 0;
+      // the panel stands across the bay, facing the middle
+      const B = M(cx, y, cz, ry), at = (x, yy, z, o = {}) => B.clone().multiply(M(x, yy, z, o.ry || 0));
+      const dw = 5.2, dh = 6.6, ww = 2.6;
+      this.add(S.stone, panel(chord, WH, door ? [dw, 0, dh] : [ww, 2.2, 7.4]), B.clone(), wall, 1.6);
+      // a plinth and a cornice along the bay, a sill or step, a keystone over the opening
+      const segs = door ? [[-chord / 2, -dw / 2], [dw / 2, chord / 2]] : [[-chord / 2, chord / 2]];
+      for (const [x0, x1] of segs) this.add(S.stone, this.rbox(x1 - x0, 0.9, TH + 0.3, 0.05), at((x0 + x1) / 2, 0.45, 0), base);
+      this.add(S.stone, this.rbox(chord + 0.1, 0.35, TH + 0.5, 0.06), at(0, WH - 0.1, 0), trim); this.add(S.stone, this.rbox(chord + 0.05, 0.2, TH + 0.3, 0.04), at(0, WH - 0.5, 0), trim);
+      if (door) { this.add(S.stone, this.rbox(dw + 0.6, 0.08, TH + 0.6, 0.02), at(0, 0.04, 0), base); this.add(S.stone, this.rbox(0.7, 0.9, TH + 0.2, 0.05), at(0, dh + 0.25, 0), trim); }
+      else { this.add(S.stone, this.rbox(ww + 0.5, 0.16, TH + 0.4, 0.04), at(0, 2.14, 0), trim); this.add(S.stone, this.rbox(0.5, 0.7, TH + 0.2, 0.05), at(0, 7.6, 0), trim);
+        // the window: iron frame bars and glass
+        const gs = new T.Shape(); gs.moveTo(-ww / 2, 2.2); gs.lineTo(ww / 2, 2.2); gs.lineTo(ww / 2, 7.4 - ww / 2); gs.absarc(0, 7.4 - ww / 2, ww / 2, 0, Math.PI, false); gs.lineTo(-ww / 2, 2.2);
+        this.add(S.glass, new T.ShapeGeometry(gs, 12), at(0, 0, 0), glass);
+        this.add(S.iron, new T.BoxGeometry(0.06, 5.2, 0.08), at(0, 4.8, 0), iron); for (const yy of [3.5, 4.8, 6.1]) this.add(S.iron, new T.BoxGeometry(ww, 0.06, 0.08), at(0, yy, 0), iron); }
+      // a pilaster at each corner of the hall
+      const pa = a + step / 2, px = Math.cos(pa) * (R + 0.15) / Math.cos(step / 2), pz = Math.sin(pa) * (R + 0.15) / Math.cos(step / 2);
+      this.add(S.stone, this.rbox(1.1, WH + 0.2, 1.3, 0.06), M(px, y + (WH + 0.2) / 2, pz, -pa + Math.PI / 2), trim);
+      this.add(S.stone, this.rbox(1.4, 0.5, 1.6, 0.06), M(px, y + 0.25, pz, -pa + Math.PI / 2), base);
+      // the wall's collision: the bay's chord, leaving the doorway open
+      const P = (x, yy) => { const v = new T.Vector3(x, yy, 0).applyMatrix4(B); return [v.x, v.y, v.z]; };
+      for (const [x0, x1] of segs) { const A = P(x0, 0), Bq = P(x1, 0), C = P(x1, WH), Dq = P(x0, WH); tri(A, Bq, C); tri(A, C, Dq); }
+      if (door) { const A = P(-dw / 2, dh), Bq = P(dw / 2, dh), C = P(dw / 2, WH), Dq = P(-dw / 2, WH); tri(A, Bq, C); tri(A, C, Dq); }
+    }
+    // the dome: glass panes between iron ribs, a ring beam where it sits on the walls, a lantern at the top
+    const rise = 7.5, SR = (R * R + rise * rise) / (2 * rise), cy = y + WH + 0.2 + rise - SR, th = Math.asin(R / SR);
+    this.add(S.glass, new T.SphereGeometry(SR, 64, 16, 0, 6.2832, 0.05, th - 0.05), M(0, cy, 0), glass);
+    this.add(S.stone, this.lathe([[R + 0.7, 0], [R + 0.7, 0.5], [R + 0.4, 0.7], [R - 0.5, 0.7], [R - 0.5, 0], [R + 0.7, 0]], 64), M(0, y + WH, 0), trim);
+    for (let k = 0; k < N; k++) { const a = sa + k * step + step / 2, pts = []; for (let q = 0; q <= 16; q++) { const t = 0.05 + (th - 0.05) * q / 16; pts.push(new T.Vector3(Math.cos(a) * Math.sin(t) * SR, cy + Math.cos(t) * SR, Math.sin(a) * Math.sin(t) * SR)); }
+      this.add(S.iron, new T.TubeGeometry(new T.CatmullRomCurve3(pts), 24, 0.09, 6), new T.Matrix4(), iron); }
+    for (const t of [th * 0.35, th * 0.62, th * 0.85]) this.add(S.iron, new T.TorusGeometry(Math.sin(t) * SR, 0.07, 6, 96).rotateX(Math.PI / 2), M(0, cy + Math.cos(t) * SR, 0), iron);
+    const top = cy + SR; this.add(S.iron, this.lathe([[2.4, 0], [2.4, 0.25], [1.6, 0.35], [1.6, 1.6], [1.9, 1.7], [1.2, 2.4], [0.2, 2.7], [0.05, 3.2], [0, 3.2]], 32), M(0, top - 0.3, 0), iron, 'own');
+    // the glass lets the light through: it casts no shadow, the iron ribs and frames do
+    const out = [this.mesh(S.stone, MT.stone), this.mesh(S.iron, MT.plain), this.mesh(S.glass, MT.glass || this.glassMat(D, MT))];
+    out[2].castShadow = false; out[2].renderOrder = 5;
+    return { objs: out, tris };
+  },
+  // see-through glass (and the iron drawn with it): alpha below 0.5 in the colour makes it see-through, like the world's own glass
+  glassMat(D, MT) {
+    const m = D.mk(0, { zone: { value: new THREE.Vector4(0, 0, 1e9, 1) }, side: THREE.DoubleSide, spec: 0.6 }); m.transparent = true; m.depthWrite = true;
+    m.uniforms.uMask.value = 0; m.blending = THREE.CustomBlending; m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor;
+    MT.glass = m; return m;
+  },
   // card materials (leaves, flowers) that ignore the detailed world's circle
   cardMat(D, k) { this.CM = this.CM || {}; if (!this.CM[k]) this.CM[k] = D.mk(2, { map: D.mats.tex[k], side: THREE.DoubleSide, atlas: k === 'flower', zone: { value: new THREE.Vector4(0, 0, 1e9, 1) } }); return this.CM[k]; },
   // one paving stone: a curved slab with bevelled edges
