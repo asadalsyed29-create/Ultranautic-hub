@@ -7,7 +7,7 @@ Object.assign(DetailProps, {
   kit(D, p, base) {
     const T = THREE, self = this, B = base ? base.B0 : this.M(p.x, p.y, p.z, p.rot), V = new T.Vector3();
     const K = {
-      D, p, B, H: this.hex.bind(this), S: base ? base.S : { stone: this.batch(), wood: this.batch(), plain: this.batch(), fabric: this.batch(), glass: this.batch(), straw: this.batch(), bark: this.batch() },
+      D, p, B, H: this.hex.bind(this), S: base ? base.S : { stone: this.batch(), wood: this.batch(), plain: this.batch(), fabric: this.batch(), glass: this.batch(), straw: this.batch(), bark: this.batch(), snow: this.batch() },
       tris: base ? base.tris : [], lights: base ? base.lights : [], ivy: base ? base.ivy : [], extra: base ? base.extra : [],
       at: (x, y, z, ry = 0, rx = 0, rz = 0, s = 1) => B.clone().multiply(self.M(x, y, z, ry, rx, rz, s)),
       wp: (x, y, z) => { V.set(x, y, z).applyMatrix4(B); return [V.x, V.y, V.z]; },
@@ -23,13 +23,14 @@ Object.assign(DetailProps, {
     return K;
   },
   // one block's colour: each a little lighter or darker, warmer or cooler; damp and darker near the ground
-  sCol(K, col, a, b, y = 2) { const k = 1 + (K.r(a, b) - 0.5) * 0.3, w = (K.r(a + 7, b + 3) - 0.5) * 0.12, d = y < 0.7 ? 0.8 + Math.max(0, y + 0.3) * 0.2 : 1;
+  sCol(K, col, a, b, y = 2) { const v = K.soft ? 0.25 : 1, k = 1 + (K.r(a, b) - 0.5) * 0.3 * v, w = (K.r(a + 7, b + 3) - 0.5) * 0.12 * v, d = y < 0.7 && !K.soft ? 0.8 + Math.max(0, y + 0.3) * 0.2 : 1;
     return [col[0] * k * (1 + w) * d, col[1] * k * d, col[2] * k * (1 - w) * d * (y < 0.7 ? 0.97 : 1), 1]; },
   // turn a kit into things to draw
   finish(D, K) {
     const T = THREE, MT = this.mats(D), out = [];
     for (const k of ['stone', 'wood', 'plain', 'fabric']) if (K.S[k].I.length) out.push(this.mesh(K.S[k], MT[k]));
     if (K.S.straw.I.length) out.push(this.mesh(K.S.straw, this.strawMat(D)));
+    if (K.S.snow.I.length) out.push(this.mesh(K.S.snow, this.snowMat(D)));
     if (K.S.bark.I.length) { this.TM = this.TM || {}; this.TM.bark = this.TM.bark || D.mk(3, { map: D.mats.bark.uniforms.uDMap.value, bump: 0.06, zone: { value: new THREE.Vector4(0, 0, 1e9, 1) } }); out.push(this.mesh(K.S.bark, this.TM.bark)); }
     if (K.S.glass.I.length) { const g = this.mesh(K.S.glass, MT.glass || this.glassMat(D, MT)); g.castShadow = false; g.renderOrder = 5; out.push(g); }
     if (K.ivy.length) { // ivy: leaf cards hung on the walls
@@ -54,6 +55,17 @@ Object.assign(DetailProps, {
     pic.map.magFilter = THREE.LinearFilter;
     return this.MT.straw = D.mk(3, { map: pic.map, bump: 0.06, spec: 0.02, zone: { value: new THREE.Vector4(0, 0, 1e9, 1) }, side: THREE.DoubleSide });
   },
+  // packed snow: a fine grain, faint blue hollows, wind ripples and a few glints
+  snowMat(D) {
+    if (this.MT.snow) return this.MT.snow;
+    const pic = RbZone.paint(256, 256, (u, v) => {
+      const n = RbZone.fbm(u * 16, v * 16, 16, 1401, 4), g = RbZone.h2(Math.floor(u * 256), Math.floor(v * 256), 1403), rip = Math.sin((v * 9 + RbZone.fbm(u * 4, v * 4, 4, 1405, 2) * 2) * 6.2832) * 0.5 + 0.5;
+      const k = 0.9 + (n - 0.5) * 0.12 + (g - 0.5) * 0.05 + rip * 0.025, b = (0.5 - n) * 0.06;
+      return [k * 236 - b * 120, k * 243 - b * 60, Math.min(255, k * 252 + b * 40), 0.45 + n * 0.3 + rip * 0.08];
+    }, 4, true);
+    pic.map.magFilter = THREE.LinearFilter;
+    return this.MT.snow = D.mk(3, { map: pic.map, bump: 0.03, spec: 0.25, zone: { value: new THREE.Vector4(0, 0, 1e9, 1) }, side: THREE.DoubleSide });
+  },
   // build the detailed version of a structure (null = this kind has none yet)
   struct(D, p) { const f = this.ST[p.type]; if (!f) return null; const K = this.kit(D, p); f.call(this, D, K, p); return this.finish(D, K); },
 
@@ -69,7 +81,7 @@ Object.assign(DetailProps, {
     for (let k = 0; k < n; k++) {
       const t0 = k / n, t1 = (k + 1) / n, hh = hAt((t0 + t1) / 2); if (hh <= 0.05) continue;
       const w = (t1 - t0) * L, xm = (t0 + t1) / 2 * L;
-      this.add(K.S.stone, new T.BoxGeometry(w + 0.01, hh - y0 - 0.12, th - 0.12), at(xm, (y0 + hh - 0.12) / 2, 0), [col[0] * 0.62, col[1] * 0.6, col[2] * 0.57, 1], 0.5);
+      this.add(K.S.stone, new T.BoxGeometry(w + 0.01, hh - y0 - 0.12, th - 0.12), at(xm, (y0 + hh - 0.12) / 2, 0), o.core ? K.H(o.core) : [col[0] * 0.62, col[1] * 0.6, col[2] * 0.57, 1], 0.5);
       K.box(at(xm, (hh - 0.5) / 2, 0), w + 0.01, hh + 0.5, th);
       if (o.merl && hh >= o.merl - 0.01) {
         if (k % 2 === 0) { this.blocks(K, at, xm - w / 2, xm + w / 2, hh, hh + 0.8, th, col, seed + k * 7, 2); K.box(at(xm, hh + 0.4, 0), w, 0.8, th); }
@@ -102,7 +114,7 @@ Object.assign(DetailProps, {
   },
   // a round tower of curved blocks in courses, arrow slits, and either a corbelled crenellated top or a broken jagged one
   tower(K, x, z, r, h, col, broken, seed, roof) {
-    const T = THREE, ch = 0.6, mortar = K.H('#5e5a52'), n = Math.max(8, Math.round(6.2832 * r / 1.05)), dark = K.H('#16130f');
+    const T = THREE, ch = K.course || 0.6, mortar = K.H(K.mortar || '#5e5a52'), n = Math.max(8, Math.round(6.2832 * r / 1.05)), dark = K.H('#16130f');
     this.add(K.S.plain, new T.CylinderGeometry(r - 0.07, r - 0.07, h + 0.9 - 0.05, 24), K.at(x, (h - 0.9) / 2 - 0.03, z), mortar);
     for (let k = 0, y = -0.9; y < h + 1.2; k++, y += ch) {
       let any = false;
@@ -353,8 +365,61 @@ Object.assign(DetailProps, {
   },
 
   // ---------- the structures ----------
-  FOOT: { pyramid: 20, pod: 15 },
+  FOOT: { pyramid: 20, pod: 15, igloo: 11 },
   ST: {
+
+    // Snow fort: walls of cut snow blocks with battlements and a gate, drifts piled against them, two round snow towers
+    // with icicles under the parapet and cloth flags, a block igloo with an entrance tunnel and a warm glow inside,
+    // snowball stacks, a sled, a shovel, and a snowman with a scarf and a bucket for a hat guarding the gate.
+    igloo(D, K, p) {
+      const T = THREE, sn = K.H('#eef3f8', 1.25), sb = K.H('#e2eaf2', 1.25), st = K.S.stone, oak = K.H('#7a5232', 1.1), ice = [0.75, 0.88, 1, 0.5];
+      K.S.stone = K.S.snow; K.mortar = '#c4d0de'; K.soft = true;
+      for (const [x0, z0, x1, z1, k] of [[-7, -7, 7, -7, 1], [-7, -7, -7, 7, 2], [7, -7, 7, 7, 3], [-7, 7, 7, 7, 4]])
+        this.wall(K, x0, z0, x1, z1, 1.0, t => 2.2, sn, { seed: 1500 + k, merl: 2.2, core: '#c8d4e2', mortar: '#c4d0de', gap: k === 4 ? (t => Math.abs(t - 0.5) < 0.12) : null });
+      // the towers: snow-block drums, a parapet, icicles, flags
+      for (const sx of [-1, 1]) { const x = sx * 7, z = 7; K.course = 0.55; this.tower(K, x, z, 1.9, 4.2, sb, false, 1510 + sx, null); K.course = 0;
+        for (let q = 0; q < 22; q++) { const a = q / 22 * 6.2832, L = 0.15 + K.r(q, 1512 + sx) * 0.45; this.add(K.S.glass, new T.ConeGeometry(0.05 + K.r(q, 1513) * 0.04, L, 6).rotateX(Math.PI), K.at(x + Math.sin(a) * 2.25, 4.15 - L / 2, z + Math.cos(a) * 2.25), ice); }
+        this.bar(K, 'wood', [x, 4.2, z], [x, 7.0, z], 0.05, K.K = K.H('#5a3c24', 1.1));
+        const g = new T.PlaneGeometry(1.4, 0.8, 8, 3), ps = g.attributes.position; for (let i = 0; i < ps.count; i++) { const u = ps.getX(i) + 0.7; ps.setZ(i, Math.sin(u * 4 + sx) * 0.1 * u); ps.setY(i, ps.getY(i) - u * u * 0.08); } g.computeVertexNormals();
+        this.add(K.S.fabric, g, K.at(x + 0.72, 6.55, z, 0.3 * sx), sx > 0 ? K.H('#2a5a9a', 1.1) : K.H('#a83030', 1.1), 1); }
+      // drifts against the walls, outside and in
+      for (let k = 0; k < 18; k++) { const side = k % 4, t = (Math.floor(k / 4) + K.r(k, 1520)) / 4.5 - 0.5, out = K.r(k, 1521) > 0.35 ? 1 : -1, d = 7 + out * (0.9 + K.r(k, 1522) * 0.5);
+        const [x, z] = side === 0 ? [t * 13, -d] : side === 1 ? [-d, t * 13] : side === 2 ? [d, t * 13] : [t * 13, d]; if (side === 3 && Math.abs(x) < 2.4) continue;
+        this.rock(K, K.at(x, -0.1, z, side * 1.57), 1.3 + K.r(k, 1523) * 0.8, 0.5 + K.r(k, 1524) * 0.5, 0.8, sn, k + 90); }
+      this.add(K.S.snow, new T.PlaneGeometry(13, 13, 1, 1).rotateX(-Math.PI / 2), K.at(0, 0.03, 0), K.H('#e8eef5', 1.2), 2); K.quad([-6.5, 0.03, -6.5], [-6.5, 0.03, 6.5], [6.5, 0.03, 6.5], [6.5, 0.03, -6.5]);
+      // the igloo: a spiral of blocks narrowing to a cap, an entrance tunnel, a warm doorway
+      { const cx = -2, cz = -3, R = 2.6, n0 = 12;
+        for (let k = 0; k < 7; k++) { const e0 = k / 7 * 1.45, e1 = (k + 1) / 7 * 1.45, r0 = R * Math.cos(e0), r1 = R * Math.cos(e1), y0 = R * Math.sin(e0) * 0.85, y1 = R * Math.sin(e1) * 0.85, n = Math.max(5, Math.round(n0 * Math.cos(e0)));
+          for (let i = 0; i < n; i++) { const a0 = (i + (k % 2) * 0.5) / n * 6.2832, da = 6.2832 / n, mid = a0 + da / 2; if (k < 2 && Math.abs(((mid + 3.1416) % 6.2832 + 6.2832) % 6.2832 - 3.1416) < 0.5) continue;
+            const g = new T.CylinderGeometry(r1 - 0.01, r0 - 0.01, y1 - y0 - 0.015, 3, 1, false, a0 + 0.006, da - 0.012); this.add(K.S.snow, g, K.at(cx, y0 + (y1 - y0) / 2 - 0.05, cz), this.sCol(K, sn, i + k * 20, 1530), 0.6); } }
+        this.add(K.S.snow, new T.SphereGeometry(R * 0.35, 12, 6, 0, 6.2832, 0, Math.PI / 2), K.at(cx, R * Math.sin(1.45) * 0.85 - 0.12, cz, 0, 0, 0, [1, 0.5, 1]), sn, 0.6);
+        this.add(K.S.plain, new T.SphereGeometry(R - 0.25, 20, 10, 0, 6.2832, 0, Math.PI / 2), K.at(cx, -0.05, cz, 0, 0, 0, [1, 0.85, 1]), K.H('#5a4a3a'));
+        for (let k = 0; k < 3; k++) for (let i = 0; i < 5; i++) { const a0 = -Math.PI / 2 + i / 5 * Math.PI; this.add(K.S.snow, new T.CylinderGeometry(1.0, 1.0, 0.44, 3, 1, false, Math.PI / 2 + i / 5 * Math.PI + 0.006, Math.PI / 5 - 0.012).rotateX(Math.PI / 2), K.at(cx, 0, cz + R - 0.2 + k * 0.45), this.sCol(K, sn, i + k * 5 + (k % 2) * 2, 1535), 0.6); }
+        this.add(K.S.plain, new T.CircleGeometry(0.68, 16, 0, Math.PI), K.at(cx, 0, cz + R + 0.93), [1, 0.62, 0.32, 0.8]);
+        K.prism(cx, -0.4, cz, R, 2.6, 14); K.box(K.at(cx, 0.5, cz + R + 0.4), 2.1, 1.0, 1.4); }
+      // snowball stacks
+      for (const [x, z] of [[3, -4], [4.5, 2]]) for (let k = 0; k < 10; k++) { const lv = k < 6 ? 0 : k < 9 ? 1 : 2, i = lv === 0 ? k : lv === 1 ? k - 6 : 0;
+        this.add(K.S.snow, new T.IcosahedronGeometry(0.22, 2), K.at(x + (i % 3) * 0.42 - 0.42 + lv * 0.21, 0.22 + lv * 0.36, z + Math.floor(i / 3) * 0.42 - 0.2 + lv * 0.2, k), sn, 0.3); }
+      // a sled and a shovel
+      { const F = K.at(-4.5, 0, 3.5, 0.6); for (const sd of [-1, 1]) this.limb(K, 'wood', [[-0.9, 0.04, sd * 0.35], [0.7, 0.04, sd * 0.35], [0.95, 0.15, sd * 0.35], [0.95, 0.4, sd * 0.35]].map(q => new T.Vector3(...q).applyMatrix4(F).applyMatrix4(K.B.clone().invert()).toArray()), 0.03, 0.03, K.H('#8a2a22', 1.1), 6, 10);
+        for (let k = 0; k < 6; k++) this.add(K.S.wood, this.rbox(0.22, 0.04, 0.85, 0.01), F.clone().multiply(this.M(-0.75 + k * 0.28, 0.22, 0)), oak, 0.5);
+        for (const x of [-0.6, 0.4]) for (const sd of [-1, 1]) this.add(K.S.wood, new T.BoxGeometry(0.05, 0.18, 0.05), F.clone().multiply(this.M(x, 0.12, sd * 0.35)), oak); K.box(F.clone().multiply(this.M(0, 0.12, 0)), 1.9, 0.3, 0.8); }
+      { this.bar(K, 'wood', [5.2, 0.2, -1.2], [5.0, 1.5, -1.0], 0.03, oak); this.add(K.S.plain, this.rbox(0.28, 0.36, 0.03, 0.02), K.at(5.22, 0.12, -1.22, 0.4, 0.15, 0), K.H('#6a6e76')); }
+      // the snowman: three packed balls, coal eyes and buttons, a carrot, stick arms, a red scarf, a bucket hat
+      { const x = 3.2, z = 8.6, ball = (y, r) => this.add(K.S.snow, new T.IcosahedronGeometry(r, 3), K.at(x, y, z, 0, 0, 0, [1, 0.94, 1]), sn, 0.5);
+        ball(0.55, 0.9); ball(1.75, 0.62); ball(2.65, 0.42);
+        for (const ex of [-0.15, 0.15]) this.add(K.S.plain, new T.IcosahedronGeometry(0.05, 1), K.at(x + ex, 2.75, z + 0.37), K.H('#1e2024'));
+        for (let k = 0; k < 3; k++) this.add(K.S.plain, new T.IcosahedronGeometry(0.055, 1), K.at(x, 1.55 + k * 0.22, z + 0.6 - Math.abs(k - 1) * 0.03), K.H('#1e2024'));
+        for (let k = 0; k < 5; k++) { const a = -0.6 + k * 0.3; this.add(K.S.plain, new T.IcosahedronGeometry(0.03, 0), K.at(x + Math.sin(a) * 0.3, 2.53 - Math.cos(a * 1.2) * 0.04, z + 0.35), K.H('#1e2024')); }
+        this.add(K.S.plain, new T.ConeGeometry(0.065, 0.42, 8).rotateX(Math.PI / 2), K.at(x, 2.65, z + 0.6), K.H('#d8702a', 1.1));
+        for (const sd of [-1, 1]) this.limb(K, 'bark', [[x + sd * 0.5, 1.85, z], [x + sd * 0.9, 2.05, z + 0.05], [x + sd * 1.3, 2.4, z + 0.1]], 0.03, 0.015, K.H('#5a3c24', 1.1), 5, 6);
+        this.add(K.S.fabric, new T.TorusGeometry(0.4, 0.09, 8, 20).rotateX(Math.PI / 2), K.at(x, 2.25, z), K.H('#a8302a', 1.1), 1);
+        this.add(K.S.fabric, this.rbox(0.18, 0.7, 0.06, 0.02), K.at(x + 0.18, 1.95, z + 0.4, 0, 0.3, 0.15), K.H('#a8302a', 1.1), 1);
+        this.add(K.S.plain, new T.CylinderGeometry(0.28, 0.33, 0.38, 16), K.at(x, 3.13, z, 0, 0, 0.12), K.H('#6a7078'));
+        K.prism(x, 0, z, 0.9, 3.2, 10); }
+      K.S.stone = st; K.mortar = null; K.soft = false;
+      K.light(-2, 1, 0.5, 7, [1, 0.8, 0.5]);
+    },
 
     // Crashed starship: a long scorched trench ploughed through the ground with soil thrown up both sides; the back
     // half (panelled hull, two engine bells still glowing, swept wings, a tail fin) and the front half tipped nose
