@@ -5,7 +5,8 @@ const HubApps2 = (() => {
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const account = () => { try { return JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { return null; } };
-  const on = () => String((account() || {}).name || '').toLowerCase() === 'outernautica';
+  // released to everyone (user, 2026-12-19)
+  const on = () => true;
   const recent = () => { try { return JSON.parse(localStorage.getItem('ultranautic.recent') || '{}'); } catch (e) { return {}; } };
   const num = n => (n | 0).toLocaleString();
   function ago(t) { const s = Math.max(0, (Date.now() - t) / 1000); if (s < 3600) return 'Opened ' + Math.max(1, Math.floor(s / 60)) + ' min ago'; if (s < 86400) return 'Opened ' + Math.floor(s / 3600) + ' h ago'; const d = Math.floor(s / 86400); return d === 1 ? 'Opened yesterday' : 'Opened ' + d + ' days ago'; }

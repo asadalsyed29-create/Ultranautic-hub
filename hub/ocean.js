@@ -1,9 +1,7 @@
-// UltraNautic Hub background, deep ocean (Outernautica's beta; everyone else keeps the space sky in hub/sky.js).
+// UltraNautic Hub background, deep ocean (for everyone since 2026-12-19; hub/sky.js, the old space sky, now stands down).
 // Deep water lit faintly from the surface: slow light shafts that sway, marine snow drifting down, now and then a few
 // bubbles rising, and faint glowing specks far below. Drawn on the same #sky canvas.
 (() => {
-  let a = null; try { a = JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { }
-  if (!a || String(a.name || '').toLowerCase() !== 'outernautica') return;
   window.HUB_OCEAN = true;
   document.documentElement.classList.add('ocean');
   const c = document.getElementById('sky'); if (!c) return;
