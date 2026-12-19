@@ -310,6 +310,87 @@ Object.assign(DetailProps, {
   // ---------- the structures ----------
   ST: {
 
+    // A-frame lodge: two steep roof slopes of cedar shingles down to the ground on exposed rafters, a glazed front
+    // gable with a door, a furnished room and a sleeping loft seen through the glass (stove, table, rug, shelves), a plank
+    // back gable, a deck on posts with rails and steps, a stone fire pit with a fire and log seats, a woodpile, a canoe
+    // on its rack and a plank outhouse.
+    cabin(D, K, p) {
+      const T = THREE, Dd = 4.5, W = 4.6, Hh = 7.4, oak = K.H('#7a5232', 1.12), oakD = K.H('#5a3c24', 1.12), cedar = K.H('#5a4438', 1.08), iron = K.H('#2f3440'), stone = K.H('#8a857c', 1.2);
+      const ang = Math.atan2(Hh, W), sl = Math.hypot(W, Hh);
+      // the roof slopes: rafters, boards, rows of shingles, fascia
+      for (const sd of [-1, 1]) {
+        const F = (d, z, off = 0) => K.at(sd * (W - Math.cos(ang) * d) + sd * Math.sin(ang) * off, Math.sin(ang) * d + Math.cos(ang) * off, z, 0, 0, sd * (Math.PI / 2 - ang) * -1 + 0);
+        const rows = Math.round(sl / 0.3);
+        for (let q = 0; q < rows; q++) { const d = (q + 0.5) / rows * sl, n = Math.round((2 * Dd + 0.6) / 0.34);
+          for (let k = 0; k < n; k++) { const z = -Dd - 0.3 + (k + 0.5 + (q % 2) * 0.5) * (2 * Dd + 0.6) / n; if (z > Dd + 0.3) continue;
+            this.add(K.S.wood, new T.BoxGeometry(0.33, 0.035, 0.42), K.at(sd * (W - Math.cos(ang) * d) + sd * Math.sin(ang) * 0.14, Math.sin(ang) * d + Math.cos(ang) * 0.14, z, 0, 0, -sd * ang).multiply(this.M(0, 0, 0, Math.PI / 2, 0, 0.06)), this.vary(cedar, K.r(q * 31 + k, 900 + sd), 0.14), 0.4); } }
+        this.add(K.S.wood, this.rbox(0.08, sl, 2 * Dd + 0.4, 0.01), K.at(sd * W / 2 + sd * Math.sin(ang) * 0.06, Hh / 2 + Math.cos(ang) * 0.06, 0, 0, 0, sd * (Math.PI / 2 - ang)), oakD, 0.4);
+        for (const z of [-Dd - 0.25, Dd + 0.25]) this.add(K.S.wood, this.rbox(0.24, sl + 0.2, 0.2, 0.02), K.at(sd * W / 2 + sd * Math.sin(ang) * 0.1, Hh / 2 + Math.cos(ang) * 0.1, z, 0, 0, sd * (Math.PI / 2 - ang)), K.H('#3a2c24', 1.1), 0.4);
+        for (let k = 0; k <= 5; k++) { const z = -Dd + k * 2 * Dd / 5; this.add(K.S.wood, this.rbox(0.16, sl, 0.12, 0.015), K.at(sd * W / 2 - sd * Math.sin(ang) * 0.1, Hh / 2 - Math.cos(ang) * 0.1, z, 0, 0, sd * (Math.PI / 2 - ang)), oak, 0.4); }
+        K.quad([sd * W, 0, Dd + 0.3], [sd * W, 0, -Dd - 0.3], [0, Hh, -Dd - 0.3], [0, Hh, Dd + 0.3]);
+      }
+      this.add(K.S.wood, this.rbox(0.3, 0.3, 2 * Dd + 0.8, 0.03), K.at(0, Hh + 0.05, 0), K.H('#3a2c24', 1.1), 0.4);
+      // the back gable: upright boards and a small window
+      { const n = Math.round(2 * W / 0.25); for (let k = 0; k < n; k++) { const x = -W + (k + 0.5) * 2 * W / n, h = Hh * (1 - Math.abs(x) / W) - 0.05; if (h < 0.1) continue; this.add(K.S.wood, this.rbox(2 * W / n - 0.015, h, 0.06, 0.008), K.at(x, h / 2, -Dd), this.vary(oak, K.r(k, 910), 0.1), 0.5); }
+        this.win(K, K.at(0, 4.2, -Dd - 0.05, Math.PI), 0.8, 0.9, {}); K.tris.push([K.wp(-W, 0, -Dd), K.wp(0, Hh, -Dd), K.wp(W, 0, -Dd)]); }
+      // the glazed front gable: frame, glass, a door with panes, and the room behind it
+      { const zf = Dd - 0.2, fr = K.H('#3a2c24', 1.1), glass = [0.62, 0.74, 0.8, 0.18];
+        const sh = new T.Shape(); sh.moveTo(-W + 0.35, 0.3); sh.lineTo(W - 0.35, 0.3); sh.lineTo(0, Hh - 0.5); sh.lineTo(-W + 0.35, 0.3);
+        this.add(K.S.glass, new T.ShapeGeometry(sh), K.at(0, 0, zf), glass);
+        for (let k = -3; k <= 3; k++) { const x = k * 1.15, top = (Hh - 0.5) * (1 - Math.abs(x) / (W - 0.35)) + 0.3 * Math.abs(x) / (W - 0.35); if (top < 0.5) continue; this.add(K.S.wood, this.rbox(0.12, top - 0.3, 0.14, 0.01), K.at(x, 0.3 + (top - 0.3) / 2, zf), fr, 0.4); }
+        for (const y of [2.4, 4.6]) { const hw = (W - 0.35) * (1 - (y - 0.3) / (Hh - 0.8)); this.add(K.S.wood, this.rbox(2 * hw, 0.12, 0.14, 0.01), K.at(0, y, zf), fr, 0.4); }
+        this.add(K.S.wood, this.rbox(2 * W - 0.6, 0.3, 0.2, 0.02), K.at(0, 0.15, zf), fr, 0.4);
+        K.tris.push([K.wp(-W, 0, zf), K.wp(W, 0, zf), K.wp(0, Hh, zf)]);
+        // inside: plank floor, a loft with a rail, a stove and its pipe, a table and chairs, a rug, shelves, a lamp
+        const In = K.sub(0, 0, 0);
+        for (let k = 0; k < 14; k++) this.add(In.S.wood, this.rbox(0.62, 0.05, 2 * Dd - 0.3, 0.01), In.at(-W + 0.6 + k * 0.62, 0.62, 0), this.vary(oak, K.r(k, 920), 0.08), 0.5);
+        this.add(In.S.wood, this.rbox(4.6, 0.12, 4.0, 0.02), In.at(0, 3.6, -2.2), oak, 0.5); this.rail(In, -1.7, -0.2, 1.7, -0.2, 3.66);
+        for (let k = 0; k < 7; k++) this.add(In.S.wood, this.rbox(0.55, 0.06, 0.25, 0.01), In.at(2.0 - 0.0, 0.7 + k * 0.42, -0.4 - k * 0.32), oakD, 0.5);
+        this.add(In.S.plain, this.rbox(0.7, 0.9, 0.6, 0.06), In.at(-2.2, 1.1, -1.5), K.H('#22262c')); this.add(In.S.plain, new T.BoxGeometry(0.4, 0.3, 0.02), In.at(-2.2, 1.0, -1.19), [1, 0.5, 0.18, 0.8]);
+        this.add(In.S.plain, new T.CylinderGeometry(0.11, 0.11, 7.4, 10), In.at(-2.2, 5.1, -1.5), iron);
+        this.add(In.S.wood, this.rbox(1.4, 0.07, 0.9, 0.01), In.at(0.6, 1.4, 1.2), oak, 0.5); for (const [x, z] of [[0, 0.8], [1.2, 0.8], [0, 1.6], [1.2, 1.6]]) this.add(In.S.wood, this.rbox(0.07, 0.75, 0.07, 0.01), In.at(x, 1.0, z), oakD, 0.5);
+        for (const sx of [-0.3, 1.5]) { this.add(In.S.wood, this.rbox(0.45, 0.05, 0.45, 0.01), In.at(sx, 1.08, 1.2), oak, 0.5); this.add(In.S.wood, this.rbox(0.05, 0.5, 0.45, 0.01), In.at(sx + (sx < 0 ? -0.2 : 0.2), 1.35, 1.2), oak, 0.5); }
+        this.add(In.S.fabric, new T.CircleGeometry(1.3, 32).rotateX(-Math.PI / 2), In.at(-0.6, 0.66, 1.0), K.H('#8a3a2e', 1.0), 0.7);
+        this.add(In.S.fabric, new T.TorusGeometry(1.15, 0.05, 4, 40).rotateX(Math.PI / 2), In.at(-0.6, 0.665, 1.0), K.H('#d8b860', 1.0), 0.7);
+        for (let k = 0; k < 4; k++) { this.add(In.S.wood, this.rbox(1.2, 0.05, 0.3, 0.01), In.at(-2.2, 1.4 + k * 0.45, -3.6), oak, 0.5); for (let q = 0; q < 6; q++) this.add(In.S.plain, new T.BoxGeometry(0.08, 0.28 + K.r(q, k + 930) * 0.08, 0.22), In.at(-2.65 + q * 0.17, 1.58 + k * 0.45, -3.6), K.H(['#6a2a2a', '#2a4a6a', '#3a5a2a', '#8a6a3a'][(q + k) % 4], 1.0)); }
+        this.add(In.S.plain, new T.SphereGeometry(0.16, 12, 8), In.at(0.6, 3.0, 1.2), [1, 0.85, 0.55, 0.8]); this.bar(In, 'plain', [0.6, 3.15, 1.2], [0.6, Hh - 0.6, 1.2], 0.01, iron, 4);
+        K.light(0.4, 2.5, 0.5, 8, [1, 0.75, 0.45]);
+        // the door
+        this.add(K.S.wood, this.rbox(1.3, 2.3, 0.12, 0.02), K.at(0, 1.45, zf + 0.04), fr, 0.4); this.add(K.S.plain, new T.BoxGeometry(1.0, 2.05, 0.06), K.at(0, 1.4, zf + 0.08), K.H('#5a3a22', 1.05));
+        for (const y of [1.0, 1.75]) this.add(K.S.glass, new T.BoxGeometry(0.7, 0.55, 0.02), K.at(0, y, zf + 0.12), [0.55, 0.66, 0.72, 0.35]);
+        this.add(K.S.plain, new T.SphereGeometry(0.04, 8, 6), K.at(0.38, 1.4, zf + 0.14), K.H('#b8913a')); }
+      // the deck: on posts, rails with a gap, steps (with a slope for rolling up)
+      this.deck(K, -W, W, Dd, Dd + 3.4, 0.85, 940);
+      for (const x of [-W + 0.2, 0, W - 0.2]) for (const z of [Dd + 0.2, Dd + 3.2]) this.add(K.S.wood, this.rbox(0.22, 1.4, 0.22, 0.02), K.at(x, 0.15, z), oakD, 0.5);
+      this.rail(K, -W, Dd + 3.35, -0.95, Dd + 3.35, 0.85); this.rail(K, 0.95, Dd + 3.35, W, Dd + 3.35, 0.85); this.rail(K, -W, Dd, -W, Dd + 3.35, 0.85); this.rail(K, W, Dd + 3.35, W, Dd, 0.85);
+      for (let k = 0; k < 3; k++) { this.add(K.S.wood, this.rbox(1.8, 0.07, 0.42, 0.01), K.at(0, 0.6 - k * 0.24, Dd + 3.62 + k * 0.42), this.vary(oak, K.r(k, 945), 0.08), 0.5); this.add(K.S.wood, this.rbox(1.8, 0.24, 0.05, 0.01), K.at(0, 0.48 - k * 0.24, Dd + 3.42 + k * 0.42), oakD, 0.5); }
+      K.quad([-0.9, 0.85, Dd + 3.4], [0.9, 0.85, Dd + 3.4], [0.9, -0.1, Dd + 4.9], [-0.9, -0.1, Dd + 4.9]);
+      // the fire pit with log seats
+      { for (let k = 0; k < 13; k++) { const a = k / 13 * 6.2832; this.rock(K, K.at(5 + Math.cos(a) * 1.05, 0.08, 9 + Math.sin(a) * 1.05, a), 0.26, 0.2, 0.22, this.sCol(K, stone, k, 950), 950 + k); }
+        this.add(K.S.plain, new T.CircleGeometry(0.85, 20).rotateX(-Math.PI / 2), K.at(5, 0.06, 9), K.H('#2a2420'));
+        for (let k = 0; k < 4; k++) this.add(K.S.wood, new T.CylinderGeometry(0.07, 0.08, 1.1, 7), K.at(5, 0.25, 9, k * 0.8, 0, 1.15), oakD, 0.4);
+        this.add(K.S.plain, new T.CircleGeometry(0.45, 14).rotateX(-Math.PI / 2), K.at(5, 0.1, 9), [1, 0.4, 0.1, 0.8]);
+        this.fire(K, K.at(5, 0.12, 9), 0.35, 0.8, 12, 955);
+        for (const a of [0.3, 2.4, 4.4]) { const F = K.at(5 + Math.cos(a) * 2.6, 0.3, 9 + Math.sin(a) * 2.6, -a); this.add(K.S.wood, new T.CylinderGeometry(0.3, 0.3, 1.6, 14).rotateX(Math.PI / 2).rotateY(Math.PI / 2), F, K.H('#6a4a30', 1.1), 0.4);
+          for (const e of [-0.8, 0.8]) this.add(K.S.plain, new T.CircleGeometry(0.28, 14).rotateY(e > 0 ? Math.PI / 2 : -Math.PI / 2), F.clone().multiply(this.M(e + Math.sign(e) * 0.005, 0, 0)), K.H('#c89a60', 1.05));
+          K.box(F, 1.6, 0.6, 0.6); } }
+      // the woodpile along the side, under a little lean-to
+      { for (let r = 0; r < 4; r++) for (let k = 0; k < 9 - r; k++) { const z = -3 + k * 0.42 + r * 0.21; this.add(K.S.wood, new T.CylinderGeometry(0.18, 0.18, 0.9, 9).rotateZ(Math.PI / 2), K.at(W + 0.9, 0.2 + r * 0.33, z), this.vary(K.H('#6a4a30', 1.1), K.r(k, r + 960), 0.12), 0.4);
+          for (const e of [-1, 1]) this.add(K.S.plain, new T.CircleGeometry(0.17, 9).rotateY(e * Math.PI / 2), K.at(W + 0.9 + e * 0.455, 0.2 + r * 0.33, z), this.vary(K.H('#c89a60', 1.05), K.r(k, r + 961), 0.1)); }
+        K.box(K.at(W + 0.9, 0.7, -1.3), 1.0, 1.4, 4.0); }
+      // the canoe on its rack
+      { for (const z of [-3.5, -1.5]) { for (const x of [-8.1, -6.1]) this.add(K.S.wood, this.rbox(0.14, 1.5, 0.14, 0.015), K.at(x, 0.5, z), oakD, 0.5); this.add(K.S.wood, this.rbox(2.4, 0.12, 0.14, 0.015), K.at(-7.1, 1.2, z), oakD, 0.5); }
+        this.hull(K, 'plain', K.at(-7.1, 1.6, -2.5, Math.PI / 2, 0, Math.PI), 5.0, 0.9, 0.38, K.H('#c8483a', 1.1), K.H('#e8e0d0', 1.1));
+        K.box(K.at(-7.1, 0.9, -2.5), 2.6, 1.8, 2.4); }
+      // the outhouse
+      { const O = K.sub(-6, 0, -7, 0.6); for (let k = 0; k < 7; k++) for (const [x, z, ry] of [[-0.8 + k * 0.23 + 0.115, 0.8, 0], [-0.8 + k * 0.23 + 0.115, -0.8, 0], [0.8, -0.8 + k * 0.23 + 0.115, Math.PI / 2], [-0.8, -0.8 + k * 0.23 + 0.115, Math.PI / 2]]) {
+          if (z === 0.8 && Math.abs(x) < 0.45) continue; this.add(O.S.wood, this.rbox(0.22, 2.4, 0.05, 0.008), O.at(x, 1.2, z, ry), this.vary(oak, K.r(k, 970 + x * 3), 0.1), 0.5); }
+        this.door(O, O.at(0, 0, 0.82), 0.85, 2.0, '#6a4a30', { step: false });
+        this.add(O.S.wood, this.rbox(2.0, 0.08, 2.0, 0.02), O.at(0, 2.55, 0, 0, 0.12), cedar, 0.4);
+        O.box(O.at(0, 1.2, 0), 1.6, 2.6, 1.6); }
+      K.light(0, 2.5, Dd + 1, 10, [1, 0.8, 0.45]); K.light(5, 1, 9, 8, [1, 0.6, 0.3]);
+    },
+
     // Windmill village: a white-washed tower mill on a stone footing with lattice sails and a shingled cap, a round
     // thatched hut, a jettied two-storey house (stone below, timber frame above, slate roof, balcony, chimney), a red
     // plank barn with a gambrel roof and X-braced doors, a stone fountain in a cobbled ring, a cart, a pen with hay, lanterns.
