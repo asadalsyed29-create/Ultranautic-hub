@@ -4,6 +4,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import TEST_MOD from './testmod.json';
 export { SocialStore } from './social.js';
+export { SaveStore } from './saves.js';
 import { verifiedName } from './names.js';
 
 const PROJECT = 'ultranautic-a5f48';
@@ -55,6 +56,12 @@ export default {
       const h = new Headers(req.headers); h.set('x-uid', t.sub); h.set('x-admin', (await isAdmin(t)) ? '1' : '0');
       u.searchParams.delete('t');
       return env.SOCIAL.get(env.SOCIAL.idFromName('social')).fetch(new Request(u.toString(), { method: req.method, headers: h, body: req.method === 'POST' ? await req.text() : undefined }));
+    }
+    // cloud saves (worker/saves.js): one store per account, opened only with that account's sign-in token
+    if (u.pathname.startsWith('/api/save/')) {
+      let t = null; try { t = await checkToken((req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')); } catch (e) { }
+      if (!t) return json({ error: 'Your sign-in ran out. Sign in again.' }, 401);
+      return env.SAVES.get(env.SAVES.idFromName(t.sub)).fetch(new Request(u.origin + u.pathname, { method: req.method, body: req.method === 'POST' ? await req.text() : undefined }));
     }
     if (!u.pathname.startsWith('/api/mods/')) return env.ASSETS.fetch(req);
     const h = new Headers();
