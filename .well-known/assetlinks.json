@@ -1,0 +1,10 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.ultranautic.hub",
+    "sha256_cert_fingerprints": [
+      "FD:8C:58:E1:6C:56:8B:5E:39:D6:4E:4F:46:38:0E:02:AC:46:16:A8:EB:E1:B1:57:E2:C4:EF:40:0C:BB:F7:05"
+    ]
+  }
+}]
