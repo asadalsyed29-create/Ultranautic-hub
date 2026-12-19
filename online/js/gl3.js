@@ -90,7 +90,26 @@ function gl3SkyFS() {
   let s = GL3_STRIP(SKY_FS);
   const a = 'gl_FragColor=vec4(c,1.0);}';
   if (!s.includes(a)) throw new Error('gl3 sky shader');
-  return s.replace(a, 'gl_FragColor=vec4(c,clamp(pow(s,300.0),0.0,1.0)*0.85*step(0.0,d.y));}');
+  // the detailed world's sky (js/detail-world.js on): a glow round the sun and a brighter horizon on its side, a deeper
+  // zenith, the pink band and the earth's shadow opposite the sun at dusk, thin high cirrus drifting by, and at night
+  // the Milky Way with its dark dust lanes and many more stars of different colours
+  s = s.replace('void main(){', 'uniform float uDetS;\nvoid main(){');
+  const det = `if(uDetS>0.5){float up=max(d.y,0.0),day=1.0-uNight;vec3 hd=normalize(vec3(d.x,0.0,d.z)+1e-4),hs=normalize(vec3(uSun.x,0.0,uSun.z)+1e-4);float toS=dot(hd,hs);
+    c+=uSunC*(pow(s,4.0)*0.09+pow(s,24.0)*0.12)*day;
+    c+=uHor*0.14*pow(1.0-up,6.0)*(0.5+0.5*toS)*day;
+    c=mix(c,c*vec3(0.8,0.9,1.07),smoothstep(0.3,1.0,up)*day*0.6);
+    float dusk=smoothstep(0.3,0.0,abs(uSun.y)),anti=max(-toS,0.0);
+    c=mix(c,vec3(0.86,0.62,0.66),dusk*anti*smoothstep(0.02,0.08,up)*smoothstep(0.24,0.1,up)*0.45);
+    c=mix(c,vec3(0.26,0.31,0.46),dusk*anti*smoothstep(0.06,0.0,up)*0.5);
+    if(d.y>0.02){vec2 sp=d.xz/(d.y+0.08)*1.1+vec2(uTime*0.004,uTime*0.001);float w=fbm(vec3(sp.x*0.45,sp.y*1.9,1.3));
+      float ci=smoothstep(0.56,0.82,w)*smoothstep(0.02,0.3,d.y);vec3 cc=mix(vec3(1.0),uSunC*1.3+vec3(0.25),pow(s,6.0));
+      c=mix(c,cc*(day*0.92+0.06),ci*0.32*(1.0-uNight*0.85));}
+    if(uNight>0.02&&d.y>0.0){vec3 gp=normalize(vec3(0.3,0.55,0.78));float g0=dot(d,gp),band=exp(-g0*g0/0.03);
+      float dust=fbm(d*8.0+vec3(2.0));
+      c+=vec3(0.5,0.56,0.72)*band*(0.07+0.07*dust)*(1.0-smoothstep(0.5,0.68,dust)*0.85)*uNight*smoothstep(0.0,0.2,d.y);
+      vec3 q2=d*230.0;vec3 cl2=floor(q2);float h2=h3(cl2+3.0);float st2=step(0.988-band*0.012,h2)*smoothstep(0.5,0.0,length(fract(q2)-0.5));
+      c+=st2*uNight*mix(vec3(1.0,0.84,0.68),vec3(0.74,0.84,1.0),h3(cl2+9.0))*(0.35+0.3*sin(uTime*3.0+h2*90.0))*smoothstep(0.0,0.2,d.y);}}\n  `;
+  return s.replace(a, det + 'gl_FragColor=vec4(c,clamp(pow(s,300.0),0.0,1.0)*0.85*step(0.0,d.y));}');
 }
 const GL3_WATER_VS = `uniform float uTime;uniform vec3 uOff;varying vec3 vR;varying vec4 vC;varying vec3 vW;
 void main(){vec3 w=position+uOff;w.y+=sin(w.x*0.31+uTime*1.3)*0.11+sin(w.z*0.27+uTime*1.05)*0.1+sin((w.x+w.z)*0.13+uTime*0.7)*0.12;vW=w;vR=w-cameraPosition;vC=color;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.0);}`;
@@ -132,7 +151,7 @@ class GL3 {
     this.sphereGeo = new T.SphereGeometry(1, 32, 20);
     const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     this.skyMat = new T.ShaderMaterial({ vertexShader: GL3_SKY_VS, fragmentShader: gl3SkyFS(), depthTest: false, depthWrite: false,
-      uniforms: { uSun: v3(), uSunC: v3(), uZen: v3(), uHor: v3(), uRight: this.U.uRight, uUp: this.U.uUp, uFwd: v3(), uTan: { value: new T.Vector2() }, uNight: { value: 0 }, uTime: this.U.uTime, uBeta: { value: 0 }, uPl: { value: [0, 1, 2, 3, 4].map(() => new T.Vector4()) }, uPlL: { value: [0, 1, 2, 3, 4].map(() => new T.Vector4()) } } });
+      uniforms: { uSun: v3(), uSunC: v3(), uZen: v3(), uHor: v3(), uRight: this.U.uRight, uUp: this.U.uUp, uFwd: v3(), uTan: { value: new T.Vector2() }, uNight: { value: 0 }, uTime: this.U.uTime, uBeta: { value: 0 }, uDetS: { value: 0 }, uPl: { value: [0, 1, 2, 3, 4].map(() => new T.Vector4()) }, uPlL: { value: [0, 1, 2, 3, 4].map(() => new T.Vector4()) } } });
     this.skyMesh = new T.Mesh(tg, this.skyMat); this.skyMesh.frustumCulled = false; this.skyMesh.renderOrder = -1e9; this.skyMesh.matrixAutoUpdate = false;
     this.scenes[0].add(this.skyMesh);
     this.waterMat = new T.ShaderMaterial({ vertexShader: GL3_WATER_VS, fragmentShader: GL3_STRIP(WATER_FS(true)), vertexColors: true, transparent: true,
@@ -338,6 +357,7 @@ class GL3 {
     const S = this.S, u = this.skyMat.uniforms;
     u.uFwd.value.fromArray(S.fwd); u.uTan.value.set(S.tanX, S.tanY); u.uZen.value.fromArray(S.zenith); u.uHor.value.fromArray(S.horizon);
     u.uSun.value.fromArray(S.sunDisc || S.sun); u.uSunC.value.fromArray(S.sunCol || S.sunC); u.uNight.value = S.night;
+    u.uDetS.value = window.Detail && Detail.active ? 1 : 0;
     u.uBeta.value = S.pls ? 1 : 0; if (S.pls) for (let i = 0; i < 5; i++) { u.uPl.value[i].fromArray(S.pls.p, i * 4); u.uPlL.value[i].fromArray(S.pls.l, i * 4); }
     this.skyOn = true;
   }
