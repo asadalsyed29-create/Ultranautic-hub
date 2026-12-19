@@ -567,7 +567,7 @@ const HubChat = (() => {
   }
   function profileByName(name) { return profile(null, false, name); }
   async function profAct(x, p, b) {
-    if (x === 'join') { history.back(); setTimeout(() => openApp('online/?app=1&server=' + p.here), 60); return; }
+    if (x === 'join') { history.back(); setTimeout(() => openApp('online/?app=1&server=' + encodeURIComponent(p.here)), 60); return; }
     if (x === 'link') {
       const l = linkOf(p);
       try { await navigator.clipboard.writeText(l); toast('Your profile link is copied.'); } catch (e) { show('Your profile link', l); }

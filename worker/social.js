@@ -193,8 +193,8 @@ export class SocialStore extends DurableObject {
   // where someone is playing (a Nautic Online server link, without its password); '' = not playing
   setHere(uid, link, shown) {
     const p = this.rows(`SELECT here, hereat FROM people WHERE uid = ?`, uid)[0]; if (!p) return;
-    link = String(link || '').slice(0, 2000);
-    if (link && !/^[a-z0-9]{6,16}(\.[A-Za-z0-9_-]+)?$/.test(link)) return;
+    link = String(link || '').replace(/^.*#online=/, '').slice(0, 2000);
+    if (link && link !== 'main' && !/^[a-z0-9]{6,16}(\.[A-Za-z0-9_-]+)?$/.test(link)) return;
     if ((p.here || '') === link) return;
     const wake = link && !p.here && Date.now() - (p.hereat || 0) > HERE_MS;
     this.sql.exec(`UPDATE people SET here = ?, hereat = ? WHERE uid = ?`, link, Date.now(), uid);

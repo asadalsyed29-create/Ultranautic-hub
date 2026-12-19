@@ -158,7 +158,7 @@ const HubHome2 = (() => {
     const t = e.target.closest('[data-app],[data-go],[data-uid],[data-join],[data-play],[data-open],[data-chat],#h2Search,#h2Prof'); if (!t) return;
     if (t.id === 'h2Search') return openSearch();
     if (t.id === 'h2Prof') { const a = account(); if (a) HubChat.profile(a.uid); return; }
-    if (t.dataset.join) return openApp('online/?app=1&server=' + t.dataset.join);
+    if (t.dataset.join) return openApp('online/?app=1&server=' + encodeURIComponent(t.dataset.join));
     if (t.dataset.chat) return HubChat.openChat(t.dataset.chat, t.dataset.name);
     if (t.dataset.play) return HubGames.play(t.dataset.play);
     if (t.dataset.open) return openApp(t.dataset.open);
