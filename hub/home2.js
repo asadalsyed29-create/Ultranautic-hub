@@ -46,10 +46,11 @@ const HubHome2 = (() => {
     const a = account() || {}, p = me || { name: a.ytname || a.name || '', photo: a.photo || '' };
     const ban = $('h2Ban');
     if (me && me.owner && typeof HubGalaxy !== 'undefined') { if (!ban.querySelector('canvas.galaxy')) { ban.innerHTML = ''; ban.append(HubGalaxy.make()); } }
+    else if (me && me.supporter && typeof HubGalaxy !== 'undefined') { if (!ban.querySelector('canvas.lstar')) { ban.innerHTML = ''; ban.append(HubGalaxy.make('star')); } }
     else { ban.innerHTML = ''; if (me && /^data:image\/jpeg;base64,/.test(me.banner || '')) { const i = new Image(); i.alt = ''; i.src = me.banner; ban.append(i); } }
     $('h2Pic').innerHTML = HubChat.avatar(p, 84);
     $('h2Name').textContent = p.name || '';
-    $('h2Tag').textContent = me && me.owner ? 'Galactic owner' : me && me.admin ? 'Admin' : me && me.yt ? me.yt : '';
+    $('h2Tag').textContent = me && me.owner ? 'Galactic owner' : me && me.supporter ? 'Galactic citizen' : me && me.admin ? 'Admin' : me && me.yt ? me.yt : '';
     const have = (me && me.badges) || (typeof HubBadges !== 'undefined' ? HubBadges.mine() : []), total = typeof HubBadges !== 'undefined' ? HubBadges.LIST.length : 50;
     const n = have.filter(id => id !== 'owner.galactic').length, lvl = 1 + Math.floor(n / 3);
     const title = n >= 40 ? 'legend' : n >= 25 ? 'voyager' : n >= 12 ? 'explorer' : n >= 4 ? 'traveller' : 'newcomer';

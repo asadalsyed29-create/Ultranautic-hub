@@ -81,6 +81,9 @@ h3.sub small{font-weight:500;margin-left:6px}
 .pb.gal{width:110px}
 .pb.gal img{width:76px;height:76px;animation:galGlow 4s ease-in-out infinite}
 .pb.gal span{font-weight:700;color:#ffe0a8}
+.pb.gal.cit img{animation-name:citGlow}
+.pb.gal.cit span{color:#cfe8ff}
+@keyframes citGlow{0%,100%{filter:drop-shadow(0 0 3px rgba(150,200,255,.35))}50%{filter:drop-shadow(0 0 10px rgba(255,170,80,.6))}}
 @keyframes galGlow{0%,100%{filter:drop-shadow(0 0 3px rgba(255,190,120,.35))}50%{filter:drop-shadow(0 0 10px rgba(220,120,255,.7))}}
 .pbinfo{min-height:20px;margin:0 0 6px;font-size:14px;color:var(--tx)}
 .pbinfo span{color:var(--dim)}
