@@ -23,6 +23,8 @@ body{min-height:100vh;color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Seg
 html{background:#071a33 linear-gradient(180deg,#071a33 0%,#0b3558 45%,#12506f 100%) no-repeat;min-height:100%}
 .wrap{max-width:980px;margin:0 auto;padding:20px 16px 40px}
 header{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+body{padding-top:env(safe-area-inset-top)}
+.ov .hd{padding-top:calc(8px + env(safe-area-inset-top)) !important}
 header img{width:64px;height:64px;border-radius:14px;flex:none}
 header h1{margin:0;font-size:26px;letter-spacing:.2px}
 header p{margin:2px 0 0;color:var(--dim);font-size:14px}
@@ -293,6 +295,15 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
 
 <script src="hub/accounts.js"></script>
 <script src="hub/social.js"></script>
+<script>
+// the hub is always full screen: the downloaded app opens full screen (manifest), and in a browser the first tap
+// (and the first tap after leaving full screen) makes it full screen; iPhone and iPad browsers can't, so it does nothing there
+(() => {
+  const fs = () => document.fullscreenElement || matchMedia('(display-mode: fullscreen)').matches;
+  const go = () => { if (fs() || !document.documentElement.requestFullscreen) return; document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => { }); };
+  addEventListener('pointerup', go, true);
+})();
+</script>
 <script src="hub/ocean.js"></script>
 <script src="hub/sky.js"></script>
 <script src="hub/move.js"></script>
