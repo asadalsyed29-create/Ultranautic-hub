@@ -267,7 +267,8 @@ void main(){
     this.zG[0] = this.zT[0] = p[0]; this.zG[1] = this.zT[1] = p[2]; this.zG[2] = R; this.zT[2] = RT;
     this.U.uDZoneG.value.fromArray(this.zG); this.U.uDZoneT.value.fromArray(this.zT); this.U.uDPl.value.set(p[0], p[1], p[2]);
     const fogD = gfx.S ? gfx.S.fogD : 0; for (const m of this.allMats) m.uniforms.uFogD.value = fogD;
-    this.props(gm, here, p);
+    this.gm0 = gm; this.props(gm, here, p);
+    this.structs(gm, here, p);
     if (!here) return;
     // load the tiles you're near, closest first; drop the ones far behind
     const TL = this.TILE, cx = Math.floor(p[0] / TL), cz = Math.floor(p[2] / TL), n = Math.ceil(C.R / TL) + 1, dTile = (ix, iz) => Math.hypot(Math.max(ix * TL - p[0], 0, p[0] - (ix + 1) * TL), Math.max(iz * TL - p[2], 0, p[2] - (iz + 1) * TL));
@@ -319,6 +320,31 @@ void main(){
       this.lmTris = this.lmLights = this.hallLM = null;
     }
   },
+  // the structures near you (ruins, towers, villages...) as real buildings (js/detail-structs.js), one built per frame;
+  // while one is shown its plain mesh isn't drawn and its solid triangles and lights are the detailed one's
+  structs(gm, here, p) {
+    if (typeof DetailProps === 'undefined' || !DetailProps.ST || !gm.St) return;
+    const on = this.sOn = this.sOn || new Map(), list = gm.St.list, ty = typeof Device !== 'undefined' ? Device.type : 'computer', R = ty === 'phone' ? 90 : ty === 'tablet' ? 120 : 160;
+    for (const [k, e] of on) { const s = list.get(k), d = s ? Math.hypot(s.x - p[0], s.z - p[2]) : 1e9; if (!here || s !== e.s || d > R + 30) this.unStruct(gm, k, e, s === e.s); }
+    if (!here || gm.T.theme) return;
+    for (const [k, s] of list) {
+      if (!s || on.has(k) || !DetailProps.ST[s.type] || (s.type === 'cave' && window.CaveSites) || Math.hypot(s.x - p[0], s.z - p[2]) > R) continue;
+      let r = null; try { r = DetailProps.struct(this, s); } catch (e) { console.warn('detail struct', s.type, e); }
+      const e = { s, objs: r ? r.objs : [], owner: { key: 'ds:' + k } }; on.set(k, e);
+      if (!r || !r.objs.length) break;
+      for (const o of e.objs) { o.matrixAutoUpdate = false; o.updateMatrixWorld(true); this.group.add(o); }
+      const grid = gm.St.grid; e.oldTris = s.gridTris ? [...s.gridTris] : null; grid.remove(s); grid.add(r.tris, e.owner);
+      e.oldLights = s.lights; s.lights = r.lights;
+      break; // one a frame
+    }
+  },
+  unStruct(gm, k, e, putBack) {
+    for (const o of e.objs) { if (o.parent) o.parent.remove(o); if (o.geometry && !o.geometry.shared) o.geometry.dispose(); }
+    const grid = gm && gm.St && gm.St.grid;
+    if (e.objs.length && grid) { grid.remove(e.owner); if (putBack) { if (e.oldTris) grid.add(e.oldTris, e.s); e.s.lights = e.oldLights; } }
+    this.sOn.delete(k);
+  },
+  coversS(s) { const e = this.active && this.sOn && this.sOn.get(s.key); return !!(e && e.s === s && e.objs.length && this.group && this.group.visible); },
   // the world asks before drawing a plain landmark: true = drawn here in detail instead
   covers(key) { return this.active && key === 'plaza' && !!this.plazaOn; },
   // Tobin's balloon: drawn in detail wherever the plain one would be (false = draw the plain one)
@@ -341,6 +367,7 @@ void main(){
     for (const o of this.plazaObjs || []) { if (o.parent) o.parent.remove(o); if (o.geometry) o.geometry.dispose(); } this.plazaObjs = null; this.plazaOn = false;
     if (this.hallOwner) this.plazaSolid({ St: { grid: this.hallGrid } }, false); this.plazaTris = this.plazaLights = null;
     for (const b of this.bPool || []) if (b.parent) b.parent.remove(b); this.bPool = [];
+    if (this.sOn) for (const [k, e] of [...this.sOn]) this.unStruct(this.gm0, k, e, true);
   },
   // ---------- a tile's ground, grass and flowers ----------
   *buildGround(gm, t, C) {

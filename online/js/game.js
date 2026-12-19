@@ -721,7 +721,7 @@ class Game {
       } else if (s.hideNear && Math.hypot(c.eye[0] - s.x, c.eye[2] - s.z) < s.hideNear) continue;
       else if (vis(s.x, s.z, s.far || far + 80, s.rad || 30)) { if (s.far) G.fog(Math.min(fogD, 1 / 1400)); G.draw(s.mesh); if (s.far) G.fog(); }
     }
-    if (!this.under) for (const s of this.St.list.values()) if (s && vis(s.x, s.z, far, 40)) G.draw(s.mesh);
+    if (!this.under) for (const s of this.St.list.values()) if (s && vis(s.x, s.z, far, 40) && !(window.Detail && Detail.coversS && Detail.coversS(s))) G.draw(s.mesh);
     if (o.cu && o.cu.on) { o.cu.draw(this, G, vis); G.mat(0, 0, 0.06); }
     if (window.Lorinix && Lorinix.on) Lorinix.draw(this, G, vis);
     if (!this.under) {
