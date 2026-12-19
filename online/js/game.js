@@ -706,6 +706,7 @@ class Game {
     // big places and structures
     G.mat(0, 0.12, 0.2); G.tex(4);
     for (const s of this.landmarks) {
+      if (window.Detail && Detail.covers(s.key)) continue; // drawn in detail instead (js/detail-world.js)
       if (s.station && !this.under) { // the giant station shows through the haze from far away
         if (!vis(s.x, s.z, 3000)) continue;
         if (!inSt) G.fog(Math.min(fogD, 1 / 1500));

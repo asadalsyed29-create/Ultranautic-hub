@@ -202,15 +202,16 @@ void main(){
   #include <shadowmap_vertex>
 }`;
     this.U = { uDZoneT: { value: new T.Vector4() }, uDZoneG: { value: new T.Vector4() }, uDPl: { value: new T.Vector3() } };
-    const mk = (mode, o = {}) => {
+    const mk = this.mk = (mode, o = {}) => {
       const m = new T.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, lights: true, vertexColors: true, extensions: { derivatives: true }, side: o.side || T.FrontSide,
         uniforms: Object.assign({}, G.lightsU, { uSun: U.uSun, uSunC: U.uSunC, uSky: U.uSky, uGround: U.uGround, uFog: U.uFog, uL: U.uL, uLC: U.uLC, uTexA: U.uTexA, uTexOn: U.uTexOn, uTime: U.uTime,
           uFogD: { value: 0 }, uAlpha: { value: 1 }, uTint: { value: new T.Vector3(1, 1, 1) }, uGlow: { value: 0 }, uToon: { value: 0 }, uRim: { value: 0 }, uSpec: { value: o.spec || 0 },
           uOutline: { value: 0 }, uOutCol: { value: new T.Vector3() }, uTex: { value: o.tex || 0 }, uFlat: { value: 0 }, uMask: { value: 1 }, uObj: { value: 0 }, uObjR: { value: new T.Matrix3() }, uZH: { value: new T.Vector4() },
-          uDMap: { value: o.map || null }, uDMode: { value: mode }, uDZone: o.tree ? this.U.uDZoneT : this.U.uDZoneG, uDMean: { value: new T.Vector3(...(o.mean || [1, 1, 1])) }, uDBump: { value: o.bump || 0 },
+          uDMap: { value: o.map || null }, uDMode: { value: mode }, uDZone: o.zone || (o.tree ? this.U.uDZoneT : this.U.uDZoneG), uDMean: { value: new T.Vector3(...(o.mean || [1, 1, 1])) }, uDBump: { value: o.bump || 0 },
           uDPl: this.U.uDPl, uAtlas: { value: o.atlas ? 1 : 0 } }) });
-      return m;
+      this.allMats.push(m); return m;
     };
+    this.allMats = [];
     // the depth (shadow) side of the cut-out leaves: same cut-out, same circle
     const depth = (tree, map) => new T.ShaderMaterial({ uniforms: { uDMap: { value: map }, uDZone: tree ? this.U.uDZoneT : this.U.uDZoneG, uCut: { value: map ? 1 : 0 } },
       vertexShader: '#include <common>\nvarying vec2 vUv;varying vec2 vXZ;void main(){mat4 m=modelMatrix;\n#ifdef USE_INSTANCING\nm=m*instanceMatrix;\n#endif\nvec4 w=m*vec4(position,1.0);vUv=uv;vXZ=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}',
@@ -227,6 +228,7 @@ void main(){
       leaf: mk(2, { map: leafT, side: T.DoubleSide, tree: true, spec: 0.08 }), needle: mk(2, { map: needleT, side: T.DoubleSide, tree: true }), blossom: mk(2, { map: blossomT, side: T.DoubleSide, tree: true, spec: 0.05 }),
       flower: mk(2, { map: flowerT, side: T.DoubleSide, atlas: true }),
     };
+    M.tex = { leaf: leafT, flower: flowerT };
     M.dLeaf = depth(true, leafT); M.dNeedle = depth(true, needleT); M.dBlossom = depth(true, blossomT); M.dWood = depth(true, null);
     // the shapes everything is made of
     const bg = new T.BufferGeometry(), bw = 0.5; // a blade: wide at the root, bent, to a point (scaled per blade)
@@ -247,7 +249,7 @@ void main(){
     // a new world (you travelled), a new renderer, or the switch moved: start over
     if (gm && (gfx !== this.gfx || gm.T !== this.T || this.dirty)) {
       this.clear(); this.dirty = false;
-      if (this.gfx !== gfx) { this.mats = null; this.group = null; }
+      if (this.gfx !== gfx) { this.mats = null; this.group = null; if (typeof DetailProps !== 'undefined') DetailProps.MT = DetailProps.CM = null; }
       this.gfx = gfx; this.T = gm.T;
       const want = this.wanted() && gfx && gfx.isThree && !!gfx.src;
       if (want !== this.active) { this.active = want; this.rechunk(gm); }
@@ -262,7 +264,8 @@ void main(){
     const R = here ? C.R : 0, RT = here ? C.RT : 0;
     this.zG[0] = this.zT[0] = p[0]; this.zG[1] = this.zT[1] = p[2]; this.zG[2] = R; this.zT[2] = RT;
     this.U.uDZoneG.value.fromArray(this.zG); this.U.uDZoneT.value.fromArray(this.zT); this.U.uDPl.value.set(p[0], p[1], p[2]);
-    const fogD = gfx.S ? gfx.S.fogD : 0; for (const k in this.mats) { const m = this.mats[k]; if (m && m.uniforms && m.uniforms.uFogD) m.uniforms.uFogD.value = fogD; }
+    const fogD = gfx.S ? gfx.S.fogD : 0; for (const m of this.allMats) m.uniforms.uFogD.value = fogD;
+    this.props(gm, here, p);
     if (!here) return;
     // load the tiles you're near, closest first; drop the ones far behind
     const TL = this.TILE, cx = Math.floor(p[0] / TL), cz = Math.floor(p[2] / TL), n = Math.ceil(C.R / TL) + 1, dTile = (ix, iz) => Math.hypot(Math.max(ix * TL - p[0], 0, p[0] - (ix + 1) * TL), Math.max(iz * TL - p[2], 0, p[2] - (iz + 1) * TL));
@@ -280,12 +283,37 @@ void main(){
       while (this.jobs.length && performance.now() - t0 < C.ms) { const j = this.jobs[0]; if (j.t.dead) { this.jobs.shift(); continue; } let r; try { r = j.f.next(); } catch (e) { console.warn('detail tile', e); r = { done: true }; } if (r.done) this.jobs.shift(); }
     }
   },
+  // the big things drawn in detail (js/detail-props.js): the main plaza in Berekor, Tobin's balloon
+  props(gm, here, p) {
+    if (typeof DetailProps === 'undefined') return;
+    const home = !gm.T.theme && !gm.region;
+    if (home && !this.plazaObjs && here && Math.hypot(p[0], p[2]) < 400) { try { this.plazaObjs = DetailProps.plaza(this, SPAWN_H); for (const o of this.plazaObjs) { o.matrixAutoUpdate = false; this.group.add(o); } } catch (e) { console.warn('detail plaza', e); this.plazaObjs = []; } }
+    this.plazaOn = !!(here && home && this.plazaObjs && this.plazaObjs.length && Math.hypot(p[0], p[2]) < 380);
+    if (this.plazaObjs) for (const o of this.plazaObjs) o.visible = this.plazaOn;
+    if (this.bPool && this.bFrame !== undefined && this.gfx.frames - this.bFrame > 1) for (const b of this.bPool) b.visible = false; // not drawn last frame
+  },
+  // the world asks before drawing a plain landmark: true = drawn here in detail instead
+  covers(key) { return this.active && key === 'plaza' && !!this.plazaOn; },
+  // Tobin's balloon: drawn in detail wherever the plain one would be (false = draw the plain one)
+  balloon(pos, yaw, sway) {
+    if (!this.active || !this.group || !this.group.visible || typeof DetailProps === 'undefined') return false;
+    const f = this.gfx.frames; if (this.bFrame !== f) { this.bFrame = f; this.bUsed = 0; for (const b of this.bPool || []) b.visible = false; }
+    this.bPool = this.bPool || [];
+    let b = this.bPool[this.bUsed]; if (!b) { try { b = DetailProps.balloon(this); } catch (e) { console.warn('detail balloon', e); return false; } this.bPool.push(b); this.group.add(b); }
+    this.bUsed++; b.visible = true;
+    b.matrix.makeRotationY(yaw).multiply(new THREE.Matrix4().makeRotationZ(sway)).setPosition(pos[0], pos[1], pos[2]); b.updateMatrixWorld(true);
+    return true;
+  },
   // put the plain trees and tufts back the way they were (or take them out), by rebuilding the world's tiles
   rechunk(gm) { if (!gm || !gm.chunks) return; const G = gm.gfx; for (const ch of gm.chunks.values()) { G.free(ch.mesh); G.free(ch.deco); G.free(ch.decoLo); G.free(ch.decoT); G.free(ch.decoG); } gm.chunks.clear(); },
   add(t, list, o) { o.matrixAutoUpdate = false; o.updateMatrixWorld(true); this.group.add(o); list.push(o); },
   free(list) { for (const o of list) { if (o.parent) o.parent.remove(o); if (o.geometry && !o.geometry.shared) o.geometry.dispose(); } list.length = 0; },
   drop(t) { t.dead = true; this.free(t.objs); if (t.trees) this.free(t.trees); this.tiles.delete(t.k); },
-  clear() { for (const t of [...this.tiles.values()]) this.drop(t); this.jobs = []; },
+  clear() {
+    for (const t of [...this.tiles.values()]) this.drop(t); this.jobs = [];
+    for (const o of this.plazaObjs || []) { if (o.parent) o.parent.remove(o); if (o.geometry) o.geometry.dispose(); } this.plazaObjs = null; this.plazaOn = false;
+    for (const b of this.bPool || []) if (b.parent) b.parent.remove(b); this.bPool = [];
+  },
   // ---------- a tile's ground, grass and flowers ----------
   *buildGround(gm, t, C) {
     const T = gm.T, Th = THREE, TL = this.TILE, CL = this.CELL, NC = TL / CL, x0 = t.ix * TL, z0 = t.iz * TL, gi0 = x0 / CL, gj0 = z0 / CL;
