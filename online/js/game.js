@@ -21,6 +21,24 @@ function rayTri(o, d, a, b, c) {
   return f * (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]);
 }
 
+// a ball's turn and size must always be real numbers: one bad number (a 0 size, a NaN) used to make the
+// ball vanish for good while its hat stayed, and could leave it rolling too fast (a glitch players found)
+const ROT0 = () => [1, 0, 0, 0, 1, 0, 0, 0, 1];
+function okRot(R) {
+  if (!Array.isArray(R) || R.length !== 9 || !R.every(Number.isFinite)) return ROT0();
+  const a = Math.hypot(R[0], R[1], R[2]), c = Math.hypot(R[3], R[4], R[5]);
+  return Math.abs(a - 1) < 0.1 && Math.abs(c - 1) < 0.1 ? R : ROT0();
+}
+const okR = r => Number.isFinite(r) && r >= 0.05 && r <= 20 ? r : 0.45;
+// put a broken ball back to normal: last good spot, standing still, normal size, no endless boost
+function fixBody(b) {
+  b.R = okRot(b.R); if (!(Number.isFinite(b.r) && b.r >= 0.05 && b.r <= 20)) b.r = 0.45;
+  if (!Array.isArray(b.v) || !b.v.every(Number.isFinite)) b.v = [0, 0, 0];
+  if (!Array.isArray(b.p) || !b.p.every(Number.isFinite)) { b.p = b._ok ? [...b._ok] : [0, 60, 0]; b.v = [0, 0, 0]; } else b._ok = [...b.p];
+  if (!Number.isFinite(b.boostT) || b.boostT > 8) b.boostT = 0;
+  const sp = Math.hypot(b.v[0], b.v[1], b.v[2]); if (sp > 160) { const k = 160 / sp; b.v = b.v.map(x => x * k); }
+}
+
 class Game {
   constructor(canvas, overlay, seed, B, region) {
     this.gfx = makeGfx(canvas, (() => { let q = null; try { q = window.NAUTIC_NEW && localStorage.getItem('funz.gfx'); } catch (e) {} return q === 'low' || q === 'mid' || q === 'high' ? q : Device.type === 'computer' ? 'high' : 'mid'; })()); this.canvas = this.gfx.canvas || canvas; this.ov = overlay; this.o = overlay.getContext('2d');
@@ -109,7 +127,7 @@ class Game {
     }
     return mb.build(this.gfx);
   }
-  rgb3(h) { let v = this._rgb && this._rgb.get(h); if (!v) { (this._rgb || (this._rgb = new Map())).set(h, v = new Float32Array(hex(h || '#48d6ac').slice(0, 3))); } return v; }
+  rgb3(h) { if (typeof h !== 'string') h = '#48d6ac'; let v = this._rgb && this._rgb.get(h); if (!v) { (this._rgb || (this._rgb = new Map())).set(h, v = new Float32Array(hex(h || '#48d6ac').slice(0, 3))); } return v; }
 
   // ---------- building changes ----------
   partChanged(x, y, z) { this.partDirty.add(Math.floor(x / 16) + ',' + Math.floor(z / 16)); this.wiresDirty = true; }
@@ -178,6 +196,7 @@ class Game {
   // ---------- physics ----------
   newBody(p) { return { p: [...p], v: [0, 0, 0], R: [1, 0, 0, 0, 1, 0, 0, 0, 1], r: 0.45, grounded: false, ground: null, tpCool: 0, padCool: 0, boostT: 0 }; }
   step(b, input, dt, opts) {
+    fixBody(b);
     const targetR = (opts.big ? 0.8 : 0.45) * (opts.size || 1);
     if (b.r !== targetR) { const d = (targetR - b.r) * Math.min(1, dt * 6); b.r += d; if (d > 0) b.p[1] += d; if (Math.abs(b.r - targetR) < 0.005) b.r = targetR; }
     const v = b.v;
@@ -309,8 +328,8 @@ class Game {
       if (P.boost && b.padCool <= 0) { const hs = Math.hypot(b.v[0], b.v[2]); if (hs > 0.5) { b.v[0] = b.v[0] / hs * P.boost; b.v[2] = b.v[2] / hs * P.boost; b.boostT = 1.2; b.padCool = 0.4; opts.fx('speed'); } }
     }
   }
-  roll(b, dt) { const v = b.v, hs = Math.hypot(v[0], v[2]); if (hs < 0.01) return; b.R = M4.ortho3(M4.mul3(M4.axisAngle(v[2] / hs, 0, -v[0] / hs, hs * dt / b.r), b.R)); }
-  rollBy(p, dx, dz, r) { const d = Math.hypot(dx, dz); if (d < 1e-4 || d > 3) return; p.R = M4.ortho3(M4.mul3(M4.axisAngle(dz / d, 0, -dx / d, d / r), p.R || [1, 0, 0, 0, 1, 0, 0, 0, 1])); }
+  roll(b, dt) { const v = b.v, hs = Math.hypot(v[0], v[2]); if (!(hs >= 0.01) || !isFinite(hs) || !(dt > 0)) return; const R = M4.ortho3(M4.mul3(M4.axisAngle(v[2] / hs, 0, -v[0] / hs, hs * dt / okR(b.r)), okRot(b.R))); b.R = okRot(R); }
+  rollBy(p, dx, dz, r) { const d = Math.hypot(dx, dz); if (!(d >= 1e-4) || d > 3) return; p.R = okRot(M4.ortho3(M4.mul3(M4.axisAngle(dz / d, 0, -dx / d, d / okR(r)), okRot(p.R)))); }
   // structure doors: caves
   // the special worlds are made the first time someone goes there
   realmGet(kind) { let r = this.realms[kind]; if (!r) { r = this.realms[kind] = new Realm(kind, this.T.N); r.build(this.gfx); } return r; }
@@ -767,7 +786,8 @@ class Game {
     // players: the ball with its skin, an outline, and the hat on top (the hat doesn't roll)
     const clear = [];
     for (const p of players) {
-      const r = p.r || 0.45, SK = SKINS[p.skin] || SKINS.plain, sk = SK.n, A = this.rgb3(SK.cols ? SK.cols[0] : p.color), B = this.rgb3(SK.cols ? SK.cols[1] : p.color2 || p.color), og = p.og || [];
+      if (!p.p || !p.p.every(Number.isFinite)) continue;
+      const r = okR(p.r), SK = SKINS[p.skin] || SKINS.plain, sk = SK.n, A = this.rgb3(SK.cols ? SK.cols[0] : p.color), B = this.rgb3(SK.cols ? SK.cols[1] : p.color2 || p.color), og = p.og || [];
       // which way it's going (for the hat), smoothed
       const lp0 = p._lp || p.p, dx = p.p[0] - lp0[0], dz = p.p[2] - lp0[2], dy = p.p[1] - lp0[1], mv = Math.hypot(dx, dz);
       if (mv > 0.004 && mv < 3) { const want = Math.atan2(dz, dx), cur = p._hd ?? want; let d = want - cur; d = Math.atan2(Math.sin(d), Math.cos(d)); p._hd = cur + d * Math.min(1, 0.25); }
@@ -786,7 +806,7 @@ class Game {
         const C = CREATURES[p.ow.mo], k = r / 0.45 * 1.6 * (C.size || 1), st = { t, walk: p._walk, mv: p._mv, blink: (t * 0.37) % 4 < 0.13 ? 0.1 : 1, hop: C.hop && p._mv > 0.3 ? Math.abs(Math.sin(p._walk * 0.5)) : 0, hopv: 1, seed: 2, graze: 0, calm: 0, flap: 14 };
         G.mat(1, 0.35, 0.45); drawRig(G, this.creatureFor(p.ow.mo), M4.model([bp[0], bp[1] - r, bp[2]], HR, k), st, true); continue;
       }
-      const M = M4.model(bp, p.R, r);
+      const M = M4.model(bp, okRot(p.R), okR(r));
       if (CLEAR_SKINS.includes(sk)) clear.push([M, sk, A, B]); else G.ball(M, sk, A, B);
       G.ball(M, sk, A, B, 1, 0.045);
       const h = this.hatFor(p.hat), near = p === me && Math.hypot(c.eye[0] - bp[0], c.eye[1] - bp[1], c.eye[2] - bp[2]) < 1.7;

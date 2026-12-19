@@ -2108,8 +2108,14 @@
     if (RR && RR.kind !== 'orbit' && b.p[1] < RR.o[1] - 70) { b.p = [...RR.start]; b.v = [0, 0, 0]; showToast('Whoops! Back to the start', 1200); }
     else if (!RR && (G.game.cave && G.game.cave.ship ? b.p[1] < G.game.cave.o[1] - 30 : (b.p[1] < -780 || (b.p[1] < -60 && b.p[1] > -150) || (G.game.cave && b.p[1] < G.game.cave.o[1] - 30)))) { respawn(); showToast('Oops! Back to your spawn point', 1500); }
     m.p = b.p; m.R = b.R; m.r = b.r; m.tp = b.p; m.glow = !!G.effects.glow || gset.has('lantern') || gset.has('aura'); m.big = !!G.effects.big;
+    const realmKey = q => { for (const k in REALMS) { const o = REALMS[k].o, h = REALMS[k].half || [420, 320]; if (Math.abs(q[0] - o[0]) < h[0] && Math.abs(q[2] - o[2]) < h[0] && Math.abs(q[1] - o[1]) < h[1]) return k; } return null; };
     const a = 1 - Math.pow(0.0008, dt); // others glide to where they are and roll
     for (const p of G.players.values()) if (p !== m) {
+      if (!p.tp || !p.tp.every(Number.isFinite)) p.tp = [...p.p];
+      // a big jump (going into or out of a cave, a teleport, a portal) is shown as a jump: gliding there flew the ball
+      // through the ground at crazy speed, so it looked invisible and super fast to everyone else
+      const jd = Math.hypot(p.tp[0] - p.p[0], p.tp[1] - p.p[1], p.tp[2] - p.p[2]);
+      if (jd > 300 || (jd > 20 && ((p.tp[1] < -60) !== (p.p[1] < -60) || G.game.caveAt(p.tp) !== G.game.caveAt(p.p) || realmKey(p.tp) !== realmKey(p.p)))) { p.p = [...p.tp]; p._lp = null; }
       const ox = p.p[0], oz = p.p[2];
       for (let i = 0; i < 3; i++) p.p[i] += (p.tp[i] - p.p[i]) * a;
       const tr = (p.big ? 0.8 : 0.45) * (OWNER_SIZES[(p.ow || {}).sz] ? OWNER_SIZES[p.ow.sz][1] : 1); p.r = (p.r || 0.45) + (tr - (p.r || 0.45)) * Math.min(1, dt * 6);
