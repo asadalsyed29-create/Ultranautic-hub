@@ -28,7 +28,7 @@
     <p id="betaTag" class="beta hidden">Beta: only your account can see this until 26 January 2027.</p>
     <label>Your name <input id="nameInput" maxlength="16" autocomplete="off"></label>
     <div class="colors"><label>Ball colour <input type="color" id="c1"></label><label>Stripes <input type="color" id="c2"></label></div>
-    <div class="row"><button id="playBtn" class="pri">Play</button><button id="srvBtn">Servers</button></div>
+    <div class="row"><button id="playBtn" class="pri">Play</button><button id="srvBtn">Servers</button><button id="hubBtn" class="hidden">Hub</button></div>
     <p id="menuMsg" class="msg"></p>
   </div>
 </div>
@@ -74,6 +74,7 @@
     <label>Sounds <input type="range" id="sfxVol" min="0" max="1" step="0.05"></label>
     <label>Look speed <input type="range" id="lookSpd" min="0.4" max="2.2" step="0.1"></label>
     <button id="leaveBtn" class="full">Leave the world</button>
+    <button id="hubBtn2" class="full hidden">Back to the hub</button>
   </div>
 </div>
 <div id="fade"><b id="fadeText"></b></div>
@@ -91,7 +92,7 @@
 <script src="js/sound.js?v=7"></script>
 <script src="js/net.js?v=7"></script>
 <script src="js/servers.js?v=7"></script>
-<script src="js/game.js?v=7"></script>
+<script src="js/game.js?v=8"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

@@ -516,6 +516,12 @@
   $('sfxVol').value = Sound.sfx; $('sfxVol').oninput = () => Sound.setSfx(+$('sfxVol').value);
   $('lookSpd').value = settings.look; $('lookSpd').oninput = () => { settings.look = +$('lookSpd').value; localStorage.setItem('carrier.settings', JSON.stringify(settings)); };
   $('leaveBtn').onclick = () => { Net.leave(); location.reload(); };
+  // inside UltraNautic Hub: Hub buttons go back to the hub (from a world it leaves first)
+  if (parent !== window) {
+    const toHub = () => { try { parent.postMessage({ t: 'ultranautic' }, location.origin); } catch (e) { } };
+    $('hubBtn').classList.remove('hidden'); $('hubBtn2').classList.remove('hidden');
+    $('hubBtn').onclick = toHub; $('hubBtn2').onclick = () => { try { Net.leave(); } catch (e) { } toHub(); };
+  }
 
   let toastT = 0;
   function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 3200); }

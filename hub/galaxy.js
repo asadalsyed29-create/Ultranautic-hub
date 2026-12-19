@@ -51,6 +51,9 @@ void main(){
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
     requestAnimationFrame(frame);
+    // phones drop the graphics chip's drawing when the app goes to the background, the screen goes full screen, or
+    // a game used it; the banner would stay blank, so a fresh one takes its place
+    c.addEventListener('webglcontextlost', e => { e.preventDefault(); setTimeout(() => { if (c.isConnected) c.replaceWith(make()); }, 300); });
     return c;
   }
   return { make };

@@ -280,6 +280,7 @@ body.playing.ctrl #ctrlexit{display:block}body.playing.ctrl.mob #downb{display:g
 </style></head><body>
 <div id="app">
  <div id="top">
+  <button class="tb" id="b_hub" style="display:none" title="Back to the hub">Hub</button>
   <div id="logo">Nautic<b>X</b></div>
   <button class="tb" id="b_file">📁<span class="lbl"> File</span></button>
   <button class="tb" id="b_games">📚<span class="lbl"> My Games</span></button>
@@ -7288,6 +7289,7 @@ P.addEventListener('keydown',e=>{if(e.key==='Escape'){P.classList.remove('on','r
 window.bxHelp=(topic)=>{P.classList.add('on');P.classList.remove('read');if(topic){const i=T.findIndex(t=>t[0].toLowerCase()===String(topic).toLowerCase());if(i>=0){cur=i;P.classList.add('read');}}list();};
 window.bxHelpTopics=T;
 /* the Help button, next to Settings */
+{const hb=document.getElementById('b_hub');if(hb&&parent!==window){hb.style.display='';hb.onclick=()=>{try { parent.postMessage({ t: 'ultranautic' }, location.origin); } catch (e) { }};}}
 const sb=document.getElementById('b_settings');
 if(sb&&!document.getElementById('b_help')){const b=document.createElement('button');b.className='tb';b.id='b_help';b.title='Help';
  b.innerHTML='<span class="icw"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.3a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.2-2.5 3.8M12 17v.01"></path></svg></span><span class="lbl"> Help</span>';
