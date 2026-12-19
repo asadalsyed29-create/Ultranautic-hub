@@ -55,7 +55,7 @@ async function readChannel(ch) {
 const PUSH_HOSTS = /^(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com|web\.push\.apple\.com|[a-z0-9.-]+\.push\.apple\.com)$/;
 const okEndpoint = e => { try { const u = new URL(e); return typeof e === 'string' && e.length <= 1000 && u.protocol === 'https:' && PUSH_HOSTS.test(u.hostname); } catch (x) { return false; } };
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const NOTE_TEXT = { bug: ' sent you a bug report.', idea: ' sent you an app idea.', reply: ' answered your bug report or idea.', ask: ' sent you a friend request.', yes: ' accepted your friend request.', msg: ' sent you a message.', report: ' reported something in chat.', online: ' is in Nautic Online now.' };
+const NOTE_TEXT = { bug: ' sent you a bug report.', freport: ' reported a player.', idea: ' sent you an app idea.', reply: ' answered your bug report or idea.', ask: ' sent you a friend request.', yes: ' accepted your friend request.', msg: ' sent you a message.', report: ' reported something in chat.', online: ' is in Nautic Online now.' };
 
 export class SocialStore extends DurableObject {
   constructor(ctx, env) {
@@ -102,7 +102,8 @@ export class SocialStore extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS bans (uid TEXT PRIMARY KEY, at INTEGER, by TEXT, why TEXT) WITHOUT ROWID`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY, at INTEGER, by TEXT, who TEXT, room TEXT, msgid INTEGER, text TEXT, context TEXT, why TEXT, done INTEGER DEFAULT 0)`);
     // bug reports and app ideas that players send to Outernautica (status: new, seen, done; reply = Outernautica's answer)
-    this.sql.exec(`CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY, at INTEGER, uid TEXT, kind TEXT, app TEXT, text TEXT, pic TEXT, device TEXT, status TEXT DEFAULT 'new', reply TEXT, rat INTEGER)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY, at INTEGER, uid TEXT, kind TEXT, app TEXT, text TEXT, pic TEXT, device TEXT, status TEXT DEFAULT 'new', reply TEXT, rat INTEGER, who TEXT)`);
+    try { this.sql.exec(`ALTER TABLE feedback ADD COLUMN who TEXT`); } catch (e) { }
     this.sql.exec(`CREATE INDEX IF NOT EXISTS feedback_uid ON feedback (uid)`);
     // 2026-12-18: the friend-chat lock (07:14 UTC) deleted the older friend chats. The lock is gone again, and this brings
     // those chats back from Cloudflare's point-in-time backup, once, in three restarts (see rescue()).
@@ -552,31 +553,32 @@ export class SocialStore extends DurableObject {
           } else context = this.history('all', 9e18).filter(x => x.uid === who).slice(-6);
           this.sql.exec(`INSERT INTO reports (at, by, who, room, msgid, text, context, why) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, Date.now(), uid, who, room, id, text, JSON.stringify(context.map(x => ({ name: x.name, uid: x.uid, text: x.text, at: x.at }))), why);
           re({ ok: true });
-          const ads = this.admins().filter(a => a !== uid);
+          const ads = this.rows(`SELECT uid FROM people WHERE low = ? AND nameok IS NOT 0`, OWNER).map(r => r.uid).filter(a => a !== uid);
           this.push(ads, { t: 'report' });
           for (const a of ads) await this.notify(a, 'report', uid, shown);
           return;
         }
         // ---------- bug reports and app ideas: any player sends them, only Outernautica reads them ----------
         case 'feedback-send': {
-          const kind = m.kind === 'idea' ? 'idea' : 'bug', text = String(m.text || '').trim(), pic = String(m.pic || '');
+          const kind = m.kind === 'idea' ? 'idea' : m.kind === 'report' ? 'report' : 'bug', text = String(m.text || '').trim(), pic = String(m.pic || '');
           if (!text && !pic) return re({ error: 'Write what happened or what your idea is first.' });
+          if (kind === 'report' && !String(m.who || '').trim()) return re({ error: 'Type who you are reporting.' });
           if (pic && !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(pic)) return re({ error: 'That picture can\'t be sent. Try another one.' });
-          this.sql.exec(`INSERT INTO feedback (at, uid, kind, app, text, pic, device) VALUES (?, ?, ?, ?, ?, ?, ?)`, Date.now(), uid, kind, String(m.app || '').slice(0, 40), text, pic, String(m.device || '').slice(0, 600));
+          this.sql.exec(`INSERT INTO feedback (at, uid, kind, app, text, pic, device, who) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, Date.now(), uid, kind, kind === 'report' ? '' : String(m.app || '').slice(0, 40), text, pic, String(m.device || '').slice(0, 600), kind === 'report' ? String(m.who || '').trim().slice(0, 100) : null);
           re({ ok: true });
           const owners = this.rows(`SELECT uid FROM people WHERE low = ? AND nameok IS NOT 0`, OWNER).map(r => r.uid).filter(a => a !== uid);
           this.push(owners, { t: 'feedback' });
-          for (const a of owners) await this.notify(a, kind, uid, shown);
+          for (const a of owners) await this.notify(a, kind === 'report' ? 'freport' : kind, uid, shown);
           return;
         }
-        case 'feedback-mine': return re({ sent: this.rows(`SELECT id, at, kind, app, text, status, reply, rat FROM feedback WHERE uid = ? ORDER BY id DESC`, uid) });
+        case 'feedback-mine': return re({ sent: this.rows(`SELECT id, at, kind, app, who, text, status, reply, rat FROM feedback WHERE uid = ? ORDER BY id DESC`, uid) });
         case 'feedback-list': {
           if (!owner) return re({ error: 'Only Outernautica can do that.' });
-          const L = this.rows(`SELECT id, at, uid, kind, app, text, device, status, reply, rat, length(pic) > 0 AS haspic FROM feedback ORDER BY id DESC`);
+          const L = this.rows(`SELECT id, at, uid, kind, app, who, text, device, status, reply, rat, length(pic) > 0 AS haspic FROM feedback ORDER BY id DESC`);
           const cards = {}; for (const r of L) if (!(r.uid in cards)) cards[r.uid] = this.card(this.person(r.uid), uid);
           // opening the inbox tells players their message was seen
-          this.sql.exec(`UPDATE feedback SET status = 'seen' WHERE status = 'new'`);
-          return re({ list: L.map(r => Object.assign(r, { who: cards[r.uid], haspic: !!r.haspic })) });
+          if (!m.peek) this.sql.exec(`UPDATE feedback SET status = 'seen' WHERE status = 'new'`);
+          return re({ list: L.map(r => Object.assign(r, { from: cards[r.uid], haspic: !!r.haspic })) });
         }
         case 'feedback-pic': { if (!owner) return re({ error: 'Only Outernautica can do that.' }); const r = this.rows(`SELECT pic FROM feedback WHERE id = ?`, +m.id || 0)[0]; return re({ pic: r ? r.pic : '' }); }
         case 'feedback-set': { if (!owner) return re({ error: 'Only Outernautica can do that.' }); this.sql.exec(`UPDATE feedback SET status = ? WHERE id = ?`, m.status === 'done' ? 'done' : 'seen', +m.id || 0); return re({}); }

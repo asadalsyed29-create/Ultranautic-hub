@@ -80,7 +80,7 @@ const HubChat = (() => {
     if (m.t === 'unlinked') { HubAccount.rename({ ytid: '', yt: '', ytname: '' }); gate(() => { }); return; }
     if (m.t === 'news') { toast(m.text); return; }
     if (m.t === 'banned') { toast('You were banned from chat and friend requests.'); return; }
-    if (m.t === 'report') { paintReportsRow(); return; }
+    if (m.t === 'report') { dispatchEvent(new CustomEvent('hubfeedback', { detail: 'report' })); return; }
     if (m.t === 'friends') { if (m.news) toast(m.news); if (onPage === 'friends') paintFriends(); if (onPage === 'chat') paintList(); }
   }
 
@@ -299,7 +299,7 @@ const HubChat = (() => {
   function build() {
     if ($('p-chat')) return;
     const c = document.createElement('div'); c.className = 'page'; c.id = 'p-chat';
-    c.innerHTML = `${PUSH_BAR('chatPush')}<div class="plist" id="chatReports"></div><p class="note" id="chatNote">Chat with everyone in the hub, or with your friends.</p><div class="plist" id="chatList"></div>`;
+    c.innerHTML = `${PUSH_BAR('chatPush')}<p class="note" id="chatNote">Chat with everyone in the hub, or with your friends.</p><div class="plist" id="chatList"></div>`;
     const f = document.createElement('div'); f.className = 'page'; f.id = 'p-friends';
     f.innerHTML = `${PUSH_BAR('frPush')}<div class="bar"><input id="frQ" maxlength="20" placeholder="Search for a name or username" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="pri" id="frGo">Search</button></div>
       <div class="plist" id="frFound"></div><div id="frLists"></div><div class="plist" id="frAll"></div>`;
@@ -385,7 +385,7 @@ const HubChat = (() => {
       }
       if (a === 'unblock') { await ask('unblock', { uid: p.uid }); blocks.delete(p.uid); toast(p.name + ' is unblocked.'); }
       if (a === 'report') {
-        const r = await sheet('Report ' + p.name, m ? 'Outernautica and the admins will see this message and the ones before it. Say what\'s wrong (you can leave this empty):' : 'Outernautica and the admins will see their last messages. Say what\'s wrong:', [{ k: 1, label: 'Send report', cls: 'pri' }], 'What happened?');
+        const r = await sheet('Report ' + p.name, m ? 'Outernautica will see this message and the ones before it. Say what\'s wrong (you can leave this empty):' : 'Outernautica will see their last messages. Say what\'s wrong:', [{ k: 1, label: 'Send report', cls: 'pri' }], 'What happened?');
         if (!r || r.k !== 1) return;
         await ask('report', { uid: p.uid, to: m ? (open ? open.to : 'all') : '', id: m ? m.id : 0, why: r.text });
         toast('Report sent. Thank you.');
@@ -402,42 +402,6 @@ const HubChat = (() => {
     } catch (e) { toast(e.message); }
   }
   function hideBlocked() { document.querySelectorAll('#chatMsgs .msg').forEach(d => { const b = d.querySelector('[data-prof]'); if (b && blocks.has(b.dataset.prof)) d.style.display = 'none'; }); }
-  // Outernautica and admins: the reports waiting
-  async function paintReportsRow() {
-    const box = $('chatReports'); if (!box) return;
-    if (!me) { try { me = (await ask('hello', {})).me; } catch (e) { return; } }
-    if (!(me && (me.admin || me.owner))) { box.innerHTML = ''; return; }
-    let r; try { r = await ask('reports'); } catch (e) { return; }
-    box.innerHTML = `<div class="prow${r.reports.length ? ' new' : ''}"><button class="pwho" id="repOpen"><div class="av" style="width:40px;height:40px;background:#6e1b2a">!</div><span><b>Reports</b><small>${r.reports.length ? r.reports.length + ' waiting' : 'None waiting'}</small></span></button></div>`;
-    $('repOpen').onclick = () => openReports();
-  }
-  async function openReports() {
-    let d = $('repOv');
-    if (!d) { document.body.insertAdjacentHTML('beforeend', '<div class="ov" id="repOv" style="z-index:60"><div class="hd"><button id="repBack">Back</button><h3>Reports</h3></div><div class="bd" id="repBody"></div></div>'); d = $('repOv'); $('repBack').onclick = () => history.back(); addEventListener('popstate', () => $('repOv').classList.remove('on')); }
-    if (!d.classList.contains('on')) { d.classList.add('on'); history.pushState({ ov: 'rep' }, ''); }
-    $('repBody').innerHTML = '<p class="note">Loading…</p>';
-    let r; try { r = await ask('reports'); } catch (e) { $('repBody').innerHTML = `<p class="note">${esc(e.message)}</p>`; return; }
-    if (!r.reports.length) { $('repBody').innerHTML = '<p class="note">No reports waiting.</p>'; return; }
-    const when_ = t => new Date(t).toLocaleString();
-    $('repBody').innerHTML = r.reports.map(x => `<div class="rep" data-id="${x.id}">
-      <div class="rh"><b>${esc(x.who ? x.who.name : '?')}</b> reported by ${esc(x.by ? x.by.name : '?')} · ${esc(when_(x.at))}${x.room === 'dm' ? ' · in a friend chat' : x.room === 'all' ? ' · in Everyone' : ''}</div>
-      ${x.why ? `<div class="rw">“${esc(x.why)}”</div>` : ''}
-      <div class="rc">${x.context.map(c => `<div><b>${esc(c.name)}:</b> ${esc(c.text.slice(0, 400))}</div>`).join('')}${x.text ? `<div class="rt"><b>${esc(x.who ? x.who.name : '')}:</b> ${esc(x.text.slice(0, 2000))}</div>` : ''}</div>
-      <div class="bar"><button data-k="prof">Profile</button>${x.room === 'all' && x.msgid ? '<button data-k="del">Delete message</button>' : ''}<button class="bad" data-k="ban">Ban</button><button data-k="done">Dismiss</button></div></div>`).join('');
-    $('repBody').querySelectorAll('.rep').forEach(el => {
-      const x = r.reports.find(y => y.id === +el.dataset.id);
-      el.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => {
-        try {
-          if (b.dataset.k === 'prof') return profile(x.who.uid);
-          if (b.dataset.k === 'del') { await ask('delete', { id: x.msgid }); b.remove(); toast('Deleted.'); return; }
-          if (b.dataset.k === 'ban') { await safety('ban', x.who); }
-          if (b.dataset.k === 'done') await ask('report-done', { id: x.id });
-          openReports(); paintReportsRow();
-        } catch (e) { toast(e.message); }
-      });
-    });
-  }
-
   // ---------- Friends ----------
   async function search() {
     const q = $('frQ').value.trim();
@@ -481,7 +445,6 @@ const HubChat = (() => {
 
   // ---------- Chat list ----------
   async function paintList() {
-    paintReportsRow();
     let r = { friends: friendsList };
     try { r = await ask('friends'); friendsList = r.friends; } catch (e) { if (!friendsList.length) $('chatNote').textContent = e.message; }
     const everyone = { uid: 'all', name: 'Everyone' };
@@ -742,5 +705,5 @@ const HubChat = (() => {
   const home = () => ask('home');
   const person = uid => ask('profile', { uid }).then(r => r.person);
   const find = q => ask('search', { q }).then(r => r.people);
-  return { rpc: ask, init, shown, profile, profileByName, gate, pushToggle, pushPaint, askPush, here, app, home, person, find, avatar, connect, openChat: (uid, name) => ask('profile', { uid }).then(r => openChat(uid, name, r.person)) };
+  return { rpc: ask, ban: p => safety('ban', p), init, shown, profile, profileByName, gate, pushToggle, pushPaint, askPush, here, app, home, person, find, avatar, connect, openChat: (uid, name) => ask('profile', { uid }).then(r => openChat(uid, name, r.person)) };
 })();
