@@ -385,6 +385,8 @@ function landHelpers(mb, dmb, s, col) {
     arc(a, b, up) { const pts = []; for (let k = 1; k <= 24; k++) { const t = k / 24; pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + 4 * up * t * (1 - t), a[2] + (b[2] - a[2]) * t]); } return pts; },
   };
 }
+// where teleporting to a cool place puts you: its middle, but the arcade's claw machine stands there, so nearer the back
+const PLACE_STAND = kind => kind === 'arcade' ? 0.28 : 0.5;
 function buildLand(gl, st, T, I, idx) {
   const mb = new MeshBuilder().collect(), dmb = new MeshBuilder(), C = h => hex(h), R = (a, b) => T.N.hash(a, b, 3100 + idx * 13);
   const s = { key: 'L:' + I.id, items: [], lights: [], triggers: [], label: null, x: I.x, z: I.z, far: 7000, rad: (I.LR || 160) + 60, signs: [], spots: [] };
@@ -472,7 +474,7 @@ function buildLand(gl, st, T, I, idx) {
     let ca, cb, rIn;
     { const rs = ringsOf[0]; let bi = 0; for (let i = 0; i < rs.length; i++) if (Math.abs(rs[i].c[1] - deckY) < Math.abs(rs[bi].c[1] - deckY)) bi = i;
       const c0 = rs[bi].c; ca = (c0[0] - cx) * px + (c0[2] - cz) * pz; cb = (c0[0] - cx) * dx + (c0[2] - cz) * dz; let m = 0; for (const v of rs[bi].ring) m = Math.max(m, (v[0] - c0[0]) * dx + (v[2] - c0[2]) * dz); rIn = m * 0.9 - 5; }
-    const d0 = W([ca, deckY, cb + rIn]), mid = W([ca, deckY, cb + rIn + LW * 0.5]);
+    const d0 = W([ca, deckY, cb + rIn]), mid = W([ca, deckY, cb + rIn + LW * 0.5]), stand = W([ca, deckY, cb + rIn + LW * PLACE_STAND(I.place)]);
     mb.push(d0, rot, DS); dmb.push(d0, rot, DS);
     placeBase(mb, dmb, I.place, L, Wd, R, rockC, () => -26 / DS); // its floor (it had none on the spires, so you fell straight through)
     buildPlace(mb, dmb, I.place, L, Wd, s, R, I.place === 'hangout');
@@ -484,8 +486,8 @@ function buildLand(gl, st, T, I, idx) {
     // how far out the rock reaches anywhere: every lift rises in a clear column past that
     let reach = slabReach; for (const rs of ringsOf) for (const g of rs) for (const v of g.ring) reach = Math.max(reach, (v[0] - cx) * dx + (v[2] - cz) * dz);
     const bOut = Math.max(reach + 30, I.LR * 0.55 + 20), col = (y, side = 0) => W([ca + side, y, bOut]);
-    const pb = col(0); pb[1] = gAt(pb[0], pb[2]) + 0.3;
-    for (let k = -3; k <= 3; k++) for (let q = -3; q <= 3; q++) mb.box(pb[0] + k * 2 - 1, pb[1] - 3, pb[2] + q * 2 - 1, pb[0] + k * 2 + 1, pb[1] - 0.6, pb[2] + q * 2 + 1, C(R(k + 9, q + 9) > 0.5 ? '#8a8a86' : '#7a7a76'), true, true);
+    const pb = col(0); pb[1] = Math.max(gAt(pb[0], pb[2]) + 0.3, SEA + 1.2); // out in the sea the stone dock stands above the water
+    for (let k = -3; k <= 3; k++) for (let q = -3; q <= 3; q++) mb.box(pb[0] + k * 2 - 1, Math.min(pb[1] - 3, T.h(pb[0], pb[2]) - 1), pb[2] + q * 2 - 1, pb[0] + k * 2 + 1, pb[1] - 0.6, pb[2] + q * 2 + 1, C(R(k + 9, q + 9) > 0.5 ? '#8a8a86' : '#7a7a76')); // solid, so you can stand on the dock
     pad(pb, deckY + 6 - pb[1], 'Shooting elevator: up to ' + I.placeName);
     lift(pb, [[pb[0], pb[1] + 2, pb[2]], [pb[0], deckY + 6, pb[2]], [mid[0], deckY + 6, mid[2]], [mid[0], deckY + 1.5, mid[2]]]);
     // the top: a flat crown where the shape needs one, the flag, the relic, its own summit thing
@@ -512,7 +514,7 @@ function buildLand(gl, st, T, I, idx) {
     s.signs.push({ p: [fp[0], fp[1] + 15, fp[2]], t: 'Top of ' + I.name });
     const sq = [top[0] - px * Math.min(24, F.S.r * 0.45), 0, top[2] - pz * Math.min(24, F.S.r * 0.45)]; sq[1] = hAt(sq[0], sq[2]); summitThing(mb, dmb, s, SUMMIT_KINDS[(idx * 3 + (I.v || 0)) % SUMMIT_KINDS.length], sq, R, C);
     s.items.push({ id: s.key + ':top', type: 'relic', p: [top[0], top[1] + 0.5, top[2]] });
-    s.spots.push({ kind: I.place, name: I.placeName, p: [mid[0], deckY + 2, mid[2]] }, { kind: 'summit', name: 'Top of ' + I.name, p: [top[0], top[1] + 1, top[2]] }, { kind: 'lift', name: 'Elevator', p: [pb[0] - px * 5, pb[1] + 2, pb[2] - pz * 5] });
+    s.spots.push({ kind: I.place, name: I.placeName, p: [stand[0], deckY + 2, stand[2]] }, { kind: 'summit', name: 'Top of ' + I.name, p: [top[0], top[1] + 1, top[2]] }, { kind: 'lift', name: 'Elevator', p: [pb[0] - px * 5, pb[1] + 2, pb[2] - pz * 5] });
     s.signs.push({ p: [mid[0], deckY + 12, mid[2]], t: I.placeName });
     let ext = 0; for (const rs of ringsOf) for (const g of rs) for (const v of g.ring) ext = Math.max(ext, Math.hypot(v[0] - cx, v[2] - cz));
     const P2 = []; for (let k = 0; k < 70; k++) { const a = k / 70 * 6.2832 + R(k, 80) * 0.08, d = Math.min(ext, 420) + 60 + R(k, 81) * 170, hh = R(k, 82); P2.push(Math.cos(a) * d, hh * 40, Math.sin(a) * d, 38 + R(k, 83) * 30 - hh * 10, 0.45 + hh * 0.6, 1); }
@@ -522,7 +524,7 @@ function buildLand(gl, st, T, I, idx) {
     // where the cool place sits: half way up, sticking out of the side the landmark faces
     const deckY = Math.round(I.H * 0.5), L = 26, W = 20, LW = L * DS, WW = W * DS;
     let rEdge = I.kind === 'volcano' ? landRc(I) + 20 : 0; while (rEdge < I.LR && T.h(cx + dx * rEdge, cz + dz * rEdge) > deckY + 3) rEdge += 2;
-    const rIn = rEdge - 8, d0 = along(rIn, deckY), mid = along(rIn + LW * 0.5, deckY);
+    const rIn = rEdge - 8, d0 = along(rIn, deckY), mid = along(rIn + LW * 0.5, deckY), stand = along(rIn + LW * PLACE_STAND(I.place), deckY);
     mb.push(d0, rot, DS); dmb.push(d0, rot, DS);
     // the deck, its rails, posts down to the rock and a rock roof over the back so it sits in the mountain
     const rockC = C(theme0(T).rock);
@@ -530,8 +532,8 @@ function buildLand(gl, st, T, I, idx) {
     buildPlace(mb, dmb, I.place, L, W, s, R, I.place === 'hangout');
     mb.pop(); dmb.reset();
     // the elevator at the foot, outside the rock, that shoots you up beside the deck and onto it
-    const rP = I.LR + 14, pb = along(rP, 0); pb[1] = gAt(pb[0], pb[2]) + 0.3;
-    for (let k = -3; k <= 3; k++) for (let q = -3; q <= 3; q++) mb.box(pb[0] + k * 2 - 1, pb[1] - 3, pb[2] + q * 2 - 1, pb[0] + k * 2 + 1, pb[1] - 0.6, pb[2] + q * 2 + 1, C(R(k + 9, q + 9) > 0.5 ? '#8a8a86' : '#7a7a76'), true, true);
+    const rP = I.LR + 14, pb = along(rP, 0); pb[1] = Math.max(gAt(pb[0], pb[2]) + 0.3, SEA + 1.2); // out in the sea the stone dock stands above the water
+    for (let k = -3; k <= 3; k++) for (let q = -3; q <= 3; q++) mb.box(pb[0] + k * 2 - 1, Math.min(pb[1] - 3, T.h(pb[0], pb[2]) - 1), pb[2] + q * 2 - 1, pb[0] + k * 2 + 1, pb[1] - 0.6, pb[2] + q * 2 + 1, C(R(k + 9, q + 9) > 0.5 ? '#8a8a86' : '#7a7a76')); // solid, so you can stand on the dock
     pad(pb, deckY + 6 - pb[1], 'Shooting elevator: up to ' + I.placeName);
     lift(pb, [[pb[0], pb[1] + 2, pb[2]], [pb[0], deckY + 6, pb[2]], [mid[0], deckY + 6, mid[2]], [mid[0], deckY + 1.5, mid[2]]]);
     // from the deck: on to the top, or back down
@@ -554,7 +556,7 @@ function buildLand(gl, st, T, I, idx) {
     { const cp = I.kind === 'volcano' ? sideOff(along(topR + 30, 0), 20) : sideOff(top, 22); const cab = cabin(mb, dmb, cp, Math.atan2(cp[0] - cx, cp[2] - cz) + (I.kind === 'volcano' ? 0 : Math.PI), idx * 13 + 5, R, gAt, LAND_GROUP[T.theme] === 'cold'); s.lights.push({ p: cab.light, r: 14, c: [1, 0.8, 0.5] }); } // a cabin up top
     const sq = sideOff(top, -24); sq[1] = gAt(sq[0], sq[2]); summitThing(mb, dmb, s, SUMMIT_KINDS[(idx * 3 + (I.v || 0)) % SUMMIT_KINDS.length], sq, R, C);
     s.items.push({ id: s.key + ':top', type: 'relic', p: [top[0], top[1] + 0.5, top[2]] });
-    s.spots.push({ kind: I.place, name: I.placeName, p: [mid[0], deckY + 2, mid[2]] }, { kind: 'summit', name: 'Top of ' + I.name, p: [top[0], top[1] + 1, top[2]] }, { kind: 'lift', name: 'Elevator', p: sideOff([pb[0], pb[1] + 2, pb[2]], 5) });
+    s.spots.push({ kind: I.place, name: I.placeName, p: [stand[0], deckY + 2, stand[2]] }, { kind: 'summit', name: 'Top of ' + I.name, p: [top[0], top[1] + 1, top[2]] }, { kind: 'lift', name: 'Elevator', p: sideOff([pb[0], pb[1] + 2, pb[2]], 5) });
     s.signs.push({ p: [mid[0], deckY + 12, mid[2]], t: I.placeName });
     if (I.kind === 'volcano') {
       const fy = gAt(cx, cz);
@@ -684,7 +686,7 @@ function placeBase(mb, dmb, kind, L, W, R, rockC) {
     mb.box(-1, 7.5, -W / 2, L, 8.5, W / 2, C('#e8e4dc'));
     dmb.tri([L, 8.5, -W / 2], [L, 8.5, W / 2], [L, 11.5, 0], C('#f4f2ec')); dmb.tri([L, 8.5, W / 2], [L, 8.5, -W / 2], [L, 11.5, 0], C('#f4f2ec'));
     dmb.quad([-1, 8.5, -W / 2], [L, 8.5, -W / 2], [L, 11.5, 0], [-1, 11.5, 0], C('#b8a890')); dmb.quad([L, 8.5, W / 2], [-1, 8.5, W / 2], [-1, 11.5, 0], [L, 11.5, 0], C('#b8a890'));
-    for (let k = 0; k < 3; k++) dmb.cyl(L * 0.5, -1.5 - k * 2.5, 0, 6 - k * 1.5, 7 - k * 1.5, 2.5, 6, C('#d8d4cc'));
+    for (let k = 0; k < 3; k++) dmb.cyl(L * 0.5, -4 - k * 2.5, 0, 6 - k * 1.5, 7 - k * 1.5, 2.5, 6, C('#d8d4cc'));
   }
 }
 // the one cool place on a landmark. Built on a floor at y = 0, x from 0 (the rock) to L (the open edge), z from -W/2 to W/2.
