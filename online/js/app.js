@@ -859,6 +859,12 @@
     if (updateWaiting && !msg) applyUpdate(updateWaiting);
   }
   $('leaveBtn').onclick = () => leave();
+  // inside UltraNautic Hub: a Hub button goes back to the hub (from a world it leaves properly first, so it is saved)
+  if (parent !== window) {
+    const toHub = () => { try { parent.postMessage({ t: 'ultranautic' }, location.origin); } catch (e) { } };
+    $('hubBtn').classList.remove('hidden'); $('hubBtn2').classList.remove('hidden');
+    $('hubBtn').onclick = toHub; $('hubBtn2').onclick = () => { if (G && !G.test) leave(); toHub(); };
+  }
 
   // Like Roblox: when the phone sleeps or the app goes to the background, your character leaves the world after
   // 15 seconds. If your phone was running the world, it hands it to another player (a sleeping phone would hold
