@@ -59,13 +59,13 @@ Object.assign(DetailProps, {
     }
     // the blocks, course by course
     let r = 0;
-    for (let y = y0; y < 9; y += ch, r++) {
+    for (let y = y0; y < 40; y += ch, r++) {
       let x = -(r % 2) * 0.45, q = 0, any = false;
       while (x < L) {
         const w = 0.7 + K.r(r * 37 + q, seed) * 0.65, xa = Math.max(0, x), xb = Math.min(L, x + w); x += w; q++;
         if (xb - xa < 0.12) continue;
         const t = (xa + xb) / 2 / L; let hh = hAt(t); if (hh <= 0.05) continue;
-        if (!o.merl) hh += (K.r(r * 53 + q, seed + 3) - 0.5) * 0.5; // a broken top: blocks fallen out here and there
+        if (!o.merl && !o.whole) hh += (K.r(r * 53 + q, seed + 3) - 0.5) * 0.5; // a broken top: blocks fallen out here and there
         if (y + ch * 0.55 > hh) continue;
         any = true;
         const top = y + ch > hh - 0.3 && y + ch * 1.55 > hh, c = this.vary(top && o.moss && K.r(q, r + seed) > 0.4 ? [col[0] * 0.7 + moss[0] * 0.3, col[1] * 0.7 + moss[1] * 0.3, col[2] * 0.7 + moss[2] * 0.3, 1] : col, 0.5, 0); const c2 = this.sCol(K, c, q * 3 + r, seed + 1, y); c.splice(0, 4, ...c2);
@@ -138,6 +138,12 @@ Object.assign(DetailProps, {
       }
     }
   },
+  // a fire: a cluster of thin flickering tongues, red-orange outside, pale yellow in the middle (they glow)
+  fire(K, F, r, h, n, seed) {
+    for (let q = 0; q < n; q++) { const a = K.r(q, seed) * 6.2832, d = Math.sqrt(K.r(q, seed + 1)) * r, mid = 1 - d / r, hh = h * (0.35 + mid * 0.65) * (0.7 + K.r(q, seed + 2) * 0.5), w = 0.04 + K.r(q, seed + 3) * 0.05;
+      const c = mid > 0.6 ? [1, 0.9, 0.55, 0.8] : mid > 0.3 ? [1, 0.68, 0.22, 0.8] : [1, 0.45, 0.12, 0.8];
+      this.add(K.S.plain, this.lathe([[0.005, 0], [w, hh * 0.12], [w * 0.8, hh * 0.45], [w * 0.35, hh * 0.8], [0.004, hh]], 6), F.clone().multiply(this.M(Math.cos(a) * d, 0, Math.sin(a) * d, a, (K.r(q, seed + 4) - 0.5) * 0.4, (K.r(q, seed + 5) - 0.5) * 0.4)), c, 'own'); }
+  },
   // a torch on a post: an iron basket with a flame, and its light
   torchPost(K, x, z, h, seed) {
     const T = THREE, iron = K.H('#2f3440'), F = K.at(x, 0, z);
@@ -149,8 +155,124 @@ Object.assign(DetailProps, {
     K.box(F.clone().multiply(this.M(0, h / 2 - 0.3, 0)), 0.2, h, 0.2);
   },
 
+  // a plank ramp from A to B (local points, B higher), w wide: planks across two stringers, posts down to the ground
+  // with braces, posts and a rail on each side (solid, so you don't roll off); o.posts = false leaves the posts out
+  plankRamp(K, A, Bp, w, o = {}) {
+    const T = THREE, dx = Bp[0] - A[0], dz = Bp[2] - A[2], Lh = Math.hypot(dx, dz), dy = Bp[1] - A[1], L = Math.hypot(Lh, dy), sl = Math.atan2(dy, Lh), a = Math.atan2(dz, dx);
+    const F = K.at(A[0], A[1], A[2], -a), at = (x, y, z, rz = 0, ry = 0, rx = 0) => F.clone().multiply(this.M(x, y, z, ry, rx, rz)), yAt = x => x / Lh * dy;
+    const oak = K.H(o.col || '#7a5232', 1.12), oakD = K.H('#5a3c24', 1.12), seed = o.seed || 0;
+    for (let s = 0.15, q = 0; s < L; s += 0.3, q++) { const x = s / L * Lh; this.add(K.S.wood, this.rbox(0.27, 0.06, w, 0.012), at(x, yAt(x) - 0.03, 0, sl, (K.r(q, seed) - 0.5) * 0.03), this.vary(oak, K.r(q, seed + 1), 0.12), 0.6); }
+    for (const sz of [-1, 1]) {
+      this.add(K.S.wood, this.rbox(L, 0.24, 0.12, 0.02), at(Lh / 2, dy / 2 - 0.17, sz * (w / 2 - 0.05), sl), oakD, 0.6);
+      const t0 = o.t0 || 0, t1 = Lh - (o.t1 || 0), n = Math.max(2, Math.round((t1 - t0) / 1.3));
+      for (let k = 0; k <= n; k++) { const x = t0 + k / n * (t1 - t0); this.add(K.S.wood, this.rbox(0.09, 0.95, 0.09, 0.015), at(x, yAt(x) + 0.47, sz * (w / 2 + 0.02)), oakD, 0.6); }
+      const Lr = (t1 - t0) / Lh * L, xm = (t0 + t1) / 2;
+      this.add(K.S.wood, this.rbox(Lr, 0.08, 0.11, 0.02), at(xm, yAt(xm) + 0.93, sz * (w / 2 + 0.02), sl), oak, 0.6);
+      this.add(K.S.plain, new T.CylinderGeometry(0.025, 0.025, Lr, 6).rotateZ(Math.PI / 2), at(xm, yAt(xm) + 0.5, sz * (w / 2 + 0.02), sl), K.H('#c8b088'));
+    }
+    if (o.posts !== false) { const n = Math.max(1, Math.round(Lh / 3));
+      for (let k = 1; k <= n; k++) { const x = k / (n + 1) * Lh, y = yAt(x) + A[1];
+        for (const sz of [-1, 1]) this.add(K.S.wood, this.rbox(0.18, y + 1.2, 0.18, 0.02), at(x, -A[1] + (y - 1.2) / 2 - 0.2 - 0.0, sz * (w / 2 - 0.05)), oakD, 0.6);
+        this.add(K.S.wood, this.rbox(0.14, 0.14, w + 0.2, 0.015), at(x, yAt(x) - 0.4, 0), oakD, 0.6);
+        if (y > 2.2) { const hh = y - 0.9; this.add(K.S.wood, this.rbox(0.1, Math.hypot(hh, w - 0.1), 0.1, 0.015), at(x, -A[1] + 0.3 + hh / 2, 0, 0, 0, Math.atan2(w - 0.1, hh) * (k % 2 ? 1 : -1)), oakD, 0.6); } } }
+    // solid: the deck (top and underside) and the two rails
+    const W = (x, y, z) => { const v = new THREE.Vector3(x, y, z).applyMatrix4(F); return [v.x, v.y, v.z]; }, hw = w / 2;
+    K.tris.push([W(0, 0, -hw), W(Lh, dy, -hw), W(Lh, dy, hw)], [W(0, 0, -hw), W(Lh, dy, hw), W(0, 0, hw)]);
+    K.tris.push([W(0, -0.25, hw), W(Lh, dy - 0.25, hw), W(Lh, dy - 0.25, -hw)], [W(0, -0.25, hw), W(Lh, dy - 0.25, -hw), W(0, -0.25, -hw)]);
+    const ra = o.t0 || 0, rb = Lh - (o.t1 || 0), ya = yAt(ra), yb = yAt(rb);
+    for (const sz of [-1, 1]) { const z = sz * (hw + 0.02); K.tris.push([W(ra, ya, z), W(rb, yb, z), W(rb, yb + 1.0, z)], [W(ra, ya, z), W(rb, yb + 1.0, z), W(ra, ya + 1.0, z)]); }
+  },
+  // a timber deck at height y between x0..x1, z0..z1 (planks along x), with beams under it; solid
+  deck(K, x0, x1, z0, z1, y, seed = 0) {
+    const oak = K.H('#7a5232', 1.12), oakD = K.H('#5a3c24', 1.12);
+    for (let z = z0, q = 0; z < z1 - 0.05; z += 0.3, q++) { const zb = Math.min(z1, z + 0.3); this.add(K.S.wood, this.rbox(x1 - x0, 0.07, zb - z - 0.03, 0.012), K.at((x0 + x1) / 2, y - 0.035, (z + zb) / 2), this.vary(oak, K.r(q, seed), 0.12), 0.6); }
+    const n = Math.max(1, Math.round((x1 - x0) / 1.6)); for (let k = 0; k <= n; k++) this.add(K.S.wood, this.rbox(0.2, 0.24, z1 - z0, 0.02), K.at(Math.min(x1 - 0.1, Math.max(x0 + 0.1, x0 + k / n * (x1 - x0))), y - 0.19, (z0 + z1) / 2), oakD, 0.6);
+    K.box(K.at((x0 + x1) / 2, y - 0.15, (z0 + z1) / 2), x1 - x0, 0.3, z1 - z0);
+  },
+  // a rail along a straight line at height y (balusters, a top rail), solid
+  rail(K, x0, z0, x1, z1, y, seed = 0) {
+    const oak = K.H('#7a5232', 1.12), oakD = K.H('#5a3c24', 1.12), L = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(z1 - z0, x1 - x0), F = K.at(x0, y, z0, -a), at = (x, yy) => F.clone().multiply(this.M(x, yy, 0));
+    const n = Math.max(1, Math.round(L / 0.35)); for (let k = 0; k <= n; k++) this.add(K.S.wood, this.rbox(k % 4 ? 0.07 : 0.14, 1.0, k % 4 ? 0.07 : 0.14, 0.012), at(k / n * L, 0.5), k % 4 ? oak : oakD, 0.6);
+    this.add(K.S.wood, this.rbox(L + 0.1, 0.09, 0.14, 0.02), at(L / 2, 1.02), oak, 0.6); this.add(K.S.wood, this.rbox(L, 0.06, 0.08, 0.012), at(L / 2, 0.12), oakD, 0.6);
+    K.box(F.clone().multiply(this.M(L / 2, 0.55, 0)), L, 1.1, 0.12);
+  },
+
   // ---------- the structures ----------
   ST: {
+
+    // Watch keep: a square keep of laid stone with long-and-short quoins, string courses, arrow slits and an arched oak
+    // door; a timber scaffold of plank ramps on posts climbing its four sides to a timber lookout on braces, under a
+    // shingled pyramid roof with a weather vane; an iron beacon brazier with a fire, and long banners.
+    tower(D, K, p) {
+      const T = THREE, col = K.H('#aaa496', 1.25), colD = K.H('#968f82', 1.22), oak = K.H('#7a5232', 1.12), oakD = K.H('#5a3c24', 1.12), iron = K.H('#2f3440'), top = 13.75, hw = 3.0;
+      // the keep: four faces of blocks over a solid core
+      this.add(K.S.stone, new T.BoxGeometry(2 * hw - 0.5, top + 0.9, 2 * hw - 0.5), K.at(0, (top - 0.9) / 2, 0), [col[0] * 0.6, col[1] * 0.58, col[2] * 0.55, 1], 0.5);
+      for (const [x0, z0, x1, z1, sd] of [[-hw + 0.5, hw - 0.4, hw - 0.5, hw - 0.4, 1], [hw - 0.4, hw - 0.5, hw - 0.4, -hw + 0.5, 2], [hw - 0.5, -hw + 0.4, -hw + 0.5, -hw + 0.4, 3], [-hw + 0.4, -hw + 0.5, -hw + 0.4, hw - 0.5, 4]])
+        this.wall(K, x0, z0, x1, z1, 0.8, t => top, col, { seed: sd * 13, whole: true });
+      for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) for (let k = 0, y = -0.9; y < top - 0.1; k++) { const h = Math.min(0.62, top - y), lng = k % 2 === 0;
+        this.add(K.S.stone, this.rbox(lng ? 1.1 : 0.62, h - 0.035, lng ? 0.62 : 1.1, 0.03), K.at(sx * (hw - (lng ? 0.55 : 0.31) + 0.03), y + h / 2, sz * (hw - (lng ? 0.31 : 0.55) + 0.03)), this.sCol(K, colD, k, sx * 3 + sz + 20, y), 0.8); y += h; }
+      for (const y of [4.6, 9.2]) for (let sd = 0; sd < 4; sd++) { const a = sd * Math.PI / 2; this.add(K.S.stone, this.rbox(2 * hw + 0.2, 0.22, 0.2, 0.03), K.at(Math.sin(a) * (hw + 0.05), y, Math.cos(a) * (hw + 0.05), a), colD, 0.8); }
+      K.box(K.at(0, (top - 0.6) / 2, 0), 2 * hw + 0.1, top + 0.6, 2 * hw + 0.1);
+      // arrow slits
+      for (let k = 0; k < 3; k++) for (let sd = 0; sd < 4; sd++) { if (sd === 0 && k === 0) continue; const a = sd * Math.PI / 2, F = K.at(Math.sin(a) * (hw + 0.03), 5.6 + k * 3.0 - (k === 2 ? 0.6 : 0), Math.cos(a) * (hw + 0.03), a);
+        this.add(K.S.plain, new T.BoxGeometry(0.12, 1.1, 0.04), F.clone(), K.H('#16130f'));
+        for (const sx of [-1, 1]) this.add(K.S.stone, this.rbox(0.22, 1.3, 0.12, 0.02), F.clone().multiply(this.M(sx * 0.17, 0, 0)), colD);
+        this.add(K.S.stone, this.rbox(0.6, 0.18, 0.14, 0.02), F.clone().multiply(this.M(0, 0.68, 0)), colD); this.add(K.S.stone, this.rbox(0.6, 0.12, 0.2, 0.02), F.clone().multiply(this.M(0, -0.65, 0.03)), colD); }
+      // the door: an arch of wedge stones, a heavy oak door with iron bands and studs, a stone step
+      { const F = K.at(0, 0, hw + 0.02), at = (x, y, z, ry = 0) => F.clone().multiply(this.M(x, y, z, ry)), R0 = 0.62, nV = 7;
+        for (let k = 0; k < nV; k++) { const a0 = k / nV * Math.PI + 0.01, a1 = (k + 1) / nV * Math.PI - 0.01, ro = R0 + 0.42 + (k === 3 ? 0.12 : 0), sh = new T.Shape();
+          sh.moveTo(Math.cos(a0) * R0, Math.sin(a0) * R0); sh.absarc(0, 0, R0, a0, a1, false); sh.lineTo(Math.cos(a1) * ro, Math.sin(a1) * ro); sh.absarc(0, 0, ro, a1, a0, true);
+          const g = new T.ExtrudeGeometry(sh, { depth: 0.2, bevelEnabled: false, curveSegments: 4 }); this.add(K.S.stone, g, at(0, 1.7, -0.08), this.vary(colD, K.r(k, 300), 0.06), 0.8); }
+        for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) this.add(K.S.stone, this.rbox(k % 2 ? 0.34 : 0.5, 0.55, 0.2, 0.02), at(sx * (R0 + (k % 2 ? 0.17 : 0.25)), 0.28 + k * 0.57, 0.02), this.vary(colD, K.r(k, 301 + sx), 0.06));
+        const dsh = new T.Shape(); dsh.moveTo(-R0, 0); dsh.lineTo(R0, 0); dsh.lineTo(R0, 1.7); dsh.absarc(0, 1.7, R0, 0, Math.PI, false); dsh.lineTo(-R0, 0);
+        this.add(K.S.wood, new T.ExtrudeGeometry(dsh, { depth: 0.08, bevelEnabled: false, curveSegments: 12 }), at(0, 0, -0.05), oakD, 0.5);
+        for (let k = -2; k <= 2; k++) this.add(K.S.plain, new T.BoxGeometry(0.01, 2.0 - Math.abs(k) * 0.12, 0.02), at(k * 0.24, 1.0, 0.04), K.H('#3a2818'));
+        for (const y of [0.45, 1.5]) { this.add(K.S.plain, new T.BoxGeometry(1.2, 0.07, 0.03), at(0, y, 0.045), iron); for (let k = -2; k <= 2; k++) this.add(K.S.plain, new T.SphereGeometry(0.03, 6, 4), at(k * 0.26, y, 0.065), iron); }
+        this.add(K.S.plain, new T.TorusGeometry(0.08, 0.015, 6, 12), at(0.35, 1.05, 0.08), iron);
+        this.add(K.S.stone, this.rbox(1.8, 0.22, 0.6, 0.03), at(0, 0.05, 0.28), colD); }
+      // the scaffold: plank ramps up each side, landings on the corners
+      const R = 4.4, pts = [[-R, 0, R], [R, 3.5, R], [R, 7, -R], [-R, 10.5, -R], [-R, top + 0.25, 3.4]];
+      for (let i = 0; i < 4; i++) this.plankRamp(K, pts[i], pts[i + 1], 1.8, { seed: 310 + i * 20, t0: i ? 1.0 : 0, t1: i < 3 ? 1.0 : 0 });
+      for (let i = 1; i < 4; i++) { const q = pts[i], sx = Math.sign(q[0]), sz = Math.sign(q[2]);
+        this.deck(K, q[0] - 1, q[0] + 1, q[2] - 1, q[2] + 1, q[1], 330 + i);
+        for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) this.add(K.S.wood, this.rbox(0.2, q[1] + 1, 0.2, 0.02), K.at(q[0] + dx * 0.9, (q[1] - 1) / 2 - 0.2, q[2] + dz * 0.9), oakD, 0.6);
+        this.rail(K, q[0] + sx, q[2] - sz, q[0] + sx, q[2] + sz, q[1], 340 + i); this.rail(K, q[0] - sx, q[2] + sz, q[0] + sx, q[2] + sz, q[1], 350 + i); }
+      // the lookout: a deck on braces (the ramp comes up beside it on the -x side), rails, corner posts, the roof
+      const y = top + 0.25;
+      this.deck(K, -3.35, 4.8, -4.8, 4.8, y, 360); this.deck(K, -5.3, -3.35, 3.4, 5.3, y, 361);
+      for (let k = 0; k < 6; k++) for (const sd of [0, 1, 2]) { const t = -2.5 + k, a = sd * Math.PI / 2 + Math.PI / 2, x = sd === 0 ? hw : sd === 1 ? t : t, z = sd === 0 ? t : sd === 1 ? -hw : hw;
+        if (sd === 2 && t < -1) continue; const F = K.at(x, top - 1.0, z, sd === 0 ? Math.PI / 2 : sd === 1 ? Math.PI : 0); this.add(K.S.wood, this.rbox(0.14, 2.2, 0.14, 0.015), F.clone().multiply(this.M(0, 0, 0.8, 0, 0.75)), oakD, 0.6); }
+      this.rail(K, -3.35, -4.8, 4.8, -4.8, y, 370); this.rail(K, 4.8, -4.8, 4.8, 4.8, y, 371); this.rail(K, 4.8, 4.8, -5.3, 4.8, y, 372); this.rail(K, -5.3, 5.3, -5.3, 3.4, y, 373); this.rail(K, -3.35, -4.8, -3.35, 3.4, y, 374);
+      for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const x = sx < 0 ? -3.25 : 4.65, z = sz * 4.65; this.add(K.S.wood, this.rbox(0.28, 3.2, 0.28, 0.03), K.at(x, y + 1.6, z), oakD, 0.6); K.box(K.at(x, y + 1.6, z), 0.28, 3.2, 0.28); }
+      for (const [x0, z0, x1, z1] of [[-3.25, -4.65, 4.65, -4.65], [4.65, -4.65, 4.65, 4.65], [4.65, 4.65, -3.25, 4.65], [-3.25, 4.65, -3.25, -4.65]]) { const L = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(z1 - z0, x1 - x0); this.add(K.S.wood, this.rbox(L + 0.3, 0.26, 0.24, 0.02), K.at((x0 + x1) / 2, y + 3.1, (z0 + z1) / 2, -a), oakD, 0.6); }
+      { const cx = 0.7, ry = y + 3.2, hwR = 4.6, rh = 3.4, rows = 10; // shingled pyramid roof
+        for (let sd = 0; sd < 4; sd++) { const a = sd * Math.PI / 2;
+          for (let q = 0; q < rows; q++) { const t0 = q / rows, t1 = (q + 1.4) / rows, w0 = (hwR + 0.6) * (1 - t0), w1 = (hwR + 0.6) * (1 - Math.min(1, t1)), d0 = w0, d1 = w1;
+            const sh = new T.Shape(); sh.moveTo(-w0, 0); sh.lineTo(w0, 0); sh.lineTo(w1, 1); sh.lineTo(-w1, 1); sh.lineTo(-w0, 0);
+            const g = new T.ShapeGeometry(sh), ps = g.attributes.position; for (let i = 0; i < ps.count; i++) { const yy = ps.getY(i), d = d0 + (d1 - d0) * yy; ps.setXYZ(i, ps.getX(i), ry + rh * (t0 + (Math.min(1, t1) - t0) * yy) - (yy < 0.01 ? 0.06 : 0), d); }
+            g.computeVertexNormals(); this.add(K.S.wood, g, K.at(cx, 0, 0, a), this.vary(K.H('#6a4a34', 1.05), K.r(q, 380 + sd), 0.1), 0.5);
+            for (let k = -6; k <= 6; k++) { const x = k / 6 * w0 * 0.95; this.add(K.S.plain, new T.BoxGeometry(0.02, 0.05, 0.02), K.at(cx, 0, 0, a).multiply(this.M(x, ry + rh * t0 + 0.02, d0 - 0.02)), K.H('#3a281a')); } } }
+        for (let sd = 0; sd < 4; sd++) { const a = sd * Math.PI / 2 + Math.PI / 4, L = Math.hypot(hwR + 0.6, hwR + 0.6), sl = Math.atan2(rh, L);
+          this.add(K.S.wood, this.rbox(0.18, 0.14, L, 0.03), K.at(cx + Math.sin(a) * L / 2, ry + rh / 2 + 0.06, Math.cos(a) * L / 2, a, sl), oakD, 0.6); }
+        this.add(K.S.plain, new T.CylinderGeometry(0.03, 0.03, 1.6, 6), K.at(cx, ry + rh + 0.7, 0), iron);
+        this.add(K.S.plain, new T.SphereGeometry(0.08, 10, 8), K.at(cx, ry + rh + 0.15, 0), K.H('#b8913a'));
+        const vs = new T.Shape(); vs.moveTo(-0.5, 0); vs.lineTo(0.2, 0); vs.lineTo(0.2, 0.18); vs.lineTo(0.5, 0.0); vs.lineTo(0.2, -0.18); vs.lineTo(0.2, 0); this.add(K.S.plain, new T.ShapeGeometry(vs), K.at(cx, ry + rh + 1.3, 0, 0.7), iron);
+        this.add(K.S.plain, new T.BoxGeometry(0.9, 0.02, 0.02), K.at(cx, ry + rh + 1.05, 0), iron); this.add(K.S.plain, new T.BoxGeometry(0.02, 0.02, 0.9), K.at(cx, ry + rh + 1.05, 0), iron);
+        const P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [cx + a * (hwR + 0.6), ry - 0.06, b * (hwR + 0.6)]), Tp = [cx, ry + rh, 0];
+        for (let k = 0; k < 4; k++) { const A = K.wp(...P[k]), Bq = K.wp(...P[(k + 1) % 4]), Cq = K.wp(...Tp); K.tris.push([A, Cq, Bq]); } }
+      // the beacon: an iron brazier on three legs with logs and fire
+      { const F = K.at(0.6, y, 0);
+        for (let k = 0; k < 3; k++) { const a = k / 3 * 6.2832; this.add(K.S.plain, new T.CylinderGeometry(0.04, 0.05, 1.0, 6), F.clone().multiply(this.M(Math.cos(a) * 0.35, 0.45, Math.sin(a) * 0.35, 0, Math.sin(a) * 0.25, -Math.cos(a) * 0.25)), iron); }
+        this.add(K.S.plain, this.lathe([[0.08, 0], [0.45, 0.1], [0.62, 0.35], [0.66, 0.42], [0.6, 0.42], [0.56, 0.36], [0.4, 0.16], [0.01, 0.12]], 18), F.clone().multiply(this.M(0, 0.85, 0)), iron, 'own');
+        for (let k = 0; k < 5; k++) this.add(K.S.wood, new T.CylinderGeometry(0.06, 0.07, 0.8, 7), F.clone().multiply(this.M(0, 1.15, 0, k * 1.26, 0, 1.2)), oakD, 0.4);
+        this.add(K.S.plain, new T.CircleGeometry(0.5, 16).rotateX(-Math.PI / 2), F.clone().multiply(this.M(0, 1.1, 0)), [1, 0.35, 0.08, 0.8]);
+        this.fire(K, F.clone().multiply(this.M(0, 1.15, 0)), 0.42, 0.75, 14, 390);
+        K.prism(0.6, y, 0, 0.66, 1.3, 10); }
+      // long banners down the front, on iron rods
+      for (const [x, c] of [[-1.6, '#8a2a2e'], [1.6, '#2a3e7a']]) { this.add(K.S.plain, new T.CylinderGeometry(0.03, 0.03, 1.5, 6).rotateZ(Math.PI / 2), K.at(x, 12.9, hw + 0.15), iron); for (const sx of [-0.75, 0.75]) this.add(K.S.plain, new T.SphereGeometry(0.05, 8, 6), K.at(x + sx, 12.9, hw + 0.15), K.H('#b8913a'));
+        this.add(K.S.fabric, this.pennant(1.2, 4.6, 0.5, x), K.at(x, 12.85, hw + 0.12), K.H(c, 1.0), 'own'); }
+      K.light(0.6, y + 1.6, 0, 12, [1, 0.7, 0.35]);
+    },
     // Castle ruins: four curtain walls of laid stone (the back one whole with merlons, the left crumbling away, the right
     // broken through), a gatehouse with a voussoir arch and a rusted portcullis stuck half up, four round towers (one with a
     // slate cone, two broken), a timber walk-way along the back wall reached by a trestle ramp, a worn flagstone courtyard
