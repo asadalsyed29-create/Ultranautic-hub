@@ -375,9 +375,65 @@ Object.assign(DetailProps, {
     for (const y of [0.1, h - 0.1]) this.add(K.S.wood, this.rbox(L + 0.1, 0.16, 0.12, 0.02), at(L / 2, y, -0.06), K.H('#3a2c20', 1.1), 0.5);
     let xa = 0; for (const o of holes.slice().sort((m, n) => m[0] - n[0]).concat([[L, L, 0, 0]])) { if (o[0] - xa > 0.05) K.box(F.clone().multiply(this.M((xa + o[0]) / 2, h / 2, 0)), o[0] - xa, h, 0.12); if (o[1] > o[0]) { if (o[2] > 0.05) K.box(F.clone().multiply(this.M((o[0] + o[1]) / 2, o[2] / 2, 0)), o[1] - o[0], o[2], 0.12); K.box(F.clone().multiply(this.M((o[0] + o[1]) / 2, (o[3] + h) / 2, 0)), o[1] - o[0], h - o[3], 0.12); } xa = o[1]; }
   },
+  // every triangle of a geometry (in a frame F) as solid
+  trisOf(K, g, F) { const P = g.attributes.position, I = g.index, V = new THREE.Vector3(), n = I ? I.count : P.count, w = i => { V.fromBufferAttribute(P, I ? I.getX(i) : i).applyMatrix4(F); return [V.x, V.y, V.z]; };
+    for (let i = 0; i < n; i += 3) K.tris.push([w(i), w(i + 1), w(i + 2)]); },
+  // a frame at local point p0 whose +y points along dir d
+  along(K, p0, d, s = 1) { const T = THREE, q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(...d).normalize()); return K.B.clone().multiply(new T.Matrix4().compose(new T.Vector3(...p0), q, new T.Vector3(s, s, s))); },
+  // a crystal: a six-sided prism with a pointed tip, L long, r thick, at frame F (+y out)
+  crystal(K, k, F, L, r, col) { const T = THREE, a = new T.CylinderGeometry(r * 0.92, r, L * 0.72, 6).translate(0, L * 0.36, 0), b = new T.ConeGeometry(r * 0.92, L * 0.28, 6).translate(0, L * 0.86, 0);
+    for (const g of [a, b]) { const n = g.toNonIndexed(); n.computeVertexNormals(); this.add(K.S[k], n, F.clone(), col); } },
+  // the ground height under a local point, in the kit's local space (follows the terrain)
+  gy(K, x, z) { const T = K.D.gm0 && K.D.gm0.T; if (!T) return 0; const w = K.wp(x, 0, z); return T.ground(w[0], w[2]) - w[1]; },
+  // a disc of r following the ground, lifted by lift; solid when solid
+  groundDisc(K, r, lift, col, solid, k = 'plain', uv = 1) { const T = THREE, N = Math.max(8, Math.round(r * 3)), P = [], I = [], U = [], idx = {};
+    for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) { const x = i / N * r, z = j / N * r; idx[i + ',' + j] = P.length / 3; P.push(x, this.gy(K, x, z) + lift, z); U.push(x / 2, z / 2); }
+    for (let i = -N; i < N; i++) for (let j = -N; j < N; j++) { const cx = (i + 0.5) / N * r, cz = (j + 0.5) / N * r; if (Math.hypot(cx, cz) > r) continue; const a = idx[i + ',' + j], b = idx[(i + 1) + ',' + j], c = idx[(i + 1) + ',' + (j + 1)], d = idx[i + ',' + (j + 1)]; I.push(a, d, c, a, c, b); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); this.add(K.S[k], g, K.B.clone(), col, uv === 'own' ? 'own' : uv); if (solid) this.trisOf(K, g, K.B); return g; },
   // ---------- the structures ----------
-  FOOT: { pyramid: 20, pod: 15, igloo: 11, frozen: 13, stilts: 9 },
+  FOOT: { pyramid: 20, pod: 15, igloo: 11, frozen: 13, stilts: 9, arch: 12 },
   ST: {
+
+    // Crystal geode: a huge rock egg split open on one side, three layers showing at the jagged break (weathered rock
+    // outside with moss on top, a band of white quartz, a dark amethyst lining) and the inside bristling with hundreds
+    // of purple crystals pointing in; crystal gravel on the floor, clusters spilling out, broken shell pieces around.
+    arch(D, K, p) {
+      const T = THREE, C0 = [0, 2, 0], wob = (x, y, z) => 0.14 * Math.sin(x * 5 + 3.7) * Math.cos(z * 4 + 7.4) + 0.07 * Math.sin(y * 9) + (RbZone.fbm(x * 3 + 5, y * 3 + z * 2, 6, 1801, 3) - 0.5) * 0.12;
+      const smooth = (g, S, inv) => { const P = g.attributes.position, N = g.attributes.normal, f = g.attributes.normal.array.slice(); for (let i = 0; i < P.count; i++) { let x = P.getX(i) / (S[0] * S[0]), y = P.getY(i) / (S[1] * S[1]), z = P.getZ(i) / (S[2] * S[2]); const l = Math.hypot(x, y, z) * (inv ? -1 : 1), fx = f[i * 3], fy = f[i * 3 + 1], fz = f[i * 3 + 2]; N.setXYZ(i, x / l * 0.6 + fx * 0.4, y / l * 0.6 + fy * 0.4, z / l * 0.6 + fz * 0.4); } N.needsUpdate = true; };
+      const jag = m => (RbZone.fbm(m[0] * 6 + 9, m[1] * 6 + m[2] * 4, 12, 1803, 2) - 0.5) * 0.12;
+      const shell = (S, zT, yT, k, col, solid, inside) => { const g0 = new T.IcosahedronGeometry(1, 9).toNonIndexed(), P = g0.attributes.position, out = [];
+        for (let i = 0; i < P.count; i += 3) { const v = [0, 1, 2].map(j => [P.getX(i + j), P.getY(i + j), P.getZ(i + j)]), m = [0, 1, 2].map(c => (v[0][c] + v[1][c] + v[2][c]) / 3), l = Math.hypot(...m); m[0] /= l; m[1] /= l; m[2] /= l;
+          const jj = jag(m); if ((m[2] > zT + jj && m[1] < yT + jj) || m[1] < -0.3) continue;
+          for (const q of (inside ? [v[0], v[2], v[1]] : v)) { const w = 1 + wob(q[0], q[1], q[2]); out.push(q[0] * S[0] * w, q[1] * S[1] * w, q[2] * S[2] * w); } }
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(out, 3)); g.computeVertexNormals(); smooth(g, S, inside); this.add(K.S[k], g, K.at(...C0), col, k === 'stone' ? 2.2 : 1); if (solid) this.trisOf(K, g, K.at(...C0)); return g; };
+      shell([8, 6.6, 8], 0.38, 0.66, 'stone', K.H('#8a847c', 1.2), true, false);
+      // moss over the top of the shell
+      { const g0 = new T.IcosahedronGeometry(1, 7).toNonIndexed(), P = g0.attributes.position, out = []; for (let i = 0; i < P.count; i += 3) { const v = [0, 1, 2].map(j => [P.getX(i + j), P.getY(i + j), P.getZ(i + j)]), my = (v[0][1] + v[1][1] + v[2][1]) / 3; if (my < 0.55 + jag([v[0][0], my, v[0][2]]) * 3 || RbZone.fbm(v[0][0] * 4 + 3, v[0][2] * 4 + my * 3, 8, 1804, 3) < 0.45) continue; for (const q of v) { const w = 1 + wob(q[0], q[1], q[2]) + 0.012; out.push(q[0] * 8 * w, q[1] * 6.6 * w, q[2] * 8 * w); } }
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(out, 3)); g.computeVertexNormals(); smooth(g, [8, 6.6, 8], false); this.add(K.S.plain, g, K.at(...C0), K.H('#667a46', 1.1));
+        for (let k = 0; k < 40; k++) { const a = K.r(k, 1805) * 6.28, e = 0.75 + K.r(k, 1806) * 0.2, m = [Math.cos(a) * Math.sqrt(1 - e * e), e, Math.sin(a) * Math.sqrt(1 - e * e)], w = 1 + wob(...m) + 0.02; K.ivy.push([this.along(K, [m[0] * 8 * w, 2 + m[1] * 6.6 * w, m[2] * 8 * w], m, 0.9), 0.8 + K.r(k, 1807) * 0.3, [0.35, 0.55, 0.25]]); } }
+      shell([7.5, 6.1, 7.5], 0.42, 0.62, 'plain', K.H('#ece6ee', 1.15), false, false);
+      shell([7.15, 5.75, 7.15], 0.42, 0.62, 'plain', K.H('#e4dce8', 1.15), false, true);
+      const lining = shell([7.0, 5.6, 7.0], 0.45, 0.59, 'plain', K.H('#6a4a8e', 1.15), true, true);
+      // crystals all over the inside, pointing in: big ones and a carpet of small ones
+      const purp = [[0.62, 0.42, 0.85], [0.72, 0.52, 0.92], [0.5, 0.32, 0.75], [0.82, 0.72, 0.95]];
+      for (let k = 0; k < 420; k++) { const u = 1 - (k + 0.5) / 420 * 1.3, th = k * 2.39996, ry = Math.max(-0.28, u), rr = Math.sqrt(Math.max(0, 1 - ry * ry)), m = [rr * Math.cos(th), ry, rr * Math.sin(th)];
+        if ((m[2] > 0.47 && m[1] < 0.57) || m[1] < -0.25) continue; const w = 1 + wob(...m), p0 = [m[0] * 6.95 * w, 2 + m[1] * 5.55 * w, m[2] * 6.95 * w];
+        const big = k % 5 === 0, L = big ? 0.9 + K.r(k, 1810) * 1.4 : 0.25 + K.r(k, 1811) * 0.4, r = big ? 0.14 + K.r(k, 1812) * 0.12 : 0.05 + K.r(k, 1813) * 0.05, tilt = [(K.r(k, 1814) - 0.5) * 0.5, (K.r(k, 1815) - 0.5) * 0.5, (K.r(k, 1816) - 0.5) * 0.5];
+        const d = [-m[0] + tilt[0], -m[1] * 1.1 + tilt[1], -m[2] + tilt[2]], c = purp[k % 4];
+        this.crystal(K, 'plain', this.along(K, p0, d), L, r, big ? [c[0] * 1.1, c[1] * 1.1, c[2] * 1.1, 1] : K.H('#9a6ac8', 1.15).map((x, i) => i < 3 ? x * (0.8 + K.r(k, 1817) * 0.4) : x)); }
+      // the floor: crystal gravel, a few fallen points
+      { this.groundDisc(K, 6.95, 0.12, K.H('#5a4a62', 1.1), true);
+        for (let k = 0; k < 160; k++) { const a = K.r(k, 1820) * 6.28, r = Math.sqrt(K.r(k, 1821)) * 6.5; this.add(K.S.plain, new T.IcosahedronGeometry(0.04 + K.r(k, 1822) * 0.06, 0), K.at(Math.cos(a) * r, this.gy(K, Math.cos(a) * r, Math.sin(a) * r) + 0.06, Math.sin(a) * r, k), K.r(k, 1823) > 0.6 ? K.H('#b090d8', 1.1) : K.H('#6a6070', 1.1)); }
+        }
+      // clusters (in and spilling out) and broken shell pieces
+      const cluster = (x, z, s2, seed) => { for (let q = 0; q < 9; q++) { const a = q * 2.4 + seed, t = q === 0 ? 0 : 0.6, d = [Math.cos(a) * t * (0.4 + K.r(q, seed) * 0.6), 1, Math.sin(a) * t * (0.4 + K.r(q, seed) * 0.6)], c = purp[q % 4];
+        this.crystal(K, 'plain', this.along(K, [x + Math.cos(a) * 0.25 * s2 * (q ? 1 : 0), this.gy(K, x, z) - 0.1, z + Math.sin(a) * 0.25 * s2 * (q ? 1 : 0)], d), s2 * (q ? 0.5 + K.r(q, seed + 1) * 0.5 : 1.1), s2 * (q ? 0.09 : 0.16), [c[0] * 1.1, c[1] * 1.1, c[2] * 1.1, 1]); }
+        this.rock(K, K.at(x, this.gy(K, x, z) - 0.1, z), 0.45 * s2, 0.25 * s2, 0.45 * s2, K.H('#5a4a62', 1.1), seed); K.prism(x, 0, z, 0.35 * s2, s2, 8); };
+      cluster(-1.5, -2, 2.0, 1830); cluster(2.2, -1.2, 1.4, 1831); cluster(5.5, 9, 1.0, 1832); cluster(-7, 7.5, 0.9, 1833); cluster(-3.8, 1.2, 0.8, 1834);
+      for (let k = 0; k < 8; k++) { const a = K.r(k + 20, 1840) * 6.28, d = 9.5 + K.r(k + 21, 1841) * 3, x = Math.cos(a) * d, z = Math.sin(a) * d; if (Math.hypot(x - 3, z - 7) < 2) continue;
+        this.rock(K, K.at(x, -0.05, z, a), 0.7 + K.r(k, 1842) * 0.6, 0.35 + K.r(k, 1843) * 0.3, 0.6, K.H('#8a847c', 1.2), k + 1844); }
+      K.light(0, 3, 0, 12, [0.75, 0.55, 1]); K.light(0, 6, -3, 9, [0.8, 0.6, 1]);
+    },
 
     // Swamp witch house: a giant hollow stump with ridged bark and roots clawing into the mud, a plank porch all round
     // it, a crooked board-walled house on top (you can roll in: shelves of jars, a table with candles, herbs drying),
