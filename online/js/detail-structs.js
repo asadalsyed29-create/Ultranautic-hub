@@ -391,8 +391,85 @@ Object.assign(DetailProps, {
     for (let i = -N; i < N; i++) for (let j = -N; j < N; j++) { const cx = (i + 0.5) / N * r, cz = (j + 0.5) / N * r; if (Math.hypot(cx, cz) > r) continue; const a = idx[i + ',' + j], b = idx[(i + 1) + ',' + j], c = idx[(i + 1) + ',' + (j + 1)], d = idx[i + ',' + (j + 1)]; I.push(a, d, c, a, c, b); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); this.add(K.S[k], g, K.B.clone(), col, uv === 'own' ? 'own' : uv); if (solid) this.trisOf(K, g, K.B); return g; },
   // ---------- the structures ----------
-  FOOT: { pyramid: 20, pod: 15, igloo: 11, frozen: 13, stilts: 9, arch: 12 },
+  FOOT: { pyramid: 20, pod: 15, igloo: 11, frozen: 13, stilts: 9, arch: 12, shroomring: 9 },
   ST: {
+
+    // Mushroom house: a giant toadstool, its cap a deep weathered red with torn cream warts and fine gills beneath, a
+    // fibrous stem with a drooping skirt and a cracked cup at its foot; an arched oak door and round windows in the
+    // stem, a plank stair spiralling up to a railed balcony under the cap, a stone chimney through it; small wild
+    // mushrooms round it (a few faintly glowing), stepping stones, a lantern post.
+    shroomring(D, K, p) {
+      const T = THREE, cream = K.H('#e8dcc4', 1.12), creamD = K.H('#c8b89c', 1.1), red = K.H('#8e3a28', 1.12), wd = K.H('#8a6a48', 1.12), wdD = K.H('#5a4430', 1.1);
+      // the stem: fibres, a skirt, a cup at the foot
+      { const g = this.lathe([[3.3, -0.6], [3.1, 0.1], [2.8, 0.8], [2.55, 2], [2.4, 4], [2.45, 5.6], [2.6, 7.0], [3.0, 7.5], [0.01, 7.6]], 72), ps = g.attributes.position;
+        for (let i = 0; i < ps.count; i++) { const x = ps.getX(i), z = ps.getZ(i), y = ps.getY(i), a = Math.atan2(z, x), k = 1 + Math.sin(a * 23 + y * 0.6) * 0.008 + Math.sin(a * 57) * 0.005 + (RbZone.fbm(a * 4, y * 0.5, 8, 1901, 2) - 0.5) * 0.05; ps.setX(i, x * k); ps.setZ(i, z * k); }
+        g.computeVertexNormals(); this.add(K.S.plain, g, K.at(0, 0, 0), cream);
+        const sk = this.lathe([[2.6, 0], [2.85, -0.1], [3.0, -0.35], [3.04, -0.5], [2.96, -0.53], [2.76, -0.3], [2.6, -0.15]], 64), sp = sk.attributes.position;
+        for (let i = 0; i < sp.count; i++) { const x = sp.getX(i), z = sp.getZ(i), a = Math.atan2(z, x); if (sp.getY(i) < -0.4) sp.setY(i, sp.getY(i) + Math.sin(a * 13) * 0.05 + (RbZone.h2(Math.floor((a + 4) * 20), 1, 1902) - 0.5) * 0.12); } sk.computeVertexNormals();
+        this.add(K.S.plain, sk, K.at(0, 7.2, 0), creamD);
+        const cup = this.lathe([[3.6, -0.2], [3.7, 0.3], [3.5, 0.7], [3.35, 0.75], [3.3, 0.4], [3.3, 0]], 48), cp = cup.attributes.position;
+        for (let i = 0; i < cp.count; i++) { const x = cp.getX(i), z = cp.getZ(i), a = Math.atan2(z, x); if (cp.getY(i) > 0.5) cp.setY(i, cp.getY(i) - Math.abs(Math.sin(a * 5 + 1)) * 0.35); } cup.computeVertexNormals();
+        this.add(K.S.plain, cup, K.at(0, 0, 0), K.H('#b8a888', 1.1)); K.prism(0, -0.6, 0, 2.75, 8.2, 16); }
+      // the cap: underside with gills, the top in rings of shade, torn warts
+      { const C = 7.4, top = [[7.0, 0.4], [7.12, 0.8], [6.9, 1.5], [6.4, 2.4], [5.6, 3.2], [4.8, 3.8], [3.7, 4.35], [2.6, 4.7], [1.3, 4.95], [0.01, 5.05]];
+        const yTop = r => { for (let i = 0; i < top.length - 1; i++) { const [r0, y0] = top[i], [r1, y1] = top[i + 1]; if (r <= r0 && r >= r1) return y0 + (y1 - y0) * (r0 - r) / (r0 - r1); } return 5.05; };
+        for (let q = 0; q < top.length - 1; q++) { const g = this.lathe([top[q], top[q + 1]].map(([r, y]) => [r, y]), 72), ps = g.attributes.position;
+          for (let i = 0; i < ps.count; i++) { const x = ps.getX(i), z = ps.getZ(i), y = ps.getY(i), a = Math.atan2(z, x), k = 1 + (RbZone.fbm(a * 3 + 2, y * 0.6, 9, 1903, 2) - 0.5) * 0.04; ps.setX(i, x * k); ps.setZ(i, z * k); ps.setY(i, y + (RbZone.fbm(a * 2, 3, 9, 1904, 2) - 0.5) * 0.15 * (q < 3 ? 1 : 0.4)); }
+          g.computeVertexNormals(); const t = q / (top.length - 2); this.add(K.S.plain, g, K.at(0, C, 0), [red[0] * (0.9 + t * 0.14), red[1] * (0.9 + t * 0.2), red[2] * (0.92 + t * 0.1), 1]); this.trisOf(K, g, K.at(0, C, 0)); }
+        const und = this.lathe([[7.0, 0.4], [6.4, 0.05], [5.2, -0.15], [3.4, 0.0], [3.0, 0.1]], 72); und.computeVertexNormals(); this.add(K.S.plain, und, K.at(0, C, 0), K.H('#d8c8a8', 1.1));
+        const yU = r => r > 6.4 ? 0.05 + (r - 6.4) / 0.6 * 0.35 : r > 5.2 ? -0.15 + (r - 5.2) / 1.2 * 0.2 : -0.15 + (5.2 - r) / 1.8 * 0.15;
+        for (let k = 0; k < 140; k++) { const a = k / 140 * 6.2832, r0 = k % 2 ? 4.4 : 3.45, r1 = 6.9, P = [], N = 6; for (let i = 0; i <= N; i++) { const r = r0 + (r1 - r0) * i / N, d = 0.12 * Math.sin(i / N * Math.PI) + 0.02; P.push([r, yU(r) - 0.01], [r, yU(r) - d]); }
+          const g = new T.BufferGeometry(), V = [], I = []; for (let i = 0; i <= N; i++) { const [[r, y0], [, y1]] = [P[i * 2], P[i * 2 + 1]]; V.push(Math.cos(a) * r, y0, Math.sin(a) * r, Math.cos(a) * r, y1, Math.sin(a) * r); if (i < N) { const b = i * 2; I.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); } }
+          g.setAttribute('position', new T.Float32BufferAttribute(V, 3)); g.setIndex(I); g.computeVertexNormals(); this.add(K.S.plain, g, K.at(0, C, 0), k % 3 ? K.H('#e4d6ba', 1.1) : K.H('#cdbd9e', 1.1)); }
+        for (let k = 0; k < 55; k++) { const a = k * 2.39996, r = Math.sqrt((k + 0.5) / 55) * 6.6, y = yTop(r) + C, sz = 0.1 + K.r(k, 1905) * 0.24 * (1 - r / 9), n = [Math.cos(a) * r / 7 * 0.6, 1, Math.sin(a) * r / 7 * 0.6];
+          const g = new T.IcosahedronGeometry(1, 1), ps = g.attributes.position; for (let i = 0; i < ps.count; i++) { const kk = 0.75 + RbZone.h2(i, k, 1906) * 0.5; ps.setXYZ(i, ps.getX(i) * sz * kk, Math.max(-0.2, ps.getY(i)) * sz * 0.35, ps.getZ(i) * sz * kk * (0.7 + K.r(k, 1907) * 0.5)); } g.computeVertexNormals();
+          this.add(K.S.plain, g, this.along(K, [Math.cos(a) * r, y - 0.02, Math.sin(a) * r], n), this.vary(K.H('#d8ccb4', 1.1), K.r(k, 1908), 0.1)); }
+        K.prism(0, C - 0.2, 0, 7.0, 1.2, 20); }
+      // the door and the windows in the stem
+      { const F = K.at(0, 0, 2.58), sh = new T.Shape(); sh.moveTo(-0.62, 0); sh.lineTo(0.62, 0); sh.lineTo(0.62, 1.6); sh.absarc(0, 1.6, 0.62, 0, Math.PI, false); sh.lineTo(-0.62, 0);
+        this.add(K.S.wood, new T.ExtrudeGeometry(sh, { depth: 0.08, bevelEnabled: false, curveSegments: 12 }), F.clone().multiply(this.M(0, 0.12, -0.05)), K.H('#6a4a2e', 1.1), 0.5);
+        for (let k = -2; k <= 2; k++) this.add(K.S.wood, this.rbox(0.02, 2.0, 0.02, 0.005), F.clone().multiply(this.M(k * 0.24, 1.1, 0.04)), K.H('#3a2a1c'));
+        const fr = new T.Shape(); fr.moveTo(-0.8, 0); fr.lineTo(0.8, 0); fr.lineTo(0.8, 1.6); fr.absarc(0, 1.6, 0.8, 0, Math.PI, false); fr.lineTo(-0.8, 0); fr.holes.push(new T.Path(sh.getPoints()));
+        this.add(K.S.wood, new T.ExtrudeGeometry(fr, { depth: 0.18, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 1, curveSegments: 12 }), F.clone().multiply(this.M(0, 0.12, -0.1)), wdD, 0.5);
+        for (const y of [0.55, 1.6]) this.add(K.S.plain, new T.BoxGeometry(0.5, 0.05, 0.02), F.clone().multiply(this.M(-0.25, y, 0.06)), K.H('#2f3440'));
+        this.add(K.S.plain, new T.TorusGeometry(0.07, 0.015, 6, 12), F.clone().multiply(this.M(0.42, 1.1, 0.07)), K.H('#b8913a'));
+        this.add(K.S.plain, new T.SphereGeometry(0.1, 10, 8), F.clone().multiply(this.M(0, 2.6, 0.25)), [1, 0.8, 0.5, 0.8]); this.bar(K, 'plain', [0, 2.75, 2.6], [0, 2.75, 2.85], 0.015, K.H('#2f3440'));
+        for (let k = 0; k < 3; k++) this.add(K.S.stone, this.rbox(1.6 - k * 0.2, 0.12, 0.45, 0.03), K.at(0, 0.06 + k * 0.0, 3.0 + k * 0.45), K.H('#a8a296', 1.15), 0.8); }
+      for (const [a, y] of [[0.6, 3.2], [2.4, 2.4], [4.1, 4.8], [5.4, 2.8], [1.2, 5.2]]) { const r = 2.47, F = K.at(Math.cos(a) * r, y, Math.sin(a) * r, Math.PI / 2 - a);
+        this.add(K.S.plain, new T.CircleGeometry(0.36, 20), F.clone().multiply(this.M(0, 0, 0.02)), [1, 0.78, 0.45, 0.8]);
+        this.add(K.S.wood, new T.TorusGeometry(0.4, 0.07, 6, 24), F.clone().multiply(this.M(0, 0, 0.05)), wdD, 0.5);
+        this.add(K.S.wood, this.rbox(0.04, 0.72, 0.04, 0.005), F.clone().multiply(this.M(0, 0, 0.05)), wdD); this.add(K.S.wood, this.rbox(0.72, 0.04, 0.04, 0.005), F.clone().multiply(this.M(0, 0, 0.05)), wdD);
+        this.add(K.S.wood, this.rbox(0.8, 0.18, 0.25, 0.02), F.clone().multiply(this.M(0, -0.5, 0.15)), wd, 0.5);
+        for (let q = 0; q < 4; q++) K.ivy.push([F.clone().multiply(this.M(-0.3 + q * 0.2, -0.38, 0.18, 0, 0, 0, 0.35)), 0.9, q % 2 ? [0.85, 0.35, 0.45] : [0.35, 0.6, 0.3]]); }
+      // the spiral stair: planks, an outer rail, posts, and its solid deck and rail
+      { const a0 = 2.3, NS = 44, H = 5.9, ri = 2.62, ro = 4.2, P = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
+        for (let k = 0; k < NS; k++) { const t0 = k / NS, t1 = (k + 1) / NS, aa = a0 + t0 * 6.2832, ab = a0 + t1 * 6.2832, am = (aa + ab) / 2, y0 = t0 * H, y1 = t1 * H, ym = (y0 + y1) / 2;
+          this.add(K.S.wood, this.rbox(ro - ri, 0.07, (ab - aa) * (ri + ro) / 2 + 0.02, 0.012), K.at(Math.cos(am) * (ri + ro) / 2, ym - 0.035, Math.sin(am) * (ri + ro) / 2, -am, 0, 0).multiply(this.M(0, 0, 0, 0, Math.atan2(y1 - y0, (ab - aa) * ro) * 0, 0)), this.vary(wd, K.r(k, 1910), 0.12), 0.5);
+          K.quad(P(aa, ri - 0.1, y0), P(aa, ro, y0), P(ab, ro, y1), P(ab, ri - 0.1, y1));
+          K.quad(P(aa, ro, y0), P(aa, ro, y0 + 1.0), P(ab, ro, y1 + 1.0), P(ab, ro, y1));
+          if (k % 2 === 0) { this.add(K.S.wood, this.rbox(0.08, 1.0, 0.08, 0.012), K.at(Math.cos(aa) * (ro - 0.05), y0 + 0.5, Math.sin(aa) * (ro - 0.05)), wdD, 0.5); this.limb(K, 'wood', [P(aa, 3.4, y0 - 0.05), P(aa, ri, y0 - 0.9)], 0.05, 0.05, wdD, 5, 2); } }
+        const rp = [], rq = []; for (let k = 0; k <= NS; k++) { const t = k / NS, a = a0 + t * 6.2832; rp.push(P(a, ro - 0.05, t * H + 0.98)); rq.push(P(a, ro - 0.05, t * H + 0.5)); }
+        this.limb(K, 'wood', rp, 0.045, 0.045, wd, 6, NS * 2); this.limb(K, 'plain', rq, 0.015, 0.015, K.H('#c8b088'), 4, NS * 2);
+        // the balcony: a plank ring (notched where the stair comes up), rails
+        const n = 36; for (let i = 0; i < n; i++) { const a = i / n * 6.2832, d = Math.atan2(Math.sin(a - a0 + 0.35), Math.cos(a - a0 + 0.35)); if (Math.abs(d) < 0.45) continue;
+          this.add(K.S.wood, this.rbox(4.45 - 2.5, 0.08, 6.2832 * 3.5 / n - 0.03, 0.01), K.at(Math.cos(a) * 3.47, H - 0.04, Math.sin(a) * 3.47, -a), this.vary(wd, K.r(i, 1911), 0.12), 0.5);
+          const b = (i + 1) / n * 6.2832; K.quad(P(a, 2.4, H), P(a, 4.45, H), P(b, 4.45, H), P(b, 2.4, H)); K.quad(P(a, 2.4, H - 0.25), P(b, 2.4, H - 0.25), P(b, 4.45, H - 0.25), P(a, 4.45, H - 0.25));
+          if (i % 2 === 0) this.limb(K, 'wood', [P(a, 4.3, H - 0.1), P(a, 2.6, H - 1.6)], 0.06, 0.06, wdD, 5, 2); }
+        for (let i = 0; i < 18; i++) { const a = i / 18 * 6.2832, b = (i + 1) / 18 * 6.2832, d = Math.atan2(Math.sin((a + b) / 2 - a0 + 0.1), Math.cos((a + b) / 2 - a0 + 0.1)); if (Math.abs(d) < 0.32) continue; this.rail(K, Math.cos(a) * 4.38, Math.sin(a) * 4.38, Math.cos(b) * 4.38, Math.sin(b) * 4.38, H, 1912 + i); } }
+      // the chimney through the cap
+      { for (let k = 0; k < 14; k++) this.add(K.S.stone, this.rbox(0.72, 0.25, 0.72, 0.04), K.at(2.2, 10.0 + k * 0.24, -2, (K.r(k, 1915) - 0.5) * 0.4), this.sCol(K, K.H('#8a8078', 1.15), k, 1916), 0.6);
+        this.add(K.S.stone, this.rbox(0.9, 0.14, 0.9, 0.03), K.at(2.2, 13.4, -2), K.H('#6a6058', 1.1)); this.add(K.S.plain, new T.CylinderGeometry(0.2, 0.2, 0.05, 10), K.at(2.2, 13.48, -2), K.H('#16120e')); K.prism(2.2, 10, -2, 0.45, 3.5, 6); }
+      // wild mushrooms round it, a few glowing faintly; stepping stones; a lantern post
+      for (let c = 0; c < 9; c++) { const a = c / 9 * 6.2832 + K.r(c, 1920) * 0.4, r = 6.2 + K.r(c, 1921) * 3.5, cx = Math.cos(a) * r, cz = Math.sin(a) * r; if (Math.hypot(cx - 6, cz - 3) < 1.5 || Math.abs(cx) < 1 && cz > 2) continue; const glow = c % 3 === 0;
+        for (let q = 0; q < 5; q++) { const b = q * 2.4 + c, d = q ? 0.25 + K.r(q, 1922 + c) * 0.35 : 0, x = cx + Math.cos(b) * d, z = cz + Math.sin(b) * d, h = (q ? 0.18 : 0.32) + K.r(q, 1923 + c) * 0.2, rr = h * (0.6 + K.r(q, 1924) * 0.4), y0 = this.gy(K, x, z) - 0.03;
+          this.add(K.S.plain, new T.CylinderGeometry(rr * 0.18, rr * 0.25, h, 8), K.at(x, y0 + h / 2, z, 0, (K.r(q, 1925) - 0.5) * 0.3), K.H('#ece2cc', 1.1));
+          this.add(K.S.plain, this.lathe([[rr, 0], [rr * 0.95, rr * 0.25], [rr * 0.6, rr * 0.55], [0.01, rr * 0.65]], 14), K.at(x, y0 + h - 0.02, z), glow ? [0.55, 0.85, 0.55, 0.8] : this.vary(K.H(c % 2 ? '#8a5a3a' : '#b07a4a', 1.1), K.r(q, 1926), 0.1));
+          this.add(K.S.plain, new T.CircleGeometry(rr * 0.98, 14).rotateX(Math.PI / 2), K.at(x, y0 + h - 0.015, z), glow ? [0.45, 0.8, 0.5, 0.8] : K.H('#d8c8a8', 1.1)); } }
+      for (let k = 0; k < 7; k++) { const z = 4.4 + k * 1.05, x = Math.sin(k * 1.3) * 0.3, g = new T.CylinderGeometry(0.45, 0.47, 0.12, 9), ps = g.attributes.position; for (let i = 0; i < ps.count; i++) { const kk = 0.85 + RbZone.h2(i % 10, k, 1930) * 0.3; ps.setX(i, ps.getX(i) * kk); ps.setZ(i, ps.getZ(i) * kk); } g.computeVertexNormals();
+        this.add(K.S.stone, g, K.at(x, this.gy(K, x, z) + 0.02, z, k), this.sCol(K, K.H('#b0a898', 1.15), k, 1931), 0.6); }
+      this.lanternPost(K, 1.8, 9, 2.2);
+      K.light(0, 3, 3.5, 9, [1, 0.85, 0.5]); K.light(0, 5.0, 0, 6, [1, 0.8, 0.5]);
+    },
 
     // Crystal geode: a huge rock egg split open on one side, three layers showing at the jagged break (weathered rock
     // outside with moss on top, a band of white quartz, a dark amethyst lining) and the inside bristling with hundreds
