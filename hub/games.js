@@ -39,7 +39,7 @@ const HubGames = (() => {
   // the Games page: every published game, newest first (and requests for Outernautica)
   async function page() {
     const el = $('p-games'); if (!el) return;
-    el.innerHTML = `<div class="hmHead"><h3>Games by players</h3><button class="hmLink" data-go="home">Back</button></div>
+    el.innerHTML = `<div class="hmHead"><h3>Games by players</h3></div>
       <p class="note" style="margin:0 0 10px">Make a game in NauticX, save it in My Games, then tap Publish to the hub.</p>
       <div class="bar" style="margin:0 0 12px"><button class="pri" data-open="nauticx/index.html?library=1">Make a game in NauticX</button></div>
       <div id="gmReq"></div><div class="gmGrid" id="gmAll"><p class="note">Loading…</p></div>`;
