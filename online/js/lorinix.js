@@ -399,7 +399,7 @@ const Lorinix = window.Lorinix = {
     // Tobin and his balloon wherever there's one tied up
     for (const s of game.landmarks || []) { const m = s && s.merchant; if (!m || !vis(m.p[0], m.p[2], 2500, 30)) continue;
       const y = m.p[1] + Math.sin(t * 0.9 + m.p[0]) * 0.5, sw = Math.sin(t * 0.6 + m.p[2]) * 0.035, P0 = [m.p[0], y, m.p[2]];
-      G.draw(M.balloon, M4.model(P0, M4.mul3(M4.rotY(m.yaw), M4.rotZ(sw)), 1));
+      if (!(window.Detail && Detail.balloon(P0, m.yaw, sw))) G.draw(M.balloon, M4.model(P0, M4.mul3(M4.rotY(m.yaw), M4.rotZ(sw)), 1)); // in detail with the detailed world on
       G.draw(M.tobin, M4.model([P0[0], y + 1.75 + Math.abs(Math.sin(t * 2.2)) * 0.06, P0[2]], M4.rotY(face(P0)), 1));
       const ax = m.anchor[0] - P0[0], az = m.anchor[2] - P0[2], al = Math.hypot(ax, az) || 1, k = [P0[0] + ax / al * 1.3, y + 0.4, P0[2] + az / al * 1.3], d = [k[0] - m.anchor[0], k[1] - m.anchor[1], k[2] - m.anchor[2]], L = Math.hypot(...d); G.draw(M.rope, M4.model(m.anchor, M4.aim(d), [0.045, L, 0.045])); }
     const lor = game.lor; if (!lor) return;

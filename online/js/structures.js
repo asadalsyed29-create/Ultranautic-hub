@@ -71,12 +71,13 @@ class Structures {
     for (const [k, s] of this.list) if (!want.has(k)) { if (s) { gl.free(s.mesh); this.grid.remove(s); } this.list.delete(k); }
   }
   build(gl, p) {
+    if (p.type === 'cave' && !this.T.theme && window.CaveSites) { const [rx, rz] = p.key.split(',').map(Number), S = CaveSites.site(this.T, rx, rz); if (S) p = { ...p, y: S.y, rot: S.rot }; } // a cave's rock sits on the land as it was before the cut
     const mb = new MeshBuilder().collect(); const s = { ...p, items: [], lights: [], triggers: [], label: STRUCT_TYPES[p.type] };
     const R = M4.rotY(p.rot); mb.at([p.x, p.y, p.z], R);
     const L = (lx, ly, lz) => { const v = M4.apply3(R, [lx, ly, lz]); return [p.x + v[0], p.y + v[1], p.z + v[2]]; };
     const item = (type, lx, ly, lz) => s.items.push({ id: 's:' + p.key + ':' + s.items.length, type, p: L(lx, ly, lz) });
     const N = this.N, rnd = k => N.hash(p.seed, k, 950);
-    buildStructure(mb, p, s, item, L, rnd);
+    if (!(p.type === 'cave' && !this.T.theme && window.CaveSites && CaveSites.build(mb, p, s, item, L, rnd, this.T))) buildStructure(mb, p, s, item, L, rnd);
     s.mesh = mb.build(gl); this.grid.add(mb.tris, s);
     return s;
   }

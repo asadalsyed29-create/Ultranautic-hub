@@ -298,6 +298,12 @@
       const row = document.createElement('div'); row.className = 'xSeg';
       for (const [v, n] of [['auto', 'Auto'], ['low', 'Low'], ['mid', 'Medium'], ['high', 'High']]) { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', Gq() === v); b.onclick = () => { try { v === 'auto' ? localStorage.removeItem('funz.gfx') : localStorage.setItem('funz.gfx', v); } catch (e) {} renderSet(); showToast('Graphics change the next time you join a server', 2200); }; row.appendChild(b); }
       body.appendChild(row);
+      // the detailed world round you (js/detail-world.js)
+      if (window.Detail) {
+        t('World detail'); const dr = document.createElement('div'); dr.className = 'xSeg';
+        for (const [v, n] of [[true, 'Detailed'], [false, 'Normal']]) { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', Detail.wanted() === v); b.onclick = () => { Detail.setWanted(v); renderSet(); }; dr.appendChild(b); }
+        body.appendChild(dr);
+      }
       const slider = (label, val, min, max, step, fmt, on) => {
         t(label); const r = document.createElement('div'); r.className = 'xSlide';
         const i = document.createElement('input'); i.type = 'range'; i.min = min; i.max = max; i.step = step; i.value = val; const v = document.createElement('span'); v.textContent = fmt(val);
@@ -2175,6 +2181,7 @@
     if (window.Cumulus) Cumulus.tick(G, dt, now);
     if (window.Lorinix) Lorinix.tick(G, dt, now);
     if (window.Riebeck) Riebeck.tick(G, dt, now);
+    if (window.Detail) Detail.tick(G, dt);
     let cursor = null;
     if (mouse && G.myId && !drags.size && G.building) { const k = curTool(); const t = target(mouse.x, mouse.y, k === 0 || k === 'wire' || k === 'cut' ? 'pick' : 'place'); if (t) cursor = t; }
     const items = G.game.nearbyItems(b.p).filter(it => !G.taken.has(it.id) && !(it.type === 'trophy' && G.inv.trophy));

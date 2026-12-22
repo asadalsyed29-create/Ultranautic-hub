@@ -99,11 +99,11 @@ function fillClouds(out, list, eye, tint, flash, maxN) {
     const pf = cl.puffs, mY = pf.mY ?? (pf.mY = (() => { let m = 1e9; for (let i = 1; i < pf.length; i += 6) m = Math.min(m, pf[i]); return m; })()), c = Math.cos(cl.rot), s = Math.sin(cl.rot), S = cl.s, dark = !!STORM_KINDS[cl.kind] || cl.kind === 'nimbo';
     for (let i = 0; i < pf.length; i += 6) {
       const lx = pf[i] * S, lz = pf[i + 2] * S, x = cl.x + lx * c - lz * s, y = cl.y + pf[i + 1] * S, z = cl.z + lx * s + lz * c;
-      const sol = SOLID_CLOUDS[cl.kind] && pf[i + 5] > 0.6; P.push([(x - eye[0]) ** 2 + (y - eye[1]) ** 2 + (z - eye[2]) ** 2, x, y, z, pf[i + 3] * S * (sol ? 0.92 : 1), pf[i + 4], sol ? 1 : pf[i + 5] * (FAINT_CLOUDS[cl.kind] || 1), dark ? Math.max(flash, cl.fl || 0) * (0.5 + 0.5 * (1 - pf[i + 4])) : 0, dark ? 1 : 0, sol ? (NX ? 12.001 + ((i * 0.1031) % 0.47) + (pf[i + 1] - mY < pf[i + 3] * 0.55 ? 0.5 : 0) : 12) : 11, cl.kind === 'smoke' ? 1 : 0]);
+      const sol = SOLID_CLOUDS[cl.kind] && pf[i + 5] > 0.6; P.push([(x - eye[0]) ** 2 + (y - eye[1]) ** 2 + (z - eye[2]) ** 2, x, y, z, pf[i + 3] * S * (sol ? 0.92 : 1), pf[i + 4], sol ? 1 : pf[i + 5] * (FAINT_CLOUDS[cl.kind] || 1), dark ? Math.max(flash, cl.fl || 0) * (0.5 + 0.5 * (1 - pf[i + 4])) : 0, dark ? 1 : 0, sol ? (NX ? 12.001 + ((i * 0.1031) % 0.47) + (pf[i + 1] - mY < pf[i + 3] * 0.55 ? 0.5 : 0) : 12) : 11, cl.kind === 'smoke' ? 1 : 0, cl.storm ? 1 : 0]);
     }
   }
   // keep the nearest puffs when there are too many (so the clouds right above you never vanish), then draw far to near
-  if (P.length > maxN) { P.sort((a, b) => a[0] / (a[10] ? 400 : a[8] ? 16 : 1) - b[0] / (b[10] ? 400 : b[8] ? 16 : 1)); P.length = maxN; } // storm clouds count as closer: they're the ones you must see
+  if (P.length > maxN) { P.sort((a, b) => a[0] / (a[10] ? 400 : a[8] || a[11] ? 16 : 1) - b[0] / (b[10] ? 400 : b[8] || b[11] ? 16 : 1)); P.length = maxN; } // storm clouds count as closer: they're the ones you must see
   P.sort((a, b) => b[0] - a[0]);
   const top = tint.top, bot = tint.bot;
   for (const q of P) {
@@ -129,6 +129,7 @@ function cloudsInCell(N, T, i, j, force) {
   else if (w < 0.5) { const n = 2 + Math.floor(R(7) * 2); for (let k = 0; k < n; k++) add('cumulus', 10 + k * 3, 320 + R(11 + k) * 80, 0.8 + R(12 + k) * 0.6); if (R(20) < 0.6) add('alto', 20, 700 + R(21) * 100, 1 + R(22) * 0.5); if (R(23) < 0.5) add('cirrus', 23, 1150, 1.2); }
   else if (w < 0.64) { add('strato', 30, 300 + R(31) * 40, 1 + R(32) * 0.5); const n = 1 + Math.floor(R(33) * 2); for (let k = 0; k < n; k++) add('congestus', 34 + k * 3, 300 + R(35 + k) * 40, 0.9 + R(36 + k) * 0.6); add('cumulus', 40, 360, 1); }
   else if (w < 0.78) { add(w > 0.71 ? 'nimbo' : 'stratus', 50, w > 0.71 ? 240 : 280, 1 + R(51) * 0.4, 0); add('strato', 52, 380, 1.2); }
+  else if (window.Storms) { add('nimbo', 62, 250, 1.1, 0); if (R(63) < 0.6) add('congestus', 64, 300, 1.2); } // thunderstorms live their own lives (js/storms.js)
   else if (w > 0.9 && R(68) < 0.55) { add('supercell', 60, 200, 0.9 + R(61) * 0.25); out[out.length - 1].rot = 0; }
   else { add('cb', 60, 240, 1 + R(61) * 0.4); add('nimbo', 62, 250, 1.1, 0); if (R(63) < 0.5) add('congestus', 64, 300, 1.2); }
   if (nearSpire) for (let k = out.length - 1; k >= 0; k--) if (out[k].kind === 'cirrus' || out[k].kind === 'alto') out.splice(k, 1);

@@ -308,9 +308,15 @@ function cabin(mb, dmb, p, yaw, seed, R, gAt, cold) {
   mb.box(-dw - 0.4, -0.5, D / 2, dw + 0.4, 0.1, D / 2 + 1.2, shadeC(wood, 0.85));
   dmb.ico(dw + 0.6, dh + 0.3, D / 2 + 0.25, 0.22, 0, () => glass);
   mb.pop(); dmb.pop();
-  return { p: [p[0], fy, p[2]], top, light: [p[0], fy + Hw - 0.5, p[2]] };
+  return { p: [p[0], fy, p[2]], top, light: [p[0], fy + Hw - 0.5, p[2]], spec: { W, D, Hw, pitch, logH, dw, dh, wood, roof, chx, chz, chTop: top + 1.2 + r(11) * 1.2, cold: !!cold, lo: lo - fy, yaw } };
 }
 
+// a cabin in meshes of its own, solid on its own, so the detailed world (js/detail-structs.js, 'mcabin') can stand in for it
+function cabinApart(gl, st, s, p, yaw, seed, R, gAt, cold) {
+  const cmb = new MeshBuilder().collect(), cdmb = new MeshBuilder(), cab = cabin(cmb, cdmb, p, yaw, seed, R, gAt, cold);
+  const c = { key: s.key + ':cab' + ((s.cabs || []).length), type: 'mcabin', x: cab.p[0], y: cab.p[1], z: cab.p[2], rot: yaw, seed, spec: cab.spec, lights: [], mesh: cmb.build(gl), deco: cdmb.build(gl) };
+  st.grid.add(cmb.tris, c); (s.cabs = s.cabs || []).push(c); return cab;
+}
 // ---------- building them ----------
 function buildLandIsles(gl, st, T, theme) {
   const out = []; let n = 0;
@@ -496,7 +502,7 @@ function buildLand(gl, st, T, I, idx) {
     // an uneven top with knolls and outcrops, and a cabin on it
     const cabOff = Math.max(16, F.S.r * 0.5), cabP = [top[0] + px * cabOff - dx * 4, 0, top[2] + pz * cabOff - dz * 4];
     const hAt = summitGround(mb, dmb, [top[0], F.S.y, top[2]], F.S.r * 0.98, idx * 31 + 7, { R, rock: rockC, top: topC, keep: [[top[0], 0, top[2], 6], [top[0] + dx * 10 + px * 6, 0, top[2] + dz * 10 + pz * 6, 5], [cabP[0], 0, cabP[2], 8], [top[0] - px * 5, 0, top[2] - pz * 5, 3], [top[0] - px * Math.min(24, F.S.r * 0.45), 0, top[2] - pz * Math.min(24, F.S.r * 0.45), 8]] });
-    const cab = cabin(mb, dmb, cabP, Math.atan2(-px, -pz), idx * 13 + 5, R, hAt, cold); s.lights.push({ p: cab.light, r: 14, c: [1, 0.8, 0.5] });
+    const cab = cabinApart(gl, st, s, cabP, Math.atan2(-px, -pz), idx * 13 + 5, R, hAt, cold); s.lights.push({ p: cab.light, r: 14, c: [1, 0.8, 0.5] });
     top[1] = hAt(top[0], top[2]) + 1.5;
     const hi = Math.max(...ringsOf.flat().map(g => g.c[1]), F.S.y) + 40, up = W([ca + WW / 2 - 5, deckY, cb + rIn + LW - 7]), dn = W([ca - WW / 2 + 5, deckY, cb + rIn + LW - 7]);
     pad(up, 0, 'Up to the top'); pad(dn, 0, 'Back down');
@@ -553,7 +559,7 @@ function buildLand(gl, st, T, I, idx) {
     dmb.quad([fp[0], fp[1] + 9.6, fp[2]], [fp[0] + 6, fp[1] + 10.2, fp[2] + 0.4], [fp[0] + 6, fp[1] + 12.4, fp[2] + 0.4], [fp[0], fp[1] + 13.4, fp[2]], C('#d83a3a'));
     s.signs.push({ p: [fp[0], fp[1] + 15, fp[2]], t: 'Top of ' + I.name });
     // every top has its own thing on it
-    { const cp = I.kind === 'volcano' ? sideOff(along(topR + 30, 0), 20) : sideOff(top, 22); const cab = cabin(mb, dmb, cp, Math.atan2(cp[0] - cx, cp[2] - cz) + (I.kind === 'volcano' ? 0 : Math.PI), idx * 13 + 5, R, gAt, LAND_GROUP[T.theme] === 'cold'); s.lights.push({ p: cab.light, r: 14, c: [1, 0.8, 0.5] }); } // a cabin up top
+    { const cp = I.kind === 'volcano' ? sideOff(along(topR + 30, 0), 20) : sideOff(top, 22); const cab = cabinApart(gl, st, s, cp, Math.atan2(cp[0] - cx, cp[2] - cz) + (I.kind === 'volcano' ? 0 : Math.PI), idx * 13 + 5, R, gAt, LAND_GROUP[T.theme] === 'cold'); s.lights.push({ p: cab.light, r: 14, c: [1, 0.8, 0.5] }); } // a cabin up top
     const sq = sideOff(top, -24); sq[1] = gAt(sq[0], sq[2]); summitThing(mb, dmb, s, SUMMIT_KINDS[(idx * 3 + (I.v || 0)) % SUMMIT_KINDS.length], sq, R, C);
     s.items.push({ id: s.key + ':top', type: 'relic', p: [top[0], top[1] + 0.5, top[2]] });
     s.spots.push({ kind: I.place, name: I.placeName, p: [stand[0], deckY + 2, stand[2]] }, { kind: 'summit', name: 'Top of ' + I.name, p: [top[0], top[1] + 1, top[2]] }, { kind: 'lift', name: 'Elevator', p: sideOff([pb[0], pb[1] + 2, pb[2]], 5) });

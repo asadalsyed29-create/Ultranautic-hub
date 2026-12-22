@@ -542,7 +542,7 @@ class Game {
   setWeather(w) { this.wxForce = w; this.cloudCells.clear(); }
   // a lightning strike under a thunderstorm cloud (cl), seen from 'at'
   strike(cl, at) {
-    const R = (STORM_KINDS[cl.kind] || STORM_KINDS.cb).bolt * cl.s, a = Math.random() * 6.283, d = Math.random() * R, bx = cl.x + (cl.kind === 'supercell' ? 400 * cl.s : 0) + Math.cos(a) * d, bz = cl.z + Math.sin(a) * d;
+    const R = (cl.storm ? STORM_KINDS.cb : (STORM_KINDS[cl.kind] || STORM_KINDS.cb)).bolt * cl.s, a = Math.random() * 6.283, d = Math.random() * R, bx = cl.x + (cl.kind === 'supercell' && !cl.storm ? 400 * cl.s : 0) + Math.cos(a) * d, bz = cl.z + Math.sin(a) * d;
     const gy = Math.max(this.T.ground(bx, bz), SEA), top = cl.y - 5, mb = new MeshBuilder(), col = glowC(hex('#e8f0ff'));
     const bolt = (p0, p1, n, w, depth) => {
       let prev = p0;
@@ -593,6 +593,7 @@ class Game {
         if (!list) { list = cloudsInCell(this.T.N, this.T, i, j, this.wxForce); for (const cl of list) { const ms = this.cloudM[cl.kind]; cl.puffs = ms[cl.v % ms.length]; } this.cloudCells.set(key, list); if (this.cloudCells.size > 80) this.cloudCells.delete(this.cloudCells.keys().next().value); }
         for (const cl of list) near.push({ ...cl, x: cl.x + W + Math.sin(t * 0.012 + cl.ph) * 40 });
       }
+      if (window.Storms) Storms.add(near, this.T, c.target, t); // thunderstorms that form, grow, travel and die
       if (Math.hypot(c.target[0] - CLOUD_SEA.x, c.target[2] - CLOUD_SEA.z) < 2600) near.push(this.cloudSea || (this.cloudSea = cloudSea(this.T.N)));
       // landmark smoke, steam and cloud rings (they move, so they're made fresh every frame)
       for (const s of this.landmarks) { if (!s || (!s.plumes && !s.ring)) continue; const dx = s.x - c.target[0], dz = s.z - c.target[2]; if (dx * dx + dz * dz > 5000 * 5000) continue;
@@ -611,7 +612,7 @@ class Game {
     const CF = this.cloudFlash;
     if (CF) { CF.f -= (o.dt || 0.016) * 1.4; if (CF.f <= 0) this.cloudFlash = null; else { const fl = CF.f * (0.55 + 0.45 * Math.abs(Math.sin(CF.f * 23))); for (const cl of near) { if (!STORM_KINDS[cl.kind] && cl.kind !== 'nimbo') continue; const R = (cl.kind === 'supercell' ? 1600 : 500) * cl.s, d = Math.hypot(cl.x - CF.x, cl.z - CF.z); if (d < R) cl.fl = fl * (1 - d / R * 0.6); } } }
     let rainK = 0, stormNear = null, underStorm = false, stormD = 1e9;
-    for (const cl of near) { const SK = STORM_KINDS[cl.kind]; if (cl.kind !== 'nimbo' && !SK) continue; const rx = cl.kind === 'supercell' ? cl.x + 500 * cl.s : cl.x, d = Math.hypot(rx - c.target[0], cl.z - c.target[2]), R = (SK ? SK.rain : 400) * cl.s; rainK = Math.max(rainK, Math.min(1, (1 - d / R) * 1.8)); if (SK && d < SK.near * cl.s && d < stormD) { stormNear = cl; stormD = d; if (d < R) underStorm = true; } }
+    for (const cl of near) { const SK = STORM_KINDS[cl.kind]; if (cl.kind !== 'nimbo' && !SK) continue; const rx = cl.kind === 'supercell' && !cl.storm ? cl.x + 500 * cl.s : cl.x, d = Math.hypot(rx - c.target[0], cl.z - c.target[2]), R = (SK ? (cl.storm ? SK.rain * (cl.kind === 'supercell' ? 0.35 : 1) : SK.rain) : 400) * cl.s; rainK = Math.max(rainK, Math.min(1, (1 - d / R) * 1.8) * (cl.rk ?? 1)); if (SK && cl.bolt !== false && d < (cl.storm ? STORM_KINDS.cb : SK).near * cl.s && d < stormD) { stormNear = cl; stormD = d; if (d < R) underStorm = true; } }
     if (c.target[1] > 220) rainK = 0;
     this.rain += (rainK - this.rain) * Math.min(1, (o.dt || 0.016) * 0.5); this.weather = this.rain > 0.15 ? (underStorm ? 'Stormy' : 'Rainy') : stormNear ? 'Storm nearby' : null;
     if (this.rain > 0.01) { const r = this.rain; sunC = sunC.map(v => v * (1 - r * 0.55)); zen = L3(zen, L3([0.36, 0.4, 0.48], [0.03, 0.04, 0.08], k), r * 0.75); hor = L3(hor, L3([0.58, 0.61, 0.67], [0.06, 0.07, 0.12], k), r * 0.75); fog = hor; fogD *= 1 + r * 0.9; amb = amb.map(v => v * (1 - r * 0.2)); }
@@ -625,6 +626,9 @@ class Game {
     if (!this.under && c.eye[1] < SEA - 0.2) { fog = [0.08, 0.3, 0.42]; fogD = 1 / 38; amb = [0.25, 0.42, 0.5]; sunC = sunC.map(v => v * 0.5); } // under the water
     if (RL) { zen = RL.zen; hor = RL.hor; fog = RL.fog; fogD = RL.fogD; amb = RL.amb; gnd = RL.amb.map(v => v * 0.5); sunC = RL.sunC; night = RL.stars ? 1 : 0; }
     if (window.NAUTIC_GC && !RL && !this.cave && c.eye[1] > 300) { const h = Math.min(1, (c.eye[1] - 300) / 1150), h2 = h * h * (3 - 2 * h); zen = L3(zen, [0.0, 0.0, 0.015], h2); hor = L3(hor, [0.05, 0.08, 0.2], h2 * 0.85); fog = L3(fog, hor, h2); fogD *= 1 - h2 * 0.85; night = Math.max(night, h2 * 0.9); } // high up the sky turns to space
+    // inside a great cavern (js/caves.js): the light fades to the cave's own as you go in
+    const CV = !this.cave && !this.under && window.CaveSites ? CaveSites.inside(this.T, me.p) : null; this.inCavern = CV && CV.k > 0.3 ? CV.S : null;
+    if (CV && CV.k > 0) { const q = CV.k; zen = L3(zen, [0.015, 0.02, 0.035], q); hor = L3(hor, [0.015, 0.02, 0.035], q); fog = hor; amb = L3(amb, [0.15, 0.16, 0.21], q); gnd = L3(gnd, [0.07, 0.07, 0.09], q); sunC = sunC.map(v => v * (1 - q)); fogD += (1 / 140 - fogD) * q; }
     if (this.cave) { zen = hor = fog = [0.015, 0.02, 0.035]; amb = [0.1, 0.11, 0.15]; gnd = [0.05, 0.05, 0.07]; sunC = [0, 0, 0]; fogD = 1 / 45; night = 0; }
     else if (typeof Flight !== 'undefined' && Flight.inside && Flight.ship.D.decks) { amb = [0.42, 0.43, 0.46]; gnd = [0.26, 0.26, 0.28]; sunC = sunC.map(v => v * 0.12); fog = [0.08, 0.09, 0.11]; fogD = 1 / 900; } // deep inside a mothership: its own lights
     else if (inSt) { amb = [0.24, 0.32, 0.36]; gnd = [0.12, 0.16, 0.18]; sunC = sunC.map(v => v * 0.3); fog = [0.05, 0.12, 0.14]; fogD = 1 / 110; }
@@ -666,7 +670,7 @@ class Game {
     if (this.mods && !this.under) for (const l of this.mods.lights()) addL(l.p, l.r, l.c);
     for (const [kk, part] of this.B.parts) if (part.id === 60 && this.active(kk)) { const [x, y, z] = unkey(kk); addL([x + 0.5, y + 0.6, z + 0.5], 9, [1, 0.85, 0.5]); }
     for (const p of players) if (p.glow) addL([p.p[0], p.p[1] + 0.4, p.p[2]], 10, [0.5, 0.85, 1]);
-    if (this.cave) addL([me.p[0], me.p[1] + 1.2, me.p[2]], 10, [0.6, 0.55, 0.45]);
+    if (this.cave || this.inCavern) addL([me.p[0], me.p[1] + 1.2, me.p[2]], 10, [0.6, 0.55, 0.45]);
     if (this.shipHook) this.shipHook.lights(addL);
     L.sort((a, b) => a[3] - b[3]);
     const lp = new Float32Array(32), lc = new Float32Array(24), lk = this.cave || inSt || (typeof Flight !== 'undefined' && Flight.inside) ? 1 : Math.min(1, o.dark / 0.45) * 0.85 + 0.15;
@@ -689,7 +693,7 @@ class Game {
       want.sort((a, b) => a[0] - b[0]);
       const t0 = performance.now();
       for (const [, x, z] of want) { if (performance.now() - t0 > (o.budget || 10)) break; const ch = buildTerrainChunk(G, this.T, x, z); ch.items = this.chunkItems(x, z); this.chunks.set(x + ',' + z, ch); }
-      for (const [kk, ch] of this.chunks) { const [x, z] = kk.split(',').map(Number); if (Math.hypot(x - ccx, z - ccz) > RAD + 2.5) { G.free(ch.mesh); G.free(ch.deco); G.free(ch.decoLo); this.chunks.delete(kk); } }
+      for (const [kk, ch] of this.chunks) { const [x, z] = kk.split(',').map(Number); if (Math.hypot(x - ccx, z - ccz) > RAD + 2.5) { G.free(ch.mesh); G.free(ch.deco); G.free(ch.decoLo); G.free(ch.decoT); G.free(ch.decoG); this.chunks.delete(kk); } }
       this.St.update(G, c.target[0], c.target[2], RAD * CHUNK + 60);
     }
     // parts
@@ -710,7 +714,9 @@ class Game {
     this.stat('ground');
     // trees, plants and rocks: clean low-poly faces
     G.flat(1); G.mat(1, 0.18, 0.06); G.tex(2);
-    if (!this.under) for (const [kk, ch] of this.chunks) { const [x, z] = kk.split(',').map(Number), d = Math.hypot(x - ccx, z - ccz); if (chunkVis(x, z)) G.draw(d <= (this.near || 2.3) ? ch.deco : ch.decoLo); }
+    if (!this.under) for (const [kk, ch] of this.chunks) { const [x, z] = kk.split(',').map(Number), d = Math.hypot(x - ccx, z - ccz); if (chunkVis(x, z)) { const nr = d <= (this.near || 2.3); G.draw(nr ? ch.deco : ch.decoLo);
+      // the trees and grass the detailed world redraws near you (js/detail-world.js): drawn plain only outside its circles
+      if (nr && (ch.decoT || ch.decoG)) { const zt = window.Detail && Detail.zones(); if (zt && G.zoneHide) G.zoneHide(zt[0]); G.draw(ch.decoT); if (zt && G.zoneHide) G.zoneHide(zt[1]); G.draw(ch.decoG); if (G.zoneHide) G.zoneHide(null); } } }
     G.mat(0, 0, 0.06);
     if (this.cave) { G.draw(this.cave.mesh); if (this.cave.deco) G.draw(this.cave.deco); }
     if (RL) {
@@ -725,6 +731,7 @@ class Game {
     // big places and structures
     G.mat(0, 0.12, 0.2); G.tex(4);
     for (const s of this.landmarks) {
+      if (window.Detail && Detail.covers(s.key)) continue; // drawn in detail instead (js/detail-world.js)
       if (s.station && !this.under) { // the giant station shows through the haze from far away
         if (!vis(s.x, s.z, 3000)) continue;
         if (!inSt) G.fog(Math.min(fogD, 1 / 1500));
@@ -733,14 +740,14 @@ class Game {
         G.tex(4);
         G.fog();
       } else if (s.hideNear && Math.hypot(c.eye[0] - s.x, c.eye[2] - s.z) < s.hideNear) continue;
-      else if (vis(s.x, s.z, s.far || far + 80, s.rad || 30)) { if (s.far) G.fog(Math.min(fogD, 1 / 1400)); G.draw(s.mesh); if (s.far) G.fog(); }
+      else if (vis(s.x, s.z, s.far || far + 80, s.rad || 30)) { if (s.far) G.fog(Math.min(fogD, 1 / 1400)); G.draw(s.mesh); if (s.cabs) for (const c of s.cabs) if (!(window.Detail && Detail.coversS(c))) G.draw(c.mesh); if (s.far) G.fog(); }
     }
-    if (!this.under) for (const s of this.St.list.values()) if (s && vis(s.x, s.z, far, 40)) G.draw(s.mesh);
+    if (!this.under) for (const s of this.St.list.values()) if (s && vis(s.x, s.z, far, 40) && !(window.Detail && Detail.coversS && Detail.coversS(s))) G.draw(s.mesh);
     if (o.cu && o.cu.on) { o.cu.draw(this, G, vis); G.mat(0, 0, 0.06); }
     if (window.Lorinix && Lorinix.on) Lorinix.draw(this, G, vis);
     if (!this.under) {
       G.mat(1, 0.2, 0.1); G.tex(0);
-      for (const s of this.landmarks) if (s.deco && vis(s.x, s.z, s.far || far, s.rad || 40)) { G.fog(Math.min(fogD, 1 / 1400)); G.draw(s.deco); G.fog(); }
+      for (const s of this.landmarks) if (s.deco && vis(s.x, s.z, s.far || far, s.rad || 40)) { G.fog(Math.min(fogD, 1 / 1400)); G.draw(s.deco); if (s.cabs) for (const c of s.cabs) if (!(window.Detail && Detail.coversS(c))) G.draw(c.deco); G.fog(); }
       G.mat(1, 0.3, 0.5); for (const cn of this.cannons) if (vis(cn.p[0], cn.p[2], far, 6)) { const d = [cn.to[0] - cn.p[0], cn.to[2] - cn.p[2]], M = M4.model(cn.p, M4.rotY(-Math.atan2(d[1], d[0])), 1); G.draw(this.cannonM, M); G.outline(this.cannonM, M, 0.03); }
       G.mat(1, 0.5, 0.8); this.portals.forEach((pt, i) => { if (vis(pt.p[0], pt.p[2], far, 6)) G.draw(this.portalM[i], M4.model([0, Math.sin(t * 1.5 + i) * 0.15, 0]), 1, null, 0.6); });
       G.mat(0, 0.12, 0.2); G.tex(2);
