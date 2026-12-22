@@ -567,6 +567,8 @@ textarea.txt{height:76px;padding:6px 7px;resize:vertical;line-height:1.35}
 .tile .galdel{position:absolute;right:3px;top:3px;width:28px;height:28px;background:rgba(0,0,0,.65);color:#fff;display:flex;align-items:center;justify-content:center;border:0}
 .dwtop .dwvid .sm{display:none}
 @media (max-width:520px){.dwtop .secbtn span{display:none}.dwtop .secbtn{margin:0 2px;padding:0 6px}.dwtop .tb{font-size:0;min-width:34px;padding:0 6px}.dwtop .dwsec button{font-size:0;padding:0 6px}.dwtop .dwsec{margin:0 2px}.dwtop .btn{padding:0 9px}.dwtop .dwvid .lg{display:none}.dwtop .dwvid .sm{display:inline}}
+@media (max-width:430px){.dwtop .tb{min-width:30px;padding:0 3px;gap:0;justify-content:center}.dwtop .btn{padding:0 7px}.dwtop .secbtn{padding:0 4px;margin:0 1px}}
+@media (max-width:380px){.dwtop .tb{min-width:27px;padding:0 2px}.dwtop .btn{padding:0 5px}.dwtop .secbtn{padding:0 2px}}
 </style></head><body>
 <div id="app">
   <header id="top">
@@ -4787,7 +4789,10 @@ async function installApp() {
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   // pick up new versions: check when the app comes back to the screen, and reload once the new version takes over
   const hadCtl = !!navigator.serviceWorker.controller; let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadCtl || reloading || EXPORTING) return; reloading = true; location.reload(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadCtl || reloading || EXPORTING) return; reloading = true;
+    // an update must never throw away a picture that is open: save it first (it reopens after the reload)
+    if (window.DW && DW.on && typeof galAutoSave === 'function') { const t = setTimeout(() => location.reload(), 8000); galAutoSave().finally(() => { clearTimeout(t); location.reload(); }); return; }
+    location.reload(); });
   addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => {
     r.update();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => { }); });
@@ -5940,7 +5945,10 @@ function selModeRow(o) {
 }
 function selQuick(o) {
   o.append(h('div', { class: 'dwo' }, h('label', null, ''), h('button', { class: 'btn sm', onclick: () => { phSetSel(phSelInvert(null), 'new'); } }, 'All'), h('button', { class: 'btn sm', onclick: phDeselect }, 'None'), h('button', { class: 'btn sm', onclick: () => { if (DW.sel) { DW.sel = phSelInvert(DW.sel); phSelChanged(); } } }, 'Invert')));
-  // copy and paste right under the selection buttons, in Draw and Photo
+  selCopyRow(o);
+}
+// Cut / Copy / Paste: under the selection buttons and in Clone, in Draw and Photo
+function selCopyRow(o) {
   o.append(h('div', { class: 'dwo' }, h('label', null, ''), h('button', { class: 'btn sm', onclick: () => phCopy(true) }, 'Cut'), h('button', { class: 'btn sm', onclick: () => phCopy(false) }, 'Copy'), h('button', { class: 'btn sm', onclick: () => { if (!DW.clipb) return toast('Copy something first'); phPaste(); DW_PREF.tool = 'tf'; savePref(); dwToolUI(); toast('Pasted as a new layer. Drag it where you want it.'); } }, 'Paste')));
 }
 function brushRows(o, str, strLabel) {
@@ -7125,7 +7133,7 @@ function editorStart(mode) {
 })();
 
 /* ================= Nautic Studio: shell (name, storage, tool rail) ================= */
-const STUDIO_VER = 20;
+const STUDIO_VER = 21;
 document.title = 'Nautic Studio';
 Object.assign(ICONS, {
   shape: 'M4 4h7v7H4zM17.5 4.5l3.5 6h-7zM17.5 20a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM4 14h7v6H4z',
@@ -10952,6 +10960,43 @@ editorStart = (orig => function (mode, pick) {
   if (pick || !id || (sc && sc.type === 'image')) return orig.apply(this, arguments);
   galGet(id).then(rec => { if (rec && !DW.on) galOpen(rec, mode); else orig.call(this, mode); }, () => orig.call(this, mode));
 })(editorStart);
+
+/* ================= Select: draw around the part (freehand) by default, Box and Circle still there ================= */
+{ const t = PH_TOOLS.find(t => t[0] === 'marquee'); if (t) t[1] = 'Select'; }
+if (!DW_PREF.marqDraw) { DW_PREF.marqDraw = 1; DW_PREF.marq = 'free'; savePref(); }
+PH_H.marquee.ui = o => {
+  o.append(h('div', { class: 'dwo' }, h('label', null, 'Shape'), segBox({ options: [{ v: 'free', l: 'Draw' }, { v: 'rect', l: 'Box' }, { v: 'ellipse', l: 'Circle' }], value: DW_PREF.marq, onChange: v => { DW_PREF.marq = v; savePref(); dwToolUI(); } })));
+  if (DW_PREF.marq !== 'free') o.append(h('div', { class: 'dwo' }, h('label', null, ''), checkBox('Keep even', !!DW_PREF.marqEven, v => { DW_PREF.marqEven = v; savePref(); })));
+  selModeRow(o); selQuick(o);
+  o.append(h('div', { class: 'hint' }, DW_PREF.marq === 'free' ? 'Draw around the part you want. Letting go closes the shape.' : 'Drag over the part you want. Tap outside it to drop the selection.'));
+};
+PH_H.marquee.down = (orig => function (p, e) {
+  if (DW_PREF.marq !== 'free') return orig.apply(this, arguments);
+  const keep = DW_PREF.lasso; DW_PREF.lasso = 'free';
+  try { return PH_H.lasso.down(p, e); } finally { DW_PREF.lasso = keep; }
+})(PH_H.marquee.down);
+PH_H.marquee.overlay = (orig => function () { orig.apply(this, arguments); PH_H.lasso.overlay.apply(this, arguments); })(PH_H.marquee.overlay);
+// Copy / Paste in Clone too (Clone paints a copy of a spot; Copy copies the selection or the whole layer)
+PH_H.clone.ui = (orig => function (o) { orig.apply(this, arguments); o.append(h('div', { class: 'sect' }, 'Copy and paste')); selCopyRow(o); o.append(h('div', { class: 'hint' }, 'Copy takes what is selected (use Select to draw around it), or the whole layer.')); })(PH_H.clone.ui);
+
+/* ---------- Clone and Healing made simple: the circle is where it copies from; drag it to move it, paint anywhere ---------- */
+cloneUI = function (o, heal) {
+  o.append(rangeRow('Size', { min: 1, max: 800, step: 1, value: DW_PREF.psize, suf: 'px', onInput: v => { DW_PREF.psize = v; savePref(); dwRender(); } }));
+  if (!heal) o.append(rangeRow('Opacity', { min: 1, max: 100, step: 1, value: DW_PREF.op, suf: '%', onInput: v => { DW_PREF.op = v; savePref(); } }));
+  o.append(h('div', { class: 'hint' }, DW.cloneSrc ? 'Drag the circle onto what you want to copy. Then paint where you want it.' : 'Tap what you want to copy. A circle shows it.'));
+};
+for (const k of ['clone', 'healb']) PH_H[k].down = (orig => function (p, e) {
+  DW_PREF.caligned = false;
+  const s = DW.cloneSrc;
+  if (s && !DW.cloneSetMode) {
+    const z = DW.view.z, r = Math.max(6, DW_PREF.psize / 2 * z);
+    if (Math.hypot(p.x - s.x, p.y - s.y) * z < r + 24) {
+      const o = { x: s.x - p.x, y: s.y - p.y };
+      return { move: q => { DW.cloneSrc = { x: q.x + o.x, y: q.y + o.y }; DW.cloneOff = null; dwRender(); }, up: () => { }, cancel: () => { DW.cloneSrc = s; dwRender(); } };
+    }
+  }
+  return orig.apply(this, arguments);
+})(PH_H[k].down);
 
 // inside UltraNautic Hub: the Hub button goes back to the hub
 (() => { const b = document.getElementById('bHub'); if (!b || parent === window) return; b.style.display = ''; b.onclick = () => { try { parent.postMessage({ t: 'ultranautic' }, location.origin); } catch (e) { } }; })();
