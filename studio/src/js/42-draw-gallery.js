@@ -59,7 +59,7 @@ closeDraw = (orig => async function (save, toVideo) {
 buildDrawUI = (orig => function () {
   orig.apply(this, arguments);
   const done = $('.dwtop .btn.pri', DW.root); if (!done) return;
-  if (!DW.clip) done.before(h('button', { class: 'btn', onclick: () => closeDraw(true, true) }, 'Add to video'));
+  if (!DW.clip) done.before(h('button', { class: 'btn dwvid', onclick: () => closeDraw(true, true) }, h('span', { class: 'lg' }, 'Add to video'), h('span', { class: 'sm' }, 'Video')));
 })(buildDrawUI);
 
 // the gallery on the Draw / Photo start screen
