@@ -5940,6 +5940,8 @@ function selModeRow(o) {
 }
 function selQuick(o) {
   o.append(h('div', { class: 'dwo' }, h('label', null, ''), h('button', { class: 'btn sm', onclick: () => { phSetSel(phSelInvert(null), 'new'); } }, 'All'), h('button', { class: 'btn sm', onclick: phDeselect }, 'None'), h('button', { class: 'btn sm', onclick: () => { if (DW.sel) { DW.sel = phSelInvert(DW.sel); phSelChanged(); } } }, 'Invert')));
+  // Draw has no Edit menu, so copy and paste live here (Photo has them in Edit)
+  if (DW.mode !== 'photo') o.append(h('div', { class: 'dwo' }, h('label', null, ''), h('button', { class: 'btn sm', onclick: () => phCopy(true) }, 'Cut'), h('button', { class: 'btn sm', onclick: () => phCopy(false) }, 'Copy'), h('button', { class: 'btn sm', onclick: () => { if (!DW.clipb) return toast('Copy something first'); phPaste(); DW_PREF.tool = 'tf'; savePref(); dwToolUI(); toast('Pasted as a new layer. Drag it where you want it.'); } }, 'Paste')));
 }
 function brushRows(o, str, strLabel) {
   o.append(rangeRow('Size', { min: 1, max: 800, step: 1, value: DW_PREF.psize, suf: 'px', onInput: v => { DW_PREF.psize = v; savePref(); } }));
@@ -7123,7 +7125,7 @@ function editorStart(mode) {
 })();
 
 /* ================= Nautic Studio: shell (name, storage, tool rail) ================= */
-const STUDIO_VER = 18;
+const STUDIO_VER = 19;
 document.title = 'Nautic Studio';
 Object.assign(ICONS, {
   shape: 'M4 4h7v7H4zM17.5 4.5l3.5 6h-7zM17.5 20a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM4 14h7v6H4z',
