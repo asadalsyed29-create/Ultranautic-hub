@@ -180,7 +180,7 @@ async function trAuto() {
   }
   DW.undo.push({ doc: phDocState(), trp: trPickCopy() }); DW.redo = []; phUndoTrim();
   DW.layers.splice(DW.layers.length, 0, L); DW.cur = DW.layers.length - 1; DW.trPick = null;
-  dwUndoUI(); dwRender(); toast('Traced onto "' + L.name + '". Hide the picture layer in Layers to see it on its own.');
+  dwUndoUI(); dwRender(); toast('Traced onto "' + L.name + '". New drawing now goes on that layer: pick the picture in Layers to change the picture.');
 }
 // outlines of a 0/1 mask: pixel edges chained into closed loops, then smoothed
 function trContours(m, W, H, speck) {

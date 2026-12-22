@@ -5026,7 +5026,7 @@ function dwToolUI() {
     if (t !== 'eraser') o.append(rangeRow('Steady', { min: 0, max: 95, step: 1, value: DW_PREF.steady, suf: '%', onInput: v => { DW_PREF.steady = v; savePref(); } }));
     if (isPaint(t) && b.mode !== 'smudge' && b.mode !== 'blur') o.append(colorRow());
     if (DW_PREF.ruler !== 'off') o.append(h('div', { class: 'hint' }, 'The ruler is on: strokes that start near it follow it.'));
-    if (t === 'eraser') o.append(h('div', { class: 'hint' }, 'Erasing makes those parts see-through. Any brush can be an eraser tip.'));
+    if (t === 'eraser') o.append(h('div', { class: 'hint' }, 'Erasing on the layer "' + DW.layers[DW.cur].name + '". Pick another layer in Layers to erase there. Erasing makes those parts see-through. Any brush can be an eraser tip.'));
   } else if (t === 'fill') {
     o.append(h('div', { class: 'dwo' }, h('label', null, 'Mode'), segBox({ options: [{ v: 'fill', l: 'Fill' }, { v: 'erase', l: 'Erase' }], value: DW_PREF.fillMode, onChange: v => { DW_PREF.fillMode = v; savePref(); dwToolUI(); } })));
     o.append(rangeRow('Tolerance', { min: 0, max: 255, step: 1, value: DW_PREF.tol, onInput: v => { DW_PREF.tol = v; savePref(); } }));
@@ -7117,7 +7117,7 @@ function editorStart(mode) {
 })();
 
 /* ================= Nautic Studio: shell (name, storage, tool rail) ================= */
-const STUDIO_VER = 15;
+const STUDIO_VER = 16;
 document.title = 'Nautic Studio';
 Object.assign(ICONS, {
   shape: 'M4 4h7v7H4zM17.5 4.5l3.5 6h-7zM17.5 20a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM4 14h7v6H4z',
@@ -10775,7 +10775,7 @@ async function trAuto() {
   }
   DW.undo.push({ doc: phDocState(), trp: trPickCopy() }); DW.redo = []; phUndoTrim();
   DW.layers.splice(DW.layers.length, 0, L); DW.cur = DW.layers.length - 1; DW.trPick = null;
-  dwUndoUI(); dwRender(); toast('Traced onto "' + L.name + '". Hide the picture layer in Layers to see it on its own.');
+  dwUndoUI(); dwRender(); toast('Traced onto "' + L.name + '". New drawing now goes on that layer: pick the picture in Layers to change the picture.');
 }
 // outlines of a 0/1 mask: pixel edges chained into closed loops, then smoothed
 function trContours(m, W, H, speck) {
