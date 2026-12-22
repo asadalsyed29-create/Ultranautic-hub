@@ -9,3 +9,4 @@ Open it: https://asadalsyed29-create.github.io/Ultranautic-hub/
 - `music/`: Nautic Music (music maker: 500 instrument sounds in 20 kinds, drums, piano roll, audio cutting, WAV export). Edit `music/src/`, then run `sh music/build.sh`.
 - `nauticx/`: NauticX (3D game maker)
 - Nautic Online is in online/ (moved here from the Funz-online repository, with its history).
+- `aero/`: the Frutiger Aero look (Outernautica's beta only). `aero/aero.js` is loaded in each app's `<head>` with `data-app`; for that account it adds `html.aero`, `aero/aero.css` and `aero/<app>.css` (and `aero/<app>.js`). The sky pictures are painted by `aero/source/paint.html`. Chess Sandbox is left out on purpose.
