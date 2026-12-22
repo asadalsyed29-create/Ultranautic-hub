@@ -193,3 +193,5 @@
 .tile .galdel{position:absolute;right:3px;top:3px;width:28px;height:28px;background:rgba(0,0,0,.65);color:#fff;display:flex;align-items:center;justify-content:center;border:0}
 .dwtop .dwvid .sm{display:none}
 @media (max-width:520px){.dwtop .secbtn span{display:none}.dwtop .secbtn{margin:0 2px;padding:0 6px}.dwtop .tb{font-size:0;min-width:34px;padding:0 6px}.dwtop .dwsec button{font-size:0;padding:0 6px}.dwtop .dwsec{margin:0 2px}.dwtop .btn{padding:0 9px}.dwtop .dwvid .lg{display:none}.dwtop .dwvid .sm{display:inline}}
+@media (max-width:430px){.dwtop .tb{min-width:30px;padding:0 3px;gap:0;justify-content:center}.dwtop .btn{padding:0 7px}.dwtop .secbtn{padding:0 4px;margin:0 1px}}
+@media (max-width:380px){.dwtop .tb{min-width:27px;padding:0 2px}.dwtop .btn{padding:0 5px}.dwtop .secbtn{padding:0 2px}}

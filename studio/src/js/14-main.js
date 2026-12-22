@@ -136,7 +136,10 @@ async function installApp() {
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   // pick up new versions: check when the app comes back to the screen, and reload once the new version takes over
   const hadCtl = !!navigator.serviceWorker.controller; let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadCtl || reloading || EXPORTING) return; reloading = true; location.reload(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadCtl || reloading || EXPORTING) return; reloading = true;
+    // an update must never throw away a picture that is open: save it first (it reopens after the reload)
+    if (window.DW && DW.on && typeof galAutoSave === 'function') { const t = setTimeout(() => location.reload(), 8000); galAutoSave().finally(() => { clearTimeout(t); location.reload(); }); return; }
+    location.reload(); });
   addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => {
     r.update();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => { }); });
