@@ -310,6 +310,10 @@ void main(){
       } catch (e) { console.warn('detail plaza', e); this.plazaObjs = []; }
     }
     this.plazaOn = !!(here && home && this.plazaObjs && this.plazaObjs.length);
+    // Tobin's wooden ramp up to his basket, beside the plaza
+    const tb = home && here && gm.landmarks && gm.landmarks.find(s => s && s.key === 'tobin-plaza' && s.merchant);
+    if (tb && !this.tobinObjs) { try { this.tobinObjs = DetailProps.tobinRamp(this, tb, gm.T).objs; for (const o of this.tobinObjs) { o.matrixAutoUpdate = false; o.updateMatrixWorld(true); this.group.add(o); } } catch (e) { console.warn('detail ramp', e); this.tobinObjs = []; } }
+    this.tobinOn = !!(tb && this.tobinObjs && this.tobinObjs.length); if (this.tobinObjs) for (const o of this.tobinObjs) o.visible = this.tobinOn;
     if (this.plazaObjs) for (const o of this.plazaObjs) o.visible = this.plazaOn;
     this.plazaSolid(gm, this.plazaOn);
     if (this.bPool && this.bFrame !== undefined && this.gfx.frames - this.bFrame > 1) for (const b of this.bPool) b.visible = false; // not drawn last frame
@@ -357,7 +361,7 @@ void main(){
   },
   coversS(s) { const e = this.active && this.sOn && this.sOn.get(s.key); return !!(e && e.s === s && e.objs.length && this.group && this.group.visible); },
   // the world asks before drawing a plain landmark: true = drawn here in detail instead
-  covers(key) { return this.active && key === 'plaza' && !!this.plazaOn; },
+  covers(key) { return this.active && (key === 'plaza' && !!this.plazaOn || key === 'tobin-plaza' && !!this.tobinOn); },
   // Tobin's balloon: drawn in detail wherever the plain one would be (false = draw the plain one)
   balloon(pos, yaw, sway) {
     if (!this.active || !this.group || !this.group.visible || typeof DetailProps === 'undefined') return false;
@@ -376,6 +380,7 @@ void main(){
   clear() {
     for (const t of [...this.tiles.values()]) this.drop(t); this.jobs = [];
     for (const o of this.plazaObjs || []) { if (o.parent) o.parent.remove(o); if (o.geometry) o.geometry.dispose(); } this.plazaObjs = null; this.plazaOn = false;
+    for (const o of this.tobinObjs || []) { if (o.parent) o.parent.remove(o); if (o.geometry) o.geometry.dispose(); } this.tobinObjs = null; this.tobinOn = false;
     if (this.hallOwner) this.plazaSolid({ St: { grid: this.hallGrid } }, false); this.plazaTris = this.plazaLights = null;
     for (const b of this.bPool || []) if (b.parent) b.parent.remove(b); this.bPool = [];
     if (this.sOn) for (const [k, e] of [...this.sOn]) this.unStruct(this.gm0, k, e, true);

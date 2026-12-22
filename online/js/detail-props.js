@@ -81,6 +81,57 @@ const DetailProps = window.DetailProps = {
     for (const p of [st, wd, fb, wk]) { p.map.magFilter = T.LinearFilter; }
     return this.MT = { stone: mk(st.map, 0.035, 0.05), wood: mk(wd.map, 0.03, 0.08), fabric: mk(fb.map, 0.02, 0.1), wicker: mk(wk.map, 0.09, 0.02), plain: mk(null, 0, 0.35) };
   },
+  // ---------- Tobin's wooden ramp ----------
+  // The same path as the plain one (lorBridge in lorinix.js: a gentle sag from the grass up to his basket), so its solid
+  // planks still fit: boards laid across on three stringers, nailed, each a little different; square legs standing on
+  // the grass with cross braces under the high end; posts with two rails each side; the landing by the basket on four
+  // braced legs; and the post his balloon is tied to, with an iron band and a coil of rope.
+  tobinRamp(D, st, T) {
+    const Th = THREE, MT = this.mats(D), S = { wood: this.batch(), plain: this.batch() }, m = st.merchant, p = m.p, H = this.hex.bind(this);
+    const z0 = p[2] + 15, A = [p[0], T.ground(p[0], z0) + 0.05, z0], B = [p[0], p[1] - 0.1, p[2] + 1.7], w = 1.3;
+    const L = Math.hypot(B[0] - A[0], B[2] - A[2]), ux = (B[0] - A[0]) / L, uz = (B[2] - A[2]) / L, px = -uz, pz = ux, sag = Math.min(2, L * 0.03);
+    const P = t => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t - Math.sin(t * Math.PI) * sag, A[2] + (B[2] - A[2]) * t];
+    const r = (a, b) => RbZone.h2(a, b, 1801), wood = H('#8a6442', 1.25), dark = H('#6a4a30', 1.2), iron = H('#3a3836'), rope = H('#b8a27a', 1.1);
+    // a bar from p0 to p1, w wide (sideways, kept level) by h deep
+    const bar = (b, p0, p1, bw, bh, col, uv = 1) => { const d = new Th.Vector3(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]), l = d.length(); d.normalize();
+      let sd = new Th.Vector3().crossVectors(d, new Th.Vector3(0, 1, 0)); if (sd.lengthSq() < 1e-4) sd.set(px, 0, pz); sd.normalize(); const nn = new Th.Vector3().crossVectors(sd, d);
+      const Mx = new Th.Matrix4().makeBasis(sd, d, nn).setPosition((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2); this.add(b, this.rbox(bw, l, bh, 0.015), Mx, col, uv); };
+    // the deck boards, laid across, their tops on the path
+    const nb = Math.round(L / 0.235);
+    for (let i = 0; i < nb; i++) { const t = (i + 0.5) / nb, c = P(t), c2 = P(Math.min(1, t + 0.01)), dy = (c2[1] - c[1]) / (L * 0.01), pitch = Math.atan(dy), j = (r(i, 1) - 0.5) * 0.04;
+      const Mx = this.M(c[0], c[1] - 0.035 - r(i, 2) * 0.012, c[2], Math.atan2(ux, uz), -pitch, (r(i, 3) - 0.5) * 0.02);
+      this.add(S.wood, this.rbox(2 * w + 0.12 + j, 0.065, 0.215, 0.018).rotateY(Math.PI / 2).rotateY(Math.PI / 2 + (r(i, 4) - 0.5) * 0.025), Mx, this.vary(i % 7 === 3 ? dark : wood, r(i, 5), 0.1));
+      for (const sd of [-1, 1]) for (const q of [-0.06, 0.06]) this.add(S.plain, new Th.BoxGeometry(0.018, 0.012, 0.018), Mx.clone().multiply(this.M(sd * (w - 0.08), 0.034, q)), iron); }
+    // stringers under the boards
+    for (const o of [-(w - 0.2), 0, w - 0.2]) for (let k = 0; k < 12; k++) { const a0 = P(k / 12), a1 = P((k + 1) / 12); bar(S.wood, [a0[0] + px * o, a0[1] - 0.17, a0[2] + pz * o], [a1[0] + px * o, a1[1] - 0.17, a1[2] + pz * o], 0.11, 0.2, dark); }
+    // posts (down to the grass, with braces where it's high) and rails
+    const np = Math.max(2, Math.round(L / 2.4));
+    for (let k = 0; k <= np; k++) { const c = P(k / np), feet = [];
+      for (const sd of [-1, 1]) { const x = c[0] + px * (w - 0.15) * sd, z = c[2] + pz * (w - 0.15) * sd, gy = Math.min(c[1] - 0.3, T.ground(x, z) - 0.15), top = c[1] + 1.25;
+        this.add(S.wood, this.rbox(0.17, top - gy, 0.17, 0.025), this.M(x, (top + gy) / 2, z, Math.atan2(ux, uz) + (r(k, sd + 7) - 0.5) * 0.05), this.vary(dark, r(k, sd + 9), 0.08));
+        this.add(S.wood, new Th.CylinderGeometry(0.06, 0.11, 0.1, 4).rotateY(Math.PI / 4), this.M(x, top + 0.05, z, Math.atan2(ux, uz)), dark); feet.push([x, gy, z, c[1] - 0.28]); }
+      const [f0, f1] = feet; if (c[1] - 0.3 - Math.max(f0[1], f1[1]) > 0.9) { const lo = Math.max(f0[1], f1[1]) + 0.25, hi = c[1] - 0.32;
+        bar(S.wood, [f0[0], lo, f0[2]], [f1[0], hi, f1[2]], 0.07, 0.14, wood); bar(S.wood, [f0[0], hi, f0[2]], [f1[0], lo, f1[2]], 0.07, 0.14, wood); bar(S.wood, [f0[0], hi + 0.06, f0[2]], [f1[0], hi + 0.06, f1[2]], 0.08, 0.16, dark); } }
+    for (const sd of [-1, 1]) for (let k = 0; k < np; k++) { const a0 = P(k / np), a1 = P((k + 1) / np), o = (w - 0.15) * sd - 0.12 * sd;
+      for (const [hh, bw, bh] of [[0.55, 0.06, 0.13], [1.15, 0.07, 0.15]]) bar(S.wood, [a0[0] + px * o, a0[1] + hh, a0[2] + pz * o], [a1[0] + px * o, a1[1] + hh, a1[2] + pz * o], bw, bh, this.vary(wood, r(k, sd + hh * 10), 0.06));
+      bar(S.wood, [a0[0] + px * (o + 0.1 * sd), a0[1] + 1.27, a0[2] + pz * (o + 0.1 * sd)], [a1[0] + px * (o + 0.1 * sd), a1[1] + 1.27, a1[2] + pz * (o + 0.1 * sd)], 0.2, 0.045, wood); }
+    // the landing by the basket: boards on a frame, four legs, braces
+    { const y = B[1] + 0.05, zA = B[2] - 1.3, zB = B[2] + 0.2;
+      for (let z = zA + 0.12, i = 0; z < zB; z += 0.235, i++) this.add(S.wood, this.rbox(2.6, 0.065, 0.215, 0.018), this.M(B[0], y - 0.035, z, (r(i, 41) - 0.5) * 0.02), this.vary(i % 5 === 2 ? dark : wood, r(i, 42), 0.1));
+      for (const [x, zz] of [[B[0] - 1.22, zA + 0.1], [B[0] + 1.22, zA + 0.1], [B[0] - 1.22, zB - 0.1], [B[0] + 1.22, zB - 0.1]]) { const gy = T.ground(x, zz) - 0.15; this.add(S.wood, this.rbox(0.17, y - 0.07 - gy, 0.17, 0.025), this.M(x, (y - 0.07 + gy) / 2, zz), dark); }
+      for (const x of [B[0] - 1.22, B[0] + 1.22]) { const gy = T.ground(x, zA) + 0.3; bar(S.wood, [x, gy, zA + 0.1], [x, y - 0.3, zB - 0.1], 0.07, 0.14, wood); }
+      { const gy = T.ground(B[0], zA) + 0.3; bar(S.wood, [B[0] - 1.22, gy, zA + 0.03], [B[0] + 1.22, y - 0.3, zA + 0.03], 0.07, 0.14, wood); bar(S.wood, [B[0] + 1.22, gy, zA + 0.03], [B[0] - 1.22, y - 0.3, zA + 0.03], 0.07, 0.14, wood); }
+      for (const [a, b] of [[[B[0] - 1.25, y - 0.17, zA + 0.1], [B[0] + 1.25, y - 0.17, zA + 0.1]], [[B[0] - 1.25, y - 0.17, zB - 0.1], [B[0] + 1.25, y - 0.17, zB - 0.1]], [[B[0] - 1.2, y - 0.17, zA], [B[0] - 1.2, y - 0.17, zB]], [[B[0] + 1.2, y - 0.17, zA], [B[0] + 1.2, y - 0.17, zB]]]) bar(S.wood, a, b, 0.11, 0.2, dark); }
+    // the tie post: a weathered round post, an iron band, a coil of rope round it
+    { const ax = m.anchor[0], az = m.anchor[2], gy = m.anchor[1] - 1.5, g = new Th.CylinderGeometry(0.3, 0.36, 2.05, 12, 6), ps = g.attributes.position;
+      for (let i = 0; i < ps.count; i++) { const k = 1 + (RbZone.h2(i % 13, Math.floor(i / 13), 1802) - 0.5) * 0.05; ps.setX(i, ps.getX(i) * k); ps.setZ(i, ps.getZ(i) * k); } g.computeVertexNormals();
+      this.add(S.wood, g, this.M(ax, gy - 0.3 + 1.02, az), dark);
+      this.add(S.wood, new Th.CylinderGeometry(0.33, 0.31, 0.12, 12), this.M(ax, gy + 1.68, az), this.vary(dark, 0.3, 0.1));
+      this.add(S.plain, new Th.CylinderGeometry(0.325, 0.325, 0.07, 14, 1, true), this.M(ax, gy + 1.5, az), iron);
+      for (let q = 0; q < 6; q++) this.add(S.plain, new Th.TorusGeometry(0.34 + (q % 2) * 0.01, 0.035, 5, 18).rotateX(Math.PI / 2), this.M(ax, gy + 0.95 + q * 0.07, az, q * 0.7, (r(q, 51) - 0.5) * 0.12), this.vary(rope, r(q, 52), 0.06));
+      this.add(S.plain, new Th.TorusGeometry(0.22, 0.03, 5, 16), this.M(ax + 0.4, gy + 0.1, az + 0.1, 0.3, Math.PI / 2 - 0.1), rope); }
+    return { objs: [this.mesh(S.wood, MT.wood), this.mesh(S.plain, MT.plain)] };
+  },
   // ---------- the main plaza: a domed stone hall ----------
   // The plaza is a real building: a 16-sided stone hall round the paving with one doorway (lined up with the station,
   // under a columned porch) and a glass dome on iron ribs. Inside: a big tree in a stone bed in the middle, benches and
