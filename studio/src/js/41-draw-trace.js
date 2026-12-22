@@ -1,150 +1,142 @@
 /* ================= Nautic Studio: Draw > Trace ================= */
-/* A see-through picture over (or under) the drawing to trace with the normal brushes.
-   It is only a guide: it is never part of the layers, the saved picture or any export.
-   DW.trace = { img, x, y (middle, in drawing pixels), s (scale), rot (degrees), op (%), vis, lock, place: 'over' | 'under' } */
+/* Add a picture the normal way (Draw on a photo, Draw on picture, or Photo > Place a photo as a new layer),
+   then pick the part of it to trace (tap a shape or draw around it) and trace it onto a new layer.
+   DW.trSrc = id of the layer traced from, DW.trPick = { m: 0/1 per pixel, cv: preview } */
 
 ICONS.trace = 'M3.5 4.5h11v9h-11zM6 11.5l2.5-3 2 2 1.5-1.5 2 2.5M13 20.5l7-7 1.5 1.5-7 7H13z';
 DW_TOOLS.splice(DW_TOOLS.findIndex(t => t[0] === 'sym') + 1, 0, ['trace', 'Trace', 'trace']);
-Object.assign(DW_PREF, Object.assign({ trMode: 'outline', trTol: 40, trLw: 4, trSpeck: 20 }, DW_PREF));
+Object.assign(DW_PREF, Object.assign({ trPick: 'tap', trMode: 'outline', trTol: 40, trLw: 4, trSpeck: 20 }, DW_PREF));
+const TR_PICK = [{ v: 'tap', l: 'Tap a shape' }, { v: 'lasso', l: 'Draw around it' }];
 
-function trW() { return DW.trace.img.width * DW.trace.s; }
-function trH() { return DW.trace.img.height * DW.trace.s; }
-function trFit() {
-  const T = DW.trace; if (!T) return;
-  T.s = Math.min(DW.w / T.img.width, DW.h / T.img.height) * .9; T.x = DW.w / 2; T.y = DW.h / 2; T.rot = 0;
-}
-async function trImport() {
-  phPickFile(async f => {
-    try {
-      const c = await loadImageFile(f);
-      const old = DW.trace;
-      DW.trace = { img: c, x: 0, y: 0, s: 1, rot: 0, op: old ? old.op : 50, vis: true, lock: false, place: old ? old.place : 'over' };
-      trFit(); dwToolUI(); dwRender(); toast('Picture ready to trace');
-    } catch (e) { toast('That picture could not be opened'); }
-  }, 'image/*');
-}
-// draws the picture in drawing space (the caller has the view transform set)
-function trDraw(x, place) {
-  const T = DW.trace; if (!T || !T.vis || T.place !== place) return;
-  x.save(); x.globalAlpha = T.op / 100; x.imageSmoothingEnabled = true;
-  x.translate(T.x, T.y); x.rotate(T.rot * Math.PI / 180);
-  x.drawImage(T.img, -trW() / 2, -trH() / 2, trW(), trH());
-  x.restore();
-}
-// a point in the picture's own frame (0,0 = its middle, not turned)
-function trLocal(p) { const T = DW.trace, a = -T.rot * Math.PI / 180, dx = p.x - T.x, dy = p.y - T.y; return { x: dx * Math.cos(a) - dy * Math.sin(a), y: dx * Math.sin(a) + dy * Math.cos(a) }; }
-function trCorners() {
-  const T = DW.trace, a = T.rot * Math.PI / 180, w = trW() / 2, hh = trH() / 2;
-  return [[-w, -hh], [w, -hh], [w, hh], [-w, hh]].map(([lx, ly]) => ({ x: T.x + lx * Math.cos(a) - ly * Math.sin(a), y: T.y + lx * Math.sin(a) + ly * Math.cos(a) }));
+function trHasPixels(L) { if (!L || L.kind === 'adj' || L.kind === 'text' || !L.cv) return false; const W = DW.w, H = DW.h, s = Math.max(1, Math.floor(Math.max(W, H) / 256)), c = newLayerCanvas(Math.ceil(W / s), Math.ceil(H / s)), x = c.getContext('2d'); x.drawImage(L.cv, 0, 0, c.width, c.height); const d = x.getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return true; return false; }
+// the layer to trace from: the one picked before, else the lowest layer with something on it
+function trSrc() {
+  let L = DW.layers.find(l => l.id === DW.trSrc);
+  if (!L || !trHasPixels(L)) { L = DW.layers.find(trHasPixels) || null; DW.trSrc = L ? L.id : null; }
+  return L;
 }
 
 PH_H.trace = {
   ui(o) {
-    const T = DW.trace;
-    if (!T) {
-      o.append(h('div', { class: 'dwo' }, h('label', null, ''), h('button', { class: 'btn pri sm', onclick: trImport }, 'Import a picture')));
-      o.append(h('div', { class: 'hint' }, 'Put a picture on the canvas as a see-through guide, then draw over it with any brush. The picture is never saved into the drawing or exported.'));
+    const L = trSrc();
+    if (!L) {
+      o.append(h('div', { class: 'hint' }, 'First add the picture you want to trace: start with Draw on a photo, use Draw on picture in Animate, or in Photo use File > Place a photo as a new layer. Then come back here and pick what to trace.'));
       return;
     }
+    const mode = DW_PREF.trPick === 'lasso' ? 'lasso' : 'tap';
+    o.append(h('div', { class: 'dwo' }, h('label', null, 'Trace from'), selectBox({ options: DW.layers.filter(trHasPixels).map(l => ({ v: l.id, l: l.name })), value: L.id, onChange: v => { DW.trSrc = v; DW.trPick = null; dwToolUI(); dwRender(); } })));
+    o.append(h('div', { class: 'phtitle' }, 'Pick what to trace'));
+    o.append(h('div', { class: 'dwo' }, h('label', null, ''), segBox({ options: TR_PICK, value: mode, onChange: v => { DW_PREF.trPick = v; savePref(); DW.trLasso = null; dwToolUI(); dwRender(); } })));
+    o.append(rangeRow('Tolerance', { min: 1, max: 200, step: 1, value: DW_PREF.trTol, onInput: v => { DW_PREF.trTol = v; savePref(); } }));
     o.append(h('div', { class: 'dwo' }, h('label', null, ''),
-      checkBox('Show', T.vis, v => { T.vis = v; dwRender(); }),
-      checkBox('Lock', T.lock, v => { T.lock = v; dwRender(); })));
-    o.append(rangeRow('Opacity', { min: 5, max: 100, step: 1, value: T.op, suf: '%', onInput: v => { T.op = v; dwRender(); } }));
-    o.append(rangeRow('Size', { min: 1, max: 1000, step: 1, value: Math.round(T.s * 100), suf: '%', onInput: v => { if (T.lock) return; T.s = v / 100; dwRender(); } }));
-    o.append(rangeRow('Turn', { min: -180, max: 180, step: 1, value: Math.round(T.rot), suf: '°', onInput: v => { if (T.lock) return; T.rot = v; dwRender(); } }));
-    o.append(h('div', { class: 'dwo' }, h('label', null, 'Place'), segBox({ options: [{ v: 'over', l: 'Over' }, { v: 'under', l: 'Under' }], value: T.place, onChange: v => { T.place = v; dwRender(); } })));
-    o.append(h('div', { class: 'dwo' }, h('label', null, ''),
-      h('button', { class: 'btn sm', onclick: () => { if (T.lock) { toast('Unlock the picture first'); return; } trFit(); dwToolUI(); dwRender(); } }, 'Fit to the canvas'),
-      h('button', { class: 'btn sm', onclick: trImport }, 'Other picture'),
-      h('button', { class: 'btn sm', onclick: () => { DW.trace = null; dwToolUI(); dwRender(); } }, 'Remove')));
-    o.append(h('div', { class: 'hint' }, T.lock ? 'Locked: the picture stays put. Pick a brush and trace over it.' : 'Drag the picture to move it, drag a corner to resize it. Lock it, then pick a brush and trace over it.'));
-    // automatic outline onto a new layer
-    o.append(h('div', { class: 'phtitle' }, 'Auto trace'));
-    o.append(h('div', { class: 'dwo' }, h('label', null, 'Trace'), selectBox({ options: [{ v: 'outline', l: 'Outline of the shapes' }, { v: 'lines', l: 'Dark lines' }], value: DW_PREF.trMode, onChange: v => { DW_PREF.trMode = v; savePref(); dwToolUI(); } })));
+      h('button', { class: 'btn sm', onclick: () => { DW.trPick = null; dwRender(); } }, 'Clear pick'),
+      h('button', { class: 'btn sm', onclick: () => { trPickAll(); dwRender(); } }, 'Pick everything')));
+    o.append(h('div', { class: 'hint' }, mode === 'tap' ? 'Tap a shape in the picture to pick it. Tap more shapes to add them.' : 'Draw a loop around the part you want. Only the shapes inside it are picked. Draw more loops to add more.'));
+    o.append(h('div', { class: 'phtitle' }, 'Trace it'));
+    o.append(h('div', { class: 'dwo' }, h('label', null, 'Trace'), selectBox({ options: [{ v: 'outline', l: 'Outline' }, { v: 'lines', l: 'Dark lines' }], value: DW_PREF.trMode, onChange: v => { DW_PREF.trMode = v; savePref(); dwToolUI(); } })));
     if (DW_PREF.trMode === 'outline') {
-      o.append(rangeRow('Tolerance', { min: 1, max: 200, step: 1, value: DW_PREF.trTol, onInput: v => { DW_PREF.trTol = v; savePref(); } }));
       o.append(rangeRow('Line width', { min: 1, max: 60, step: 1, value: DW_PREF.trLw, suf: 'px', onInput: v => { DW_PREF.trLw = v; savePref(); } }));
       o.append(rangeRow('Skip specks', { min: 0, max: 400, step: 1, value: DW_PREF.trSpeck, suf: 'px', onInput: v => { DW_PREF.trSpeck = v; savePref(); } }));
     } else o.append(rangeRow('Darkness', { min: 10, max: 250, step: 1, value: DW_PREF.trDark || 110, onInput: v => { DW_PREF.trDark = v; savePref(); } }));
     o.append(h('div', { class: 'dwo' }, h('label', null, 'Color'), colorBtn({ value: DW_PREF.color, onInput: v => { DW_PREF.color = v; savePref(); } })));
     o.append(h('div', { class: 'dwo' }, h('label', null, ''), h('button', { class: 'btn pri sm', onclick: trAuto }, 'Trace onto a new layer')));
-    o.append(h('div', { class: 'hint' }, DW_PREF.trMode === 'outline' ? 'Draws a line around the shapes in the picture (see-through parts, or anything that stands out from the background color). Tolerance sets how different from the background a color must be.' : 'Copies the dark lines of the picture in your color. Raise Darkness to catch lighter lines.'));
+    o.append(h('div', { class: 'hint' }, DW_PREF.trMode === 'outline' ? 'Draws a line around what you picked.' : 'Copies the dark lines inside what you picked, in your color. Raise Darkness to catch lighter lines.'));
   },
   down(p) {
-    const T = DW.trace; if (!T) { toast('Import a picture first'); return null; }
-    if (!T.vis) { toast('The picture is hidden'); return null; }
-    if (T.lock) { toast('The picture is locked. Pick a brush to trace it.'); return null; }
-    const z = DW.view.z, cs = trCorners();
-    for (const c of cs) if (Math.hypot(p.x - c.x, p.y - c.y) * z < 28) {
-      const d0 = Math.hypot(p.x - T.x, p.y - T.y) || 1, s0 = T.s;
-      return { move(q) { T.s = Math.max(.01, s0 * Math.hypot(q.x - T.x, q.y - T.y) / d0); }, up() { dwToolUI(); } };
+    if (!trSrc()) { toast('Add a picture first'); return null; }
+    if (DW_PREF.trPick === 'lasso') {
+      DW.trLasso = [p];
+      return { move(q) { const l = DW.trLasso, z = l[l.length - 1]; if (Math.hypot(q.x - z.x, q.y - z.y) * DW.view.z > 3) l.push(q); }, up() { const l = DW.trLasso; DW.trLasso = null; if (l && l.length > 2) trPickLasso(l); dwRender(); } };
     }
-    const l = trLocal(p);
-    if (Math.abs(l.x) <= trW() / 2 + 20 / z && Math.abs(l.y) <= trH() / 2 + 20 / z) {
-      const x0 = T.x, y0 = T.y;
-      return { move(q) { T.x = x0 + q.x - p.x; T.y = y0 + q.y - p.y; }, up() { } };
-    }
-    return null;
+    trPickTap(p); return null;
   },
   overlay(x, d, v, S) {
-    const T = DW.trace; if (!T || !T.vis) return;
-    const cs = trCorners().map(c => S(c.x, c.y));
-    x.setTransform(1, 0, 0, 1, 0, 0);
-    x.lineWidth = 1 * d; x.setLineDash(T.lock ? [3 * d, 5 * d] : [6 * d, 4 * d]); x.strokeStyle = 'rgba(63,214,192,.95)';
-    x.beginPath(); cs.forEach(([X, Y], i) => i ? x.lineTo(X, Y) : x.moveTo(X, Y)); x.closePath(); x.stroke(); x.setLineDash([]);
-    if (!T.lock) for (const [X, Y] of cs) handleDot(x, X, Y, 7 * d, false);
+    if (DW.trPick) { if (!DW.trPick.cv) DW.trPick.cv = trPickCanvas(); x.save(); x.setTransform(d * v.z, 0, 0, d * v.z, d * v.x, d * v.y); x.imageSmoothingEnabled = false; x.drawImage(DW.trPick.cv, 0, 0); x.restore(); }
+    if (DW.trLasso) { x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.lineWidth = 2 * d; x.strokeStyle = 'rgba(63,214,192,.95)'; x.setLineDash([6 * d, 4 * d]); x.beginPath(); DW.trLasso.forEach((q, i) => { const [X, Y] = S(q.x, q.y); i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.stroke(); x.restore(); }
   }
 };
 
-/* ---------- auto trace ---------- */
-// the guide as it sits on the canvas, at drawing size
-function trPlaced() {
-  const c = newLayerCanvas(DW.w, DW.h), x = c.getContext('2d'), T = DW.trace;
-  x.translate(T.x, T.y); x.rotate(T.rot * Math.PI / 180); x.drawImage(T.img, -trW() / 2, -trH() / 2, trW(), trH());
-  return c;
-}
-// the most common color along the picture's edge = its background
-function trBackground() {
-  const im = DW.trace.img, W = im.width, H = im.height, d = im.getContext('2d').getImageData(0, 0, W, H).data, cnt = new Map();
-  let clear = 0, n = 0;
+/* ---------- picking ---------- */
+// the most common color along the layer's edge = the picture's background (null when the background is see-through)
+function trBackground(d, W, H) {
+  const cnt = new Map(); let clear = 0, n = 0;
   const add = (X, Y) => { const i = (Y * W + X) * 4; n++; if (d[i + 3] < 128) { clear++; return; } const k = (d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4); cnt.set(k, (cnt.get(k) || 0) + 1); };
   for (let X = 0; X < W; X += 2) { add(X, 0); add(X, H - 1); }
   for (let Y = 0; Y < H; Y += 2) { add(0, Y); add(W - 1, Y); }
-  if (clear > n * .3) return null; // a see-through background: use the see-through parts
+  if (clear > n * .3) return null;
   let best = 0, bk = 0; for (const [k, v] of cnt) if (v > best) { best = v; bk = k; }
   return [((bk >> 8) & 15) * 16 + 8, ((bk >> 4) & 15) * 16 + 8, (bk & 15) * 16 + 8];
 }
+// the source layer's pixels, and which of them stand out from the background
+function trInfo() {
+  const L = trSrc(), W = DW.w, H = DW.h, src = L.cv.getContext('2d').getImageData(0, 0, W, H).data, bg = trBackground(src, W, H), tol = DW_PREF.trTol, fg = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) {
+    const j = i * 4; if (src[j + 3] < 128) continue;
+    fg[i] = bg ? (Math.max(Math.abs(src[j] - bg[0]), Math.abs(src[j + 1] - bg[1]), Math.abs(src[j + 2] - bg[2])) > tol ? 1 : 0) : 1;
+  }
+  return { src, fg };
+}
+function trPickAdd(m) {
+  const n = DW.w * DW.h;
+  if (!DW.trPick || DW.trPick.m.length !== n) DW.trPick = { m: new Uint8Array(n) };
+  const P_ = DW.trPick.m; let any = 0; for (let i = 0; i < n; i++) if (m[i]) { P_[i] = 1; any = 1; }
+  DW.trPick.cv = null; return any;
+}
+function trPickAll() { if (!trPickAdd(trInfo().fg)) toast('Nothing stands out from the background. Try another Tolerance.'); }
+// tap: the whole shape under the finger (everything joined to it that stands out from the background);
+// tapping the background picks that area of similar color instead
+function trPickTap(p) {
+  const W = DW.w, H = DW.h, X = Math.floor(p.x), Y = Math.floor(p.y); if (X < 0 || Y < 0 || X >= W || Y >= H) return;
+  const I = trInfo(), i0 = Y * W + X; if (I.src[i0 * 4 + 3] < 128) { toast('Nothing there on "' + trSrc().name + '"'); return; }
+  let same;
+  if (I.fg[i0]) same = i => I.fg[i];
+  else { const s = I.src, r0 = s[i0 * 4], g0 = s[i0 * 4 + 1], b0 = s[i0 * 4 + 2], tol = DW_PREF.trTol; same = i => s[i * 4 + 3] >= 128 && !I.fg[i] && Math.max(Math.abs(s[i * 4] - r0), Math.abs(s[i * 4 + 1] - g0), Math.abs(s[i * 4 + 2] - b0)) <= tol; }
+  const m = new Uint8Array(W * H), st = [i0]; m[i0] = 1;
+  while (st.length) { const i = st.pop(), x = i % W; for (const k of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (k >= 0 && k < W * H && !m[k] && same(k)) { m[k] = 1; st.push(k); } }
+  trPickAdd(m); dwRender(); toast('Picked. Tap more shapes to add them, or trace it.');
+}
+// draw around it: the shapes inside the loop
+function trPickLasso(l) {
+  const W = DW.w, H = DW.h, c = newLayerCanvas(W, H), x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.beginPath(); l.forEach((q, i) => i ? x.lineTo(q.x, q.y) : x.moveTo(q.x, q.y)); x.closePath(); x.fill();
+  const a = x.getImageData(0, 0, W, H).data, I = trInfo(), m = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) if (a[i * 4 + 3] > 127 && I.fg[i]) m[i] = 1;
+  if (!trPickAdd(m)) toast('No shapes inside that loop. Try another Tolerance.'); else toast('Picked. Draw more loops to add more, or trace it.');
+}
+function trPickCanvas() {
+  const W = DW.w, H = DW.h, c = newLayerCanvas(W, H), x = c.getContext('2d'), im = x.createImageData(W, H), d = im.data, m = DW.trPick.m;
+  for (let i = 0; i < W * H; i++) if (m[i]) { const j = i * 4; d[j] = 63; d[j + 1] = 214; d[j + 2] = 192; d[j + 3] = 110; }
+  x.putImageData(im, 0, 0); return c;
+}
+
+/* ---------- trace ---------- */
 async function trAuto() {
-  if (!DW.trace) return;
+  if (!trSrc()) return;
+  if (!DW.trPick) { toast('First tap or draw around what you want to trace'); return; }
   toast('Tracing…', 8000); await new Promise(r => setTimeout(r, 30));
-  const W = DW.w, H = DW.h, src = trPlaced().getContext('2d').getImageData(0, 0, W, H).data;
+  const W = DW.w, H = DW.h, src = trInfo().src, pick = DW.trPick.m;
   const L = dwLayer(DW_PREF.trMode === 'outline' ? 'Traced outline' : 'Traced lines'), x = L.cv.getContext('2d');
   const [cr, cg, cb, ca] = hexToRgba(DW_PREF.color);
   if (DW_PREF.trMode === 'lines') {
     const out = x.createImageData(W, H), o = out.data, lim = DW_PREF.trDark || 110;
     for (let i = 0; i < W * H; i++) {
-      const j = i * 4; if (src[j + 3] < 40) continue;
+      const j = i * 4; if (!pick[i] || src[j + 3] < 40) continue;
       const lum = src[j] * .3 + src[j + 1] * .59 + src[j + 2] * .11;
       const a = clamp((lim - lum) / 24 + .5, 0, 1) * src[j + 3] / 255; if (a <= 0) continue;
       o[j] = cr; o[j + 1] = cg; o[j + 2] = cb; o[j + 3] = a * ca * 255;
     }
     x.putImageData(out, 0, 0);
   } else {
-    const bg = trBackground(), tol = DW_PREF.trTol, m = new Uint8Array(W * H);
-    for (let i = 0; i < W * H; i++) {
-      const j = i * 4; if (src[j + 3] < 128) continue;
-      m[i] = bg ? (Math.max(Math.abs(src[j] - bg[0]), Math.abs(src[j + 1] - bg[1]), Math.abs(src[j + 2] - bg[2])) > tol ? 1 : 0) : 1;
-    }
-    const loops = trContours(m, W, H, DW_PREF.trSpeck);
-    if (!loops.length) { toast('No shapes found. Try another Tolerance.'); return; }
+    const loops = trContours(pick, W, H, DW_PREF.trSpeck);
+    if (!loops.length) { toast('What you picked is too small. Lower Skip specks.'); return; }
     x.strokeStyle = css(DW_PREF.color); x.lineWidth = DW_PREF.trLw; x.lineJoin = 'round'; x.lineCap = 'round';
     x.beginPath();
     for (const pts of loops) { for (let k = 0; k < pts.length; k += 2) k ? x.lineTo(pts[k], pts[k + 1]) : x.moveTo(pts[k], pts[k + 1]); x.closePath(); }
     x.stroke();
   }
   phSnapDoc();
-  DW.layers.splice(DW.cur + 1, 0, L); DW.cur++;
-  dwUndoUI(); dwRender(); toast('Traced onto "' + L.name + '". Untick Show to see it on its own.');
+  DW.layers.splice(DW.layers.length, 0, L); DW.cur = DW.layers.length - 1; DW.trPick = null;
+  dwUndoUI(); dwRender(); toast('Traced onto "' + L.name + '". Hide the picture layer in Layers to see it on its own.');
 }
 // outlines of a 0/1 mask: pixel edges chained into closed loops, then smoothed
 function trContours(m, W, H, speck) {
@@ -182,32 +174,4 @@ function trSmooth(p) {
   for (let i = 1; i < n; i++) { const lx = out[out.length - 2], ly = out[out.length - 1]; if (Math.hypot(a[i * 2] - lx, a[i * 2 + 1] - ly) >= .8) out.push(a[i * 2], a[i * 2 + 1]); }
   return out;
 }
-
-/* ---------- keep the guide with the drawing (saved as a hidden picture, never in the flattened picture) ---------- */
-openDraw = (orig => async function (c, opts) {
-  const r = await orig.apply(this, arguments);
-  DW.trace = null;
-  const t = c && c.draw && !(opts && (opts.src || opts.blank)) ? c.draw.trace : null, m = t && MEDIA[t.media];
-  if (t && m && m.el) {
-    const im = newLayerCanvas(m.w || m.el.naturalWidth || m.el.width, m.h || m.el.naturalHeight || m.el.height); im.getContext('2d').drawImage(m.el, 0, 0, im.width, im.height);
-    DW.trace = { img: im, x: t.x, y: t.y, s: t.s, rot: t.rot, op: t.op, vis: t.vis, lock: t.lock, place: t.place || 'over', media: t.media };
-    if (DW_PREF.tool === 'trace') dwToolUI();
-    dwRender();
-  }
-  return r;
-})(openDraw);
-closeDraw = (orig => async function (save) {
-  const T = DW.trace, c0 = DW.clip;
-  let meta = null;
-  if (save && T) {
-    if (!T.media) T.media = (await addMedia(await canvasBlob(T.img), '~trace-guide.png')).id;
-    meta = { media: T.media, x: T.x, y: T.y, s: T.s, rot: T.rot, op: T.op, vis: T.vis, lock: T.lock, place: T.place };
-  }
-  const before = new Set(allClips());
-  const r = await orig.apply(this, arguments);
-  if (save && !DW.on) {
-    const c = c0 || allClips().find(z => !before.has(z) && z.draw);
-    if (c && c.draw) { if (meta) c.draw.trace = meta; else delete c.draw.trace; commit(); }
-  }
-  return r;
-})(closeDraw);
+openDraw = (orig => function () { DW.trPick = null; DW.trSrc = null; DW.trLasso = null; return orig.apply(this, arguments); })(openDraw);
