@@ -230,7 +230,11 @@ function dwToolUI() {
     o.append(rangeRow(t === 'eraser' ? 'Strength' : 'Opacity', { min: 1, max: 100, step: 1, value: DW_PREF[dwOpKey()], suf: '%', onInput: v => { DW_PREF[t === 'eraser' ? 'eop' : 'op'] = v; savePref(); } }));
     if (t !== 'eraser') o.append(rangeRow('Steady', { min: 0, max: 95, step: 1, value: DW_PREF.steady, suf: '%', onInput: v => { DW_PREF.steady = v; savePref(); } }));
     if (isPaint(t) && b.mode !== 'smudge' && b.mode !== 'blur') o.append(colorRow());
-    if (DW_PREF.ruler !== 'off') o.append(h('div', { class: 'hint' }, 'The ruler is on: strokes that start near it follow it.'));
+    // say what is changing where the stroke lands, with a way to turn it off
+    const limit = (msg, l, f) => o.append(h('div', { class: 'hint' }, msg + ' ', h('button', { class: 'btn sm', onclick: () => { f(); savePref(); dwToolUI(); dwRender(); } }, l)));
+    if (DW.sel) limit('A selection is on: ' + (t === 'eraser' ? 'erasing' : 'painting') + ' only works inside it.', 'Clear selection', () => phDeselect());
+    if (DW_PREF.ruler !== 'off') limit('The ruler is on: strokes that start near it follow it' + (typeof PERSP === 'function' && PERSP(DW_PREF.ruler) ? ' and lock to its guide lines.' : '.'), 'Turn ruler off', () => { DW_PREF.ruler = 'off'; });
+    if (DW_PREF.sym && DW_PREF.sym !== 'off') limit('Symmetry is on: every stroke is copied around the middle.', 'Turn symmetry off', () => { DW_PREF.sym = 'off'; });
     if (t === 'eraser') o.append(h('div', { class: 'hint' }, 'Erasing on the layer "' + DW.layers[DW.cur].name + '". Pick another layer in Layers to erase there. Erasing makes those parts see-through. Any brush can be an eraser tip.'));
   } else if (t === 'fill') {
     o.append(h('div', { class: 'dwo' }, h('label', null, 'Mode'), segBox({ options: [{ v: 'fill', l: 'Fill' }, { v: 'erase', l: 'Erase' }], value: DW_PREF.fillMode, onChange: v => { DW_PREF.fillMode = v; savePref(); dwToolUI(); } })));
