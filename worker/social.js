@@ -9,7 +9,7 @@ import { filterText } from './filter.js';
 
 const PROJECT = 'ultranautic-a5f48', OWNER = 'outernautica';
 // Outernautica's supporters (Galactic citizens): their badge and the live liquid star banner. Usernames, lower case.
-const SUPPORTERS = ['giggle_n5uyt', 'real_goldpipe', 'tangent_frommathband'];
+const SUPPORTERS = ['giggle_n5u', 'real_goldpipe', 'tangent_frommathband'];
 // no caps on messages, friends or search; MAX_TEXT only keeps one message inside a database row (rows hold up to 2 MB)
 const MAX_TEXT = 100000, PAGE = 50, FLUSH_MS = 4000, BATCH = 200, BATCH_BYTES = 1000000;
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
