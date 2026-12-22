@@ -7,7 +7,7 @@
   var a = null; try { a = JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { }
   if (!a || String(a.name || '').toLowerCase() !== 'outernautica') return;
   var s = document.currentScript, base = s.src.replace(/aero\.js(\?.*)?$/, ''), app = s.getAttribute('data-app') || '';
-  var JS = { hub: 1 };
+  var JS = { hub: 1, music: 1 };
   document.documentElement.classList.add('aero');
   window.HUB_AERO = true;
   var h = '<link rel="stylesheet" href="' + base + 'aero.css?v=' + V + '">';

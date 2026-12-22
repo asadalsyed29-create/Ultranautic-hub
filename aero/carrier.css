@@ -1,0 +1,33 @@
+/* Frutiger Aero: Carrier Night (owner beta). Blue Aero glass with white text over the 3D world; menus on glass. */
+html.aero body{color:#fff;text-shadow:var(--ae-wtext)}
+html.aero button{color:#fff;background:linear-gradient(180deg,rgba(255,255,255,.34) 0%,rgba(255,255,255,.12) 48%,rgba(255,255,255,.04) 52%,rgba(255,255,255,.14) 100%),rgba(30,110,198,.55);border:1px solid rgba(255,255,255,.55);border-radius:8px;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 2px 6px rgba(0,40,100,.3);text-shadow:0 1px 1px rgba(0,40,100,.6)}
+html.aero button:active{box-shadow:var(--ae-press)}
+html.aero button.pri,html.aero #actionBtn{background:var(--ae-green);border:1px solid var(--ae-green-bd);color:#fff;text-shadow:0 1px 1px rgba(30,80,0,.6);box-shadow:var(--ae-gloss),0 0 16px rgba(150,240,90,.3)}
+html.aero #actionBtn:disabled{background:var(--ae-dglass);border-color:rgba(255,255,255,.5);color:#eaf6ff}
+html.aero input,html.aero select{background:var(--ae-input);color:var(--ae-ink);border:1px solid #8fb8da;border-radius:7px;box-shadow:var(--ae-input-sh);text-shadow:none}
+html.aero input[type=color]{background:var(--ae-btn);border:1px solid #fff;border-radius:7px}
+html.aero input:focus,html.aero select:focus{outline:0;border-color:#3d9be6;box-shadow:var(--ae-input-sh),var(--ae-focus)}
+
+html.aero #loading,html.aero #rotate,html.aero #gate{background:#7cc4f2 var(--ae-sky) center/cover no-repeat}
+html.aero .screen{background:linear-gradient(90deg,rgba(40,120,200,.25),rgba(40,120,200,0) 62%)}
+html.aero .screen .box{background:var(--ae-dglass);border:1px solid var(--ae-dglass-bd);border-radius:20px;box-shadow:var(--ae-dglass-sh);padding:20px;backdrop-filter:blur(10px) saturate(1.3);-webkit-backdrop-filter:blur(10px) saturate(1.3)}
+html.aero .screen .sub,html.aero .screen label,html.aero .panel label,html.aero .line{color:#eaf6ff}
+html.aero .msg,html.aero .beta,html.aero .pHead span,html.aero #coins,html.aero .item em,html.aero .item .count{color:#ffe27a}
+
+html.aero .panel{background:var(--ae-dglass-solid);border:1px solid var(--ae-dglass-bd);border-radius:16px;box-shadow:var(--ae-dglass-sh)}
+html.aero .closeX{border-radius:50%;background:var(--ae-red);border-color:#fff}
+html.aero .hint,html.aero .item small,html.aero .empty,html.aero .srv span,html.aero .liftList button span{color:#d6ecff}
+html.aero .item img{background:linear-gradient(180deg,#d8efff,#a9d6f6);border-radius:10px;border:1px solid rgba(255,255,255,.8)}
+html.aero .liftList button{border-left:4px solid var(--c,#9fd3ff)}
+html.aero .liftList button.here{border-color:#ffe27a;box-shadow:0 0 0 1px #ffe27a inset,0 0 10px rgba(255,226,122,.5)}
+
+html.aero #hud .topL,html.aero #placeBar,html.aero #toast{background:var(--ae-dglass);border:1px solid var(--ae-dglass-bd);border-radius:12px;box-shadow:var(--ae-dglass-sh)}
+html.aero .bar{height:8px;background:rgba(0,40,100,.35);border-radius:5px;overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,30,80,.45)}
+html.aero #clockBar{background:linear-gradient(180deg,#fff2b8 0%,#ffd04a 50%,#efa818 51%,#ffc93a 100%);border-radius:5px}
+html.aero #hud.night #clockBar{background:linear-gradient(180deg,#c9ecff 0%,#6cc0f6 50%,#2a90e0 51%,#56b0f0 100%)}
+html.aero #status.danger{color:#ffb0a0}
+html.aero .topR button{border-radius:999px}
+html.aero #jumpBtn,html.aero #downBtn{background:radial-gradient(ellipse 70% 45% at 50% 22%,rgba(255,255,255,.85),rgba(255,255,255,0) 70%),radial-gradient(circle at 50% 60%,rgba(120,205,255,.5),rgba(20,110,200,.6) 75%);border:2px solid rgba(255,255,255,.8);box-shadow:inset 0 -6px 12px rgba(160,230,255,.45),0 4px 12px rgba(0,40,100,.4);border-radius:50%}
+html.aero #joy{border:2px solid rgba(255,255,255,.65);background:radial-gradient(circle,rgba(255,255,255,.06),rgba(160,220,255,.2) 70%,rgba(255,255,255,.3));box-shadow:inset 0 2px 8px rgba(255,255,255,.3)}
+html.aero #joyKnob{background:radial-gradient(ellipse 70% 45% at 50% 25%,rgba(255,255,255,.95),rgba(255,255,255,.2) 70%),radial-gradient(circle,#7cc8ff,#1f86d8);border:1px solid #fff}
+html.aero #fade b{color:#eaf6ff}

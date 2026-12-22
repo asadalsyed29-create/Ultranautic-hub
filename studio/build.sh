@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
   printf '<style>\n'
   cat src/style.css
   cat src/studio.css
-  printf '</style></head><body>\n'
+  printf '</style>\n<script src="../aero/aero.js" data-app="studio"></script></head><body>\n'
   cat src/body.html
   printf '<script>\n'
   for f in src/js/*.js; do cat "$f"; printf '\n'; done
