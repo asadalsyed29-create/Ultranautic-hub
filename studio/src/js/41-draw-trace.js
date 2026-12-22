@@ -48,7 +48,7 @@ PH_H.trace = {
       DW.trLasso = [p];
       return { move(q) { const l = DW.trLasso, z = l[l.length - 1]; if (Math.hypot(q.x - z.x, q.y - z.y) * DW.view.z > 3) l.push(q); }, up() { const l = DW.trLasso; DW.trLasso = null; if (l && l.length > 2) trPickLasso(l); dwRender(); } };
     }
-    trPickTap(p); return null;
+    return { up() { trPickTap(p); }, cancel() { } }; // a tap, picked when the finger lifts (two fingers move the view instead)
   },
   overlay(x, d, v, S) {
     if (DW.trPick) { if (!DW.trPick.cv) DW.trPick.cv = trPickCanvas(); x.save(); x.setTransform(d * v.z, 0, 0, d * v.z, d * v.x, d * v.y); x.imageSmoothingEnabled = false; x.drawImage(DW.trPick.cv, 0, 0); x.restore(); }
