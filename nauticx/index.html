@@ -232,7 +232,11 @@ body.guiedit #hpw,body.guiedit #lb{display:none}
 .gxa-pop{animation:gpop .45s}.gxa-shake{animation:lshake .45s}.gxa-bounce{animation:lbounce .45s}.gxa-pulse{animation:lpulse .5s}.gxa-spin{animation:lspin .6s}.gxa-fade{animation:gfade .5s}.gxa-wiggle{animation:lwiggle .4s 2}.gxa-heartbeat{animation:lheart .7s}.gxa-glow{animation:lglow .8s}.gxa-drop{animation:gdrop .6s}.gxa-zoom{animation:gzoom .45s}
 /* drone control */
 #ctrlexit{display:none;position:absolute;left:12px;top:58px;pointer-events:auto;background:rgba(229,72,77,.92);color:#fff;border:none;border-radius:10px;padding:8px 12px;font-weight:800}
-body.playing.ctrl #ctrlexit{display:block}body.playing.ctrl.mob #downb{display:grid}
+body.playing.ctrl #ctrlexit{display:block}
+#ctrlup,#ctrldn{right:30px;width:84px;height:84px;border-radius:50%;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.5);color:#fff;font-weight:900;font-size:15px;pointer-events:auto;display:none;touch-action:none}
+#ctrlup{bottom:134px}#ctrldn{bottom:40px}
+body.playing.ctrl.ctrl-fly.mob #ctrlup,body.playing.ctrl.ctrl-fly.mob #ctrldn{display:grid;place-items:center}
+body.playing.ctrl.mob #jumpb,body.playing.ctrl.mob #downb{display:none}body.playing.ctrl.ctrl-roll.mob #jumpb{display:grid}
 /* phones: editors become bottom sheets */
 @media (max-width:760px){
  .sside,.sside.wide{left:6px;right:6px;width:auto;top:auto;bottom:6px;height:42%}
@@ -332,7 +336,7 @@ body.playing.ctrl #ctrlexit{display:block}body.playing.ctrl.mob #downb{display:g
    <button class="hud" id="stopb">■ Stop</button>
    <button class="hud" id="pmbtn" aria-label="Menu"><i></i><i></i><i></i></button>
    <div class="hud" id="pmenu"><div id="pmtoggles" style="display:none"></div><button class="pmb" id="pm_inv"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 7h14v10H3z M7 7V4h6v3 M3 11h14" fill="none" stroke="#fff" stroke-width="2"/></svg>Inventory</button><button class="pmb" id="pm_reset" style="display:none"></button><button class="pmb" id="pm_stop" style="display:none"></button></div>
-   <button class="hud" id="downb">⬇</button><button class="hud" id="ctrlexit">✕ Stop flying</button>
+   <button class="hud" id="downb">⬇</button><button class="hud" id="ctrlexit">✕ Stop flying</button><button class="hud" id="ctrlup">UP</button><button class="hud" id="ctrldn">DOWN</button>
    <div id="gmenu"></div>
   </div>
   <div id="right">
@@ -765,13 +769,16 @@ function killHumanoid(h,why){if(!h||h.dead||h.god||h.inf||h.ff>0||h.shield>0)ret
 function hurtHumanoid(h,n){if(!h||h.dead||h.god||h.inf||h.ff>0||h.shield>0)return;h.hp-=n;sfx('hurt');h.hurtT=0.3;if(h.hp<=0)killHumanoid(h);}
 function respawnHumanoid(h){if(h.limbs){h.limbs.forEach(L=>L.alive=false);G.bodies=G.bodies.filter(b=>b.alive);h.limbs=null;}h.dead=0;h.hp=h.max;h.pos=(h.checkpoint||h.spawn).slice();h.vel=[0,0,0];h.size=h.baseSize||h.size;h.ff=0;fireAll('on_respawn',null,h);}
 function solidsNear(p,r){return G.solids.filter(P=>Math.abs(P.st.Position[0]-p[0])<P.brad+r&&Math.abs(P.st.Position[2]-p[2])<P.brad+r&&Math.abs(P.st.Position[1]-p[1])<P.brad+r+6);}
+/* where a seated character goes: on top of the seat (follows the seat's tilt), raised or lowered by the seat's Sit height */
+window.bxSeatYaw=function(h,Q){if(Q.o&&Q.o.props&&Q.o.props.TurnWithSeat===false)return;const f=Rapply(eulerR(Q.st.Orientation),[0,0,-1]);const y=Math.atan2(f[0],f[2])/D2R;if(h.seatRef!==Q){h.seatRef=Q;h.seatYawOff=(h.yaw||0)-y;}h.yaw=y+h.seatYawOff;};
+function seatPos(Q,hs){const R=eulerR(Q.st.Orientation);const up=Rapply(R,[0,1,0]);const hy=Math.abs(Q.st.Size[1])/2;const o=Q.o&&Q.o.props?(+Q.o.props.SitHeight||0):0;return add(Q.st.Position,mul(up,hy+o));}
 function stepHumanoid(h,dt){const hs=h.size;if(h.dead){h.dead+=dt;if(h.respawn&&h.dead>(S.workspace.RespawnTime??3))respawnHumanoid(h);return;}
  ['frozen','slowT','fastT','ghost','shield','ff','emoteT','sayT','hurtT','unseatT','swing'].forEach(k=>{if(h[k]>0)h[k]-=dt;});
  if(h.ext)return;
  const zone={};G.parts.forEach(P=>{if(!P.alive)return;const F=P.f;if(!(F.water||F.lowg||F.wind||F.hz||F.dz||F.sz||F.ladder))return;if(insideOBB(add(h.pos,[0,2*hs,0]),P.obb,F.ladder?1.2:0.2)){if(F.water)zone.water=1;if(F.lowg)zone.lowg=1;if(F.wind)zone.wind=add(zone.wind||[0,0,0],F.wind);if(F.hz)zone.hz=F.hz;if(F.dz)zone.dz=F.dz;if(F.sz)zone.sz=F.sz;if(F.ladder)zone.ladder=1;}});
  h.ladder=!!zone.ladder;h.inWater=!!zone.water;if(zone.hz)h.hp=Math.min(h.max,h.hp+zone.hz*dt);if(zone.dz)hurtHumanoid(h,zone.dz*dt);
  const inp=h.input;
- if(h.seat){const Q=h.seat;if(!Q.alive){h.seat=null;}else{h.pos=[Q.st.Position[0],Q.st.Position[1]+Q.st.Size[1]/2-1.6*hs,Q.st.Position[2]];h.vel=[0,0,0];h.ground=true;if(inp.jump){h.seat=null;h.unseatT=0.7;h.vel[1]=(h.jp*1.063);h.ground=false;h.jcd=0.3;}}return;}
+ if(h.seat){const Q=h.seat;if(!Q.alive){h.seat=null;}else{h.pos=seatPos(Q,hs);if(window.bxSeatYaw)bxSeatYaw(h,Q);h.vel=[0,0,0];h.ground=true;if(inp.jump&&!(G.ctrl&&h===G.player)){h.seat=null;h.unseatT=0.7;h.vel[1]=(h.jp*1.063);h.ground=false;h.jcd=0.3;}}return;}
  if(!(h.frozen>0)){let ix=inp.x,iy=inp.y;const il=Math.hypot(ix,iy);if(il>1){ix/=il;iy/=il;}
   let ws=zone.sz||h.walk;if(h.fly||h.noclip)ws=Math.max(ws,16)*2;if(h.slowT>0)ws*=0.4;if(h.fastT>0)ws*=2;if(h.gnd&&h.gnd.f.sticky)ws*=0.3;const want=[ix*ws,0,iy*ws];const k=(h.gnd&&h.gnd.f.ice)?1.5:12;
   h.vel[0]+=(want[0]-h.vel[0])*Math.min(1,k*dt);h.vel[2]+=(want[2]-h.vel[2])*Math.min(1,k*dt);
@@ -853,11 +860,20 @@ function cond(c,str){str=String(str||'').trim();if(!str)return true;
   if(prop==='has'||prop==='holding'){const t=targets(subj,c);const h=t&&t.h&&t.h[0];const yes=!!(h&&(h.items[Rl]||h.tools.some(x=>x.toLowerCase()===Rl)));return op==='!='?!yes:yes;}
   return cmpv(propOf(subj,prop,c),op,evalExpr(R));}
  /* subject = state  (player_main = dead) */const t=(op==='='||op==='=='||op==='!=')?targets(L,c):null;
- if(t&&t.h){const one=h=>{if(!h)return false;if(Rl.startsWith('touching ')||Rl.startsWith('touch '))return isTouching(h,Rl.split(' ')[1],c);if(['touching','touch','touches','touched'].includes(Rl))return isTouching(h,'self',c);if(Rl.startsWith('has '))return !!h.items[Rl.slice(4)];const st=HSTATES(h);return Rl in st?st[Rl]:String(h.team||'').toLowerCase()===Rl;};
+ if(t&&t.h){const one=h=>{if(!h)return false;{const sx=seatCheck(h,Rl,c);if(sx!=null)return sx;}if(Rl.startsWith('touching ')||Rl.startsWith('touch '))return isTouching(h,Rl.split(' ')[1],c);if(['touching','touch','touches','touched'].includes(Rl))return isTouching(h,'self',c);if(Rl.startsWith('has '))return !!h.items[Rl.slice(4)];const st=HSTATES(h);return Rl in st?st[Rl]:String(h.team||'').toLowerCase()===Rl;};
   const lw=L.replace(/\s+/g,'_');const yes=['all','everyone','everybody','all_humans','bots','all_bots','npcs'].includes(lw)&&!/touch/.test(Rl)?(t.h.length>0&&t.h.every(one)):t.h.some(one);return op==='!='?!yes:yes;}
  if(t&&t.p){const Q=t.p[0];const st={destroyed:!Q.alive,alive:Q.alive,visible:Q.st.Transparency<1,invisible:Q.st.Transparency>=1,touched:(Q.touches||0)>0,clicked:(Q.clicks||0)>0,touching:G.humans.some(h=>h.touchingParts.has(Q)),moving:!!(Q.kv||Q.dyn&&len(Q.vel)>1),anchored:!Q.dyn};const yes=Rl in st?st[Rl]:cmpv(Q.st.Color,'=',R);return op==='!='?!yes:yes;}
  if(L==='key')return !!G.keys[Rl];
  return cmpv(getVar(L),op,evalExpr(R));}
+/* sitting_here, sitting_on Seat, at 0,3,0 (a spot on this part or model that moves and turns with it), at 0,3,0 radius 5, at_world 0,3,0 */
+function ownerFrame(c){const P=c&&c.P;if(!P)return null;if(P.kind==='model')return P.root.st;if(P.kind==='part')return P.st;if(P.kind==='bot'&&P.h)return {Position:P.h.pos,Orientation:[0,P.h.yaw||0,0]};return null;}
+function seatCheck(h,Rl,c){const r=Rl.replace(/\s+/g,' ').trim();
+ if(r==='sitting_here'||r==='seated_here'||r==='sitting here'){const Q=h.seat;if(!Q||!c.P)return false;if(Q===c.P)return true;const M=c.P.kind==='model'?c.P:c.P.model;return !!(M&&(M.parts||[]).includes(Q));}
+ let m=r.match(/^(?:sitting_on|sitting on|seated_on|seated on)\s+(.+)$/);if(m){const Q=h.seat;if(!Q)return false;const n=nrmName(m[1]);return nrmName(Q.o&&Q.o.name||'')===n||!!(Q.model&&nrmName(Q.model.o.name)===n);}
+ m=r.match(/^(at|at_world|at world)\s+(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)(?:\s+(?:radius|within|r)\s+([\d.]+))?$/);if(m){const v=[+m[2],+m[3],+m[4]];const rad=m[5]?+m[5]:3;let pt=v;
+  if(m[1]==='at'){const F=ownerFrame(c);if(F)pt=add(F.Position,Rapply(eulerR(F.Orientation||[0,0,0]),v));}
+  const mid=add(h.pos,[0,1.5*(h.size||1),0]);return len(sub(mid,pt))<=rad;}
+ return null;}
 function splitTop(s,sep){const out=[];let depth=0,cur='';for(let i=0;i<s.length;i++){if(s[i]==='(')depth++;if(s[i]===')')depth--;if(depth===0&&s.slice(i,i+sep.length).toLowerCase()===sep){out.push(cur);cur='';i+=sep.length-1;continue;}cur+=s[i];}out.push(cur);return out.map(x=>x.trim()).filter(Boolean);}
 /* ---------- connectors ---------- */
 const CONNS=['if','unless','until','while','every','after','for','chance','times','on_touch_end','on_touch','on_click','on_prompt','on_key','on_near','on_far','on_jump','on_land','on_death','on_respawn','on_win','on_start','on_signal','on_timer','on_score','on_health','on_bot_death','on_hover','on_spawn','on_chat'];
@@ -1253,7 +1269,7 @@ function checkCondStr(str,push){str=String(str||'').trim();if(!str){push('err','
   if(d){const subj=d[1].trim().replace(/\s+/g,'_');if(!targetOk(subj)&&!['me'].includes(subj))push('warn',`"${subj}" — I can't find a part/bot with that name (try player_main, bot_1, self, or a name from the Explorer)`);
    if(!PROP_LIST.includes(d[2]))push('warn',`".${d[2]}" isn't something I can check — try .touch, .health, .dead, .x, .clicks…`);
    if(m&&['touch','touching','touches'].includes(d[2])){const R=m[3].trim().toLowerCase().replace(/\s+/g,'_');if(!targetOk(R)&&!['any','anything','part','a_part','something'].includes(R))push('warn',`"${m[3].trim()}" — no part/bot named that (it should be the thing being touched, like self or part_1)`);}}
-  else if(m&&targetOk(L)){const v=m[3].trim().toLowerCase();if(!['touch','touching','touches','touched','dead','alive','moving','still','jumping','falling','sitting','frozen','tiny','giant','god','ghost','hurt','full_health','dancing','true','false','visible','invisible','shown','hidden','open','closed'].includes(v)&&!/^(touch|touching|has) /.test(v)&&isNaN(parseFloat(v)))push('warn',`"${L} = ${v}" — try ${L} = dead, or ${L}.health < 50`);}
+  else if(m&&targetOk(L)){const v=m[3].trim().toLowerCase();if(!['touch','touching','touches','touched','dead','alive','moving','still','jumping','falling','sitting','frozen','tiny','giant','god','ghost','hurt','full_health','dancing','true','false','visible','invisible','shown','hidden','open','closed'].includes(v)&&!['sitting_here','seated_here','seated','grounded','air','stopped','walking'].includes(v)&&!/^(sitting_on|seated_on|sitting on|seated on) \S/.test(v)&&!/^(at|at_world)\s+-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+(\s+(radius|within|r)\s+[\d.]+)?$/.test(v)&&!/^(touch|touching|has) /.test(v)&&isNaN(parseFloat(v))){if(/^(at|at_world)\b/.test(v))push('warn',`"${v}" — write a spot like ${L} = at 0,3,0 or ${L} = at 0,3,0 radius 5`);else push('warn',`"${L} = ${v}" — try ${L} = dead, ${L} = sitting_here, or ${L}.health < 50`);}}
   else if(!m&&/\s/.test(low)&&!/^key_/.test(low))push('warn',`I don't understand the condition "${at}" — try player_main.touch or coins >= 10`);}));}
 function checkCode(src){const lines=String(src||'').split('\n');KNOWN_VARS=new Set(BUILTIN_VARS);lines.forEach(r=>{const m=r.match(/^\s*#\s*(set|add|sub|set_var|var|increase|decrease)\s*=\s*([a-z_][a-z0-9_ ]*?)\s*(:|$)/i);if(m)KNOWN_VARS.add(m[2].trim().toLowerCase().replace(/\s+/g,'_'));});const res=[];const stack=[];let cmds=0;
  lines.forEach((raw,i)=>{const ln=i+1;const push=(lvl,msg)=>res.push({ln,lvl,msg});const t=raw.trim();if(!t||t.startsWith('--')||t.startsWith('//'))return;
@@ -1297,6 +1313,7 @@ function suggestFor(text,caret){const ls=text.lastIndexOf('\n',caret-1)+1;const 
   if(!body.trim()){condSubjects().forEach(c=>add(c,c,from));return out;}
   const dot=body.match(/([a-z0-9_]+)\.([a-z_]*)$/i);if(dot&&T.length===1&&!PROP_LIST.includes(dot[2].toLowerCase())){const f=from+body.length-dot[2].length;PROP_LIST.filter(p=>p.startsWith(dot[2].toLowerCase())).slice(0,12).forEach(p=>add('.'+p,p+(['touch','touching'].includes(p)?'':' '),f));return out;}
   const last=T[T.length-1];
+  if(T.length===2&&!/\./.test(T[0])&&targetOk(T[0].toLowerCase())&&/^[a-z_ ]*$/i.test(T[1])&&!CMDS[T[1].toLowerCase()]){const q=T[1].toLowerCase();const qs=from+body.length-T[1].length;[['sitting_here','sitting on this seat (or a seat in this model)'],['sitting_on Seat','sitting on the seat called Seat'],['at 0,3,0','at a spot on this part or model (it moves with it)'],['at 0,3,0 radius 5','near that spot, 5 studs or less'],['sitting','sitting on any seat'],['dead',''],['moving','']].filter(x=>x[0].startsWith(q)&&x[0]!==q).forEach(x=>add(x[0],x[0],qs,x[1]));if(out.length)return out;}
   if(T.length===1||(T.length===2&&/\.(touch|touching)$/.test(T[0])&&targetOk(T[1]))||(T.length===2&&targetOk(T[0]))){const sp=body.endsWith(' ')?'':' ';
    ['= kill = player_main','= damage = player_main : 25','= heal = player_main : 50','= say = Ouch!','= teleport = 0,20,0','= explode','= win_game','= #kill_all'].forEach(a=>add(a,sp+a,from+body.length));
    if(T.length===1&&/\.(touch|touching)$/.test(T[0]))['= self','= part_1','= bot_1'].forEach(a=>add(a,sp+a,from+body.length,'what is touched'));return out;}
@@ -1305,6 +1322,9 @@ function suggestFor(text,caret){const ls=text.lastIndexOf('\n',caret-1)+1;const 
  m=line.match(/^(\s*#\s*([a-z_0-9]+)\s*=\s*)(.*)$/i);
  if(m){const n=tokName(m[2]),body=m[3],from=m[1].length;const R=resolveName(n);const C=R&&CMDS[R.name];if(!C){const c=closestCmd(n);if(c)add('#'+c,'#'+c+' = ',line.indexOf('#'),'did you mean?');return out;}
   const T=body.split(/(?<![<>!=])=(?!=)/).map(x=>x.trim());const last=T[T.length-1]||'';const lastStart=last?from+body.lastIndexOf(last):from+body.length;
+  if(R.name==='control'&&T.length===1){const MODES=[['fly','the normal one: UP and DOWN buttons'],['hover','floats over the ground or water'],['drive','a car: forward, back and steer'],['sail','a boat on water'],['plane','always flies forward, UP climbs, DOWN dives'],['roll','a ball that rolls and jumps']];
+   if(!body.trim()){add('self','self',from,'fly it');MODES.slice(1).forEach(([m,h])=>add('self : '+m,'self : '+m,from,h));add('off','off',from,'stop controlling');return out;}
+   const mm=body.match(/:\s*([a-z]*)$/i);if(mm){const q=mm[1].toLowerCase();const st=from+body.length-mm[1].length;MODES.filter(([m])=>m.startsWith(q)&&m!==q).forEach(([m,h])=>add(m,m,st,h));if(out.length)return out;}}
   if(T.length>=2){const cw=(T[T.length-2]||'').toLowerCase();if(['if','unless','when','while','until'].includes(cw)&&!last){['touch','player_main.health < 50','coins >= 10','night'].forEach(x=>add(x,x,lastStart));return out;}
    if(cw==='on'&&!last){['touch','click','start','death','jump'].forEach(x=>add(x,x,lastStart));return out;}if(['every','after','for'].includes(cw)&&!last){['1s','2s','5s'].forEach(x=>add(x,x,lastStart));return out;}}
   if(!body.trim()){if(C.hum&&!R.tgt){['self','player_main','bot_1','all','bots','toucher'].forEach(t=>add(t,t,from,'who'));S.items.filter(o=>o.cls==='Bot').slice(0,4).forEach(o=>{const w=o.name.toLowerCase().replace(/\s+/g,'_');add(w,w,from,'bot');});}
@@ -1609,7 +1629,7 @@ function catalogIcon(c){const sp=c.spec[0];shpN++;
  const pr=sp.props||{};let col=COLOR_HEX(pr.Color||'#a3a2a5');if(pr.Material==='Glass'||pr.Material==='ForceField')col=shadeHex(col,1.1);return shapeIcon(pr.Shape||'Block',col,shpN)+(sp.code&&sp.code.trim()?'<span class="hasc">#</span>':'');}
 
 /* ===================== NauticX editor UI ===================== */
-let downHeld=false,sel=[],tool='select',snapMove=1,snapRot=15,hist=[],fut=[],lastSnap='',joy={x:0,y:0},jumpHeld=false,expanded={Workspace:true},pickTable=[];
+let ctrlUpHeld=false,ctrlDnHeld=false,downHeld=false,sel=[],tool='select',snapMove=1,snapRot=15,hist=[],fut=[],lastSnap='',joy={x:0,y:0},jumpHeld=false,expanded={Workspace:true},pickTable=[];
 const ov=document.getElementById('ov'),oc=ov.getContext('2d');
 /* ---------- undo / save ---------- */
 function snapState(){return JSON.stringify({S,nextId});}
@@ -1935,7 +1955,7 @@ function bind(){$('playbtn').onclick=togglePlay;document.querySelectorAll('[data
  $('f_import').onclick=()=>{$('fileinp').click();$('filemenu').style.display='none';};$('fileinp').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{restore(t);commit();}catch(err){bxAlert('Could not open that file');}});};
  $('jumpb').addEventListener('pointerdown',e=>{e.stopPropagation();jumpHeld=true;});['pointerup','pointercancel','pointerleave'].forEach(ev=>$('jumpb').addEventListener(ev,()=>jumpHeld=false));
  $('prompt').addEventListener('pointerdown',e=>{e.stopPropagation();if(G&&G.promptP){fire(G.promptP,'on_prompt',null,G.player);sfx('click');}});
- $('stopb').onclick=togglePlay;$('ctrlexit').onclick=()=>{if(window.bxCmd)bxCmd.stopControl();};
+ [['ctrlup','U'],['ctrldn','D']].forEach(([id,w])=>{const b=$(id);if(!b)return;b.addEventListener('pointerdown',e=>{e.stopPropagation();if(w==='U')ctrlUpHeld=true;else ctrlDnHeld=true;});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>{if(w==='U')ctrlUpHeld=false;else ctrlDnHeld=false;}));});$('stopb').onclick=togglePlay;$('ctrlexit').onclick=()=>{if(window.bxCmd)bxCmd.stopControl();};
 }
 /* ---------- main loop ---------- */
 let last=performance.now();
@@ -1947,7 +1967,7 @@ function frame(now){if(window.BX_MOD&&BX_MOD.hold){last=now;requestAnimationFram
 /* remove the old animation commands (tweens and emotes). Real animations now live in the Animations tab. */
 Object.keys(CMDS).forEach(k=>{const c=CMDS[k].cat;if(c==='Tween'||c==='Emotes')delete CMDS[k];});
 ['Tween','Emotes'].forEach(c=>{const i=CAT_ORDER.indexOf(c);if(i>=0)CAT_ORDER.splice(i,1);});
-TB('sit','sit on this part','#sit',(c,h)=>{if(c.P.kind==='part')h.seat=c.P;});
+TB('sit','sit on this part, or on a seat you name (#sit = player_main : Seat)','#sit',(c,h,a)=>{const n=String(a||'').trim();let Q=n?findPart(n):(c.P.kind==='part'?c.P:null);if(!Q&&n&&G.models){const M=G.models.find(M=>nrmName(M.o.name)===nrmName(n));if(M)Q=M.parts.find(p=>p.alive&&p.f.seat)||M.parts[0];}if(Q&&Q.alive!==false&&!h.dead){h.seat=Q;h.unseatT=0;}});
 
 const US=(name,help,ex,fn,opt)=>reg('Useful',name,help,ex,fn,Object.assign({tg:true},opt||{}));
 function partFwd(st){return Rapply(eulerR(st.Orientation),[0,0,-1]);}
@@ -1960,7 +1980,7 @@ US('delete_after','delete it after a time','#delete_after = 3s',(c,a)=>{const P=
 US('portal','show what a camera part sees on this part (its front face)','#portal = Camera',(c,a)=>{if(c.P.kind==='part')c.P.portal=String(a||'Camera').trim();});
 US('portal_off','stop showing the camera view','#portal_off',(c)=>{if(c.P.kind==='part')c.P.portal=null;});
 reg('Useful','view_camera','your screen shows what a camera part sees (#view_camera = off to go back)','#view_camera = Camera',(c,a)=>{const v=String(a||'').trim();G.viewCam=(!v||/^(off|none|player|me|normal)$/i.test(v))?null:v;});
-US('control','you fly this part or model like a drone (WASD/joystick, Jump = up, Down = down)','#control = self',(c,a)=>{if(/^(off|stop|none)$/i.test(String(a||'').trim())){stopControl();return;}startControl(c.P.model||c.P,parseFloat(a)||0);},{subj:true});
+US('control','you control this part or model. Modes: fly (the normal one), hover, drive, sail, plane, roll. Like #control = self : drive','#control = self',(c,a)=>{if(/^(off|stop|none)$/i.test(String(a||'').trim())){stopControl();return;}startControl(c.P.model||c.P,a);},{subj:true});
 reg('Useful','release','stop flying the drone you control','#release',()=>stopControl());
 US('shoot','shoot a glowing ball forward (speed : damage)','#shoot = 150 : 20',(c,a)=>{const [sp,dm]=String(a||'').split(':').map(x=>parseFloat(x));shootFrom(c,sp||150,isNaN(dm)?20:dm);});
 US('weld','stick to another part and move with it','#weld = Car',(c,a)=>{if(c.P.kind!=='part')return;const T=targets(String(a||'').trim().toLowerCase().replace(/\s+/g,'_'),c);const Q=T&&T.p&&T.p.find(q=>q!==c.P);if(!Q)return;
@@ -2003,7 +2023,7 @@ doAct=function(c,op){const C=CMDS[op.name];if(!C)return _doAct(c,op);
  if(c.P&&c.P.kind==='model'&&!op.tgt&&C.fn&&C.tg){runOnModel(c,c.P,op,op.args);return;}
  return _doAct(c,op);};
 function runOnModel(c,M,op,args){const C=CMDS[op.name];const o2=Object.assign({},op,{tgt:null,args});
- if(op.name==='control'){startControl(M,parseFloat(args)||0);return;}if(op.name==='delete'){deleteThing(M);return;}if(op.name==='delete_after'){G.later.push([G.t+parseTime(args||'3'),()=>deleteThing(M)]);return;}
+ if(op.name==='sit'){const Q=M.parts.find(p=>p.alive&&p.f&&p.f.seat)||M.parts.find(p=>p.alive);if(Q)_doAct(Object.assign({},c,{P:Q}),o2);return;}if(op.name==='control'){if(/^(off|stop|none)$/i.test(String(args||'').trim())){stopControl();return;}startControl(M,args);return;}if(op.name==='delete'){deleteThing(M);return;}if(op.name==='delete_after'){G.later.push([G.t+parseTime(args||'3'),()=>deleteThing(M)]);return;}
  if(C.cat==='Move'){M.rigid=true;_doAct(Object.assign({},c,{P:M.root}),o2);return;}
  if(op.name==='shoot'){_doAct(Object.assign({},c,{P:M.root}),o2);return;}
  M.parts.filter(Q=>Q.alive).forEach(Q=>_doAct(Object.assign({},c,{P:Q}),o2));}
@@ -2036,17 +2056,126 @@ function spawnFromStorage(name,at){const n=nrmName(name);const src=S.items.find(
   const M={kind:'model',o:src,parts:made,root,f:{},beh:{},tw:[],threads:[],handlers:[],signals:[],funcs:{},alive:true,rigid:false};root.model=M;made.forEach(Q=>{Q.model=M;Q.mOff=sub(Q.st.Position,bb2.c);Q.localOri=Q.st.Orientation.slice();});G.models.push(M);if(src.code)attachScript(M,src.code);fire(M,'on_spawn');}
  made.forEach(Q=>{if(Q.o.code)fire(Q,'on_spawn');});sfx('pop');}
 
-/* ---------- drone control ---------- */
-function startControl(P,speed){if(!G||!P)return;if(P.kind==='bot'||P.kind==='script')return;G.ctrl={P,speed:speed||32,tilt:[0,0]};if(P.kind==='model')P.rigid=true;else{P.dyn=false;P.vel=[0,0,0];}
- document.body.classList.add('ctrl');cam.dist=Math.max(10,Math.min(cam.dist,18));sfx('click');}
-function stopControl(){if(!G||!G.ctrl)return;G.ctrl=null;document.body.classList.remove('ctrl');}
-function ctrlStep(dt){const C=G.ctrl;if(!C)return;const P=C.P;if(P.alive===false||(P.kind==='part'&&!P.alive)){stopControl();return;}const st=P.kind==='model'?P.root.st:P.st;const K=G.keys;
- const ix=joy.x+(K.d?1:0)-(K.a?1:0),iy=joy.y+(K.s?1:0)-(K.w?1:0);const up=(jumpHeld||K[' '])?1:0,dn=(downHeld||K.shift||K.q||K.control)?1:0;
- const e=camEye(),f=norm([cam.tgt[0]-e[0],0,cam.tgt[2]-e[2]]),r=[-f[2],0,f[0]];const mv=add(mul(f,-iy),mul(r,ix));const sp=C.speed;
- st.Position=add(st.Position,[mv[0]*sp*dt,(up-dn)*sp*0.7*dt,mv[2]*sp*dt]);const half=(P.kind==='model'?P.root.st.Size[1]:st.Size[1])/2;if(st.Position[1]<half+0.2)st.Position[1]=half+0.2;
- const yaw=Math.atan2(-f[0],-f[2])/D2R;let cy=st.Orientation[1];let d=yaw-cy;while(d>180)d-=360;while(d<-180)d+=360;cy+=d*Math.min(1,6*dt);
- const fwdAmt=-iy,side=ix;C.tilt[0]+=((-fwdAmt*12)-C.tilt[0])*Math.min(1,5*dt);C.tilt[1]+=((-side*12)-C.tilt[1])*Math.min(1,5*dt);st.Orientation=[C.tilt[0],cy,C.tilt[1]];
+/* ---------- control: fly (default), hover, drive, sail, plane, roll ---------- */
+const CTRL_WORDS={fly:'fly',flying:'fly',drone:'fly',helicopter:'fly',hover:'hover',hovering:'hover',hovercraft:'hover',drive:'drive',driving:'drive',car:'drive',kart:'drive',sail:'sail',sailing:'sail',boat:'sail',ship:'sail',plane:'plane',jet:'plane',glide:'plane',roll:'roll',rolling:'roll',ball:'roll'};
+const CTRL_SPEED={fly:32,hover:40,drive:60,sail:30,plane:90,roll:50};
+const CTRL_VERB={fly:'flying',hover:'hovering',drive:'driving',sail:'sailing',plane:'flying',roll:'rolling'};
+const CTRL_CAMS=['Auto','Free','Left-right only','Behind','Top','Side','Inside'];
+function ctrlArgs(a){if(typeof a==='number')return {mode:'fly',speed:a};let mode='fly',speed=0;String(a==null?'':a).toLowerCase().split(/[\s:=,]+/).filter(Boolean).forEach(x=>{if(CTRL_WORDS[x])mode=CTRL_WORDS[x];else if(!isNaN(parseFloat(x)))speed=parseFloat(x);});return {mode,speed};}
+function ctrlOpts(P){const o=P&&P.o;const p=(o&&o.props)||{};const f=p.CtrlFollow&&typeof p.CtrlFollow==='object'?p.CtrlFollow:{};return {cam:CTRL_CAMS.includes(p.CtrlCam)?p.CtrlCam:'Auto',turn:f.Turn!==false,tilt:!!f.Tilt};}
+function rotAxis(ax,a){const [x,y,z]=ax,c=Math.cos(a),s=Math.sin(a),t=1-c;/* columns */return [[t*x*x+c,t*x*y+s*z,t*x*z-s*y],[t*x*y-s*z,t*y*y+c,t*y*z+s*x],[t*x*z+s*y,t*y*z-s*x,t*z*z+c]];}
+const Ryaw=a=>eulerR([0,a/D2R,0]);
+function ctrlSt(P){return P.kind==='model'?P.root.st:P.st;}
+function ctrlBox(C,pos,R){const s=ctrlSt(C.P).Size;return {c:pos,ax:R,h:s.map(v=>Math.max(0.05,Math.abs(v)/2*0.98))};}
+function ctrlMine(C,Q){const P=C.P;return Q===P||(P.kind==='model'&&(Q.model===P||P.parts.includes(Q)));}
+function ctrlUpExt(B){return Math.abs(B.ax[0][1])*B.h[0]+Math.abs(B.ax[1][1])*B.h[1]+Math.abs(B.ax[2][1])*B.h[2];}
+/* push the vehicle box out of every solid; returns the contact normals */
+const GRID=[];for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(let c=-1;c<=1;c++)if(a||b||c)GRID.push([a,b,c]);
+function ctrlCollide(C,R){const st=ctrlSt(C.P);const ns=[];const rad=len(st.Size)/2;
+ for(let it=0;it<3;it++){let moved=false;const B=ctrlBox(C,st.Position,R);const pts=GRID.map(g=>toWld([g[0]*B.h[0],g[1]*B.h[1],g[2]*B.h[2]],B));
+  for(const Q of (G.solids||[])){if(!Q.alive||!Q.obb||!Q.collide||ctrlMine(C,Q))continue;if(len(sub(Q.st.Position,st.Position))>rad+(Q.brad||len(Q.st.Size)/2)+0.5)continue;
+   let best=null;for(const p of pts){const pe=penOBB(p,Q.obb);if(pe&&(!best||pe.depth>best.depth))best=pe;}
+   if(!Q.obb.sph)for(const p of boxCorners(Q.obb)){const pe=penOBB(p,B);if(pe&&(!best||pe.depth>best.depth))best={n:mul(pe.n,-1),depth:pe.depth};}
+   if(best&&best.depth>0.001){st.Position=add(st.Position,mul(best.n,best.depth+0.002));ns.push(best.n);moved=true;B.c=st.Position;for(let i=0;i<pts.length;i++)pts[i]=add(pts[i],mul(best.n,best.depth+0.002));}}
+  if(!moved)break;}
+ return ns;}
+/* first thing under a point (solids, plus water when asked) */
+function ctrlRayDown(C,p,maxT,water){let best=null;const d=[0,-1,0];
+ for(const Q of G.parts){if(!Q.alive||!Q.obb||ctrlMine(C,Q))continue;const isW=Q.f&&Q.f.water;if(!(Q.collide||(water&&isW)))continue;if(Q.st.Transparency>=1.01&&!isW)continue;
+  if(Math.abs(Q.st.Position[0]-p[0])>(Q.brad||len(Q.st.Size)/2)+1||Math.abs(Q.st.Position[2]-p[2])>(Q.brad||len(Q.st.Size)/2)+1)continue;
+  const t=rayOBB(p,d,Q.obb,maxT);if(t!=null&&(best==null||t<best.t))best={t,Q,water:!!isW};}
+ return best;}
+function waterTop(C,pos,below){/* highest water surface under the boat */let top=null;for(const Q of G.parts){if(!Q.alive||!Q.obb||!Q.f||!Q.f.water)continue;const t=rayOBB([pos[0],pos[1]+400,pos[2]],[0,-1,0],Q.obb,1000);if(t==null)continue;const y=pos[1]+400-t;if(y<=pos[1]+below&&(top==null||y>top))top=y;}return top;}
+function headingOf(R){const f=Rapply(R,[0,0,-1]);return (Math.abs(f[0])+Math.abs(f[2])>1e-3)?Math.atan2(-f[0],-f[2]):0;}
+function startControl(P,arg){if(!G||!P)return;if(P.kind==='bot'||P.kind==='script')return;if(G.ctrl)stopControl();const A=ctrlArgs(arg);const mode=A.mode;
+ const st=ctrlSt(P);let R0=P.kind==='part'&&P.dyn&&P.R?P.R:eulerR(st.Orientation);if(P.kind==='part'&&P.dyn&&P.R)st.Orientation=R2euler(P.R);
+ const yaw=headingOf(R0);const base=Rmul(Ryaw(-yaw),R0);
+ const C={P,mode,speed:A.speed||CTRL_SPEED[mode],yaw,base,pitch:0,roll:0,vel:[0,0,0],fs:0,tilt:[0,0],spinR:null,grounded:false,t:0,wasDyn:P.kind==='part'&&!!P.dyn,opt:ctrlOpts(P.kind==='model'?P:P)};
+ if(P.kind==='model'){P.rigid=true;P.parts.forEach(Q=>{if(Q.dyn){if(Q.R)Q.st.Orientation=R2euler(Q.R);Q.dyn=false;Q.vel=[0,0,0];}});const Rr=eulerR(st.Orientation);P.parts.forEach(Q=>{Q.mOff=Rapply([Rr[0].slice(),Rr[1].slice(),Rr[2].slice()].map((c,i)=>[Rr[0][i],Rr[1][i],Rr[2][i]]),sub(Q.st.Position,st.Position));Q.localOri=R2euler(Rmul([[Rr[0][0],Rr[1][0],Rr[2][0]],[Rr[0][1],Rr[1][1],Rr[2][1]],[Rr[0][2],Rr[1][2],Rr[2][2]]],eulerR(Q.st.Orientation)));});}
+ else{if(P.dyn&&P.vel)C.vel=P.vel.slice();P.dyn=false;P.vel=[0,0,0];if(P.w)P.w=[0,0,0];}
+ if(mode==='roll')C.spinR=R0;
+ if(mode==='hover'){const B=ctrlBox(C,st.Position,R0);const hit=ctrlRayDown(C,st.Position,400,true);C.hoverH=hit?clamp(hit.t-ctrlUpExt(B),3,40):5;}
+ let cm=C.opt.cam;if(cm==='Auto')cm=['drive','sail','plane'].includes(mode)?'Behind':'Free';C.cam=cm;
+ C.camT=cam.tgt.slice();C.dist=clamp(len(st.Size)*2.2+6,10,60);cam.dist=C.dist;if(cm==='Behind'){cam.yaw=yaw;cam.pitch=0.28;}if(cm==='Left-right only')cam.pitch=0.3;
+ G.ctrl=C;document.body.classList.add('ctrl','ctrl-'+(mode==='plane'||mode==='hover'?'fly':mode));if(mode==='roll')document.body.classList.add('ctrl-roll');
+ const ex=$('ctrlexit');if(ex)ex.textContent='✕ Stop '+CTRL_VERB[mode];sfx('click');}
+function stopControl(){if(!G||!G.ctrl)return;const C=G.ctrl;G.ctrl=null;document.body.classList.remove('ctrl','ctrl-fly','ctrl-roll','ctrl-drive','ctrl-sail');
+ const P=C.P;const st=ctrlSt(P);const level=Rmul(Ryaw(C.yaw),C.base);
+ if(C.mode!=='roll')st.Orientation=R2euler(level);
+ if(P.kind==='part'&&C.wasDyn&&P.alive){makeDynamic(P);P.R=eulerR(st.Orientation);P.vel=C.vel.slice();}
+ else if(P.alive!==false&&C.mode!=='sail'){(G.ctrlFall=G.ctrlFall||[]).push({C:Object.assign({},C),vy:Math.min(0,C.vel[1]),R:C.mode==='roll'&&C.spinR?C.spinR:level,t:0});}
+ cam.tgt=C.camT.slice();}
+/* things you let go of drop to the ground */
+function ctrlFallStep(dt){if(!G.ctrlFall||!G.ctrlFall.length)return;G.ctrlFall=G.ctrlFall.filter(F=>{const P=F.C.P;if(P.alive===false||(G.ctrl&&G.ctrl.P===P))return false;F.t+=dt;const st=ctrlSt(P);
+  F.vy-=(G.gravity||196.2)*0.6*dt;st.Position=add(st.Position,[0,F.vy*dt,0]);const ns=ctrlCollide(F.C,F.R);if(ns.some(n=>n[1]>0.5)){F.vy=0;return false;}return F.t<8&&st.Position[1]>-500;});}
+function ctrlStep(dt){const C=G.ctrl;if(!C)return;const P=C.P;if(P.alive===false||(P.kind==='part'&&!P.alive)){stopControl();return;}C.t+=dt;
+ const st=ctrlSt(P);const K=G.keys;const mode=C.mode,sp=C.speed,opt=C.opt;
+ const ix=clamp(joy.x+(K.d?1:0)-(K.a?1:0),-1,1),iy=clamp(joy.y+(K.s?1:0)-(K.w?1:0),-1,1);
+ const upKey=ctrlUpHeld||K[' ']||K.e,dnKey=ctrlDnHeld||K.shift||K.q||K.control;
+ const up=(mode==='roll'?0:(upKey?1:0)),dn=dnKey?1:0;
+ const camF=[-Math.sin(cam.yaw),0,-Math.cos(cam.yaw)],camR=[-camF[2],0,camF[0]];
+ const steerCam=(C.cam==='Free'||C.cam==='Left-right only');const sideCam=C.cam==='Side';
+ const k=(r)=>1-Math.exp(-r*dt);
+ let wantPitch=0,wantRoll=0;
+ if(mode==='fly'||mode==='hover'||mode==='roll'){
+  let mv;if(sideCam)mv=[ix,0,0];else if(steerCam){mv=add(mul(camF,-iy),mul(camR,ix));if(opt.turn&&mode!=='roll'){let d=cam.yaw-C.yaw;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;C.yaw+=d*k(6);}}
+  else{C.yaw-=ix*2.2*dt;const f=[-Math.sin(C.yaw),0,-Math.cos(C.yaw)];mv=mul(f,-iy);}
+  if(len(mv)>1)mv=norm(mv);
+  if(mode==='fly'){let v=mul(mv,sp);let vy=(up-dn)*sp*0.7;if(sideCam)vy+=(-iy)*sp*0.7;
+   if(opt.tilt&&steerCam&&iy){const lp=-cam.pitch;v=add(mul(v,Math.cos(lp)),[0,0,0]);vy+=(-iy)*Math.sin(lp)*sp;}
+   const tv=[v[0],vy,v[2]];C.vel=C.vel.map((x,i)=>x+(tv[i]-x)*k(8));}
+  else if(mode==='hover'){C.hoverH=clamp(C.hoverH+(up-dn)*12*dt,1,60);const tv=mul(mv,sp);C.vel[0]+=(tv[0]-C.vel[0])*k(2.6);C.vel[2]+=(tv[2]-C.vel[2])*k(2.6);
+   const B=ctrlBox(C,st.Position,Rmul(Ryaw(C.yaw),C.base));const ext=ctrlUpExt(B);const hit=ctrlRayDown(C,st.Position,C.hoverH+ext+80,true);
+   if(hit){const want=st.Position[1]-hit.t+ext+C.hoverH+Math.sin(C.t*2.2)*0.18;C.vel[1]+=((want-st.Position[1])*26-C.vel[1]*7)*dt;}else C.vel[1]+=(-C.vel[1]*3-20)*dt;}
+  else{/* roll */const tv=mul(mv,sp);const a=C.grounded?k(3):k(1);C.vel[0]+=(tv[0]-C.vel[0])*a;C.vel[2]+=(tv[2]-C.vel[2])*a;C.vel[1]-=(G.gravity||196.2)*0.6*dt;
+   if(C.grounded&&(ctrlUpHeld||jumpHeld||K[' '])&&!C.jumped){C.vel[1]=Math.sqrt(2*(G.gravity||196.2)*0.6*7);C.jumped=true;}if(!(ctrlUpHeld||jumpHeld||K[' ']))C.jumped=false;}
+  /* lean into the motion */const fw=[-Math.sin(C.yaw),0,-Math.cos(C.yaw)],rt=[-fw[2],0,fw[0]];const lv=[C.vel[0]/Math.max(1,sp),C.vel[2]/Math.max(1,sp)];
+  if(mode!=='roll'){wantPitch=-(lv[0]*fw[0]+lv[1]*fw[2])*12;wantRoll=-(lv[0]*rt[0]+lv[1]*rt[2])*12;if(mode==='fly'&&opt.tilt&&steerCam)wantPitch+=clamp(-cam.pitch/D2R,-60,60)*(opt.turn?1:0);}}
+ else if(mode==='drive'||mode==='sail'){
+  const maxF=sp,maxB=-sp*0.45;let thr=-iy;if(sideCam){thr=ix;}const brake=K[' ']&&mode==='drive';
+  const acc=mode==='sail'?sp*0.6:sp*1.1;let target=thr>0?thr*maxF:thr<0?-thr*maxB:0;
+  let water=null;if(mode==='sail'){const B=ctrlBox(C,st.Position,Rmul(Ryaw(C.yaw),C.base));const ext=ctrlUpExt(B);water=waterTop(C,st.Position,ext+60);C.onWater=water!=null&&st.Position[1]-ext<water+1.5;if(!C.onWater&&C.grounded)target*=0.12;}
+  if(brake)C.fs+=(0-C.fs)*k(5);else if(target===0)C.fs+=(0-C.fs)*k(mode==='sail'?0.6:1.4);else if(Math.sign(target)!==Math.sign(C.fs)&&Math.abs(C.fs)>1)C.fs+=Math.sign(target)*acc*1.6*dt;else C.fs+=clamp(target-C.fs,-acc*dt,acc*dt);
+  const steer=sideCam?0:ix;const grip=mode==='sail'?1:(C.grounded?1:0.25);const turnK=clamp(C.fs/(sp*0.3),-1,1);C.yaw-=steer*(mode==='sail'?1.1:2.1)*turnK*grip*dt;
+  const fw=[-Math.sin(C.yaw),0,-Math.cos(C.yaw)];
+  if(mode==='sail'){const drift=k(1.3);C.vel[0]+=(fw[0]*C.fs-C.vel[0])*drift;C.vel[2]+=(fw[2]*C.fs-C.vel[2])*drift;
+   if(C.onWater){const B=ctrlBox(C,st.Position,Rmul(Ryaw(C.yaw),C.base));const ext=ctrlUpExt(B);const want=water+ext*0.45+Math.sin(C.t*1.7)*0.12;C.vel[1]+=((want-st.Position[1])*18-C.vel[1]*5)*dt;
+    wantRoll=Math.sin(C.t*1.1)*3-steer*turnK*6;wantPitch=Math.sin(C.t*1.35+1)*2-(target-C.fs)/Math.max(1,sp)*3;}
+   else C.vel[1]-=(G.gravity||196.2)*0.6*dt;}
+  else{if(C.grounded){C.vel[0]=fw[0]*C.fs;C.vel[2]=fw[2]*C.fs;}C.vel[1]-=(G.gravity||196.2)*0.6*dt;wantRoll=steer*turnK*Math.min(1,Math.abs(C.fs)/sp)*4;}}
+ else if(mode==='plane'){
+  const minS=sp*0.35;C.fs=clamp(C.fs+(-iy)*sp*0.6*dt,0,sp);if(!iy&&C.fs<sp*0.6)C.fs+=sp*0.25*dt;
+  const bank=-ix*50;C.roll+=(bank-C.roll)*k(3);const flying=!C.grounded||C.fs>sp*0.5;
+  let pt=(up-dn)*35;if(!flying)pt=0;if(C.grounded&&pt<0)pt=0;C.pitch+=(pt-C.pitch)*k(2.5);
+  C.yaw+=C.roll*D2R*(C.grounded?0.02:1.3)*dt*(C.grounded?0:1);if(C.grounded)C.yaw-=ix*1.2*dt*clamp(C.fs/(sp*0.2),0,1);
+  const cp=Math.cos(C.pitch*D2R),spi=Math.sin(C.pitch*D2R);const fw=[-Math.sin(C.yaw)*cp,spi,-Math.cos(C.yaw)*cp];
+  C.vel=mul(fw,C.fs);if(C.fs<minS&&!C.grounded)C.vel[1]-=(minS-C.fs)*2.2+8;if(C.grounded&&C.fs<sp*0.5)C.vel[1]-=10;
+  wantPitch=C.pitch;wantRoll=C.grounded?0:C.roll;}
+ /* move in small steps so it can't pass through walls */
+ if(mode!=='plane'||true){C.tilt[0]+=(wantPitch-C.tilt[0])*k(5);C.tilt[1]+=(wantRoll-C.tilt[1])*k(5);}
+ let R=Rmul(Ryaw(C.yaw),Rmul(eulerR([C.tilt[0],0,C.tilt[1]]),C.base));
+ if(mode==='drive'&&C.grounded){/* follow the slope under the car */const B=ctrlBox(C,st.Position,R);const L=B.h[2],W=B.h[0];const fw=[-Math.sin(C.yaw),0,-Math.cos(C.yaw)],rt=[-fw[2],0,fw[0]];
+  const h=q=>{const o=add(st.Position,add(q,[0,ctrlUpExt(B)+2,0]));const r=ctrlRayDown(C,o,ctrlUpExt(B)*2+8,false);return r?o[1]-r.t:null;};
+  const hf=h(mul(fw,L)),hb=h(mul(fw,-L)),hr=h(mul(rt,W)),hl=h(mul(rt,-W));let sp2=C.slope||[0,0];
+  const tp=(hf!=null&&hb!=null)?Math.atan2(hf-hb,2*L)/D2R:0,tr=(hr!=null&&hl!=null)?Math.atan2(hl-hr,2*W)/D2R:0;C.slope=[sp2[0]+(clamp(tp,-50,50)-sp2[0])*k(10),sp2[1]+(clamp(tr,-50,50)-sp2[1])*k(10)];}
+ else if(mode==='drive')C.slope=(C.slope||[0,0]).map(v=>v*(1-k(1.5)));
+ if(mode==='drive'&&C.slope)R=Rmul(Ryaw(C.yaw),Rmul(eulerR([C.slope[0]+C.tilt[0],0,-C.slope[1]+C.tilt[1]]),C.base));
+ if(mode==='roll'){const hv=[C.vel[0],0,C.vel[2]];const s=len(hv);const rad=Math.max(0.3,Math.min(...st.Size)/2);if(s>0.01){C.spinR=Rmul(rotAxis(norm(cross([0,1,0],hv)),s*dt/rad),C.spinR);}R=C.spinR;}
+ const step=mul(C.vel,dt);const minH=Math.max(0.25,Math.min(...st.Size.map(Math.abs))/2);const n=clamp(Math.ceil(len(step)/minH),1,12);let ground=false;
+ for(let i=0;i<n;i++){st.Position=add(st.Position,mul(step,1/n));const ns=ctrlCollide(C,R);ns.forEach(nn=>{if(nn[1]>0.55)ground=true;const vn=dot(C.vel,nn);if(vn<0)C.vel=sub(C.vel,mul(nn,vn*(mode==='roll'&&Math.abs(vn)>25?1.35:1)));if(nn[1]<0.55&&(mode==='drive'||mode==='sail'||mode==='plane')){const f=[-Math.sin(C.yaw),0,-Math.cos(C.yaw)];if(dot(f,nn)<-0.5)C.fs*=0.3;}});}
+ C.grounded=ground;if(ground&&mode!=='hover'&&C.vel[1]<0)C.vel[1]=0;
+ if(st.Position[1]<-500){st.Position=add(st.Position,[0,0,0]);stopControl();return;}
+ st.Orientation=R2euler(R);if(P.kind==='part'&&P.obb)P.obb=obbOfSt(st);
  G.player.frozen=Math.max(G.player.frozen||0,0.15);}
+/* the control camera: it always follows the part you control (never the player, never a camera part) */
+function ctrlCam(dt){const C=G.ctrl;if(!C)return;const st=ctrlSt(C.P);const k=1-Math.exp(-12*dt);const B=ctrlBox(C,st.Position,eulerR(st.Orientation));const ext=ctrlUpExt(B);
+ const want=add(st.Position,[0,ext*0.6+1,0]);C.camT=C.camT.map((v,i)=>v+(want[i]-v)*k);cam.tgt=C.camT.slice();
+ if(cam.dist<1.5)cam.dist=C.dist;C.dist=cam.dist;C.eye=null;C.look=null;
+ if(C.cam==='Left-right only')cam.pitch=0.3;
+ else if(C.cam==='Behind'){let d=C.yaw-cam.yaw;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;cam.yaw+=d*(1-Math.exp(-4*dt));if(C.mode==='plane')cam.pitch+=((0.22-C.pitch*D2R*0.5)-cam.pitch)*(1-Math.exp(-3*dt));}
+ else if(C.cam==='Top'){C.eye=add(cam.tgt,[0.01,Math.max(40,cam.dist*1.6),0.01]);}
+ else if(C.cam==='Side'){C.eye=add(cam.tgt,[0,4,Math.max(30,cam.dist)]);}
+ else if(C.cam==='Inside'){const R=eulerR(st.Orientation);const f=Rapply(R,[0,0,-1]);const e=add(st.Position,add(mul(f,Math.abs(st.Size[2])/2+0.3),[0,ext*0.3,0]));C.eye=e;C.look=add(e,f);cam.yaw=C.yaw;}}
 
 /* ---------- shooting ---------- */
 function shootFrom(c,speed,dmg){let from,dir,owner=null;const P=c.P;
@@ -2062,13 +2191,13 @@ function shotsStep(dt){if(!G.shots)return;G.shots=G.shots.filter(s=>{s.life-=dt;
 /* ---------- step hook ---------- */
 const _gameStep=gameStep;
 gameStep=function(dt0){if(G&&G.ctrl)G.player.frozen=Math.max(G.player.frozen||0,0.15);G.dtLast=dt0*(G.ts||1);_gameStep(dt0);if(!G)return;const dt=dt0*(G.ts||1);
- try{stepModels(dt);stepWelds();ctrlStep(dt);shotsStep(dt);}catch(e){console.error(e);}
- if(G.ctrl){const P=G.ctrl.P;const p=P.kind==='model'?P.root.st.Position:P.st.Position;cam.tgt=cam.tgt.map((v,i)=>v+(p[i]-v)*Math.min(1,10*dt0));}};
+ try{ctrlStep(dt);stepModels(dt);stepWelds();ctrlFallStep(dt);shotsStep(dt);/* seated players stay on their seat after it moved */G.humans.forEach(h=>{if(h.seat&&h.seat.alive&&!h.dead){h.pos=seatPos(h.seat,h.size);if(h.roll)h.roll.last=h.pos.slice();}});}catch(e){console.error(e);}
+ try{ctrlCam(dt0);}catch(e){console.error(e);}};
 const _startPlay=startPlay;startPlay=function(){_startPlay();if(!G)return;G.models=G.models||[];guiStart();};
 const _stopPlay=stopPlay;stopPlay=function(){if(G&&G.ctrl)stopControl();guiStop();_stopPlay();};
 
 /* expose for the rest of the module */
-window.bxCmd={deleteThing,startControl,stopControl,partFwd};
+window.bxCmd={deleteThing,startControl,stopControl,partFwd,ctrlArgs,CTRL_WORDS,CTRL_CAMS};
 })();
 /* ---------- Cameras toolbox ---------- */
 (function(){const B=(n,sh,pos,size,col,mat,extra,code)=>P_(n,sh,pos,size,col,mat,extra,code);
@@ -2077,13 +2206,13 @@ cat('Cameras','Camera Screen',[B('Screen','Block',[0,4.5,0],[8,4.5,0.3],'#15171c
 cat('Cameras','Security Camera + Screen',[{cls:'Model',name:'Security Cam',parts:[B('Pole','Cylinder',[0,4,6],[8,0.4,0.4],'#5b5d69','Metal',{Orientation:[0,0,90]}),B('SecurityCam','Block',[0,8.4,5.3],[1.2,0.9,1.8],'#e8e9ec','SmoothPlastic',{Camera:true,FOV:75,Orientation:[-15,0,0]}),
  B('Monitor','Block',[0,3.4,-4],[7,4,0.35],'#15171c','SmoothPlastic',{Orientation:[0,180,0]},'#portal = SecurityCam'),B('Monitor stand','Block',[0,0.7,-4],[2,1.4,1.2],'#2a2b31','SmoothPlastic')]}],'📷');
 const rot=[[1,1],[1,-1],[-1,1],[-1,-1]];
-cat('Cameras','Drone',[{cls:'Model',name:'Drone',code:'-- click the drone to fly it: WASD or the joystick, Jump = up, Down = down\n#on = click = control = self',parts:[
+cat('Cameras','Drone',[{cls:'Model',name:'Drone',code:'-- click the drone to fly it: WASD or the joystick, UP and DOWN buttons (Space and Shift on a keyboard)\n#on = click = control = self',parts:[
  B('Drone body','Block',[0,6,0],[2.4,0.6,2.4],'#2b2e35','SmoothPlastic'),B('Drone top','Ball',[0,6.35,0],[1.7,0.7,1.7],'#d9503c','SmoothPlastic'),
  B('Arm A','Block',[0,6,0],[5.2,0.25,0.4],'#1f2126','Metal',{Orientation:[0,45,0]}),B('Arm B','Block',[0,6,0],[5.2,0.25,0.4],'#1f2126','Metal',{Orientation:[0,-45,0]})]
  .concat(rot.map(([x,z],i)=>B('Motor '+(i+1),'Cylinder',[x*1.84,6.25,z*1.84],[0.5,0.6,0.6],'#1f2126','Metal',{Orientation:[0,0,90]})))
  .concat(rot.map(([x,z],i)=>B('Rotor '+(i+1),'Block',[x*1.84,6.56,z*1.84],[2.2,0.06,0.3],'#d9dde3','SmoothPlastic',{Transparency:0.15},'#spin = '+(i%2?-1080:1080))))
- .concat([B('DroneCam','Block',[0,5.62,-1.25],[0.7,0.5,0.6],'#15171c','SmoothPlastic',{Camera:true,FOV:80}),B('Leg L','Block',[0.8,5.45,0],[0.15,0.5,1.8],'#1f2126','Metal'),B('Leg R','Block',[-0.8,5.45,0],[0.15,0.5,1.8],'#1f2126','Metal')])}],'🚀');
-cat('Cameras','Drone Screen',[B('Drone Screen','Block',[0,4.5,0],[8,4.5,0.3],'#15171c','SmoothPlastic',{},'#portal = DroneCam')],'🖥️');})();
+ .concat([B('Drone nose','Block',[0,5.62,-1.25],[0.7,0.5,0.6],'#15171c','SmoothPlastic'),B('Leg L','Block',[0.8,5.45,0],[0.15,0.5,1.8],'#1f2126','Metal'),B('Leg R','Block',[-0.8,5.45,0],[0.15,0.5,1.8],'#1f2126','Metal')])}],'🚀');
+})();
 
 /* ================= 2. new character, cameras & portals, renderer ================= */
 (function(){
@@ -2278,12 +2407,13 @@ render=function(forPick,V){
  const w=V?V.w:cv.width,h=V?V.h:cv.height;gl.viewport(0,0,w,h);const studio=window.bxStudio&&bxStudio();const Lt=lightingNow(studio?STUDIO_L:S.lighting);let eye,tgt=cam.tgt,up=[0,1,0],fov=cam.fov;
  if(V){eye=V.eye;tgt=V.tgt;up=V.up;fov=V.fov;}
  else if(window.BX_MOD&&BX_MOD.view&&!(G&&G.viewCam)){eye=BX_MOD.view.eye;tgt=BX_MOD.view.tgt;fov=BX_MOD.view.fov;EYE=eye;}
- else{const vc=G&&G.viewCam&&camByName(G.viewCam);if(vc){const cv2=camView(vc,w/h);eye=cv2.eye;tgt=cv2.tgt;up=cv2.up;fov=cv2.fov;}
+ else{const vc=G&&G.viewCam&&!G.ctrl&&camByName(G.viewCam);if(vc){const cv2=camView(vc,w/h);eye=cv2.eye;tgt=cv2.tgt;up=cv2.up;fov=cv2.fov;}
+  else if(G&&G.ctrl){eye=G.ctrl.eye||camEye();if(G.ctrl.look)tgt=G.ctrl.look;}
   else if(G&&G.camMode==='top'){eye=add(cam.tgt,[0.01,60,0.01]);}else if(G&&G.camMode==='side'){eye=add(cam.tgt,[0,4,40]);}else if(G&&G.camMode==='fixed'){eye=G.camPos;}else eye=camEye();
   if(G&&G.shake>0)eye=add(eye,[(Math.random()-0.5)*0.8,(Math.random()-0.5)*0.8,(Math.random()-0.5)*0.8]);EYE=eye;}
  const MM=window.BX_MOD&&BX_MOD.on;const proj=M4.persp(fov*D2R,w/h,MM?0.4:0.1,MM?40000:4000),view=M4.look(eye,tgt,up);const vp=M4.mul(proj,view),ivp=M4.inv(vp);if(!V){VP=vp;IVP=ivp;}
  let L=drawList(forPick);
- const viewEx=!V&&G&&G.viewCam?camByName(G.viewCam):null;const ex=V?V.ex:viewEx&&viewEx.ref;
+ const viewEx=!V&&G&&G.viewCam&&!G.ctrl?camByName(G.viewCam):null;const ex=V?V.ex:viewEx&&viewEx.ref;
  if(ex)L=L.filter(d=>{const r=pickTable[d.pid-1];return !(r&&(r.P===ex||r.o===ex));});
  if(forPick){gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(PK.p);gl.uniformMatrix4fv(PK.u.uVP,false,vp);if(PK.a.nor>=0)gl.disableVertexAttribArray(PK.a.nor);if(PK.a.uv>=0)gl.disableVertexAttribArray(PK.a.uv);
   L.forEach(d=>{if(d.alpha<0.05&&!d.sel)return;const id=d.pid;gl.uniform3f(PK.u.uId,(id&255)/255,((id>>8)&255)/255,((id>>16)&255)/255);gl.uniformMatrix4fv(PK.u.uM,false,d.m);gl.uniform3fv(PK.u.uSize,d.size||[1,1,1]);bindMesh(PK,d.mesh);gl.drawElements(gl.TRIANGLES,d.mesh.c,d.mesh.t,0);});return;}
@@ -2856,7 +2986,7 @@ const SCR=[
  ['Cameras','Screen','🖥','Shows what Camera1 sees','#portal = Camera1'],
  ['Cameras','Portal','🌀','Shows Camera1 and teleports you to it when you touch it','#portal = Camera1\n#if = toucher = touch = teleport = toucher : Camera1'],
  ['Cameras','Security screen','👁','Click it to look through Camera1','#portal = Camera1\n#on = click = view_camera = Camera1'],
- ['Cameras','Drone','🛸','A camera you can fly: click it to take control','#camera = Drone1\n#on = click = control = self'],
+ ['Cameras','Drone','🛸','A part you can fly: click it to take control','#on = click = control = self'],
  ['GUI','Open GUI on touch','🖼','Shows the GUI called Shop','#if = touch = show_gui = Shop'],
  ['GUI','Close GUI on touch','✕','Hides the GUI called Shop','#if = touch = hide_gui = Shop'],
  ['GUI','GUI button','🖱','Click to open or close the Shop GUI','#on = click = toggle_gui = Shop'],
@@ -2961,6 +3091,8 @@ function argCheck(L,push){const n=L.name;const C=CMDS[n];if(!C||C.event||OPENERS
   if(k>=0){const w=a.slice(0,k).trim();const ww=w.toLowerCase().replace(/\s+/g,'_');if(ww&&!isVec(w)&&(targetOk(ww)||HUMANWORDS.test(ww)||/^[a-z_]+$/i.test(ww))&&!/^\d/.test(ww)){tgt=w;a=a.slice(k+1).trim();}}
   else if(!/[,]/.test(a)&&!/:/.test(a)){const ww=a.toLowerCase().replace(/\s+/g,'_');const human=HUMANWORDS.test(ww)||(targetOk(ww)&&!partByName(a));
    if(C.subj||!wantsVal||(C.hum&&human)){tgt=a;a='';}}}
+ if(n==='control'){const W=window.bxCmd&&bxCmd.CTRL_WORDS||{};const isM=x=>!!W[String(x).toLowerCase().trim()]||!isNaN(parseFloat(x))||/^(off|stop|none)$/i.test(String(x).trim());if(tgt&&isM(tgt)&&!partByName(tgt)){a=[tgt,a].filter(Boolean).join(' : ');tgt=null;}
+  const bad=String(a||'').split(/[\s:=,]+/).filter(Boolean).filter(x=>!isM(x));if(bad.length)push('warn',`"${bad[0]}" isn't a control mode. Modes: fly, hover, drive, sail, plane, roll (like #control = self : drive)`);if(!tgt)return;a='';}
  if(tgt){const ww=String(tgt).toLowerCase().trim().replace(/\s+/g,'_');if(!targetOk(ww)&&!HUMANWORDS.test(ww))push('err',`"${tgt}" — there is no part, bot or player called that. Use a name from the Explorer, or toucher, player_main, bots, all`);}
  const exv=exArg(n);
  const exIsWho=(()=>{const e=exArg(n).split(':')[0].trim().toLowerCase();return !!e&&HUMANWORDS.test(e);})();
@@ -3021,7 +3153,7 @@ const gs0=gameStep;gameStep=function(dt0){gs0.apply(this,arguments);if(!G)return
  G.humans.forEach(h=>{if(!h||!h.pos)return;const R=h.roll||(h.roll={ph:0,last:h.pos.slice()});const dx=h.pos[0]-R.last[0],dz=h.pos[2]-R.last[2];R.last=h.pos.slice();
   const d=Math.hypot(dx,dz);const sc=h.size||1;
   if(d>20){return;}/* teleported: don't spin */
-  if(d>0.002&&!h.dead){R.ph+=d/(CS*sc);R.idle=0;}
+  if(d>0.002&&!h.dead&&!h.seat){R.ph+=d/(CS*sc);R.idle=0;}
   else{R.idle=(R.idle||0)+dt;const tgt=Math.round(R.ph);if(Math.abs(tgt-R.ph)>1e-4){const st=Math.min(Math.abs(tgt-R.ph),dt*2.6);R.ph+=Math.sign(tgt-R.ph)*st;}}});};
 function cubeBase(M,ref){const base=M.Torso;let ph=0;if(ref&&ref.h&&ref.h.roll)ph=ref.h.roll.ph;
  const u=ph-Math.floor(ph),th=u*Math.PI/2,s2=CS/2;const yc=s2*(Math.cos(th)+Math.sin(th)),fo=s2*(1-Math.cos(th)+Math.sin(th))-u*CS;
@@ -3078,6 +3210,26 @@ window.bxPX=function(st,portal,code){
  if((st.Spawn||(code&&spRe.test(code)))&&(st.Shape==='Block'||st.Shape==='Spawn'||!st.Shape))return {portal:spawnTex(st),psides:[[0,1,0],[0,0,0]],decal:1};
  return {portal:null};};
 
+/* ---------- Properties: control camera + follow toggles, seat sit height + turn with seat ---------- */
+(function(){
+const ctrlRe=/control/i,seatRe=/#\s*seat\b/i;
+function controlled(o){if(!o||(o.cls!=='Part'&&o.cls!=='Model'))return false;if(ctrlRe.test(o.code||''))return true;const n=nrmName(o.name);return S.items.some(x=>x.code&&new RegExp('control\\s*=\\s*'+o.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(x.code));}
+const _rp=refreshProps;refreshProps=function(){_rp.apply(this,arguments);const pp=$('props');const o=typeof sel[0]==='number'?byId(sel[0]):null;if(!pp||!o)return;
+ const rows=[];o.props=o.props||{};const p=o.props;
+ if(controlled(o)){const f=p.CtrlFollow&&typeof p.CtrlFollow==='object'?p.CtrlFollow:{};const cams=['Auto','Free','Left-right only','Behind','Top','Side','Inside'];
+  rows.push(propRow('Control camera',`<select data-cc="cam">${cams.map(c=>`<option${(p.CtrlCam||'Auto')===c?' selected':''}>${c}</option>`).join('')}</select>`));
+  rows.push(propRow('Follows camera',`<div class="psnet" style="grid-template-columns:1fr 1fr"><button data-cf="Turn" class="${f.Turn!==false?'on':''}">Left / right</button><button data-cf="Tilt" class="${f.Tilt?'on':''}">Up / down</button></div>`));
+  rows.push(`<div class="hint">Control camera: where the camera can point while you control this. Follows camera: which ways it turns with the camera.</div>`);}
+ if(o.cls==='Part'&&(seatRe.test(o.code||'')||/\bsit\b/i.test(o.code||''))){
+  rows.push(propRow('Sit height',`<input type="number" step="0.1" data-sh="1" value="${+p.SitHeight||0}">`));
+  rows.push(propRow('Turn with seat',`<input type="checkbox" data-tw="1"${p.TurnWithSeat!==false?' checked':''}>`));}
+ if(!rows.length)return;const w=document.createElement('div');w.innerHTML=rows.join('');const cb=pp.querySelector('#pcode')||pp.querySelector('#pcode2');const kids=[...w.children];kids.forEach(k=>{if(cb)cb.before(k);else pp.append(k);});
+ const all=()=>sel.map(byId).filter(x=>x&&(x.cls==='Part'||x.cls==='Model'));
+ kids.forEach(k=>{k.querySelectorAll('[data-cc]').forEach(s=>s.onchange=()=>{all().forEach(x=>{x.props=x.props||{};x.props.CtrlCam=s.value;});commit();});
+  k.querySelectorAll('[data-cf]').forEach(b=>b.onclick=()=>{const cur=Object.assign({Turn:true,Tilt:false},p.CtrlFollow||{});cur[b.dataset.cf]=!cur[b.dataset.cf];all().forEach(x=>{x.props=x.props||{};x.props.CtrlFollow=Object.assign({},cur);});commit();refreshProps();});
+  k.querySelectorAll('[data-sh]').forEach(i=>i.onchange=()=>{const v=parseFloat(i.value)||0;all().forEach(x=>{if(x.cls==='Part')x.props.SitHeight=v;});commit();});
+  k.querySelectorAll('[data-tw]').forEach(i=>i.onchange=()=>{all().forEach(x=>{if(x.cls==='Part')x.props.TurnWithSeat=i.checked;});commit();});});};
+})();
 /* touching a portal only counts on its portal sides */
 const _isT=isTouching;
 isTouching=function(h,what,c){const r=_isT(h,what,c);if(!r||!c||!c.P||c.P.kind!=='part'||!c.P.portal||(what&&!['self','this','it'].includes(what)))return r;
@@ -5502,7 +5654,7 @@ window.bxMeshHull=meshHull;
 
 /* ---------- plain look: square corners, no shadows, no glassy blur (your own GUIs keep whatever you set) ---------- */
 (function(){const css=document.createElement('style');css.id='bxplain';css.textContent=`
-:where(*):not(#bxgui):not(#bxgui *):not(#joyb):not(#joyb *):not(#jumpb):not(#downb):not(#gehand *):not(.bxround){border-radius:0!important}
+:where(*):not(#bxgui):not(#bxgui *):not(#joyb):not(#joyb *):not(#jumpb):not(#downb):not(#ctrlup):not(#ctrldn):not(#gehand *):not(.bxround){border-radius:0!important}
 :where(*):not(#bxgui):not(#bxgui *){box-shadow:none!important;text-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 #bxinv{display:none!important}`;document.head.appendChild(css);})();
 
@@ -7179,7 +7331,29 @@ const T=[
  '- Make a part a camera with `#camera = Name`.',
  '- `#portal = CamName` shows what that camera sees on the part, like a screen. Portal sides (Properties) choose which sides show it.',
  '- `#view_camera = CamName` looks through a camera. `#teleport = toucher : CamName` sends you to it.',
- '- `#control = self` lets you fly a part like a drone.']],
+ '- `#control = self` lets you fly a part like a drone. See Controlling parts for driving, boats and more.']],
+['Controlling parts',[
+ '`#control = self` lets you control a part or model. Add a mode after a colon: `#control = self : drive`.',
+ '- fly (the normal one): moves where the camera points. UP and DOWN buttons go up and down (Space and Shift, or E and Q, on a keyboard).',
+ '- hover: floats a little over the ground or water. UP and DOWN raise and lower it.',
+ '- drive: a car. Forward and back on the joystick (W and S), left and right steer. Space brakes on a keyboard. It follows slopes and ramps.',
+ '- sail: a boat. Floats on water (a part with `#water`) and rocks on the waves. Slow on land.',
+ '- plane: always flies forward. Joystick forward and back change speed, left and right bank and turn. UP climbs, DOWN dives. Take off by speeding up on the ground.',
+ '- roll: a ball that rolls where the camera points. JUMP jumps.',
+ '- Add a speed too: `#control = self : drive : 80`. Control another part: `#control = Car : drive`. Stop with `#control = off`, `#release` or the Stop button.',
+ '- It bumps into walls and floors. When you let go, it drops to the ground (a boat keeps floating).',
+ '## Camera and turning',
+ 'Select the part or model, then in Properties:',
+ '- Control camera: Free (look anywhere), Left-right only, Behind (stays behind it), Top, Side, or Inside. Auto picks Free for fly, hover and roll, and Behind for drive, sail and plane.',
+ '- Follows camera: Left / right makes it turn when you turn the camera. Up / down makes a flying part tilt and fly up or down where you look.',
+ '## Seats',
+ '- `#seat` makes a part a seat: touch it to sit, JUMP to stand. You sit on top, and you move and turn with it.',
+ '- In Properties, Sit height moves you up or down on the seat. Turn with seat off keeps you facing your own way.',
+ '- `#sit = player_main : Seat` sits the player on the seat called Seat.',
+ '## Conditions',
+ '- `#if = player_main = sitting_here = control = self : drive` starts driving when the player sits on this part or a seat in this model.',
+ '- `#if = player_main = sitting_on Seat = control = self` checks one seat by name.',
+ '- `#if = player_main = at 0,3,0 = sit` checks a spot on this part or model. The spot moves and turns with it. Add `radius 5` to make the spot bigger: `at 0,3,0 radius 5`. `at_world 0,3,0` uses a spot in the world instead.']],
 ['Game passes',[
  'Passes tab > New game pass. Give it a name, a price in Robux and an icon.',
  'In NauticX buying is a free test, so you can try it. Forget my test buys resets them.',
@@ -7698,7 +7872,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
  if(__inst){__inst.prompt();__inst.userChoice.finally(()=>{__inst=null;b.style.display='none';});}});
 window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_install');if(b)b.style.display='none';});
 </script>
-<script>if(window.BX_MODMODE)document.write('<script src="nautic-mod.js?v=4"><\/script>');</script>
+<script>if(window.BX_MODMODE)document.write('<script src="nautic-mod.js?v=5"><\/script>');</script>
 <script>
 // UltraNautic Hub badges: what you build here earns badges on your hub profile (not while looking at someone else's mod)
 (function(){
