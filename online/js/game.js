@@ -884,7 +884,7 @@ class Game {
     for (const p of players) { if (p.hideLabel || (p === me && this.shipHook && this.shipHook.mine())) continue; const s = this.project(p.p[0], p.p[1] + (p.r || 0.45) + 0.6 + (p.hat && p.hat !== 'none' ? 0.4 : 0), p.p[2]); if (s && s[2] < 70) labels.push([s, p]); }
     labels.sort((a, b) => b[0][2] - a[0][2]);
     for (const [s, p] of labels) this.label(g, s[0], s[1], p, o.now, s[2]);
-    const sign = (x, y, z, text, col, maxD = 50) => { const s = this.project(x, y, z); if (!s || s[2] > maxD) return; g.font = '700 13px system-ui'; const w = g.measureText(text).width + 18; g.globalAlpha = Math.min(1, (maxD - s[2]) / 10); g.fillStyle = 'rgba(10,16,34,.72)'; this.rr(g, s[0] - w / 2, s[1] - 12, w, 22, 8); g.fill(); g.fillStyle = col; g.fillText(text, s[0], s[1] + 4); g.globalAlpha = 1; };
+    const sign = (x, y, z, text, col, maxD = 50) => { const s = this.project(x, y, z); if (!s || s[2] > maxD) return; g.font = '700 13px system-ui'; const w = g.measureText(text).width + 18; g.globalAlpha = Math.min(1, (maxD - s[2]) / 10); if (window.HUB_AERO) this.aeroPill(g, s[0] - w / 2, s[1] - 12, w, 22, 11); else { g.fillStyle = 'rgba(10,16,34,.72)'; this.rr(g, s[0] - w / 2, s[1] - 12, w, 22, 8); g.fill(); } g.fillStyle = col; g.fillText(text, s[0], s[1] + 4); g.globalAlpha = 1; };
     if (!this.cave) {
       for (const s of this.landmarks) { if (s.signs) for (const sg of s.signs) sign(sg.p[0], sg.p[1], sg.p[2], sg.t, '#5ff0e0', s.station ? 160 : 60); }
       for (const s of this.St.list.values()) if (s && s.label) sign(s.x, s.y + (s.type === 'cave' ? 9 : 12), s.z, s.label, '#ffd27a', 70);
@@ -912,14 +912,14 @@ class Game {
   drawCompass(g, me) {
     if (this.cave || this.realm) return;
     const W = Math.min(380, this.w * 0.4), cx = this.w / 2, y = 8 + (this.safeTop || 0), H = 30, f = this.forward();
-    g.fillStyle = 'rgba(10,16,34,.55)'; this.rr(g, cx - W / 2, y, W, H, 12); g.fill();
+    if (window.HUB_AERO) this.aeroPill(g, cx - W / 2, y, W, H, 15); else { g.fillStyle = 'rgba(10,16,34,.55)'; this.rr(g, cx - W / 2, y, W, H, 12); g.fill(); }
     g.save(); this.rr(g, cx - W / 2, y, W, H, 12); g.clip();
     const bearing = (dx, dz) => Math.atan2(f[0] * dz - f[1] * dx, f[0] * dx + f[1] * dz); // + = to the right
     const X = a => cx + a / (Math.PI * 0.5) * (W / 2 - 14);
     g.textAlign = 'center';
     for (const [n, dx, dz] of [['N', 0, -1], ['E', 1, 0], ['S', 0, 1], ['W', -1, 0]]) {
       const a = bearing(dx, dz); if (Math.abs(a) > Math.PI * 0.5) continue;
-      g.font = '700 11px system-ui'; g.fillStyle = 'rgba(255,255,255,.45)'; g.fillText(n, X(a), y + 12);
+      g.font = '700 11px system-ui'; g.fillStyle = window.HUB_AERO ? 'rgba(255,255,255,.8)' : 'rgba(255,255,255,.45)'; g.fillText(n, X(a), y + 12);
     }
     g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(cx - 0.75, y + H - 7, 1.5, 7);
     const mark = (tx, tz, col, name) => {
@@ -1011,13 +1011,20 @@ class Game {
     G.draw(this.rigFor('canopy', canopyModel), CM);
     G.depthWrite(true); G.blend(false);
   }
+  // Outernautica's Frutiger Aero beta (aero/aero.js sets HUB_AERO): canvas pills become glossy blue glass
+  aeroPill(g, x, y, w, h, r) {
+    const gr = g.createLinearGradient(0, y, 0, y + h);
+    gr.addColorStop(0, 'rgba(150,210,250,.78)'); gr.addColorStop(.48, 'rgba(55,140,222,.74)'); gr.addColorStop(.52, 'rgba(24,100,190,.78)'); gr.addColorStop(1, 'rgba(50,138,220,.8)');
+    g.fillStyle = gr; this.rr(g, x, y, w, h, r); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.65)'; g.lineWidth = 1; this.rr(g, x + .5, y + .5, w - 1, h - 1, r); g.stroke();
+  }
   label(g, x, y, p, now, dist) {
     const sc = Math.max(0.7, Math.min(1.1, 14 / dist)); g.save(); g.translate(x, y); g.scale(sc, sc);
     const ttl = !p.badge && p.admin && p.ow && p.ow.ti ? p.ow.ti : '';
     if (ttl) { g.font = '800 11px system-ui'; const bw = g.measureText(ttl).width + 14; g.fillStyle = 'rgba(0,0,0,.6)'; this.rr(g, -bw / 2, -30, bw, 17, 7); g.fill(); g.fillStyle = p.ow.tc || '#ffd27a'; g.fillText(ttl, 0, -18); }
     if (p.badge) { g.font = '800 11px system-ui'; const bw = g.measureText(p.badge.t).width + 14; g.fillStyle = p.badge.c; this.rr(g, -bw / 2, -30, bw, 17, 7); g.fill(); g.fillStyle = '#fff'; g.fillText(p.badge.t, 0, -18); }
     g.font = '600 12px system-ui'; const tag = p.name, sw = p.admin ? 14 : 0, w = g.measureText(tag).width + 26 + sw;
-    g.fillStyle = p.admin ? 'rgba(120,80,0,.75)' : 'rgba(0,0,0,.5)'; this.rr(g, -w / 2, -9, w, 18, 7); g.fill();
+    if (window.HUB_AERO && !p.admin) this.aeroPill(g, -w / 2, -9, w, 18, 9); else { g.fillStyle = p.admin ? 'rgba(120,80,0,.75)' : 'rgba(0,0,0,.5)'; this.rr(g, -w / 2, -9, w, 18, 7); g.fill(); }
     g.fillStyle = p.admin ? '#ffd27a' : '#fff'; g.fillText(tag, -7 + sw / 2, 4); if (sw) drawStar(g, -w / 2 + 11, 0, 5.5, '#ffd27a');
     drawDeviceIcon(g, p.devType, w / 2 - 10, 0, p.admin ? '#ffd27a' : 'rgba(255,255,255,.85)');
     if (p.say && now - p.sayAt < 6000) {
@@ -1060,7 +1067,12 @@ class Game {
     g.restore();
     // you: an arrow in the middle that always points up
     g.fillStyle = '#fff'; g.strokeStyle = '#0a1124'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx, cy - 7); g.lineTo(cx + 5, cy + 5); g.lineTo(cx, cy + 2); g.lineTo(cx - 5, cy + 5); g.closePath(); g.fill(); g.stroke();
-    g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, size / 2, 0, 7); g.stroke();
+    if (window.HUB_AERO) { // a glossy glass rim with a light sweep over the top
+      g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, size / 2, 0, 7); g.stroke();
+      g.strokeStyle = 'rgba(30,110,200,.7)'; g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cy, size / 2 + 2, 0, 7); g.stroke();
+      const sh = g.createLinearGradient(0, y, 0, cy); sh.addColorStop(0, 'rgba(255,255,255,.4)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = sh; g.beginPath(); g.ellipse(cx, y + size * .26, size * .4, size * .22, 0, 0, 7); g.fill();
+    } else { g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, size / 2, 0, 7); g.stroke(); }
     // dots for the station and the plaza (they slide around the edge when far away)
     const cr = Math.cos(rot), sr = Math.sin(rot);
     const mark = (tx, tz, col, txt) => {

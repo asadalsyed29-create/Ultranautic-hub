@@ -45,3 +45,14 @@ html.aero ::-webkit-scrollbar-track{background:rgba(255,255,255,.35)}
 html.aero ::-webkit-scrollbar-thumb{background:linear-gradient(90deg,#e9f5ff,#b9dcf6);border:1px solid #8fbde3;border-radius:6px}
 html.aero input[type=range]{accent-color:#1688e0}
 html.aero input[type=checkbox],html.aero input[type=radio]{accent-color:#1688e0}
+
+/* Aero glass for game screens: see-through sky-blue glass with a bright upper half and white text (like a Windows 7 window frame) */
+html.aero{
+  --ae-dglass:linear-gradient(180deg,rgba(160,215,250,.62) 0%,rgba(70,150,225,.55) 48%,rgba(30,110,198,.60) 52%,rgba(55,145,225,.62) 100%);
+  --ae-dglass-solid:linear-gradient(180deg,rgba(120,192,244,.95) 0%,rgba(46,128,210,.94) 42%,rgba(22,96,182,.95) 43%,rgba(30,110,196,.95) 100%);
+  --ae-dglass-bd:rgba(255,255,255,.6);
+  --ae-dglass-sh:inset 0 1px 0 rgba(255,255,255,.7),inset 0 0 0 1px rgba(255,255,255,.16),0 4px 16px rgba(0,40,100,.35);
+  --ae-wtext:0 1px 2px rgba(0,30,80,.6);
+  /* a coloured jewel button: --c1/--c2 under a glossy top half */
+  --ae-jewel:linear-gradient(180deg,rgba(255,255,255,.7) 0%,rgba(255,255,255,.18) 48%,rgba(255,255,255,0) 50%,rgba(255,255,255,.12) 100%);
+}

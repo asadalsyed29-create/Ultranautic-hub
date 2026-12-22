@@ -1,0 +1,95 @@
+/* Frutiger Aero: Nautic Online (owner beta). Game screens use blue Aero glass with white text; menus sit on the painted sky. */
+html.aero{--panel:var(--ae-dglass);--solid:var(--ae-dglass-solid);--accent:#2a9cf0;--accent-ink:#fff;--warm:#ffd34a}
+html.aero body{text-shadow:var(--ae-wtext)}
+
+/* buttons: glossy aqua; ghost ones are clear glass; the big Play button is lime green */
+html.aero button{background:var(--ae-blue);color:#fff;border:1px solid var(--ae-blue-bd);box-shadow:var(--ae-gloss);text-shadow:0 1px 1px rgba(0,50,110,.55)}
+html.aero button:active{transform:none;box-shadow:var(--ae-press)}
+html.aero button.ghost,html.aero #leaveBtn,html.aero .iconBtn,html.aero .wTabs button,html.aero .srvSeg button,html.aero .xSeg button,html.aero .mBtn,html.aero .aBtn,html.aero .item,html.aero .aName,html.aero #emotes button,html.aero #hotbar button,html.aero #tabs button{
+  background:linear-gradient(180deg,rgba(255,255,255,.34) 0%,rgba(255,255,255,.12) 48%,rgba(255,255,255,.04) 52%,rgba(255,255,255,.14) 100%);color:#fff;border:1px solid rgba(255,255,255,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+html.aero .iconBtn{border-radius:50%}
+html.aero .wTabs button.on,html.aero .srvSeg button.on,html.aero .xSeg button.on,html.aero .mBtn.on,html.aero .aBtn.on,html.aero #tabs button.on,html.aero body.beta .xSeg button.on,html.aero body.beta .hTabs button.on,html.aero body.beta .mBtn.on{
+  background:var(--ae-btn);color:#0b4a86;border-color:#fff;text-shadow:0 1px 0 #fff;box-shadow:var(--ae-gloss)}
+html.aero #hotbar button.on{border:2px solid #fff;background:linear-gradient(180deg,rgba(255,255,255,.6),rgba(255,255,255,.25));box-shadow:0 0 10px rgba(160,230,255,.9)}
+html.aero .big,html.aero body.beta button.big,html.aero button.mini.go,html.aero #shipBtns button{background:var(--ae-green);border:1px solid var(--ae-green-bd);color:#fff;text-shadow:0 1px 1px rgba(30,80,0,.6);box-shadow:var(--ae-gloss),0 0 18px rgba(150,240,90,.35)}
+html.aero .shipMenu button.mini.buy,html.aero #decoBtn{background:linear-gradient(180deg,#fff2b8 0%,#ffd04a 47%,#efa818 53%,#ffc93a 100%)!important;border:1px solid #b07a08!important;color:#4a2c00!important;text-shadow:0 1px 0 rgba(255,255,255,.6)!important;box-shadow:var(--ae-gloss)!important}
+html.aero #beamBtn,html.aero #stBtn,html.aero body.beta #stBtn{background:var(--ae-jewel),linear-gradient(#b89aff,#6a3ad0)!important;border:1px solid #3e2690!important;color:#fff!important;box-shadow:var(--ae-gloss)!important}
+html.aero #adminBtn{background:linear-gradient(180deg,#fff2b8 0%,#ffd04a 47%,#efa818 53%,#ffc93a 100%);border-color:#b07a08;color:#4a2c00;text-shadow:0 1px 0 rgba(255,255,255,.6)}
+html.aero #nailBtn.on{background:var(--ae-red);border-color:var(--ae-red-bd)}
+html.aero button.mini{border-radius:8px}
+
+/* round HUD buttons: glossy glass bubbles, each keeping its own colour */
+html.aero #sideBtns button,html.aero #sideBtns2 button,html.aero #quick button,html.aero #downBtn{
+  background:var(--ae-jewel),linear-gradient(180deg,var(--c1,#5fb6f2),var(--c2,#1576cc));border:1px solid rgba(255,255,255,.75);border-radius:50%;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 -2px 4px rgba(255,255,255,.25),0 3px 8px rgba(0,40,100,.4),0 0 12px var(--glow,transparent)}
+html.aero body.beta #sideBtns button,html.aero body.beta #sideBtns2 button,html.aero body.beta #quick button{border:1px solid rgba(255,255,255,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 -2px 4px rgba(255,255,255,.25),0 3px 8px rgba(0,40,100,.4),0 0 12px var(--glow,transparent)}
+html.aero body.beta #sideBtns button:active,html.aero body.beta #sideBtns2 button:active,html.aero body.beta #quick button:active{transform:scale(.94)}
+html.aero #quick button.on{outline:2px solid #fff;outline-offset:2px}
+html.aero #buildToggle{background:var(--ae-jewel),linear-gradient(180deg,#5fb6f2,#1576cc);border:1px solid rgba(255,255,255,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 3px 8px rgba(0,40,100,.4)}
+html.aero #buildToggle.on,html.aero #bagBtn.pop{background:var(--ae-jewel),linear-gradient(180deg,#9be65a,#3f9a16)}
+html.aero #jumpBtn,html.aero body.beta #jumpBtn{background:radial-gradient(ellipse 70% 45% at 50% 22%,rgba(255,255,255,.85),rgba(255,255,255,0) 70%),radial-gradient(circle at 50% 60%,rgba(120,205,255,.55),rgba(20,110,200,.6) 75%);border:2px solid rgba(255,255,255,.8);box-shadow:inset 0 -6px 12px rgba(160,230,255,.45),0 4px 12px rgba(0,40,100,.4);color:#fff}
+html.aero #stick{background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.08),rgba(160,220,255,.22) 70%,rgba(255,255,255,.35));border:2px solid rgba(255,255,255,.6);box-shadow:inset 0 2px 8px rgba(255,255,255,.35)}
+html.aero #knob{background:radial-gradient(ellipse 70% 45% at 50% 25%,rgba(255,255,255,.95),rgba(255,255,255,.2) 70%),radial-gradient(circle,#7cc8ff,#1f86d8);border:1px solid #fff;box-shadow:0 2px 6px rgba(0,40,100,.45)}
+
+/* glass panels */
+html.aero #roomBox,html.aero #people,html.aero #clock,html.aero #toast,html.aero #effects,html.aero #tabs,html.aero #hotbar,html.aero #toolName,html.aero #chatLog,html.aero #fishBar,html.aero #photoHint,html.aero #emotes,
+html.aero #bag,html.aero #adminPanel,html.aero .xPanel,html.aero .srvBox,html.aero .mapBox,html.aero .bxAsk>div,html.aero #hud .wardrobe,html.aero #placeBar,html.aero #owCd{
+  border:1px solid var(--ae-dglass-bd);box-shadow:var(--ae-dglass-sh)}
+html.aero #placeBar,html.aero #owCd{background:var(--ae-dglass-solid)}
+html.aero .xPanel.shipMenu{background:var(--ae-dglass-solid)}
+html.aero #bag .aHead,html.aero .aHead{color:#fff}
+html.aero #adminPanel .aHead{color:#ffe27a}
+html.aero body.beta .xPanel .aHead .iconBtn,html.aero body.beta #bag .aHead .iconBtn{background:var(--ae-red);border:1px solid #fff;box-shadow:var(--ae-gloss)}
+html.aero .srvRow,html.aero .srvMod,html.aero .qRow,html.aero .aPlayer,html.aero .updCard,html.aero .hCard,html.aero .shipMenu .hCard,html.aero .gSteps{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.08));border:1px solid rgba(255,255,255,.35);border-radius:10px}
+html.aero .hCard.own,html.aero .shipMenu .hCard.own{border-color:#b6f57a;box-shadow:0 0 0 1px rgba(182,245,122,.5) inset}
+html.aero .shipMenu .hCard.sel{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.7) inset,0 0 10px rgba(160,230,255,.8)}
+html.aero .shipMenu .hPrev,html.aero .shipMenu .hCard canvas{border-color:rgba(255,255,255,.5);background:linear-gradient(180deg,#bfe6ff,#e8f6ff)}
+html.aero .shipMenu .hInfo,html.aero .shipMenu .hRooms,html.aero .hTop,html.aero .updCard ul{color:#eaf6ff}
+html.aero .shipMenu .hName span,html.aero .shipMenu .hStat span{color:#cde9ff}
+html.aero .shipMenu .hStat i,html.aero .qRow .bar,html.aero #fishBar .fbProg{background:rgba(0,40,100,.3);border-radius:6px;box-shadow:inset 0 1px 2px rgba(0,30,80,.4)}
+html.aero .shipMenu .hStat u,html.aero .qRow .bar i,html.aero #fishBar .fbProg i{background:linear-gradient(180deg,#d4f79c 0%,#8fd843 50%,#5cb520 51%,#80d23a 100%)}
+html.aero .updCard.newest{border-color:#ffe27a}
+html.aero .xRow{border-bottom-color:rgba(255,255,255,.22)}
+html.aero #mapScreen{background:rgba(120,190,240,.3)}
+html.aero .mapWrap{border:1px solid rgba(255,255,255,.6);box-shadow:inset 0 1px 4px rgba(0,30,80,.4)}
+html.aero #menuBlur{background:rgba(120,190,240,.22)}
+html.aero .bxAsk{background:rgba(120,190,240,.3)}
+html.aero .awayWarn b{color:#ffe27a}
+html.aero .aWarn{background:rgba(255,120,100,.25);border-color:rgba(255,200,190,.8);color:#fff}
+html.aero .coins,html.aero .hCoins{background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,230,140,.25));color:#fff6c8;border:1px solid rgba(255,240,180,.6)}
+html.aero .wGrid button{background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.08));border:1px solid rgba(255,255,255,.4);border-radius:14px}
+html.aero .wGrid button.on{border:2px solid #fff;background:linear-gradient(180deg,rgba(255,255,255,.6),rgba(200,235,255,.3));box-shadow:0 0 12px rgba(160,230,255,.9)}
+html.aero .wGrid button .lk{background:rgba(10,70,150,.75)}
+html.aero .mArrow{background:var(--ae-btn);color:#0b4a86;border:1px solid #93bfe2;border-radius:8px;box-shadow:var(--ae-gloss)}
+/* the owner's pastel map look gives way to the Aero one */
+html.aero.pb .mapBox{background:var(--ae-dglass-solid);color:#fff;border:1px solid var(--ae-dglass-bd);border-radius:14px;box-shadow:var(--ae-dglass-sh)}
+html.aero.pb .mapHead b,html.aero.pb #mapMsg{color:#fff}
+html.aero.pb #mapInfo{color:#eaf6ff;font-style:normal}
+html.aero.pb .mBtn{background:linear-gradient(180deg,rgba(255,255,255,.34) 0%,rgba(255,255,255,.12) 48%,rgba(255,255,255,.04) 52%,rgba(255,255,255,.14) 100%);color:#fff;border:1px solid rgba(255,255,255,.45)}
+html.aero.pb .mBtn svg *{stroke:#fff}
+html.aero.pb .mBtn.on{background:var(--ae-btn);color:#0b4a86;border-color:#fff}
+html.aero.pb .mBtn.on svg *{stroke:#0b4a86}
+html.aero.pb #mapClose{background:var(--ae-red);border-color:var(--ae-red-bd);color:#fff}
+html.aero.pb .mapWrap{background:#a9d4f2;border:1px solid rgba(255,255,255,.6)}
+html.aero.pb #mapScreen{background:rgba(120,190,240,.3)}
+
+/* inputs */
+html.aero input:not([type=range]):not([type=checkbox]):not([type=radio]){background:var(--ae-input);color:var(--ae-ink);border:1px solid #8fb8da;border-radius:8px;box-shadow:var(--ae-input-sh);text-shadow:none}
+html.aero input:focus{border-color:#3d9be6;box-shadow:var(--ae-input-sh),var(--ae-focus)}
+
+/* menu, install and turn-your-phone screens: the painted sky */
+html.aero .screen,html.aero #gate,html.aero #rotate{background:#7cc4f2 var(--ae-sky) center/cover no-repeat}
+html.aero .screen::before{display:none}
+html.aero .panel{background:var(--ae-dglass);border:1px solid var(--ae-dglass-bd);border-radius:22px;box-shadow:var(--ae-dglass-sh);padding:14px;backdrop-filter:blur(10px) saturate(1.3);-webkit-backdrop-filter:blur(10px) saturate(1.3)}
+html.aero .wardrobe{background:var(--ae-dglass);border:1px solid var(--ae-dglass-bd);box-shadow:var(--ae-dglass-sh)}
+html.aero .stage{background:radial-gradient(ellipse at 50% 85%,rgba(255,255,255,.55),rgba(255,255,255,.08) 62%),linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.55)}
+html.aero .logo,html.aero .gLogo{box-shadow:0 4px 14px rgba(0,50,120,.35);border:1px solid rgba(255,255,255,.85)}
+html.aero .badge{background:rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.5)}
+html.aero .msg{color:#ffe27a}
+html.aero .rotIcon{border-color:#fff}
+html.aero #vignette{background:radial-gradient(ellipse at center,transparent 62%,rgba(20,60,120,.18) 100%)}
+html.aero #banner .t1{color:#fff3a8}
+html.aero #banner .t2{text-shadow:0 2px 10px rgba(0,40,100,.6),0 0 30px rgba(160,230,255,.6)}
+html.aero #blind{background:radial-gradient(circle,rgba(10,40,90,.93),rgba(4,16,40,.99))}
+html.aero .gLink{background:none;border:0;box-shadow:none;color:#fff}
+html.aero .rec,html.aero .gIc{background:rgba(255,255,255,.25);border-radius:6px}
