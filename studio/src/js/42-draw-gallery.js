@@ -28,7 +28,7 @@ async function galSaveCurrent() {
   const n = old ? old.name : DW.clip && DW.clip.name ? DW.clip.name : (DW.mode === 'photo' ? (DW.name || 'Photo') : 'Drawing') + ' ' + ((await galAll()).length + 1);
   const flatBlob = await canvasBlob(flat);
   await galPut({ id, name: n, mode: DW.mode, w: DW.w, h: DW.h, at: Date.now(), thumb: await canvasBlob(th), flat: flatBlob, anim: DW.anim && DW.anim.on ? { on: true, fps: DW.anim.fps, loop: DW.anim.loop } : null, layers: JSON.parse(JSON.stringify(layers.map(l => ({ ...l, png: null, maskPng: null })))).map((l, i) => ({ ...l, png: layers[i].png, maskPng: layers[i].maskPng })) });
-  DW.galId = id; if (DW.clip) DW.clip.galId = id;
+  DW.galId = id; if (DW.clip) DW.clip.galId = id; else try { localStorage.setItem('studio-last-art', id); } catch (e) { }
   return { n, flat: flatBlob };
 }
 async function galOpen(rec, mode) {
@@ -93,3 +93,37 @@ editorStart = (orig => function (mode) {
   const go = async () => { try { const r = await galGet(id); if (r) { history.replaceState(null, '', location.pathname); await galOpen(r); } else toast('That picture is not in the gallery any more'); } catch (e) { toast('Could not open the gallery'); } };
   if (document.readyState === 'complete') setTimeout(go, 400); else addEventListener('load', () => setTimeout(go, 400));
 })();
+
+/* ---------- keep the last picture: Draw and Photo save by themselves and open where you left off ---------- */
+const GAL_LAST = 'studio-last-art';
+let GAL_N = 0; const GAL_TAG = new WeakMap();
+// what the picture looks like now, as a short mark: changes whenever an edit, undo or redo happens
+const galMark = () => { const t = DW.undo[DW.undo.length - 1]; if (t && !GAL_TAG.has(t)) GAL_TAG.set(t, ++GAL_N); return DW.undo.length + ':' + DW.redo.length + ':' + (t ? GAL_TAG.get(t) : 0); };
+let GAL_SAVED = null, GAL_BUSY = false;
+async function galAutoSave() {
+  if (!DW.on || DW.clip || DW.tf || DW.stroking || GAL_BUSY) return;
+  const m = galMark(); if (m === GAL_SAVED || !DW.undo.length && !DW.galId) return;
+  GAL_BUSY = true;
+  try { await galSaveCurrent(); GAL_SAVED = m; } catch (e) { }
+  GAL_BUSY = false;
+}
+setInterval(galAutoSave, 3000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) galAutoSave(); });
+openDraw = (orig => async function (c, opts) {
+  const r = await orig.apply(this, arguments);
+  GAL_SAVED = galMark(); if (DW.galId && !DW.clip) localStorage.setItem(GAL_LAST, DW.galId);
+  return r;
+})(openDraw);
+// Cancel no longer throws work away (it is saved already): it closes the picture and shows the start screen
+closeDraw = (orig => async function (save) {
+  if (save || DW.clip) return orig.apply(this, arguments);
+  const mode = DW.mode; GAL_SAVED = null; await galAutoSave();
+  DW.on = false; DW.root.remove(); if (DW.galId) toast('Saved to your gallery');
+  editorStart(mode, true);
+})(closeDraw);
+// opening Draw or Photo picks up the last picture you worked on
+editorStart = (orig => function (mode, pick) {
+  const id = localStorage.getItem(GAL_LAST), sc = selClip();
+  if (pick || !id || (sc && sc.type === 'image')) return orig.apply(this, arguments);
+  galGet(id).then(rec => { if (rec && !DW.on) galOpen(rec, mode); else orig.call(this, mode); }, () => orig.call(this, mode));
+})(editorStart);
