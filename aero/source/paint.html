@@ -1,0 +1,197 @@
+<!doctype html>
+<!-- Paints the Frutiger Aero background pictures (aero/sky-wide.jpg, aero/sky-tall.jpg).
+     Open with ?w=2400&h=1350&seed=7 and read canvas.toDataURL. Everything is drawn from shapes and gradients, step by step:
+     sky, sun glow and rays, clouds, far hills, near grass hill with blades, light swooshes, bubbles, bokeh, grain. -->
+<html><body style="margin:0;background:#000">
+<canvas id="c"></canvas>
+<script>
+const Q = new URLSearchParams(location.search);
+const W = +(Q.get('w') || 2400), H = +(Q.get('h') || 1350);
+let seed = +(Q.get('seed') || 7);
+const R = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+const rr = (a, b) => a + R() * (b - a);
+const c = document.getElementById('c'); c.width = W; c.height = H;
+const x = c.getContext('2d');
+const S = Math.min(W, H) / 1350;            // scale for sizes
+const tall = H > W;
+const horizon = H * (tall ? .70 : .66);
+
+// ---- sky
+{
+  const g = x.createLinearGradient(0, 0, 0, horizon);
+  g.addColorStop(0, '#0b5fbf'); g.addColorStop(.35, '#2f93e6'); g.addColorStop(.72, '#7fcaf6'); g.addColorStop(1, '#d6f1ff');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+}
+const sunX = W * (tall ? .74 : .78), sunY = H * (tall ? .16 : .18);
+// big soft sun bloom
+function glow(cx, cy, r, stops) { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); stops.forEach(s => g.addColorStop(s[0], s[1])); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); }
+x.globalCompositeOperation = 'lighter';
+glow(sunX, sunY, 900 * S, [[0, 'rgba(255,250,225,.55)'], [.18, 'rgba(255,245,210,.22)'], [.5, 'rgba(160,220,255,.08)'], [1, 'rgba(0,0,0,0)']]);
+// rays: thin soft wedges fanning out from the sun
+for (let i = 0; i < 26; i++) {
+  const a = rr(0, Math.PI * 2), w = rr(.008, .03), L = rr(700, 1500) * S;
+  const g = x.createRadialGradient(sunX, sunY, 0, sunX, sunY, L);
+  g.addColorStop(0, `rgba(255,255,240,${rr(.05, .12).toFixed(3)})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.beginPath(); x.moveTo(sunX, sunY); x.arc(sunX, sunY, L, a - w, a + w); x.closePath(); x.fill();
+}
+glow(sunX, sunY, 120 * S, [[0, 'rgba(255,255,255,1)'], [.25, 'rgba(255,255,245,.8)'], [1, 'rgba(255,255,255,0)']]);
+x.globalCompositeOperation = 'source-over';
+
+// ---- clouds: many puffs on their own layer, lit from the sun side, the flat base faded out softly
+function cloud(cx, cy, w, h) {
+  const n = Math.round(w / (22 * S)) + 10, puffs = [];
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1), px = cx - w / 2 + t * w + rr(-.04, .04) * w;
+    const top = Math.sin(t * Math.PI) ** .7;
+    const pr = (h * .3 + h * .55 * top) * rr(.55, 1);
+    const py = cy - pr * rr(.15, .7) * top;
+    puffs.push([px, py, pr]);
+  }
+  for (let i = 0; i < n * 1.4; i++) { const p = puffs[(R() * puffs.length) | 0]; puffs.push([p[0] + rr(-.7, .7) * p[2], p[1] - rr(.2, .75) * p[2], p[2] * rr(.3, .6)]); }
+  const lx = (sunX - cx) / W, base = cy + h * .3;
+  const L = document.createElement('canvas'); L.width = W; L.height = H; const y = L.getContext('2d');
+  for (const [px, py, pr] of puffs) {
+    const g = y.createRadialGradient(px, py, 0, px, py, pr);
+    g.addColorStop(0, 'rgba(170,198,224,.9)'); g.addColorStop(.8, 'rgba(186,210,234,.6)'); g.addColorStop(1, 'rgba(200,222,240,0)');
+    y.fillStyle = g; y.beginPath(); y.arc(px, py, pr, 0, 7); y.fill();
+  }
+  for (const [px, py, pr] of puffs) {
+    const ox = px + lx * pr * .5, oy = py - pr * .3, r2 = pr * .8;
+    const g = y.createRadialGradient(ox, oy, 0, ox, oy, r2);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.55, 'rgba(252,254,255,.75)'); g.addColorStop(.85, 'rgba(255,255,255,.2)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    y.fillStyle = g; y.beginPath(); y.arc(ox, oy, r2, 0, 7); y.fill();
+  }
+  // fade the bottom away (a flat, soft base instead of a cut)
+  y.globalCompositeOperation = 'destination-in';
+  const f = y.createLinearGradient(0, base - h * .35, 0, base + h * .05);
+  f.addColorStop(0, 'rgba(0,0,0,1)'); f.addColorStop(1, 'rgba(0,0,0,0)');
+  y.fillStyle = f; y.fillRect(0, 0, W, H);
+  x.drawImage(L, 0, 0);
+}
+const clouds = tall
+  ? [[.18, .30, 520, 190], [.72, .40, 640, 230], [.35, .52, 760, 210], [.9, .58, 420, 140]]
+  : [[.12, .34, 640, 220], [.40, .24, 420, 150], [.62, .46, 820, 250], [.92, .38, 520, 180], [.28, .55, 560, 160]];
+for (const [cx, cy, w, h] of clouds) cloud(W * cx, H * cy, w * S * rr(.9, 1.15), h * S * rr(.9, 1.1));
+
+// ---- far hills: hazy blue-green
+function hill(y0, amp, freq, phase, top, bot, haze) {
+  x.beginPath(); x.moveTo(0, H);
+  for (let px = 0; px <= W; px += 6) {
+    const t = px / W;
+    const y = y0 - amp * (Math.sin(t * freq + phase) * .6 + Math.sin(t * freq * 2.3 + phase * 1.7) * .25 + Math.sin(t * freq * 5.1 + phase * .3) * .08);
+    x.lineTo(px, y);
+  }
+  x.lineTo(W, H); x.closePath();
+  const g = x.createLinearGradient(0, y0 - amp, 0, H); g.addColorStop(0, top); g.addColorStop(1, bot);
+  x.fillStyle = g; x.fill();
+  if (haze) { x.save(); x.clip(); const h2 = x.createLinearGradient(0, y0 - amp, 0, y0 + amp); h2.addColorStop(0, haze); h2.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = h2; x.fillRect(0, 0, W, H); x.restore(); }
+}
+hill(horizon - 10 * S, 60 * S, 5.2, 1.3, '#8cc6c9', '#6fb59a', 'rgba(220,245,255,.55)');
+hill(horizon + 40 * S, 70 * S, 3.4, 4.1, '#69b65a', '#3f8f2e', 'rgba(210,245,230,.35)');
+
+// ---- near hill: a big bright lawn curving across
+const nearY = H * (tall ? .80 : .80);
+function nearEdge(px) { const t = px / W; return nearY - 150 * S * Math.sin(t * Math.PI * .95 + .25) + 20 * S * Math.sin(t * 9 + 1); }
+x.beginPath(); x.moveTo(0, H);
+for (let px = 0; px <= W; px += 4) x.lineTo(px, nearEdge(px));
+x.lineTo(W, H); x.closePath();
+{
+  const g = x.createLinearGradient(0, nearY - 160 * S, 0, H);
+  g.addColorStop(0, '#9ee04a'); g.addColorStop(.25, '#6cc22b'); g.addColorStop(.7, '#3e9a1c'); g.addColorStop(1, '#2a7413');
+  x.fillStyle = g; x.fill();
+}
+x.save(); x.clip();
+// sunlit sheen along the top of the hill
+for (let i = 0; i < 3; i++) glow(W * rr(.3, .9), nearY - 120 * S, rr(500, 900) * S, [[0, 'rgba(230,255,170,.35)'], [1, 'rgba(230,255,170,0)']]);
+// grass: thousands of thin blades, darker below, lit tips above
+for (let layer = 0; layer < 3; layer++) {
+  const n = Math.round(W * H / 900 * (layer + 1) / 3);
+  for (let i = 0; i < n; i++) {
+    const px = R() * W, e = nearEdge(px), py = e + Math.pow(R(), 1.6) * (H - e);
+    const depth = (py - e) / (H - e + 1);
+    const len = (6 + depth * 34) * S * rr(.6, 1.3), lean = rr(-.5, .5) * len * .6;
+    const light = 40 + 38 * (1 - depth) + rr(-8, 8) + layer * 6;
+    x.strokeStyle = `hsla(${rr(88, 104).toFixed(0)},${rr(55, 75).toFixed(0)}%,${light.toFixed(0)}%,${rr(.25, .6).toFixed(2)})`;
+    x.lineWidth = (.6 + depth * 1.6) * S;
+    x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + lean * .3, py - len * .6, px + lean, py - len); x.stroke();
+  }
+}
+x.restore();
+// bright rim on the hill top
+x.beginPath(); for (let px = 0; px <= W; px += 4) { const y = nearEdge(px); px ? x.lineTo(px, y) : x.moveTo(px, y); }
+x.strokeStyle = 'rgba(235,255,190,.55)'; x.lineWidth = 3 * S; x.stroke();
+
+// ---- light swooshes: long translucent ribbons crossing the sky
+x.globalCompositeOperation = 'lighter';
+function swoosh(y0, y1, bend, width, col) {
+  const steps = 160;
+  // filled ribbon: draw many thin lines to make a soft band
+  for (let j = 0; j < 40; j++) {
+    const f = j / 39, a = Math.sin(f * Math.PI) ** 2;
+    x.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps, px = -W * .05 + t * W * 1.1;
+      const th = width * Math.sin(t * Math.PI) ** 1.4;
+      const py = y0 + (y1 - y0) * t - bend * Math.sin(t * Math.PI) + th * (f - .5);
+      i ? x.lineTo(px, py) : x.moveTo(px, py);
+    }
+    x.strokeStyle = col.replace('A', (a * .05).toFixed(3)); x.lineWidth = Math.max(1, width / 30); x.stroke();
+  }
+  // crisp bright edge line
+  x.beginPath();
+  for (let i = 0; i <= steps; i++) { const t = i / steps, px = -W * .05 + t * W * 1.1, th = width * Math.sin(t * Math.PI) ** 1.4, py = y0 + (y1 - y0) * t - bend * Math.sin(t * Math.PI) - th * .5; i ? x.lineTo(px, py) : x.moveTo(px, py); }
+  x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1.5 * S; x.stroke();
+}
+swoosh(H * .62, H * .30, 120 * S, 160 * S, 'rgba(255,255,255,A)');
+swoosh(H * .70, H * .42, 60 * S, 90 * S, 'rgba(170,240,255,A)');
+swoosh(H * .55, H * .58, 160 * S, 60 * S, 'rgba(220,255,200,A)');
+x.globalCompositeOperation = 'source-over';
+
+// ---- bubbles: clear glossy spheres with a rim, a coloured film, a highlight and a little sparkle
+function bubble(cx, cy, r, blur) {
+  x.save();
+  if (blur) x.filter = `blur(${blur}px)`;
+  // body: nearly clear, a touch of sky colour
+  let g = x.createRadialGradient(cx, cy, r * .2, cx, cy, r);
+  g.addColorStop(0, 'rgba(255,255,255,.02)'); g.addColorStop(.75, 'rgba(200,240,255,.10)'); g.addColorStop(.93, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill();
+  // thin-film colours along the lower rim
+  x.globalCompositeOperation = 'lighter';
+  g = x.createLinearGradient(cx - r, cy + r, cx + r, cy - r * .2);
+  g.addColorStop(0, 'rgba(120,255,200,.0)'); g.addColorStop(.3, 'rgba(120,255,200,.22)'); g.addColorStop(.55, 'rgba(255,170,240,.16)'); g.addColorStop(.8, 'rgba(120,200,255,.2)'); g.addColorStop(1, 'rgba(120,200,255,0)');
+  x.strokeStyle = g; x.lineWidth = r * .09; x.beginPath(); x.arc(cx, cy, r * .93, Math.PI * .1, Math.PI * 1.05); x.stroke();
+  // main highlight, top-left, a soft curved window
+  x.globalCompositeOperation = 'source-over';
+  x.translate(cx - r * .38, cy - r * .42); x.rotate(-.7);
+  g = x.createRadialGradient(0, 0, 0, 0, 0, r * .42);
+  g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(.45, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.scale(1, .55); x.beginPath(); x.arc(0, 0, r * .42, 0, 7); x.fill();
+  x.restore();
+  // small bounce light, bottom-right
+  x.save(); if (blur) x.filter = `blur(${blur}px)`;
+  const g2 = x.createRadialGradient(cx + r * .45, cy + r * .5, 0, cx + r * .45, cy + r * .5, r * .25);
+  g2.addColorStop(0, 'rgba(255,255,255,.55)'); g2.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g2; x.beginPath(); x.arc(cx + r * .45, cy + r * .5, r * .25, 0, 7); x.fill();
+  x.restore();
+}
+// bokeh discs first (far), then bubbles
+x.globalCompositeOperation = 'lighter';
+for (let i = 0; i < 70; i++) {
+  const r = rr(8, 46) * S, px = R() * W, py = R() * H * .85;
+  const col = R() < .5 ? '255,255,255' : R() < .5 ? '190,240,255' : '220,255,190';
+  glow(px, py, r, [[0, `rgba(${col},${rr(.05, .14).toFixed(3)})`], [.8, `rgba(${col},${rr(.04, .1).toFixed(3)})`], [1, `rgba(${col},0)`]]);
+}
+x.globalCompositeOperation = 'source-over';
+const bubs = [];
+for (let i = 0; i < (tall ? 26 : 30); i++) {
+  const big = R() < .18, r = (big ? rr(60, 130) : rr(10, 46)) * S;
+  bubs.push([R() * W, rr(.05, .95) * H, r, big && R() < .5 ? 4 * S : 0]);
+}
+bubs.sort((a, b) => a[2] - b[2]).forEach(b => bubble(...b));
+
+// ---- fine grain so the gradients never band
+const id = x.getImageData(0, 0, W, H), d = id.data;
+for (let i = 0; i < d.length; i += 4) { const n = (R() - .5) * 5; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+x.putImageData(id, 0, 0);
+window.done = true;
+</script></body></html>

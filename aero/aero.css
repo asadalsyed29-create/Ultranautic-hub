@@ -1,0 +1,47 @@
+/* Frutiger Aero look, shared by the hub and every app (Outernautica's beta; only loaded for that account by aero/aero.js).
+   Sky, glass and gloss: frosted white-blue panels with a bright top edge, glossy buttons with a light upper half,
+   a humanist font (Selawik, SIL Open Font License, aero/fonts/OFL.txt). Each app's own sheet (aero/<app>.css) uses these. */
+@font-face{font-family:AeroSans;src:url(fonts/selawik-300.woff2) format("woff2");font-weight:300;font-display:swap}
+@font-face{font-family:AeroSans;src:url(fonts/selawik-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:AeroSans;src:url(fonts/selawik-600.woff2) format("woff2");font-weight:500 600;font-display:swap}
+@font-face{font-family:AeroSans;src:url(fonts/selawik-700.woff2) format("woff2");font-weight:700 900;font-display:swap}
+
+html.aero{
+  --ae-font:AeroSans,"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  --ae-ink:#0d2b48;--ae-dim:#46698a;--ae-faint:#7d9bb6;--ae-line:rgba(104,156,204,.55);--ae-line2:rgba(255,255,255,.85);
+  --ae-blue-ink:#0b5fae;--ae-green-ink:#2f7d0f;
+  /* glass panel */
+  --ae-glass:linear-gradient(180deg,rgba(255,255,255,.88) 0%,rgba(236,247,255,.76) 46%,rgba(218,238,253,.72) 100%);
+  --ae-glass-solid:linear-gradient(180deg,#ffffff 0%,#eef7ff 46%,#dcedfb 100%);
+  --ae-glass-sh:inset 0 1px 0 rgba(255,255,255,.95),0 1px 2px rgba(10,70,130,.12),0 8px 22px rgba(10,70,130,.16);
+  /* glossy toolbar strip */
+  --ae-bar:linear-gradient(180deg,#fdfeff 0%,#e7f3fe 49%,#d2e8fa 51%,#e3f1fd 100%);
+  --ae-bar-dark:linear-gradient(180deg,#5fb6f2 0%,#2a8fe0 49%,#1176cc 51%,#2b93e3 100%);
+  /* buttons: white glass, aqua blue, lime green */
+  --ae-btn:linear-gradient(180deg,#ffffff 0%,#f2f9ff 48%,#dcedfb 52%,#ebf6ff 100%);
+  --ae-btn-hi:linear-gradient(180deg,#ffffff 0%,#e6f5ff 48%,#c6e4fb 52%,#dff1ff 100%);
+  --ae-btn-bd:#93bfe2;
+  --ae-blue:linear-gradient(180deg,#a6e0ff 0%,#4eb1f4 47%,#1688e0 53%,#33a7f3 100%);
+  --ae-blue-bd:#0d68b3;
+  --ae-green:linear-gradient(180deg,#dcf9a8 0%,#8fd843 47%,#5cb520 53%,#80d23a 100%);
+  --ae-green-bd:#3d8714;
+  --ae-red:linear-gradient(180deg,#ffd0c4 0%,#ff8a6b 47%,#e5502d 53%,#f2724f 100%);
+  --ae-red-bd:#a8341a;
+  --ae-gloss:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 2px rgba(255,255,255,.35),0 1px 3px rgba(8,60,120,.28);
+  --ae-press:inset 0 2px 5px rgba(8,60,120,.35);
+  --ae-input:linear-gradient(180deg,#f3f9ff,#ffffff 40%);
+  --ae-input-sh:inset 0 1px 2px rgba(10,60,110,.18);
+  --ae-focus:0 0 0 3px rgba(80,180,255,.35);
+  --ae-sky:url(sky-wide.jpg);
+}
+@media (orientation:portrait){html.aero{--ae-sky:url(sky-tall.jpg)}}
+
+html.aero,html.aero body,html.aero button,html.aero input,html.aero select,html.aero textarea,html.aero div,html.aero span,html.aero b,html.aero p,
+html.aero h1,html.aero h2,html.aero h3,html.aero h4,html.aero label,html.aero a,html.aero li,html.aero small,html.aero i,html.aero em,html.aero strong,html.aero td,html.aero th{font-family:var(--ae-font)!important}
+html.aero code,html.aero pre,html.aero kbd,html.aero .mono{font-family:ui-monospace,Consolas,"Cascadia Mono",monospace!important}
+html.aero ::selection{background:#9fd3ff;color:#062440}
+html.aero ::-webkit-scrollbar{width:11px;height:11px}
+html.aero ::-webkit-scrollbar-track{background:rgba(255,255,255,.35)}
+html.aero ::-webkit-scrollbar-thumb{background:linear-gradient(90deg,#e9f5ff,#b9dcf6);border:1px solid #8fbde3;border-radius:6px}
+html.aero input[type=range]{accent-color:#1688e0}
+html.aero input[type=checkbox],html.aero input[type=radio]{accent-color:#1688e0}

@@ -2,6 +2,7 @@
 // Deep water lit faintly from the surface: slow light shafts that sway, marine snow drifting down, now and then a few
 // bubbles rising, and faint glowing specks far below. Drawn on the same #sky canvas.
 (() => {
+  if (window.HUB_AERO) return; // Outernautica's Frutiger Aero beta paints its own sky (aero/hub.js)
   window.HUB_OCEAN = true;
   document.documentElement.classList.add('ocean');
   const c = document.getElementById('sky'); if (!c) return;

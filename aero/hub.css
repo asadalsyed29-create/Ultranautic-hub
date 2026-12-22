@@ -1,0 +1,138 @@
+/* Frutiger Aero: the hub (index.html + hub/*.css). Owner beta. */
+html.aero{--bg:#cfeaff;--panel:rgba(255,255,255,.78);--line:rgba(104,156,204,.55);--tx:#0d2b48;--dim:#46698a;--acc:#1580d6;--acc2:#fff;
+  background:#7cc4f2 var(--ae-sky) center/cover no-repeat fixed}
+html.aero body{color:var(--ae-ink)}
+html.aero #sky{z-index:-1}
+
+/* buttons */
+html.aero button,html.aero .btn{background:var(--ae-btn);border:1px solid var(--ae-btn-bd);color:#0c3a63;border-radius:8px;box-shadow:var(--ae-gloss);text-shadow:0 1px 0 rgba(255,255,255,.8);font-weight:600}
+html.aero button:hover,html.aero .btn:hover{background:var(--ae-btn-hi)}
+html.aero button:active,html.aero .btn:active{box-shadow:var(--ae-press);transform:none}
+html.aero .btn.pri,html.aero button.pri{background:var(--ae-blue);border-color:var(--ae-blue-bd);color:#fff;text-shadow:0 1px 1px rgba(0,50,110,.55)}
+html.aero .btn.pri:hover,html.aero button.pri:hover{filter:brightness(1.06)}
+html.aero button.bad{background:var(--ae-btn);border-color:#e08a78;color:#a8341a}
+html.aero button:disabled{opacity:.55}
+/* the green Play buttons on app cards and slides */
+html.aero .app .row button.pri,html.aero .ap2Card .pri,html.aero .ap2Slide .pri,html.aero .hmSlide .pri{background:var(--ae-green);border-color:var(--ae-green-bd);text-shadow:0 1px 1px rgba(30,80,0,.55)}
+
+/* inputs */
+html.aero input,html.aero textarea,html.aero .bar input,html.aero .ov input,html.aero .ov textarea,html.aero #acct input,html.aero #ytGate input,html.aero #h2SearchOv .hd input,html.aero .ov .chatIn textarea{
+  background:var(--ae-input);color:var(--ae-ink);border:1px solid #8fb8da;border-radius:7px;box-shadow:var(--ae-input-sh)}
+html.aero input:focus,html.aero textarea:focus{outline:0;border-color:#3d9be6;box-shadow:var(--ae-input-sh),var(--ae-focus)}
+html.aero .ov textarea,html.aero .lines .line b,html.aero #dlgCode,html.aero #ytGate .code b,html.aero .h2Ev .cd{font-family:ui-monospace,Consolas,monospace!important}
+
+/* header: a glass bar */
+html.aero header{background:var(--ae-glass);border:1px solid var(--ae-line2);border-radius:16px;box-shadow:var(--ae-glass-sh);padding:8px 72px 8px 10px;background:linear-gradient(180deg,rgba(255,255,255,.94) 0%,rgba(236,247,255,.88) 46%,rgba(214,236,252,.86) 100%)}
+html.aero header h1{color:#0b3a66;text-shadow:0 1px 0 #fff}
+html.aero header p{color:var(--dim)}
+html.aero header img{box-shadow:0 2px 6px rgba(10,60,120,.3);border:1px solid rgba(255,255,255,.9)}
+html.aero #me{top:50%;right:10px;margin-top:-26px;border:2px solid #fff;background:#3a9ae8;box-shadow:0 0 0 1px #2b86d4,0 3px 8px rgba(10,70,140,.35);border-radius:50%}
+html.aero #meMenu{top:50%;right:36px}
+html.aero #meMenu button{background:var(--ae-glass-solid);border:1px solid var(--ae-btn-bd);border-radius:20px}
+html.aero #meShade{background:rgba(160,205,240,.45);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+html.aero .av{background:linear-gradient(180deg,#7cc8ff,#2386d8);color:#fff;border:1px solid #fff;text-shadow:0 1px 1px rgba(0,40,90,.5)}
+
+/* tabs */
+html.aero #tabs{background:var(--ae-bar);border:1px solid var(--ae-line2);border-radius:12px;box-shadow:var(--ae-glass-sh);padding:3px}
+html.aero #tabs button{background:none;border:0;box-shadow:none;border-radius:9px;color:var(--dim)}
+html.aero #tabs button.on{background:var(--ae-blue);color:#fff;text-shadow:0 1px 1px rgba(0,50,110,.5);box-shadow:var(--ae-gloss)}
+/* bottom bar: a glossy glass dock */
+html.aero #bnav{background:var(--ae-glass);border-top:1px solid #fff;box-shadow:0 -6px 20px rgba(10,70,130,.16),inset 0 1px 0 #fff;backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4)}
+html.aero #bnav button{background:none;border:0;box-shadow:none;border-radius:0;color:#4c7092;text-shadow:none;font-weight:600}
+html.aero #bnav button.on{color:#0b67bb;background:radial-gradient(ellipse 60% 55% at 50% 40%,rgba(120,200,255,.45),transparent 70%)}
+html.aero #bnav button.on svg{stroke:#0e74d0;filter:drop-shadow(0 0 4px rgba(80,180,255,.8))}
+
+/* panels: frosted glass, rounded */
+html.aero .app,html.aero .log section,html.aero .ap2Card,html.aero .h2C,html.aero .gmReq,html.aero .h2Today div,html.aero .hmFeed,html.aero .prow,html.aero #dlg .box,html.aero .toast,html.aero .pushBar,html.aero .rep{
+  background:var(--ae-glass);border:1px solid var(--ae-line2);border-radius:14px;box-shadow:var(--ae-glass-sh);color:var(--ae-ink)}
+html.aero .app,html.aero .ap2Card,html.aero .hmFeed{backdrop-filter:blur(10px) saturate(1.3);-webkit-backdrop-filter:blur(10px) saturate(1.3)}
+html.aero .prow{border-radius:12px}
+html.aero .prow.new{border-color:#4aa8ef;box-shadow:var(--ae-glass-sh),0 0 0 2px rgba(80,180,255,.3)}
+html.aero .app img,html.aero .ap2Card .top img,html.aero .ap2Slide img,html.aero .gmReq img,html.aero .ap2Mod img{border-radius:14px;border:1px solid #fff;box-shadow:0 2px 6px rgba(10,60,120,.3)}
+html.aero .app .kind,html.aero .log .d,html.aero .h2Who span,html.aero .hmTag{color:#0f74c9}
+html.aero .log li b{color:var(--ae-ink)}
+html.aero .note,html.aero .hmLive,html.aero .check{color:var(--dim)}
+html.aero .check.bad{color:#c2401f}html.aero .check.good{color:#2f8a12}
+html.aero h3.sub{color:#2a5579}
+
+/* overlays (Settings, Mods, Chat, profiles, search): sky behind, glass header */
+html.aero .ov{background:#8cccf4 var(--ae-sky) center/cover no-repeat}
+html.aero .ov .hd{background:var(--ae-bar);border-bottom:1px solid #9cc6e6;box-shadow:0 2px 10px rgba(10,70,130,.15)}
+html.aero .ov .hd h3{color:#0b3a66;text-shadow:0 1px 0 #fff}
+html.aero .ov .bd{background:rgba(255,255,255,.55);border-left:1px solid rgba(255,255,255,.8);border-right:1px solid rgba(255,255,255,.8);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+html.aero .ov label,html.aero #acct label,html.aero #ytGate label{color:#2a5579}
+html.aero #dlg{background:rgba(150,200,240,.45);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+html.aero #dlgCode{background:#f6fbff;border:1px solid #9cc6e6;border-radius:6px}
+html.aero #acct,html.aero #ytGate{background:#8cccf4 var(--ae-sky) center/cover no-repeat}
+html.aero #acct .box,html.aero #ytGate .box{background:var(--ae-glass);border:1px solid #fff;border-radius:18px;box-shadow:var(--ae-glass-sh);margin-top:24px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+html.aero #ytGate .code{background:#f6fbff;border:1px solid #4aa8ef;border-radius:8px}
+html.aero #ytGate .ygWarn{background:#fff3ee;border-color:#e59a85;color:#a8341a;border-radius:8px}
+html.aero #ytGate ol,html.aero .pushBar span,html.aero .rep .rh,html.aero .rep .rc{color:var(--dim)}
+html.aero .rep .rt{color:#5a1020;background:rgba(255,120,140,.18)}
+html.aero .toast{border-color:#4aa8ef}
+
+/* segmented controls and chips */
+html.aero .seg{border:1px solid var(--ae-btn-bd);border-radius:9px;overflow:hidden;box-shadow:var(--ae-gloss)}
+html.aero .seg button{border-radius:0;box-shadow:none;border:0;border-right:1px solid #b5d4ec}
+html.aero .seg button.on,html.aero .ap2Seg button.on,html.aero .gTabs button.on,html.aero .chip.on{background:var(--ae-blue);border-color:var(--ae-blue-bd);color:#fff;text-shadow:0 1px 1px rgba(0,50,110,.5)}
+html.aero .chip,html.aero .ap2Seg button,html.aero .gTabs button{border-radius:999px}
+html.aero .tag{background:var(--ae-blue);color:#fff;border-radius:4px;text-shadow:0 1px 1px rgba(0,50,110,.5)}
+html.aero .yt{background:var(--ae-btn);border:1px solid var(--ae-btn-bd);border-radius:8px;color:#0c3a63;box-shadow:var(--ae-gloss)}
+
+/* Home */
+html.aero .h2Ban,html.aero .pban{background:linear-gradient(180deg,#5db7f2,#bfe6ff);border-bottom:1px solid #fff;border-radius:0 0 18px 18px}
+html.aero .h2Who .av,html.aero .pban+.prof .av{border-color:#fff;box-shadow:0 3px 10px rgba(10,70,140,.35)}
+html.aero .h2Who b{color:#0b3a66;text-shadow:0 1px 0 #fff}
+html.aero .h2Lvl{background:var(--ae-glass);border:1px solid #fff;border-radius:14px;box-shadow:var(--ae-glass-sh);padding:10px 12px}
+html.aero .h2Lvl .bar,html.aero .ap2Card .bd .bar{height:10px;background:linear-gradient(180deg,#cfe3f2,#f2f8fd);border:1px solid #9cc0de;border-radius:6px;overflow:hidden;box-shadow:inset 0 1px 2px rgba(10,60,110,.2)}
+html.aero .h2Lvl .bar i,html.aero .ap2Card .bd .bar i{background:linear-gradient(180deg,#c9f590 0%,#7fd23a 50%,#5ab51e 51%,#86d943 100%);border-radius:5px}
+html.aero .h2Search{background:var(--ae-input);color:var(--dim);border:1px solid #8fb8da;border-radius:999px;box-shadow:var(--ae-input-sh),0 2px 8px rgba(10,70,130,.12);text-shadow:none;font-weight:400}
+html.aero .h2P .im,html.aero .gmTile .im,html.aero .h2C .th,html.aero .hmTile,html.aero .h2Ev{border:1px solid #fff;border-radius:14px;overflow:hidden;box-shadow:0 4px 12px rgba(10,70,140,.28)}
+html.aero .h2P,html.aero .gmTile{background:none;border:0;box-shadow:none;text-shadow:none}
+html.aero .h2P b,html.aero .gmTile b{color:var(--ae-ink)}
+html.aero .h2P .im span,html.aero .gmTile .im span,html.aero .h2Ev .cd,html.aero .hmChip{background:rgba(255,255,255,.85);color:#0b3a66;border-radius:999px;box-shadow:0 1px 3px rgba(0,40,90,.3)}
+html.aero .h2Ev .cd{color:#b85a00}
+html.aero .hmHead h3,html.aero .ap2Head h2{color:#0b3a66;text-shadow:0 1px 0 rgba(255,255,255,.9)}
+html.aero .hmLink{background:none;border:0;box-shadow:none;color:#0b67bb}
+html.aero .hmFr{background:none;border:0;box-shadow:none}
+html.aero .hmFr.on .av{outline-color:#62c22a}
+html.aero .hmPlus{background:rgba(255,255,255,.55);border:1px dashed #7fb2db}
+html.aero .gmMake .im{border-style:dashed;background:rgba(255,255,255,.55)}
+html.aero .dot,html.aero .hmChip:before,html.aero .hmTile .g:before{background:radial-gradient(circle at 35% 30%,#d8ffb0,#4fbf18 60%,#2f8a0c);box-shadow:0 0 4px rgba(90,200,30,.8)}
+/* captions over pictures: white text on a deep sky-blue glass strip */
+html.aero .hmSlide .in,html.aero .hmTile .in,html.aero .ap2Slide .in,html.aero .h2Ev .in{background:linear-gradient(rgba(10,70,140,0),rgba(8,60,125,.78) 55%);color:#fff;text-shadow:0 1px 2px rgba(0,30,70,.6)}
+html.aero .hmSlide .in *,html.aero .hmTile .in *,html.aero .ap2Slide .in .t *,html.aero .h2Ev .in *{color:#fff}
+html.aero .ap2Slide .t>i,html.aero .hmSlide .hmTag{color:#b8ecff!important}
+html.aero .ap2Slide{border-bottom:1px solid #fff;border-radius:0 0 18px 18px;overflow:hidden}
+html.aero .hmSlides{border:1px solid #fff;border-radius:16px;box-shadow:0 4px 14px rgba(10,70,140,.3)}
+html.aero .hmDots i,html.aero .ap2Dots i{border-radius:50%;background:rgba(255,255,255,.7);box-shadow:inset 0 0 0 1px #8fbde3}
+html.aero .hmDots i.on,html.aero .ap2Dots i.on{background:radial-gradient(circle at 35% 30%,#bfe8ff,#1688e0 70%);box-shadow:0 0 5px rgba(40,150,240,.8)}
+html.aero .hmMods{background:linear-gradient(180deg,#73c3f7,#2a8fe0)}
+html.aero .hmAct{border-bottom:1px solid rgba(120,170,215,.35)}
+html.aero .h2Today b{color:#0b67bb}
+html.aero .ap2Mod{background:var(--ae-glass);border-radius:12px}
+html.aero .ap2Card .st .live{color:#2f7d0f}
+html.aero .h2Av.on:after{background:#5ac21e;border-color:#fff}
+
+/* chat */
+html.aero .msg{border-bottom:1px solid rgba(120,170,215,.35)}
+html.aero .msg .mn{background:none;border:0;box-shadow:none;color:#0b67bb}
+html.aero .msg.mine .mn{color:#2f7d0f}
+html.aero .msg .mdel,html.aero .mmore{border-radius:999px}
+html.aero .chatIn{background:var(--ae-bar);border-top:1px solid #9cc6e6}
+html.aero .phere{color:#2f7d0f}
+html.aero .pb{background:none;border:1px solid transparent;box-shadow:none}
+html.aero .pb.sel{background:var(--ae-glass);border-color:#fff;border-radius:12px;box-shadow:var(--ae-glass-sh)}
+html.aero .pb.gal span{color:#a05a00}html.aero .pb.gal.cit span{color:#0b67bb}
+html.aero .guide{border-top-color:#9cc6e6}
+
+/* the "Hub" tab above an open app */
+html.aero #back{background:var(--ae-bar);border:1px solid #9cc6e6;border-top:0;color:#0b3a66;border-radius:0 0 10px 10px}
+
+/* text that sits right on the sky gets the soft white Aero glow so it reads on clouds and grass */
+html.aero .hmHead h3,html.aero .ap2Head h2,html.aero .hmHead .hmLive,html.aero #p-home>.note,html.aero .page>.note,html.aero .page .note,html.aero h3.sub,html.aero .h2Who b,html.aero .h2P b,html.aero .h2P i,html.aero .gmTile b,html.aero .gmTile i,html.aero .hmFr b,html.aero .hmFr span,html.aero .hmLink,html.aero .bar>span,html.aero .pbname,html.aero .pbinfo{
+  text-shadow:0 0 6px #fff,0 0 3px #fff,0 0 1px #fff}
+html.aero .hmFeed .note,html.aero .app .note{text-shadow:none}
+html.aero .page,html.aero .ov .bd{text-shadow:0 0 6px #fff,0 0 3px #fff,0 0 1px #fff}
+html.aero .page .in,html.aero .page .tag,html.aero .page .h2P .im span{text-shadow:0 1px 2px rgba(0,30,70,.6)}
+html.aero .page .h2P .im span,html.aero .page .gmTile .im span{text-shadow:none}

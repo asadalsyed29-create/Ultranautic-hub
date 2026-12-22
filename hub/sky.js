@@ -1,6 +1,6 @@
 // UltraNautic Hub background: deep space with slow-drifting stars, soft nebula clouds and the odd shooting star.
 (() => {
-  const c = document.getElementById('sky'); if (!c || window.HUB_OCEAN) return;
+  const c = document.getElementById('sky'); if (!c || window.HUB_OCEAN || window.HUB_AERO) return;
   const x = c.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let W = 0, H = 0, D = 1, stars = [], neb = null, shoot = null, last = 0;
   function rnd(a, b) { return a + Math.random() * (b - a); }
