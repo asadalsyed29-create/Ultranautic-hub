@@ -149,6 +149,11 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
       <p>Your carrier can't fly. Grab supplies by day, build it into a home, and be inside before the Space Gulper comes at night.</p>
       <div class="row"><button class="pri" data-open="carrier/?app=1" data-name="Carrier Night">Play</button></div>
     </section>
+    <section class="app" id="chessApp" style="display:none">
+      <div class="top"><img src="icons/v2/chess.jpg" alt=""><div><div class="kind">Board game</div><h2>Chess Sandbox</h2></div></div>
+      <p>Play a bot you set up yourself, or break every rule: move anywhere, spawn and transform pieces, grow the board.</p>
+      <div class="row"><button class="pri" data-open="chess/" data-name="Chess Sandbox">Play</button></div>
+    </section>
   </div>
   <p class="note">On iPhone, use Safari: tap Share, then “Add to Home Screen”.</p>
   </div>
@@ -324,6 +329,9 @@ const CARRIER_OPEN = Date.UTC(2027, 0, 25, 21, 0, 0);
 function carrierShown() { let a = null; try { a = JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { } return Date.now() >= CARRIER_OPEN || (!!a && String(a.name || '').toLowerCase() === 'outernautica'); }
 function showCarrier() { const on = carrierShown(); $('carrierApp').style.display = on ? '' : 'none'; if (on && !APPS.some(a => a[1] === 'carrier/')) APPS.push(['carrier/sw.js', 'carrier/']); }
 showCarrier(); addEventListener('storage', showCarrier); setInterval(showCarrier, 60000);
+// Chess Sandbox: owner-only beta for now
+function showChess() { let a = null; try { a = JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { } const on = !!a && String(a.name || '').toLowerCase() === 'outernautica'; $('chessApp').style.display = on ? '' : 'none'; if (on && !APPS.some(x => x[1] === 'chess/')) APPS.push(['chess/sw.js', 'chess/']); }
+showChess(); addEventListener('storage', showChess);
 // Nautic Studio (the reworked Nautic Editor): beta for Outernautica only; everyone else keeps Nautic Editor
 function studioShown() { return true; }
 function showStudio() { const on = studioShown(), b = $('nauticOpen'); $('nauticName').textContent = on ? 'Nautic Studio' : 'Nautic Editor'; b.dataset.open = on ? 'studio/' : 'nautic/'; b.dataset.name = on ? 'Nautic Studio' : 'Nautic Editor'; $('nauticDesc').textContent = on ? 'Animate, draw and edit photos: video editing with keyframes, shapes and motion, painting with rulers and symmetry, and pro photo tools, plus 3D models and music.' : 'Edit videos with keyframes and effects, draw with 200 brushes, and edit photos with layers, masks and filters. Export up to 4K.'; if (on && !APPS.some(a => a[1] === 'studio/')) APPS.push(['studio/sw.js', 'studio/']); const mu = $('musicApp'); if (mu) mu.style.display = on ? 'none' : ''; }
@@ -374,7 +382,7 @@ HubSocial.init({ tab: goTab }); HubChat.init();
 fetch('online/modmaker/', { method: 'HEAD', cache: 'no-store' }).then(r => { if (r.ok) { $('modsTab').style.display = ''; $('bnavMods').style.display = ''; } }).catch(() => { });
 HubTools.check(); addEventListener('storage', HubTools.check); setInterval(HubTools.check, 60000);
 HubModReview.check(); addEventListener('storage', HubModReview.check); setInterval(HubModReview.check, 60000);
-HubAccount.init(() => HubChat.gate(() => { showCarrier(); showStudio(); showHome(); HubFeedback.check(); HubTools.check(); HubModReview.check(); fromHash(); addEventListener('hashchange', fromHash); HubChat.askPush(); }));
+HubAccount.init(() => HubChat.gate(() => { showCarrier(); showChess(); showStudio(); showHome(); HubFeedback.check(); HubTools.check(); HubModReview.check(); fromHash(); addEventListener('hashchange', fromHash); HubChat.askPush(); }));
 // an app asks the hub to show one of its tabs
 addEventListener('message', e => { if (e.origin !== location.origin || !e.data || e.data.t !== 'ultranautic') return;
   // Nautic Online says which server you are playing in ('' = left), for your profile's Join button
