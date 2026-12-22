@@ -1,0 +1,44 @@
+/* Frutiger Aero: NauticX (owner beta). Blue Aero glass panels and glossy bars with white text, the painted sky in the library. */
+html.aero{
+  --bg:#1d64ad;
+  --pn:linear-gradient(180deg,rgba(64,150,226,.97) 0%,rgba(40,124,206,.97) 60%,rgba(30,108,192,.97) 100%);
+  --pn2:linear-gradient(180deg,rgba(255,255,255,.32) 0%,rgba(255,255,255,.12) 48%,rgba(255,255,255,.04) 52%,rgba(255,255,255,.14) 100%);
+  --ln:rgba(255,255,255,.38);--tx:#fff;--mu:#d6ecff;--ac:#1a8cf0;--gn:#5cb520;--rd:#e5502d}
+html.aero body{text-shadow:var(--ae-wtext)}
+html.aero #top,html.aero .ph,html.aero .studio-ui .stop{background:var(--ae-bar-dark)!important;border-color:rgba(255,255,255,.45)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 2px 8px rgba(0,40,100,.3)}
+html.aero .ph{color:#fff}
+html.aero #logo b{color:#d2f1ff}
+html.aero .tb{border-color:rgba(255,255,255,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+html.aero .tb:hover{background:linear-gradient(180deg,rgba(255,255,255,.5) 0%,rgba(255,255,255,.22) 48%,rgba(255,255,255,.1) 52%,rgba(255,255,255,.24) 100%)}
+html.aero .tb.on,html.aero #tbcats button.on,html.aero .sego.on{background:var(--ae-btn);border-color:#fff;color:#0b4a86;text-shadow:0 1px 0 #fff;box-shadow:var(--ae-gloss)}
+html.aero .tb.on .ico{stroke:#0b4a86}
+html.aero #playbtn{background:var(--ae-green);border-color:var(--ae-green-bd);text-shadow:0 1px 1px rgba(30,80,0,.6);box-shadow:var(--ae-gloss)}
+html.aero #playbtn.stop{background:var(--ae-red);border-color:var(--ae-red-bd)}
+html.aero .codebtn,html.aero .hasc{background:linear-gradient(180deg,#fff2b8 0%,#ffd04a 47%,#efa818 53%,#ffc93a 100%);color:#4a2c00;text-shadow:0 1px 0 rgba(255,255,255,.6);box-shadow:var(--ae-gloss)}
+html.aero .tbi{border-radius:10px}
+html.aero .tbi:hover{border-color:#fff;box-shadow:0 0 8px rgba(160,230,255,.8)}
+html.aero .sw{background:radial-gradient(circle at 50% 35%,rgba(255,255,255,.55),rgba(160,215,250,.35) 70%);border:1px solid rgba(255,255,255,.5)}
+html.aero .er.sel{background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(200,235,255,.35));box-shadow:inset 0 0 0 1px #fff}
+html.aero .pr,html.aero .tg,html.aero .arow,html.aero .ssec,html.aero .sruler,html.aero .cedit{border-color:rgba(255,255,255,.2)}
+html.aero .cl{color:#d2f1ff}
+/* fields: deep glass with white text */
+html.aero #tbsearch,html.aero #cmdsearch,html.aero .pr input:not([type=checkbox]):not([type=range]):not([type=color]),html.aero .pr select,html.aero #sugbar,html.aero .mkmenu input:not([type=checkbox]),html.aero #libsearch,
+html.aero .studio-ui input:not([type=checkbox]):not([type=range]):not([type=color]),html.aero .studio-ui select,html.aero .strack,html.aero .gcode{background:rgba(6,48,104,.5)!important;border-color:rgba(255,255,255,.45)!important;box-shadow:inset 0 1px 3px rgba(0,20,60,.45)}
+html.aero #codeta{background:#0c3a72;box-shadow:inset 0 1px 4px rgba(0,20,60,.5)}
+html.aero #output{background:rgba(8,50,104,.9)}
+/* the 3D view gets a sky while it loads */
+html.aero #view{background:#7cc4f2 var(--ae-sky) center/cover no-repeat}
+/* floating boxes and menus */
+html.aero .gmbox,html.aero #pmenu,html.aero .sside,html.aero .stime,html.aero #spotbar,html.aero .segp,html.aero #dock{background:var(--ae-dglass-solid)!important;border:1px solid var(--ae-dglass-bd)!important;box-shadow:var(--ae-dglass-sh)}
+html.aero .mbox{border-radius:16px;box-shadow:var(--ae-dglass-sh),0 20px 50px rgba(0,40,100,.4)}
+html.aero .gmbox button{background:var(--ae-blue);border:1px solid var(--ae-blue-bd);box-shadow:var(--ae-gloss)}
+html.aero .modal,html.aero #gmenu{background:rgba(110,180,235,.4);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+html.aero #library{background:linear-gradient(180deg,rgba(14,78,156,.78) 0%,rgba(22,96,180,.62) 55%,rgba(30,110,196,.4) 100%),#7cc4f2 var(--ae-sky) center/cover no-repeat}
+html.aero #libclose{background:var(--ae-btn);border-color:#fff;color:#0b4a86;text-shadow:0 1px 0 #fff;box-shadow:var(--ae-gloss)}
+html.aero .lgb button,html.aero .citem,html.aero .sseg,html.aero .sego,html.aero .segc{background:var(--pn2);border-color:rgba(255,255,255,.45)}
+html.aero .sseg.set{background:linear-gradient(180deg,rgba(255,240,170,.5),rgba(255,200,60,.3))}
+html.aero .tbi.scr .scri,html.aero .scrghost{background:var(--pn)}
+/* play-mode overlays: Aero glass instead of black */
+html.aero #hpw,html.aero #phint,html.aero #toasts div,html.aero #lb,html.aero #pscore,html.aero #prompt,html.aero #backpack button,html.aero #pmbtn{background:var(--ae-dglass)!important;border:1px solid var(--ae-dglass-bd);box-shadow:var(--ae-dglass-sh)}
+html.aero #backpack button.on{background:var(--ae-jewel),linear-gradient(180deg,#9be65a,#3f9a16)!important}
+html.aero #prompt b{color:#0b4a86;background:var(--ae-btn)}
