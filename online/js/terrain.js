@@ -329,7 +329,7 @@ function buildTerrainChunk(gl, T, cx, cz, decos) {
     // the owner's detailed zone round Riebeck (js/riebeck-zone.js draws its own detailed ground, grass and trees there): only the trees' colliders stay
     if (window.RB_ZONE && !REGION_NOW && Math.hypot(x - RB_ZONE.x, z - RB_ZONE.z) < RB_ZONE.r) { if (info.b === 2 && r < 0.024) colliders.push({ x, z, y0: y - 1, y1: y + 6 * s, r: (r < 0.018 ? 0.4 : 0.35) * s }); continue; }
     const dk = split ? Detail.kind(info.b, r, N.hash(gx, gz, 506)) : null;
-    decorate(dk ? (dk.tree ? rmbT : rmbG) : dmb, colliders, info.b, r, x, y, z, s, rot, N.hash(gx, gz, 506), decos);
+    decorate(dk ? (dk.tree || dk.rock ? rmbT : rmbG) : dmb, colliders, info.b, r, x, y, z, s, rot, N.hash(gx, gz, 506), decos);
     if (r < 0.13 || info.b === 8) decorate(lmb, noCol, info.b, r, x, y, z, s, rot, N.hash(gx, gz, 506), decos); // far away only the bigger things
   }
   return { mesh: mb.build(gl), deco: dmb.build(gl), decoLo: lmb.build(gl), decoT: rmbT ? rmbT.build(gl) : null, decoG: rmbG ? rmbG.build(gl) : null, colliders };

@@ -25,13 +25,17 @@ const Detail = window.Detail = {
     if (q === 'mid') return { R: 48, RT: 38, blades: 17, leaves: 0.85, ms: 5 };
     return { R: 58, RT: 46, blades: 22, leaves: 1, ms: 6 };
   },
+  // the boulders decorate() puts down, per biome: [from, to, size, colour] (grassland's are in kind())
+  ROCKS: { 1: [0.03, 0.045, 0.6, '#b8b0a0'], 4: [0.028, 0.042, 1.2, '#c9965a'], 5: [0.072, 0.085, 1, '#a9b4c4'], 6: [0, 0.05, 1.4, '#7d7b82'], 12: [0, 0.03, 1.4, ['#a85434', '#c4683c']],
+    13: [0, 0.012, 0.8, '#b09a78'], 19: [0.01, 0.016, 0.6, '#d8ccbc'], 20: [0.022, 0.04, 1.3, ['#9a6248', '#b07c5c']], 11: [0, 0.05, 1.3, ['#3a3230', '#4a3e38']] },
   zones() { return this.active ? [this.zT, this.zG] : null; },
   // which of the world's decorations get redrawn here (the same rolls as decorate() in terrain.js)
   kind(b, r, r2) {
+    const rk = this.ROCKS[b]; if (rk && r >= rk[0] && r < rk[1]) return { rock: rk[2], col: typeof rk[3] === 'string' ? rk[3] : rk[3][r2 < 0.5 ? 0 : 1], b };
     if (b === 2) {
       if (r < 0.018) return { tree: 'leafy', k: 1.25, col: '#4fae4a' };
       if (r < 0.024) return { tree: 'blossom', k: 1.1 };
-      if (r < 0.035) return null; // the stones stay
+      if (r < 0.035) return { rock: 0.9, col: '#8f8c88', moss: 1 };
       if (r < 0.16) return { flowers: 1 };
       if (r < 0.17) return { sunflower: 1 };
       if (r < 0.32) return { tuft: 1 };
@@ -233,7 +237,7 @@ void main(){
     const M = {
       ground: mk(1, { map: gp.map, mean: [mr / nPx / 255, mg / nPx / 255, mb / nPx / 255], bump: 0.05, tex: 1 }),
       blade: mk(4, { side: T.DoubleSide }),
-      bark: mk(3, { map: bark.map, bump: 0.06, tree: true }), birch: mk(3, { map: birch.map, bump: 0.03, tree: true }),
+      bark: mk(3, { map: bark.map, bump: 0.06, tree: true }), rock: mk(3, { map: this.rockPics().map, bump: 0.05, spec: 0.06, tree: true }), birch: mk(3, { map: birch.map, bump: 0.03, tree: true }),
       leaf: mk(2, { map: leafT, side: T.DoubleSide, tree: true, spec: 0.08 }), needle: mk(2, { map: needleT, side: T.DoubleSide, tree: true }), blossom: mk(2, { map: blossomT, side: T.DoubleSide, tree: true, spec: 0.05 }),
       flower: mk(2, { map: flowerT, side: T.DoubleSide, atlas: true }),
     };
@@ -445,7 +449,7 @@ void main(){
     }
     yield;
     for (let gj = gj0; gj < gj0 + NC; gj++) for (let gi = gi0; gi < gi0 + NC; gi++) {
-      const info = inf[(gj - gj0) * P + (gi - gi0)], r = N0.hash(gi, gj, 501), dk = this.kind(info.b, r, N0.hash(gi, gj, 506)); if (!dk || dk.tree) continue;
+      const info = inf[(gj - gj0) * P + (gi - gi0)], r = N0.hash(gi, gj, 501), dk = this.kind(info.b, r, N0.hash(gi, gj, 506)); if (!dk || dk.tree || dk.rock) continue;
       const x = gi * CL + 0.6 + N0.hash(gi, gj, 502) * (CL - 1.2), z = gj * CL + 0.6 + N0.hash(gi, gj, 503) * (CL - 1.2);
       if (this.bare(T, info, x, z) || blocked(x, z)) continue; const y = T.ground(x, z); if (y < SEA - 0.3) continue;
       const rr = this.rnd(N0.hash(gi, gj, 507)), c = tri(col, x, z);
@@ -486,16 +490,16 @@ void main(){
     const T = gm.T, Th = THREE, TL = this.TILE, CL = this.CELL, NC = TL / CL, N0 = T.N, list = [];
     for (let gj = t.iz * NC; gj < (t.iz + 1) * NC; gj++) for (let gi = t.ix * NC; gi < (t.ix + 1) * NC; gi++) {
       const r = N0.hash(gi, gj, 501); if (r >= 0.125) continue;
-      const info = T.info(gi * CL, gj * CL), r2 = N0.hash(gi, gj, 506), dk = this.kind(info.b, r, r2); if (!dk || !dk.tree) continue;
+      const info = T.info(gi * CL, gj * CL), r2 = N0.hash(gi, gj, 506), dk = this.kind(info.b, r, r2); if (!dk || !(dk.tree || dk.rock)) continue;
       const x = gi * CL + 0.6 + N0.hash(gi, gj, 502) * (CL - 1.2), z = gj * CL + 0.6 + N0.hash(gi, gj, 503) * (CL - 1.2);
       if (this.bare(T, info, x, z) || this.onStruct(gm, x, z)) continue; const y = T.ground(x, z); if (y < SEA - 0.3 && info.b !== 7 && info.b !== 0) continue;
-      list.push({ dk, x, y, z, s: (0.8 + N0.hash(gi, gj, 504) * 0.6) * dk.k, seed: r2 * 0.7 + N0.hash(gi, gj, 505) * 0.3 });
+      list.push({ dk, x, y, z, s: (0.8 + N0.hash(gi, gj, 504) * 0.6) * (dk.k || dk.rock), r2, b: info.b, seed: r2 * 0.7 + N0.hash(gi, gj, 505) * 0.3 });
     }
     if (!list.length) return;
-    const B = { bark: this.batch(), birch: this.batch(), leaf: [], needle: [], blossom: [] };
-    for (const sp of list) { this.grow(sp, B, C); yield; }
+    const B = { bark: this.batch(), birch: this.batch(), rock: this.batch(), leaf: [], needle: [], blossom: [] };
+    for (const sp of list) { if (sp.dk.rock) this.boulder(sp, B.rock); else this.grow(sp, B, C); yield; }
     if (t.dead || !t.trees) return;
-    for (const [k, mat, dmat] of [['bark', this.mats.bark, this.mats.dWood], ['birch', this.mats.birch, this.mats.dWood]]) {
+    for (const [k, mat, dmat] of [['bark', this.mats.bark, this.mats.dWood], ['birch', this.mats.birch, this.mats.dWood], ['rock', this.mats.rock, this.mats.dWood]]) {
       const b = B[k]; if (!b.I.length) continue;
       const geo = new Th.BufferGeometry(); geo.setAttribute('position', new Th.Float32BufferAttribute(b.P, 3)); geo.setAttribute('normal', new Th.Float32BufferAttribute(b.N, 3)); geo.setAttribute('uv', new Th.Float32BufferAttribute(b.U, 2)); geo.setAttribute('color', new Th.Float32BufferAttribute(b.C, 4)); geo.setIndex(b.I); geo.computeBoundingSphere();
       const m = new Th.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; m.customDepthMaterial = dmat; this.add(t, t.trees, m);
@@ -513,6 +517,69 @@ void main(){
     }
   },
   batch() { return { P: [], N: [], U: [], C: [], I: [] }; },
+  // weathered rock: grey grain with dark and pale specks, fine cracks and a few lichen-pale blotches (white-ish, tinted per rock)
+  rockPics() {
+    return RbZone.paint(256, 256, (u, v) => {
+      const big = RbZone.fbm(u * 5, v * 5, 5, 1701, 4), fine = RbZone.vn(u * 120, v * 120, 120, 1703), sp = RbZone.h2(Math.floor(u * 200), Math.floor(v * 200), 1705);
+      const blot = RbZone.clamp((RbZone.fbm(u * 7, v * 7, 7, 1709, 3) - 0.64) * 6);
+      let k = 0.88 + (big - 0.5) * 0.2 + (fine - 0.5) * 0.12, h = 0.5 + (big - 0.5) * 0.4 + (fine - 0.5) * 0.3;
+      if (sp > 0.94) k -= 0.1; else if (sp < 0.04) k += 0.06;
+      k = Math.min(0.98, k + blot * 0.08);
+      return [k * 255, k * 252, k * 246, RbZone.clamp(h)];
+    }, 5, true);
+  },
+  // a unit icosphere (shared), subdivided n times
+  ico(n) {
+    this.IC = this.IC || {}; if (this.IC[n]) return this.IC[n];
+    const t = (1 + Math.sqrt(5)) / 2; let V = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(v => { const l = Math.hypot(...v); return v.map(x => x / l); });
+    let F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+    for (let s = 0; s < n; s++) { const c = new Map(), nf = [], mid = (a, b) => { const k = a < b ? a * 9999 + b : b * 9999 + a; if (c.has(k)) return c.get(k); const m = V[a].map((v, i) => (v + V[b][i]) / 2), l = Math.hypot(...m); V.push(m.map(x => x / l)); c.set(k, V.length - 1); return V.length - 1; };
+      for (const [a, b, cc] of F) { const ab = mid(a, b), bc = mid(b, cc), ca = mid(cc, a); nf.push([a, ab, ca], [b, bc, ab], [cc, ca, bc], [ab, bc, ca]); } F = nf; }
+    return this.IC[n] = { V, F };
+  },
+  n3(x, y, z, seed) { // smooth 3D value noise, 0..1
+    const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), fx = x - xi, fy = y - yi, fz = z - zi, s = f => f * f * (3 - 2 * f), u = s(fx), v = s(fy), w = s(fz), h = (a, b, c) => RbZone.h2(a + c * 157, b - c * 61, seed);
+    const l = (a, b, t) => a + (b - a) * t;
+    return l(l(l(h(xi, yi, zi), h(xi + 1, yi, zi), u), l(h(xi, yi + 1, zi), h(xi + 1, yi + 1, zi), u), v), l(l(h(xi, yi, zi + 1), h(xi + 1, yi, zi + 1), u), l(h(xi, yi + 1, zi + 1), h(xi + 1, yi + 1, zi + 1), u), v), w);
+  },
+  // one boulder where the world has a plain one: a lumpy stone split along a few flat broken faces, darker in its hollows
+  // and where it meets the ground, with moss on top in green places, snow on top in cold ones, layered bands in the
+  // red rock lands; a smaller stone leaning on it and a few pebbles round it, like the plain one
+  boulder(sp, b) {
+    const hx = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
+    const s = sp.s, r2 = sp.r2, bio = sp.b, base = hx(sp.dk.col), moss = sp.dk.moss || bio === 6 && r2 > 0.55, snow = bio === 5, band = bio === 12 || bio === 20 || bio === 4;
+    const one = (cx, cy, cz, R, sub, seed, cuts) => {
+      const { V, F } = this.ico(sub), i0 = b.P.length / 3, rot = seed * 6.283, cr = Math.cos(rot), sr = Math.sin(rot), pts = [], ks = [];
+      const pl = []; for (let k = 0; k < cuts; k++) { const a = RbZone.h2(k, seed * 999 | 0, 1711) * 6.283, e = (RbZone.h2(k, seed * 999 | 0, 1712) - 0.4) * 1.1; pl.push([Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e), (e > 0.35 ? 0.9 : 0.8) + RbZone.h2(k, seed * 999 | 0, 1713) * 0.14]); }
+      for (const v of V) {
+        let k = 1 + (this.n3(v[0] * 1.6 + seed * 9, v[1] * 1.6, v[2] * 1.6, 1714) - 0.5) * 0.4 + (this.n3(v[0] * 4.5, v[1] * 4.5 + seed * 5, v[2] * 4.5, 1715) - 0.5) * 0.12 + (this.n3(v[0] * 11, v[1] * 11, v[2] * 11 + seed * 3, 1719) - 0.5) * 0.035;
+        let p = [v[0] * k, v[1] * k, v[2] * k];
+        for (const q of pl) { const d = p[0] * q[0] + p[1] * q[1] + p[2] * q[2]; if (d > q[3]) { const m = (d - q[3]) * 0.92; p = [p[0] - q[0] * m, p[1] - q[1] * m, p[2] - q[2] * m]; } }
+        const lx = p[0] * R[0], ly = p[1] * R[1], lz = p[2] * R[2]; pts.push([cx + lx * cr - lz * sr, cy + ly, cz + lx * sr + lz * cr]); ks.push(k);
+      }
+      const nrm = pts.map(() => [0, 0, 0]);
+      for (const [a, c, d] of F) { const A = pts[a], B2 = pts[c], C2 = pts[d], ux = B2[0] - A[0], uy = B2[1] - A[1], uz = B2[2] - A[2], vx = C2[0] - A[0], vy = C2[1] - A[1], vz = C2[2] - A[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; for (const i of [a, c, d]) { nrm[i][0] += nx; nrm[i][1] += ny; nrm[i][2] += nz; } }
+      const tint = 1.45 + RbZone.h2(seed * 999 | 0, 3, 1716) * 0.2;
+      pts.forEach((P, i) => {
+        const n = nrm[i], l = Math.hypot(n[0], n[1], n[2]) || 1, nx = n[0] / l, ny = n[1] / l, nz = n[2] / l, up = (P[1] - (cy - R[1])) / (2 * R[1]);
+        let c = base.map(x => x * tint), sh = 0.78 + RbZone.clamp((ks[i] - 0.85) * 1.6) * 0.3; sh *= 0.72 + 0.28 * RbZone.clamp((up - 0.15) * 3.5);
+        if (band) { const bb = Math.sin(P[1] * 4.2 + this.n3(P[0] * 0.8, P[1] * 0.5, P[2] * 0.8, 1717) * 3); c = c.map(x => x * (1 + bb * 0.07)); }
+        c = c.map(x => x * sh);
+        const nz2 = this.n3(P[0] * 2.2, P[1] * 2.2, P[2] * 2.2, 1718);
+        if (moss) { const m = RbZone.clamp((ny - 0.45 + (nz2 - 0.5) * 0.8) * 3); c = c.map((x, j) => x + ([0.42, 0.56, 0.24][j] * (0.85 + nz2 * 0.3) - x) * m * 0.8); }
+        if (snow) { const m = RbZone.clamp((ny - 0.42 + (nz2 - 0.5) * 0.5) * 4); c = c.map((x, j) => x + ([0.93, 0.95, 0.99][j] - x) * m); }
+        const ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz), sc = 0.8, uv = ay > ax && ay > az ? [P[0] * sc, P[2] * sc] : ax > az ? [P[2] * sc, P[1] * sc] : [P[0] * sc, P[1] * sc];
+        b.P.push(P[0], P[1], P[2]); b.N.push(nx, ny, nz); b.U.push(uv[0], uv[1]); b.C.push(c[0], c[1], c[2], 1);
+      });
+      for (const [a, c, d] of F) b.I.push(i0 + a, i0 + c, i0 + d);
+    };
+    const x = sp.x, y = sp.y, z = sp.z;
+    one(x, y + 0.05 * s, z, [s * (0.95 + r2 * 0.3), s * 0.78, s * (0.85 + (1 - r2) * 0.3)], s > 1.1 ? 3 : 2, sp.seed, 7);
+    if (s > 0.7) {
+      const a = r2 * 11, d = s * 0.95; one(x + Math.cos(a) * d, y + 0.0, z + Math.sin(a) * d, [s * 0.45, s * 0.38, s * 0.42], 2, sp.seed + 0.37, 5);
+      for (let k = 0; k < 4; k++) { const bb = a + 1.2 + k * 1.1, e = s * (1.15 + (k % 2) * 0.3), rr = 0.12 + (k % 3) * 0.05; one(x + Math.cos(bb) * e, y - 0.04, z + Math.sin(bb) * e, [rr * 1.2, rr * 0.7, rr], 1, sp.seed + 0.11 * (k + 1), 3); }
+    }
+  },
   // a bent tapering tube along three points, into a batch
   tube(b, a, m, e, r0, r1, rs, ls, vOff, tint, flare, seed) {
     const base = b.P.length / 3, ax = e[0] - a[0], ay = e[1] - a[1], az = e[2] - a[2], len = Math.hypot(ax, ay, az);
