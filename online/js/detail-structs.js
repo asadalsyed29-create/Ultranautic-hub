@@ -391,8 +391,110 @@ Object.assign(DetailProps, {
     for (let i = -N; i < N; i++) for (let j = -N; j < N; j++) { const cx = (i + 0.5) / N * r, cz = (j + 0.5) / N * r; if (Math.hypot(cx, cz) > r) continue; const a = idx[i + ',' + j], b = idx[(i + 1) + ',' + j], c = idx[(i + 1) + ',' + (j + 1)], d = idx[i + ',' + (j + 1)]; I.push(a, d, c, a, c, b); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); this.add(K.S[k], g, K.B.clone(), col, uv === 'own' ? 'own' : uv); if (solid) this.trisOf(K, g, K.B); return g; },
   // ---------- the structures ----------
-  FOOT: { pyramid: 20, pod: 15, igloo: 11, frozen: 13, stilts: 9, arch: 12, shroomring: 9 },
+  FOOT: { pyramid: 20, pod: 15, igloo: 11, frozen: 13, stilts: 9, arch: 12, shroomring: 9, wreck: 13 },
   ST: {
+
+    // Pirate wreck: a big ship on its side, half sunk in the sand: a hull of planked strakes with a breach stove in
+    // (ribs showing), gunports with cannons, a planked deck with a rail, the stern cabin with its windows, two masts
+    // lying out over the beach with yards, rigging and torn sails, a tattered flag, barnacles at the keel; a beach camp
+    // with a canvas tent, a fire ring and driftwood seats, a map table, barrels, a crate and an open treasure chest.
+    wreck(D, K, p) {
+      const T = THREE, Lh = 20, W = 7, Hh = 3, wd = K.H('#7a5a3c', 1.15), wdD = K.H('#4a3624', 1.1), wdL = K.H('#9a7a52', 1.15), iron = K.H('#2a2c30'), sand = K.H('#d8c49a', 1.15);
+      const F = K.at(0, 0.8, 0).multiply(this.M(0, 0, 0, 0, 1.2, 0.05)), at = (x, y, z, ry = 0, rx = 0, rz = 0) => F.clone().multiply(this.M(x, y, z, ry, rx, rz)), L = this.frame(K, F);
+      const wU = u => { const t = (u + 1) / 2; return W / 2 * (t < 0.6 ? 0.82 + 0.18 * Math.sin(t / 0.6 * Math.PI / 2) : Math.pow(Math.max(0, Math.cos((t - 0.6) / 0.4 * Math.PI / 2)), 0.8)); };
+      const topU = u => { const t = (u + 1) / 2; return Hh * (1 + 0.12 * (1 - t) ** 2 + 0.25 * t * t); };
+      const hp = (u, v, sd) => { const w = wU(u), tp = topU(u), f = Math.min(1, v / 0.7), y = v < 0.7 ? (1 - Math.cos(f * Math.PI / 2)) * 0.45 * tp : (0.45 + (v - 0.7) / 0.3 * 0.55) * tp; return [u * Lh / 2, y, sd * w * Math.sin(f * Math.PI / 2)]; };
+      const breach = (u, v, sd, q) => sd < 0 && u > -0.12 + K.r(q, 2001) * 0.08 && u < 0.22 + K.r(q, 2002) * 0.08 && v > 0.36 && v < 0.78;
+      // the strakes
+      const NV = 11, NU = 36;
+      for (const sd of [-1, 1]) for (let q = 0; q < NV; q++) { const v0 = q / NV, v1 = (q + 1) / NV, P = [], I = []; let run = [];
+        const flush = () => { if (run.length < 2) { run = []; return; } const b0 = P.length / 3; for (const [u] of run) { P.push(...hp(u, v0, sd), ...hp(u, v1 - 0.006, sd)); } for (let i = 0; i < run.length - 1; i++) { const b = b0 + i * 2; if (sd > 0) I.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); else I.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); } run = []; };
+        for (let i = 0; i <= NU; i++) { const u = -1 + 2 * i / NU; if (breach(u, (v0 + v1) / 2, sd, q)) { flush(); continue; } run.push([u]); } flush();
+        if (!I.length) continue; const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
+        this.add(K.S.wood, g, F.clone(), q === NV - 1 ? wdD : q < 2 ? K.H('#3a3a34', 1.05) : this.vary(wd, K.r(q, 2003 + sd), 0.12), 0.7); }
+      // the transom, the wales, ribs in the breach, broken plank ends
+      { const sh = []; for (let i = 0; i <= 10; i++) { const v = i / 10, p0 = hp(-1, v, 1); sh.push(new T.Vector2(p0[2], p0[1])); } for (let i = 10; i >= 0; i--) { const v = i / 10, p0 = hp(-1, v, -1); sh.push(new T.Vector2(p0[2], p0[1])); }
+        this.add(K.S.wood, new T.ShapeGeometry(new T.Shape(sh)).rotateY(-Math.PI / 2), at(-Lh / 2, 0, 0), wdD, 0.7); }
+      for (const sd of [-1, 1]) for (const v of [0.82, 0.95]) { const pts = []; for (let i = 0; i <= 24; i++) { const u = -1 + 2 * i / 24; if (sd < 0 && v < 0.8 && u > -0.12 && u < 0.3) continue; pts.push(hp(u, v, sd * 1.012).map((c, j) => j === 2 ? c + sd * 0.03 : c)); }
+        this.limb(L, 'wood', pts, 0.07, 0.07, K.H('#3a2a1c', 1.05), 5, 48); }
+      for (let k = 0; k < 6; k++) { const u = -0.1 + k * 0.06, pts = []; for (let i = 0; i <= 8; i++) { const v = 0.3 + i / 8 * 0.55; const q = hp(u, v, -0.96); pts.push(q); } this.limb(L, 'wood', pts, 0.1, 0.08, wdD, 6, 12); }
+      for (let q = 3; q < 9; q++) for (const e of [0, 1]) { const u = e ? 0.22 + K.r(q, 2002) * 0.08 : -0.12 + K.r(q, 2001) * 0.08, v = (q + 0.5) / NV; if (v < 0.36 || v > 0.78) continue; const p0 = hp(u, v, -1);
+        this.add(K.S.wood, new T.BoxGeometry(0.5 + K.r(q + e, 2004) * 0.4, 0.2, 0.05), at(p0[0] + (e ? 0.2 : -0.2), p0[1], p0[2] - 0.05, 0, 0, (K.r(q, 2005 + e) - 0.5) * 0.7), wd, 0.7); }
+      { const p0 = hp(0.05, 0.55, -0.9); this.add(K.S.plain, new T.CircleGeometry(1.4, 16).rotateX(Math.PI / 2), at(p0[0], p0[1] + 0.4, -0.5, 0, 0, 0, [1.6, 1, 1]), K.H('#1a140e')); }
+      // gunports with cannon muzzles on both sides
+      for (const sd of [-1, 1]) for (let k = 0; k < 5; k++) { const u = -0.6 + k * 0.24; if (sd < 0 && u > -0.18 && u < 0.32) continue; const p0 = hp(u, 0.84, sd), F2 = at(p0[0], p0[1], p0[2] + sd * 0.02, sd > 0 ? 0 : Math.PI);
+        this.add(K.S.plain, new T.BoxGeometry(0.55, 0.5, 0.02), F2.clone(), K.H('#1a140e')); this.add(K.S.wood, this.rbox(0.68, 0.08, 0.06, 0.01), F2.clone().multiply(this.M(0, 0.3, 0.02)), wdD); this.add(K.S.wood, this.rbox(0.68, 0.08, 0.06, 0.01), F2.clone().multiply(this.M(0, -0.3, 0.02)), wdD);
+        if (k % 2 === 0) this.add(K.S.plain, this.lathe([[0.13, 0], [0.13, 0.4], [0.17, 0.42], [0.17, 0.5], [0.11, 0.52], [0.09, 0.5]], 12).rotateX(Math.PI / 2), F2.clone().multiply(this.M(0, 0, -0.3)), iron, 'own'); }
+      // barnacles along the keel
+      for (let k = 0; k < 60; k++) { const u = -0.9 + K.r(k, 2006) * 1.7, v = 0.05 + K.r(k, 2007) * 0.2, sd = K.r(k, 2008) > 0.5 ? 1 : -1, p0 = hp(u, v, sd * 1.01); this.add(K.S.plain, new T.ConeGeometry(0.06 + K.r(k, 2009) * 0.05, 0.08, 6), at(p0[0], p0[1], p0[2], 0, sd * Math.PI / 2, 0), K.H('#b8b4a8', 1.1)); }
+      // the deck: planks across the width, a rail, a hatch, the stern cabin
+      { const yD = u => topU(u) - 0.4; for (let k = -7; k <= 7; k++) { const z = k * 0.42; let ua = null, ub = null; for (let i = 0; i <= 80; i++) { const u = -1 + i / 40; if (u > 1) break; if (wU(u) * 0.97 > Math.abs(z) + 0.2) { if (ua === null) ua = u; ub = u; } } if (ua === null) continue;
+          const pts = []; for (let i = 0; i <= 10; i++) { const u = ua + (ub - ua) * i / 10; pts.push([u * Lh / 2, yD(u), z]); } const xs = pts[0][0], xe = pts[10][0];
+          this.add(K.S.wood, this.rbox(xe - xs, 0.06, 0.4, 0.01), at((xs + xe) / 2, yD((ua + ub) / 2), z, 0, 0, Math.atan2(yD(ub) - yD(ua), xe - xs)), this.vary(wdL, K.r(k, 2010), 0.12), 0.6); }
+        for (const sd of [-1, 1]) { const pts = [], pb = []; for (let i = 0; i <= 20; i++) { const u = -0.95 + i / 20 * 1.85; if (sd < 0 && u > -0.15 && u < 0.3) { if (pts.length > 1) { this.limb(L, 'wood', pts.splice(0), 0.06, 0.06, wdD, 5, 16); } pts.length = 0; continue; } const q = hp(u, 1, sd * 0.93); pts.push([q[0], q[1] + 0.85, q[2]]); if (i % 2 === 0) pb.push(q); }
+          if (pts.length > 1) this.limb(L, 'wood', pts, 0.06, 0.06, wdD, 5, 16); for (const q of pb) this.add(K.S.wood, this.rbox(0.09, 0.85, 0.09, 0.01), at(q[0], q[1] + 0.42, q[2]), wdD, 0.6); }
+        this.add(K.S.wood, this.rbox(1.6, 0.25, 1.4, 0.03), at(0.8, yD(0.08) + 0.12, 0), wdD, 0.6); for (let k = 0; k < 5; k++) this.add(K.S.plain, new T.BoxGeometry(0.06, 0.02, 1.3), at(0.2 + k * 0.3, yD(0.08) + 0.26, 0), iron);
+        const CF = this.frame(K, at(-8.75, yD(-0.85), 0)); this.boardWall(CF, 1.75, 2.4, 1.75, -2.4, 2.2, wd, [[0.6, 1.2, 0.8, 1.5], [2.1, 2.7, 0.8, 1.5], [3.5, 4.1, 0.8, 1.5]], 2011);
+        for (const [z, lit] of [[-1.5, 0], [0, 1], [1.5, 0]]) this.win(CF, CF.at(1.8, 1.15, z, Math.PI / 2), 0.55, 0.65, { lit: !!lit, frame: '#5a4430' });
+        this.add(K.S.wood, this.rbox(3.6, 2.2, 4.8, 0.03), at(-8.9, yD(-0.85) + 1.1, 0), wd, 0.6); this.add(K.S.wood, this.rbox(4.0, 0.16, 5.2, 0.03), at(-8.8, yD(-0.85) + 2.28, 0), wdD, 0.6);
+        for (let k = 0; k < 5; k++) this.add(K.S.wood, this.rbox(0.12, 0.6, 0.12, 0.01), at(-7.1, yD(-0.85) + 2.65, -2.0 + k), wdD); this.limb(L, 'wood', [[-7.1, yD(-0.85) + 2.95, -2.3], [-7.1, yD(-0.85) + 2.95, 2.3]], 0.05, 0.05, wdD, 5, 2);
+        K.box(at(-8.8, yD(-0.85) + 1.1, 0), 3.8, 2.4, 5.0); }
+      K.box(at(0, 1.6, 0), 19, 3.2, 6.2); K.box(at(6.5, 1.8, 0), 6, 2.8, 3.6);
+      // the bowsprit, masts, yards, rigging, torn sails, the flag
+      { this.add(K.S.wood, new T.CylinderGeometry(0.1, 0.2, 4.5, 8), at(11.6, 4.6, 0, 0, 0, -1.1), wdD, 0.6); for (let k = 0; k < 2; k++) this.limb(L, 'plain', [[13.3, 5.5, 0], [6, 3.4 + k * 0.1, (k ? 1 : -1) * 2.8]], 0.015, 0.015, K.H('#8a7a5a'), 3, 2); }
+      for (const [x, h, seed] of [[-4, 10, 2020], [3, 12, 2030]]) { const y0 = topU(x / 10) - 0.4;
+        this.add(K.S.wood, new T.CylinderGeometry(0.24, 0.36, h, 10), at(x, y0 + h / 2, 0), wdD, 0.6); for (let q = 0; q < 4; q++) this.add(K.S.plain, new T.TorusGeometry(0.33 - q * 0.02, 0.03, 4, 12).rotateX(Math.PI / 2), at(x, y0 + 1 + q * h / 5, 0), iron);
+        const ny = y0 + h * 0.78; this.add(K.S.wood, new T.CylinderGeometry(0.62, 0.5, 0.5, 12, 1, true), at(x, ny, 0), wd, 0.6); this.add(K.S.wood, new T.CylinderGeometry(0.62, 0.62, 0.06, 12), at(x, ny - 0.25, 0), wdD);
+        for (const yy of [0.72, 0.4]) { const yh = y0 + h * yy; this.add(K.S.wood, new T.CylinderGeometry(0.09, 0.09, 6.4 - (yy < 0.5 ? 0 : 1.2), 6).rotateX(Math.PI / 2), at(x + 0.25, yh, 0), wdD, 0.6); }
+        for (const sd of [-1, 1]) for (let q = 0; q < 4; q++) this.limb(L, 'plain', [[x, y0 + h * 0.8, 0], [x - 1.6 + q * 1.1, topU(x / 10) + 0.4, sd * wU(x / 10) * 0.95]], 0.014, 0.014, K.H('#6a5a40'), 3, 2);
+        // a torn sail fallen from the upper yard: it hangs from the yard down to the sand and lies crumpled there
+        { const yh = y0 + h * 0.72, N = 12, M2 = 9, P = [], I = [], inv = K.B.clone().invert();
+          const ya = new T.Vector3(x + 0.35, yh, -2.6).applyMatrix4(F).applyMatrix4(inv), yb = new T.Vector3(x + 0.35, yh, 2.6).applyMatrix4(F).applyMatrix4(inv);
+          for (let j = 0; j <= M2; j++) for (let i = 0; i <= N; i++) { const s2 = i / N, t = j / M2, top = ya.clone().lerp(yb, s2), drop = top.y - 0.05, len = drop * 1.35, d = t * len, yy = Math.max(0.06 + Math.sin(s2 * 9 + t * 5) * 0.03, top.y - d), over = Math.max(0, d - drop);
+            P.push(top.x + over * 0.9 + Math.sin(s2 * 7.0 + seed) * 0.25 * t, yy + (over > 0 ? Math.abs(Math.sin(s2 * 11 + over * 3)) * 0.12 : 0), top.z + Math.sin(t * 4 + s2 * 3) * 0.15 * t); }
+          for (let j = 0; j < M2; j++) for (let i = 0; i < N; i++) { const hole = K.r(i + j * 13, seed) < (j > M2 - 3 ? 0.35 : 0.06) || (seed === 2030 && Math.hypot(i - 4, j - 3) < 1.5); if (hole) continue; const a2 = j * (N + 1) + i, b2 = a2 + N + 1; I.push(a2, b2, a2 + 1, a2 + 1, b2, b2 + 1); }
+          const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); this.add(K.S.fabric, g, K.B.clone(), K.H('#d8ccae', 1.1), 1); }
+        this.add(K.S.wood, new T.CylinderGeometry(0.05, 0.05, 1.2, 6), at(x, y0 + h + 0.4, 0), wdD); }
+      { const yT = topU(0.3) - 0.4 + 12 + 1.0, P = [], I = [], N = 8, M2 = 5; for (let j = 0; j <= M2; j++) for (let i = 0; i <= N; i++) { const s2 = i / N, t = j / M2; P.push(3 + 0.1 + Math.sin(s2 * 5 + t) * 0.12 * s2, yT - t * 0.9, -s2 * 1.5 - (j % 2 ? 0 : 0.05)); }
+        for (let j = 0; j < M2; j++) for (let i = 0; i < N; i++) { if (i > N - 3 && K.r(i + j * 9, 2040) < 0.5) continue; const a = j * (N + 1) + i, b = a + N + 1; I.push(a, b, a + 1, a + 1, b, b + 1); }
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); this.add(K.S.fabric, g, F.clone(), K.H('#1e1e22'), 1); }
+      // sand heaped against the hull and blown over the deck edge
+      { const st = K.S.stone; K.S.stone = K.S.plain; for (let k = 0; k < 16; k++) { const x = -10 + k * 1.35, z = -2.6 - K.r(k, 2050) * 1.5; this.rock(K, K.at(x, -0.2, z, K.r(k, 2051) * 3), 1.2 + K.r(k, 2052), 0.6 + K.r(k, 2053) * 0.5, 1.0, this.vary(sand, K.r(k, 2054), 0.06), k + 200); }
+        for (let k = 0; k < 10; k++) { const x = -9 + k * 2, z = 2.4 + K.r(k, 2055); this.rock(K, K.at(x, -0.25, z, K.r(k, 2056) * 3), 1.4, 0.45, 0.9, this.vary(sand, K.r(k, 2057), 0.06), k + 220); } K.S.stone = st; }
+      // the camp
+      { const TF = K.at(-4, this.gy(K, -4, 9), 9, 0.4), tat = (x, y, z, ry = 0, rx = 0) => TF.clone().multiply(this.M(x, y, z, ry, rx, 0)), canvas = K.H('#d8c8a8', 1.12);
+        for (const sd of [-1, 1]) { const P = [], I = [], N = 6, M2 = 4; for (let j = 0; j <= M2; j++) for (let i = 0; i <= N; i++) { const t = j / M2, z = -1.5 + 3.0 * i / N, sag = Math.sin(t * Math.PI) * 0.08 * (0.6 + 0.4 * Math.sin(i / N * Math.PI)); P.push(sd * (1.6 * t - sag * 0.8), 2.05 * (1 - t) - sag * 0.5, z); }
+          for (let j = 0; j < M2; j++) for (let i = 0; i < N; i++) { const a2 = j * (N + 1) + i, b2 = a2 + N + 1; I.push(a2, b2, a2 + 1, a2 + 1, b2, b2 + 1); }
+          const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); this.add(K.S.fabric, g, TF.clone(), sd > 0 ? canvas : K.H('#c8b898', 1.1), 1); }
+        for (const z of [-1.45, 1.45]) { const A = tat(0, 0, z).elements, Bq = tat(0, 2.05, z).elements; this.limb(K, 'wood', [[A[12], A[13], A[14]], [Bq[12], Bq[13], Bq[14]]].map(q => new T.Vector3(...q).applyMatrix4(K.B.clone().invert()).toArray()), 0.04, 0.04, wdD, 6, 2); }
+        { const A = tat(0, 2.05, -1.6).elements, Bq = tat(0, 2.05, 1.6).elements; this.limb(K, 'wood', [[A[12], A[13], A[14]], [Bq[12], Bq[13], Bq[14]]].map(q => new T.Vector3(...q).applyMatrix4(K.B.clone().invert()).toArray()), 0.035, 0.035, wdD, 6, 2); }
+        K.box(tat(0, 1.0, 0), 2.4, 2.0, 2.9); }
+      { const fx = 2, fz = 10, fy = this.gy(K, 2, 10); for (let k = 0; k < 9; k++) { const a = k / 9 * 6.28; this.rock(K, K.at(fx + Math.cos(a) * 0.85, fy + 0.02, fz + Math.sin(a) * 0.85, a), 0.22, 0.16, 0.18, K.H('#8a8478', 1.1), k + 240); }
+        for (let k = 0; k < 4; k++) this.bar(K, 'bark', [fx + Math.cos(k * 1.6) * 0.55, fy + 0.06, fz + Math.sin(k * 1.6) * 0.55], [fx - Math.cos(k * 1.6) * 0.15, fy + 0.3, fz - Math.sin(k * 1.6) * 0.15], 0.06, K.H('#8a7a6a', 1.1));
+        this.fire(K, K.at(fx, fy + 0.08, fz), 0.32, 0.75, 10, 2060);
+        for (const [a, l] of [[0.6, 2.2], [2.4, 1.8], [4.3, 2.0]]) { const x = fx + Math.cos(a) * 2.0, z = fz + Math.sin(a) * 2.0, gy0 = this.gy(K, x, z); this.limb(K, 'bark', [[x - Math.sin(a) * l / 2, gy0 + 0.18, z + Math.cos(a) * l / 2], [x, gy0 + 0.22, z], [x + Math.sin(a) * l / 2, gy0 + 0.16, z - Math.cos(a) * l / 2]], 0.2, 0.16, K.H('#a89a88', 1.15), 8, 6); K.box(K.at(x, gy0 + 0.2, z, -a + Math.PI / 2), l, 0.4, 0.4); } K.light(fx, fy + 1, fz, 8, [1, 0.6, 0.3]); }
+      { const MF = K.at(5, this.gy(K, 5, 7.5), 7.5, -0.3), mat = (x, y, z) => MF.clone().multiply(this.M(x, y, z));
+        this.add(K.S.wood, this.rbox(2.0, 0.08, 1.2, 0.02), mat(0, 0.86, 0), wd, 0.6); for (const [x, z] of [[-0.85, -0.45], [0.85, -0.45], [-0.85, 0.45], [0.85, 0.45]]) this.add(K.S.wood, this.rbox(0.09, 0.84, 0.09, 0.01), mat(x, 0.42, z), wdD);
+        this.add(K.S.plain, new T.PlaneGeometry(1.2, 0.8, 4, 3).rotateX(-Math.PI / 2), mat(0, 0.91, 0), K.H('#e8d8a8', 1.1));
+        this.limb(K, 'plain', [[-0.4, 0.915, 0.2], [-0.1, 0.915, -0.05], [0.15, 0.915, 0.1], [0.35, 0.915, -0.15]].map(q => new T.Vector3(...q).applyMatrix4(MF).applyMatrix4(K.B.clone().invert()).toArray()), 0.008, 0.008, K.H('#9a2a2a'), 3, 12);
+        for (const sx of [-1, 1]) this.add(K.S.plain, new T.BoxGeometry(0.11, 0.015, 0.015), mat(0.35, 0.92, -0.15).multiply(this.M(0, 0, 0, sx * 0.785)), K.H('#9a2a2a'));
+        this.add(K.S.plain, new T.CylinderGeometry(0.04, 0.04, 0.3, 8).rotateZ(Math.PI / 2), mat(-0.5, 0.94, -0.3), K.H('#b8913a')); this.add(K.S.glass, new T.CylinderGeometry(0.035, 0.03, 0.12, 8), mat(0.7, 0.96, 0.35), [0.4, 0.6, 0.3, 0.6]);
+        K.box(mat(0, 0.45, 0), 2.0, 0.9, 1.2); }
+      for (const [x, z, up] of [[8, 4, 1], [8.8, 5.1, 1], [9.3, 3.6, 0]]) { const gz = this.gy(K, x, z), F2 = up ? K.at(x, gz, z) : K.at(x, gz + 0.42, z, 0.4, 0, Math.PI / 2);
+        this.add(K.S.wood, this.lathe([[0.36, 0], [0.42, 0.25], [0.45, 0.5], [0.42, 0.75], [0.36, 1.0], [0.01, 1.0]], 16), F2.clone(), K.H('#8a6440', 1.1), 'own');
+        for (const y of [0.12, 0.35, 0.65, 0.88]) this.add(K.S.plain, new T.TorusGeometry(y < 0.2 || y > 0.8 ? 0.39 : 0.44, 0.022, 4, 18).rotateX(Math.PI / 2), F2.clone().multiply(this.M(0, y, 0)), iron); K.prism(x, gz, z, 0.45, up ? 1.0 : 0.85, 8); }
+      { const F2 = K.at(7, this.gy(K, 7, 2.5) + 0.42, 2.5, 0.3); this.add(K.S.wood, this.rbox(0.85, 0.85, 0.85, 0.03), F2.clone(), wd, 0.6); for (const sd of [-1, 1]) this.add(K.S.wood, new T.BoxGeometry(0.03, 1.1, 0.1), F2.clone().multiply(this.M(0, 0, sd * 0.43, 0, 0, 0.785)), wdD); K.box(F2, 0.85, 0.85, 0.85); }
+      // the treasure chest, open, spilling coins
+      { const CF = K.at(-9, this.gy(K, -9, 6) + 0.15, 6, 0.6), cat = (x, y, z, rx = 0) => CF.clone().multiply(this.M(x, y, z, 0, rx, 0)), gold = K.H('#d8a83a', 1.15);
+        this.add(K.S.wood, this.rbox(1.6, 0.6, 1.2, 0.03), cat(0, 0.2, 0), K.H('#7a4a2a', 1.1), 0.6);
+        for (const sx of [-0.72, 0, 0.72]) this.add(K.S.plain, new T.BoxGeometry(0.1, 0.62, 1.22), cat(sx, 0.2, 0), gold);
+        { const g = new T.CylinderGeometry(0.6, 0.6, 1.6, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2); this.add(K.S.wood, g, cat(0, 0.5, -0.6, -1.9).multiply(this.M(0, 0, 0.6)), K.H('#8a5a32', 1.1), 0.6); }
+        for (let k = 0; k < 40; k++) { const x = (K.r(k, 2070) - 0.5) * 1.3, z = (K.r(k, 2071) - 0.5) * 0.9, y = 0.5 + K.r(k, 2072) * 0.12 - Math.hypot(x, z) * 0.1; this.add(K.S.plain, new T.CylinderGeometry(0.06, 0.06, 0.015, 10), cat(x, y, z, (K.r(k, 2073) - 0.5) * 0.8), gold); }
+        for (let k = 0; k < 18; k++) { const a = K.r(k, 2074) * 6.28, r = 0.9 + K.r(k, 2075) * 0.7; this.add(K.S.plain, new T.CylinderGeometry(0.06, 0.06, 0.015, 10), cat(Math.cos(a) * r, -0.13, Math.sin(a) * r, (K.r(k, 2076) - 0.5) * 0.3), gold); }
+        K.box(cat(0, 0.2, 0), 1.6, 0.6, 1.2); }
+      { this.bar(K, 'wood', [-7.2, -0.1, 7.6], [-7.0, 1.3, 7.4], 0.03, wd); this.add(K.S.plain, this.rbox(0.28, 0.34, 0.03, 0.02), K.at(-7.22, 0.05, 7.62, 0.4, 0.15, 0), K.H('#6a6e76')); }
+      K.light(-9, 1, 6, 6, [1, 0.85, 0.4]);
+    },
 
     // Mushroom house: a giant toadstool, its cap a deep weathered red with torn cream warts and fine gills beneath, a
     // fibrous stem with a drooping skirt and a cracked cup at its foot; an arched oak door and round windows in the
