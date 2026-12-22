@@ -2154,7 +2154,7 @@
       Net.toAll({ t: 'state', phase: dayPhase(), wt: worldT(), p: [...G.players.values()].map(p => [p.id, +p.p[0].toFixed(2), +p.p[1].toFixed(2), +p.p[2].toFixed(2), !!p.fly, !!p.big, !!p.glow, typeof p.ship === 'string' ? p.ship : !!p.ship]) });
     }
 
-    const ph = dayPhase(), sun = Math.cos(ph * Math.PI * 2);
+    const RTp = G.region && regionTheme(G.region), ph = RTp && RTp.phase != null ? RTp.phase : dayPhase(), sun = Math.cos(ph * Math.PI * 2); // Lantern Drift is always at dusk
     const dark = Math.max(0, Math.min(0.72, (-sun + 0.15) * 0.85)); G.dark = dark;
     const hrs = (ph * 24 + 12) % 24;
     const night = dark > 0.3; if (night !== G.wasNight) { G.wasNight = night; $('clockIc').innerHTML = icon(night ? 'moon' : 'sun', 15); }

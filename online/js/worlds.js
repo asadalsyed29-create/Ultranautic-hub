@@ -194,7 +194,7 @@ const regionTheme = id => REGION_THEMES[(REGIONS[id] || {}).theme] || null;
 
 // the land of a themed region (called from Terrain.info)
 Terrain.prototype.infoTheme = function (x, z) {
-  if (this.theme === 'lorinix') return lorinixInfo(x, z);
+  if (isLorTheme(this.theme)) return lorinixInfo(x, z, this.theme);
   const C = REGION_THEMES[this.theme], N = this.N, d0 = Math.hypot(x, z), st = v => (v - 0.5) * 1.7 + 0.5, SP = C.specials;
   // every island is a landmark (js/lands.js): the land is the nearest island's round shape, pushed about so the coast is wobbly
   const LI = landsOf(this.theme), wob = N.fbm(x / 420, z / 420, 231, 3) - 0.5; let e = -2, I0 = null;
@@ -259,12 +259,57 @@ Object.assign(BIOMES, { 60: { name: 'Lorinix skies', ground: '#eef2f8', rock: '#
 REGION_THEMES.lorinix = { scale: 1000, amp: 0, beach: 60, kinds: { sky: { b: 60, shape: 'flat' } }, sky: { hor: [0.8, 0.87, 0.96], zen: [0.34, 0.54, 0.86], sun: [1.0, 0.96, 0.9], k: 0.45, fog: 0.5 },
   landing: 'Floating Plaza', tag: 'Islands floating over a sea of cloud', specials: [] };
 // the ground of Lorinix: nothing but cloud far below (the map baker sees the island tops instead)
-function lorinixInfo(x, z) {
+function lorinixInfo(x, z, th) {
+  const LR = LOR_R[th];
   if (MAP_BAKE) {
-    const isl = [[LOR.plaza, 61], ...LOR.home.map(q => [q, 62]), ...LOR.rocks.map(q => [q, 63])];
+    const isl = LR ? LR.isles.map(q => [q, q.b]) : [[LOR.plaza, 61], ...LOR.home.map(q => [q, 62]), ...LOR.rocks.map(q => [q, 63])];
     for (const [q, b] of isl) { const d = Math.hypot(x - q.x, z - q.z); if (d < q.r * 0.97) return { h: 6 + q.top * 0.05, b: q === LOR.plaza && d < 110 ? 64 : b, temp: 0.5, moist: 0.5, vol: 0 }; }
     return { h: -20, b: 0, temp: 0.5, moist: 0.5, vol: 0 };
   }
-  return { h: -160, b: 60, temp: 0.5, moist: 0.5, vol: 0 };
+  return { h: -160, b: LR ? LR.cloud : 60, temp: 0.5, moist: 0.5, vol: 0 };
 }
+// The other four regions of Lorinix (owner only until they're released). Each is its own sky of islands: you arrive on the
+// middle one (at 0, 0) and bridges go out to the rest. Built in js/lorinix2.js; b = the map colour of each isle.
+const LOR_R = {
+  'lor-mist': { region: 'mistfall', cloud: 65, isles: [
+    { id: 'terrace', name: 'Terrace Gardens', x: 0, z: 0, top: 150, r: 125, b: 66 },
+    { id: 'lily', name: 'Lily Ponds', x: 390, z: 70, top: 142, r: 85, b: 66 },
+    { id: 'orchard', name: 'Blossom Orchard', x: -380, z: -50, top: 158, r: 90, b: 67 },
+    { id: 'falls', name: 'The Mistfall', x: 50, z: -410, top: 186, r: 80, b: 66 }] },
+  'lor-storm': { region: 'stormreach', cloud: 68, isles: [
+    { id: 'landing', name: 'Stormreach Landing', x: 0, z: 0, top: 150, r: 105, b: 69 },
+    { id: 'spire', name: 'The Thunder Spire', x: -25, z: -400, top: 170, r: 80, b: 70 },
+    { id: 'basalt', name: 'Basalt Steps', x: 375, z: -130, top: 158, r: 75, b: 70 },
+    { id: 'windbreak', name: 'Windbreak Wood', x: -370, z: 95, top: 146, r: 80, b: 69 }] },
+  'lor-lantern': { region: 'lantern', cloud: 71, isles: [
+    { id: 'market', name: 'Lantern Market', x: 0, z: 0, top: 150, r: 115, b: 72 },
+    { id: 'tree', name: 'The Great Lantern Tree', x: 25, z: -400, top: 166, r: 88, b: 73 },
+    { id: 'launch', name: 'Launch Terrace', x: 370, z: 50, top: 146, r: 65, b: 73 },
+    { id: 'tea', name: 'Teahouse Isle', x: -360, z: 120, top: 156, r: 72, b: 73 }] },
+  'lor-skyhold': { region: 'skyhold', cloud: 74, isles: [
+    { id: 'gate', name: 'Skyhold Gate', x: 0, z: 0, top: 150, r: 105, b: 75 },
+    { id: 'temple', name: 'The Sky Temple', x: 0, z: -440, top: 184, r: 108, b: 76 },
+    { id: 'tower', name: 'The Old Watchtower', x: 390, z: -200, top: 168, r: 62, b: 75 },
+    { id: 'garden', name: 'Fallen Gardens', x: -380, z: -150, top: 160, r: 78, b: 75 }] },
+};
+// which isles a bridge joins (by number in the list above)
+const LOR_R_LINKS = { 'lor-mist': [[0, 1], [0, 2], [0, 3]], 'lor-storm': [[0, 1], [0, 2], [0, 3]], 'lor-lantern': [[0, 1], [0, 2], [0, 3]], 'lor-skyhold': [[0, 1], [0, 2], [0, 3], [2, 1]] };
+const isLorTheme = th => th === 'lorinix' || !!LOR_R[th];
+const isLorRegion = id => !!(id && REGIONS[id] && isLorTheme(REGIONS[id].theme)); // any region of Lorinix (islands over a cloud sea)
+Object.assign(BIOMES, {
+  65: { name: 'Mistfall skies', ground: '#e6eee8', rock: '#9aa6a0', mood: 'mist', amb: 'snow', flat: '#e6eee8', sym: ['rock', '#9aa6a0'] }, 66: { name: 'Mistfall Gardens', ground: '#7fb06a' }, 67: { name: 'Blossom Orchard', ground: '#d8a8c0' },
+  68: { name: 'Stormreach skies', ground: '#5a606c', rock: '#4a505a', mood: 'storm', amb: 'snow', flat: '#5a606c', sym: ['rock', '#4a505a'] }, 69: { name: 'Stormreach', ground: '#4f6150' }, 70: { name: 'Stormreach rock', ground: '#3e424a' },
+  71: { name: 'Lantern Drift skies', ground: '#f0c8a8', rock: '#9a7e78', mood: 'lantern', amb: 'snow', flat: '#f0c8a8', sym: ['rock', '#9a7e78'] }, 72: { name: 'Lantern Market', ground: '#c8a880' }, 73: { name: 'Lantern Drift', ground: '#7a9a58' },
+  74: { name: 'Skyhold skies', ground: '#e8ecf2', rock: '#a8a49a', mood: 'ruins', amb: 'snow', flat: '#e8ecf2', sym: ['rock', '#a8a49a'] }, 75: { name: 'Skyhold Ruins', ground: '#88a066' }, 76: { name: 'The Sky Temple', ground: '#d8d0bc' },
+});
+Object.assign(REGION_THEMES, {
+  'lor-mist': { scale: 1000, amp: 0, beach: 65, kinds: { sky: { b: 65, shape: 'flat' } }, sky: { hor: [0.86, 0.92, 0.9], zen: [0.5, 0.64, 0.78], sun: [1.0, 0.97, 0.92], k: 0.6, fog: 2.1, amb: 1.05 },
+    landing: 'Terrace Gardens', tag: 'Terraced gardens with waterfalls pouring into the mist', specials: [], calm: true },
+  'lor-storm': { scale: 1000, amp: 0, beach: 68, kinds: { sky: { b: 68, shape: 'flat' } }, sky: { hor: [0.36, 0.4, 0.46], zen: [0.16, 0.19, 0.25], sun: [0.55, 0.58, 0.66], k: 0.8, fog: 1.25, amb: 0.7 },
+    landing: 'Stormreach Landing', tag: 'Dark isles under a storm that never ends', specials: [], wx: 'storm', cloudY: 330 },
+  'lor-lantern': { scale: 1000, amp: 0, beach: 71, kinds: { sky: { b: 71, shape: 'flat' } }, sky: { hor: [1.0, 0.62, 0.42], zen: [0.3, 0.27, 0.55], sun: [1.0, 0.62, 0.38], k: 0.45, fog: 0.8 },
+    landing: 'Lantern Market', tag: 'Always dusk: a lantern market and the great lantern tree', specials: [], phase: 0.272, calm: true },
+  'lor-skyhold': { scale: 1000, amp: 0, beach: 74, kinds: { sky: { b: 74, shape: 'flat' } }, sky: { hor: [0.82, 0.86, 0.92], zen: [0.3, 0.46, 0.8], sun: [1.0, 0.95, 0.86], k: 0.4, fog: 0.7 },
+    landing: 'Skyhold Gate', tag: 'An old sky temple and broken bridges', specials: [], calm: true },
+});
 Object.assign(BIOMES, { 61: { name: 'Floating Plaza', ground: '#7fae58' }, 62: { name: 'Home Islands', ground: '#86b45a' }, 63: { name: 'Floating Rocks', ground: '#f2f5fa' }, 64: { name: 'Plaza stones', ground: '#d9d2c2' } });

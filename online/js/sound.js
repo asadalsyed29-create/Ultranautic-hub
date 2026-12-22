@@ -43,7 +43,10 @@ const MOODS_PB = {
 };
 // The beta music: real instruments (piano, strings, guitar, cello, harp, horn), recorded loops in audio/music/, one per kind of place
 const PB_TRACK = { meadow: 'day', plaza: 'day', beach: 'day', mountain: 'day', desert: 'day', forest: 'forest', swamp: 'forest', snow: 'cold', ocean: 'cold',
-  night: 'night', glow: 'night', cave: 'deep', volcano: 'deep', station: 'station', sky: 'sky', orbit: 'orbit', rift: 'rift' };
+  night: 'night', glow: 'night', cave: 'deep', volcano: 'deep', station: 'station', sky: 'sky', orbit: 'orbit', rift: 'rift',
+  mist: 'mist', storm: 'storm', lantern: 'lantern', ruins: 'ruins' }; // Lorinix's other regions each have their own loop
+// those four have no old-style tune of their own: borrow one
+for (const [k, v] of [['mist', 'sky'], ['storm', 'night'], ['lantern', 'sky'], ['ruins', 'sky']]) { MOODS[k] = MOODS[k] || MOODS[v]; MOODS_PB[k] = MOODS_PB[k] || MOODS_PB[v]; }
 // ship and space sounds, recorded files in audio/sfx/ (made by tools/sfx.py)
 const SFX_FILES = ['shipArrive', 'shipLand', 'shipTakeoff', 'rampOpen', 'rampClose', 'seat', 'reentry', 'warp', 'spaceEnter', 'tether', 'beamUp', 'beamDown', 'engine'];
 const Sound = {

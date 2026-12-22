@@ -655,6 +655,7 @@ class PowerStation {
 
 function buildRegionLandmarks(gl, st, T, region, game) {
   if (region === 'lorinix') return buildLorinix(gl, st, T, game); // Lorinix: only floating islands (js/lorinix.js)
+  if (isLorRegion(region) && typeof buildLorRegion === 'function') return buildLorRegion(gl, st, T, game, REGIONS[region].theme); // its other four regions (js/lorinix2.js)
   const RT = regionTheme(region), out = [], R = (k, s) => T.N.hash(k, s, 2900), B0 = BIOMES[RT.kinds[Object.keys(RT.kinds)[0]].b];
   // the landing: a ring of slabs in the region's colours, a fire or lamp, a signpost with its name
   {

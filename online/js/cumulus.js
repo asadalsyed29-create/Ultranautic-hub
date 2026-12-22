@@ -61,7 +61,7 @@ var Cumulus = window.Cumulus = {
   },
   // ---------- each frame ----------
   tick(G, dt, now) {
-    if (!this.on || !G || !G.game || G.game.realm || G.game.cave || G.region === 'lorinix') { this.show(false); return; }
+    if (!this.on || !G || !G.game || G.game.realm || G.game.cave || isLorRegion(G.region)) { this.show(false); return; }
     const T = G.game.T, key = (G.region || 'berekor');
     if (this.regionKey !== key || !this.p) {
       this.regionKey = key; const x = 14, z = 20; this.p = [x, Math.max(T.ground(x, z), typeof SEA === 'number' ? SEA : 0) + 1.6, z];
@@ -88,7 +88,7 @@ var Cumulus = window.Cumulus = {
   show(v) { if (!this.tBtn) return; const want = v ? '' : 'none'; if (this.tBtn.style.display !== want) this.tBtn.style.display = want; },
   // ---------- drawing (called from the game's render) ----------
   draw(game, G, vis) {
-    if (!this.on || !this.p || game.realm || game.cave || game.region === 'lorinix') return;
+    if (!this.on || !this.p || game.realm || game.cave || isLorRegion(game.region)) return;
     if (!this.mesh) this.mesh = this.model(game.gfx);
     const e = game.cam.eye, face = (p) => Math.atan2(e[0] - p[0], e[2] - p[2]);
     G.mat(0, 0, 0); G.tex(0);

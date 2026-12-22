@@ -780,8 +780,8 @@ function balloonSpot(mb, rim, cx, cz, a, C) {
   const p = [cx + dx * 1.06 + ux * 4, e[1] + 2.4, cz + dz * 1.06 + uz * 4];
   return { p, anchor: [an[0], an[1] + 1.5, an[2]], yaw: Math.atan2(cx - p[0], cz - p[2]), e, u: [ux, uz] };
 }
-function floatIsle(mb, dmb, x, z, top, r, shape, sd, R, grass, rock0) {
-  const rock = mixC(mixC(rock0, hex('#a89a86'), 0.55), hex('#ffffff'), 0.08), M = 30, P = [R(sd, 1) * 6.28, R(sd, 2) * 6.28, R(sd, 3) * 6.28], dirt = hex('#6b4a32'), dirt2 = hex('#58402c'), band = shadeC(rock, 0.78);
+function floatIsle(mb, dmb, x, z, top, r, shape, sd, R, grass, rock0, raw) { // raw: use rock0 as it is (not warmed towards sandstone)
+  const rock = raw ? rock0 : mixC(mixC(rock0, hex('#a89a86'), 0.55), hex('#ffffff'), 0.08), M = 30, P = [R(sd, 1) * 6.28, R(sd, 2) * 6.28, R(sd, 3) * 6.28], dirt = hex('#6b4a32'), dirt2 = hex('#58402c'), band = shadeC(rock, 0.78);
   const out = i => { const a = i / M * 6.283; return 1 + 0.1 * Math.sin(2 * a + P[0]) + 0.07 * Math.sin(3 * a + P[1]) + 0.045 * Math.sin(5 * a + P[2]) + (R(i, sd + 4) - 0.5) * 0.06; };
   const D = r * [1.25, 0.62, 0.32, 1.9][shape];
   // rings: [radius share, depth below the top, kind 0 grass / 1 dirt / 2 rock, how jagged]
