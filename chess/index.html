@@ -54,10 +54,10 @@ html,body{margin:0;height:100%;background:#2f2e2a;color:#fff;font-family:"Nunito
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:100;align-items:flex-end;justify-content:center}
 .ov.on{display:flex}
 .panel{background:#262522;width:100%;max-width:820px;max-height:92%;display:flex;flex-direction:column;border-radius:8px 8px 0 0}
-.ph{display:flex;align-items:center;padding:12px 14px;border-bottom:1px solid #3c3a36}
+.ph{flex:none;display:flex;align-items:center;padding:12px 14px;border-bottom:1px solid #3c3a36}
 .ph h2{margin:0;font-size:18px;flex:1}
 .x{background:none;border:0;color:#bdbcb8;font-size:15px;font-weight:800;font-family:inherit;padding:6px 8px}
-.tabs{display:flex;overflow-x:auto;border-bottom:1px solid #3c3a36;scrollbar-width:none}
+.tabs{flex:none;display:flex;overflow-x:auto;border-bottom:1px solid #3c3a36;scrollbar-width:none}
 .tabs button{flex:none;background:none;border:0;color:#9e9c98;font:800 14px inherit;font-family:inherit;padding:11px 13px;border-bottom:3px solid transparent}
 .tabs button.on{color:#fff;border-bottom-color:#81b64c}
 .pb{overflow-y:auto;padding:4px 14px 30px;flex:1}
@@ -120,6 +120,8 @@ function hasN(t){return t===2||t>=7&&t<=9}
 function hasB(t){return t===3||t===5||t===7||t===9}
 function hasR(t){return t===4||t===5||t===8||t===9}
 var CD=[[0,1],[1,1],[1,0],[1,-1],[0,-1],[-1,-1],[-1,0],[-1,1]]; // N NE E SE S SW W NW, N = forward for that side
+function canCap(G,a,v){var z=G.rules.nocap;return !(z&&z[a]&&z[a].indexOf(typ(v))>=0)}
+function checks(G,t){var z=G.rules.nocap;return !(z&&z[t]&&z[t].indexOf(6)>=0)}
 function isSafe(G,v){var z=G.rules.safe;return !!(z&&z[side(v)]&&z[side(v)].indexOf(typ(v))>=0)}
 function rng(c,i){return Array.isArray(c.r)?c.r[i]:c.r}
 function cust(G,t){var m=G.rules.mv;return m&&m[t]?m[t]:null}
@@ -131,24 +133,34 @@ function custAttacks(G,f,sq,c){ // does custom piece on f (side s) attack sq?
   for(var i=0;i<8;i++){if(c.d[i]!==1&&c.d[i]!==3)continue;if(CD[i][0]===sx&&CD[i][1]*s===sy){if(rng(c,i)&&n>rng(c,i))return false;
     for(var k=1;k<n;k++)if(G.b[(y+sy*k)*W+x+sx*k])return false;return true}}
   return false}
+// custom checkmates: {a:mover type (0 any), b:target type (0 any), how:'cap'|'next'|'attack', side:0|1|-1, res:'win'|'lose'|'draw'}
+function winCheck(G,m,cap,s){var R=G.rules.win;if(!R||!R.length)return 0;var W=G.W,H=G.H,at=G.b[m.t],ta=typ(at);
+  for(var i=0;i<R.length;i++){var r=R[i];if(r.side&&r.side!==s)continue;if(r.a&&r.a!==ta)continue;var hit=false;
+    var ts=r.own?s:-s;
+    if(r.how==='on'){hit=r.sq&&r.sq.indexOf(m.t)>=0}
+    else if(r.how==='cap'){hit=!!(cap&&cap!==WALL&&side(cap)===ts&&(!r.b||typ(cap)===r.b))}
+    else if(r.how==='next'){var x=m.t%W,y=(m.t/W)|0;for(var dx=-1;dx<=1&&!hit;dx++)for(var dy=-1;dy<=1;dy++){if(!dx&&!dy)continue;var nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=H)continue;var v=G.b[ny*W+nx];if(v&&v!==WALL&&side(v)===ts&&(!r.b||typ(v)===r.b)){hit=true;break}}}
+    else if(r.how==='attack'){var t0=G.turn;G.turn=s;var cs=gen(G,s,{capsOnly:true,capOwn:!!r.own});G.turn=t0;for(var j=0;j<cs.length;j++){var c=cs[j];if(c.f!==m.t)continue;var v2=G.b[c.t];if(v2&&side(v2)===ts&&(!r.b||typ(v2)===r.b)){hit=true;break}}}
+    if(hit)return r.res==='win'?1:r.res==='lose'?-1:2}
+  return 0}
 function newGame(W,H){return{W:W,H:H,b:new Int16Array(W*H),mv:new Uint8Array(W*H),turn:1,ep:-1,
   rules:{castle:true,ep:true,check:true,promo:[5,4,3,2],kingCapture:false}}}
 function clone(G){return{W:G.W,H:G.H,b:G.b.slice(),mv:G.mv.slice(),turn:G.turn,ep:G.ep,rules:JSON.parse(JSON.stringify(G.rules))}}
 function attacked(G,sq,by){
   var W=G.W,H=G.H,b=G.b,x=sq%W,y=(sq/W)|0,i,d,nx,ny,v,t,k;
-  for(i=0;i<8;i++){nx=x+KN[i][0];ny=y+KN[i][1];if(nx<0||ny<0||nx>=W||ny>=H)continue;v=b[ny*W+nx];if(side(v)===by&&hasN(typ(v))&&!cust(G,typ(v)))return true}
+  for(i=0;i<8;i++){nx=x+KN[i][0];ny=y+KN[i][1];if(nx<0||ny<0||nx>=W||ny>=H)continue;v=b[ny*W+nx];if(side(v)===by&&hasN(typ(v))&&!cust(G,typ(v))&&checks(G,typ(v)))return true}
   for(i=0;i<4;i++){d=DG[i];nx=x+d[0];ny=y+d[1];k=1;
-    while(nx>=0&&ny>=0&&nx<W&&ny<H){v=b[ny*W+nx];if(v){if(side(v)===by){t=typ(v);if(!cust(G,t)&&(hasB(t)||(k===1&&(t===6||(t===1&&d[1]===-by)))))return true}break}nx+=d[0];ny+=d[1];k++}}
+    while(nx>=0&&ny>=0&&nx<W&&ny<H){v=b[ny*W+nx];if(v){if(side(v)===by){t=typ(v);if(!cust(G,t)&&checks(G,t)&&(hasB(t)||(k===1&&(t===6||(t===1&&d[1]===-by)))))return true}break}nx+=d[0];ny+=d[1];k++}}
   for(i=0;i<4;i++){d=OR[i];nx=x+d[0];ny=y+d[1];k=1;
-    while(nx>=0&&ny>=0&&nx<W&&ny<H){v=b[ny*W+nx];if(v){if(side(v)===by){t=typ(v);if(!cust(G,t)&&(hasR(t)||(k===1&&t===6)))return true}break}nx+=d[0];ny+=d[1];k++}}
-  if(G.rules.mv)for(i=0;i<b.length;i++){v=b[i];if(v&&side(v)===by){var c=cust(G,typ(v));if(c&&custAttacks(G,i,sq,c))return true}}
+    while(nx>=0&&ny>=0&&nx<W&&ny<H){v=b[ny*W+nx];if(v){if(side(v)===by){t=typ(v);if(!cust(G,t)&&checks(G,t)&&(hasR(t)||(k===1&&t===6)))return true}break}nx+=d[0];ny+=d[1];k++}}
+  if(G.rules.mv)for(i=0;i<b.length;i++){v=b[i];if(v&&side(v)===by){var c=cust(G,typ(v));if(c&&checks(G,typ(v))&&custAttacks(G,i,sq,c))return true}}
   return false}
 function kings(G,s){var r=[],b=G.b;for(var i=0;i<b.length;i++)if(b[i]===6*s)r.push(i);return r}
 function inCheck(G,s){var b=G.b;for(var i=0;i<b.length;i++)if(b[i]===6*s&&attacked(G,i,-s))return true;return false}
 // move: {f,t,p:promo type,k:0 normal 1 double 2 ep 3 castle,r:rook from,rt:rook to}
 function gen(G,s,o){
   o=o||{};var W=G.W,H=G.H,b=G.b,out=[],capOwn=!!o.capOwn,capsOnly=!!o.capsOnly;
-  function add(f,t,k){var v=b[t];if(v===WALL)return false;if(v&&isSafe(G,v))return false;if(v&&side(v)===s&&!capOwn)return false;
+  function add(f,t,k){var v=b[t];if(v===WALL)return false;if(v&&(isSafe(G,v)||!canCap(G,typ(b[f]),v)))return false;if(v&&side(v)===s&&!capOwn)return false;
     if(v&&typ(v)===6&&side(v)===s)return false;
     if(capsOnly&&!v)return true;out.push({f:f,t:t,k:k||0});return !v}
   for(var f=0;f<b.length;f++){var v=b[f];if(side(v)!==s)continue;var t=typ(v),x=f%W,y=(f/W)|0,i,nx,ny,d;
@@ -157,7 +169,7 @@ function gen(G,s,o){
       for(i=0;i<8;i++){var md=cu.d[i];if(!md)continue;var sx=CD[i][0],sy=CD[i][1]*s;nx=x+sx;ny=y+sy;var steps=0;
         var lim=rng(cu,i);while(nx>=0&&ny>=0&&nx<W&&ny<H&&(!lim||steps<lim)){steps++;var tq2=ny*W+nx,tv2=b[tq2];
           if(!tv2){if(md!==3&&!capsOnly)out.push({f:f,t:tq2,k:0})}
-          else{if(md!==2&&tv2!==WALL&&!isSafe(G,tv2)&&(side(tv2)===-s||(capOwn&&typ(tv2)!==6)))out.push({f:f,t:tq2,k:0});break}
+          else{if(md!==2&&tv2!==WALL&&!isSafe(G,tv2)&&canCap(G,t,tv2)&&(side(tv2)===-s||(capOwn&&typ(tv2)!==6)))out.push({f:f,t:tq2,k:0});break}
           nx+=sx;ny+=sy}}
       continue}
     if(t===1){var dy=s,ny1=y+dy,last=s>0?H-1:0;
@@ -165,7 +177,7 @@ function gen(G,s,o){
         if(!b[ny1*W+x]&&!capsOnly){pushP(f,ny1*W+x,0,ny1===last);
           var ny2=y+2*dy;if(!G.mv[f]&&ny2>=0&&ny2<H&&!b[ny2*W+x]&&!(o.noDouble))pushP(f,ny2*W+x,1,ny2===last)}
         for(var dx=-1;dx<=1;dx+=2){nx=x+dx;if(nx<0||nx>=W)continue;var tq=ny1*W+nx,tv=b[tq];
-          if(tv&&tv!==WALL&&!isSafe(G,tv)&&(side(tv)===-s||(capOwn&&typ(tv)!==6)))pushP(f,tq,0,ny1===last);
+          if(tv&&tv!==WALL&&!isSafe(G,tv)&&canCap(G,1,tv)&&(side(tv)===-s||(capOwn&&typ(tv)!==6)))pushP(f,tq,0,ny1===last);
           else if(!tv&&G.rules.ep&&tq===G.ep&&!isSafe(G,b[tq-s*W]))out.push({f:f,t:tq,k:2})}}
       continue}
     if(hasN(t))for(i=0;i<8;i++){nx=x+KN[i][0];ny=y+KN[i][1];if(nx>=0&&ny>=0&&nx<W&&ny<H)add(f,ny*W+nx)}
@@ -227,7 +239,7 @@ Search.prototype.q=function(a,be,ply){var G=this.G;this.nodes++;var s=G.turn;var
   var ms=this.order(gen(G,s,{capsOnly:true}));
   for(var i=0;i<ms.length;i++){var m=ms[i];if(!G.b[m.t]||side(G.b[m.t])===s)continue;var u=make(G,m);
     if(G.rules.check&&inCheck(G,s)){unmake(G,u);continue}
-    var sc=typ(u.cap)===6?MATE:-this.q(-be,-a,ply+1);unmake(G,u);if(sc>=be)return sc;if(sc>a)a=sc}
+    var wq=winCheck(G,m,u.cap,s);var sc=wq===1?MATE-ply:wq===-1?-MATE+ply:wq===2?0:typ(u.cap)===6?MATE:-this.q(-be,-a,ply+1);unmake(G,u);if(sc>=be)return sc;if(sc>a)a=sc}
   return a};
 Search.prototype.ab=function(d,a,be,ply){var G=this.G;
   if((this.nodes++&1023)===0&&Date.now()-this.t0>this.tl)this.stop=true;if(this.stop)return 0;
@@ -235,9 +247,9 @@ Search.prototype.ab=function(d,a,be,ply){var G=this.G;
   var s=G.turn,ms=this.order(this.moves(s)),any=false,best=-MATE*2;
   for(var i=0;i<ms.length;i++){var m=ms[i],u=make(G,m);
     if(G.rules.check&&inCheck(G,s)){unmake(G,u);continue}any=true;
-    var sc=(u.cap&&typ(u.cap)===6&&side(u.cap)===-s)?MATE-ply:-this.ab(d-1,-be,-a,ply+1);unmake(G,u);
+    var wc=winCheck(G,m,u.cap,s);var sc=wc===1?MATE-ply:wc===-1?-MATE+ply:wc===2?0:(u.cap&&typ(u.cap)===6&&side(u.cap)===-s)?MATE-ply:-this.ab(d-1,-be,-a,ply+1);unmake(G,u);
     if(sc>best)best=sc;if(sc>a)a=sc;if(a>=be)break}
-  if(!any){if(G.rules.check&&inCheck(G,s))return -MATE+ply;if(kings(G,s).length===0&&!G.rules.check)return evaluate(G)*s;return 0}
+  if(!any){if(G.rules.check&&inCheck(G,s))return -MATE+ply;if(kings(G,s).length===0&&!G.rules.check)return evaluate(G)*s;return G.rules.stale==='win'?-MATE+ply:G.rules.stale==='lose'?MATE-ply:0}
   return best};
 // Elo -> how the bot thinks
 function eloStyle(elo){elo=Math.max(100,Math.min(3200,elo));
@@ -253,7 +265,7 @@ function think(G,opt){ // returns {move,score}
   for(var d=1;d<=st.depth;d++){var sc=[],best=-MATE*2;S.order(ms);
     if(scores)ms.sort(function(a,b){return b.sc-a.sc});
     for(var i=0;i<ms.length;i++){var u=make(G,ms[i]);var low=Math.max(-MATE*2,best-st.noise-1);
-      var v=(u.cap&&typ(u.cap)===6&&side(u.cap)===-s)?MATE:-S.ab(d-1,-MATE*2,-low,1);unmake(G,u);if(S.stop)break;ms[i].tsc=v;if(v>best)best=v}
+      var wc=winCheck(G,ms[i],u.cap,s);var v=wc===1?MATE:wc===-1?-MATE:wc===2?0:(u.cap&&typ(u.cap)===6&&side(u.cap)===-s)?MATE:-S.ab(d-1,-MATE*2,-low,1);unmake(G,u);if(S.stop)break;ms[i].tsc=v;if(v>best)best=v}
     if(S.stop&&d>1)break;for(i=0;i<ms.length;i++)ms[i].sc=ms[i].tsc;scores=true;if(best>=MATE-50)break}
   var top=-MATE*3;for(i=0;i<ms.length;i++)if(ms[i].sc>top)top=ms[i].sc;
   var pool=ms.filter(function(m){return m.sc>=top-st.noise&&(top<MATE-200||m.sc>=top)});
@@ -290,7 +302,7 @@ var DEF={bot:{on:true,side:'b',name:'Marlo',elo:1200,pic:{p:'knight'},defPic:{p:
   you:{name:'Outernautica',elo:400,pic:{p:'pawn'},anywhere:false,capOwn:false,moveBot:true,ignoreTurns:false},
   rules:{check:true,castle:true,ep:true,double:true,autoQueen:false,promo:[5,4,3,2],kingCapture:false,endCard:true},
   board:{w:8,h:8,start:'standard',coords:true,dots:true,last:true,evalBar:true,anim:true,flip:false,sound:true,vol:80,custom:null},
-  promo:{you:{from:[1],to:[5,4,3,2],sq:null},bot:{from:[1],to:[5,4,3,2],sq:null}},moves:{},safe:{you:[],bot:[]},
+  promo:{you:{from:[1],to:[5,4,3,2],sq:null},bot:{from:[1],to:[5,4,3,2],sq:null}},moves:{},safe:{you:[],bot:[]},ruleText:'',nocap:{},
   events:[],pics:[],eventNotes:false};
 var S;
 try{S=JSON.parse(localStorage.getItem('chess-sandbox.settings'))}catch(e){}
@@ -309,6 +321,10 @@ function roleOf(c){if(!live||!live.bot.on)return 'you';var bs=S.bot.side==='both
 function syncRules(){G.rules.check=S.rules.check;G.rules.castle=S.rules.castle;G.rules.ep=S.rules.ep;G.rules.promo=[5,4,3,2];
   G.rules.pz={};[1,-1].forEach(function(c){var P=S.promo[roleOf(c)];G.rules.pz[c]={from:P.from.slice(),to:P.to.slice(),sq:P.sq?P.sq.map(parseSq).filter(function(q){return q>=0}):null}});
   G.rules.safe={};[1,-1].forEach(function(c){G.rules.safe[c]=(S.safe&&S.safe[roleOf(c)]||[]).slice()});
+  var PR=parseRules(S.ruleText||'');G.rules.stale=PR.stale;G.rules.check=S.rules.check&&!PR.mateOff;
+  G.rules.win=PR.rules.map(function(r){var sd=0;if(r.who===1||r.who===-1)sd=r.who;else if(r.who!=='any'){var c1=roleOf(1)===r.who,c2=roleOf(-1)===r.who;sd=c1&&!c2?1:c2&&!c1?-1:c1&&c2?0:99}
+    return{a:r.a,b:r.b,how:r.how,res:r.res,own:r.own,sq:r.sq?r.sq.map(parseSq).filter(function(q){return q>=0}):null,side:sd}}).filter(function(r){return r.side!==99});
+  var nc={},anyc=false;for(var k0 in S.nocap){if(S.nocap[k0]&&S.nocap[k0].length){nc[k0]=S.nocap[k0].slice();anyc=true}}G.rules.nocap=anyc?nc:null;
   var mv={},any=false;for(var k in S.moves){if(S.moves[k]){mv[k]=S.moves[k];any=true}}G.rules.mv=any?mv:null}
 function setup(kind){
   var W=S.board.w,H=S.board.h;G=newGame(W,H);syncRules();
@@ -428,9 +444,12 @@ function apply(m,who){ // who: 'you'|'bot'
   var chk=G.rules.check&&inCheck(G,G.turn);
   // end of game?
   var end=null,ka={w:kings(G,1).length,b:kings(G,-1).length};
-  if(kb.w&&!ka.w)end={title:'King captured',text:'Black wins',win:-1,mate:true};
+  var wc=winCheck(G,m,cap,s);var winner=wc===1?s:wc===-1?-s:0;
+  if(wc)end=wc===2?{title:'Draw',text:'A custom rule ended the game',win:0}:{title:'Checkmate',text:(winner>0?'White':'Black')+' wins (custom checkmate)',win:winner,mate:true};
+  else if(kb.w&&!ka.w)end={title:'King captured',text:'Black wins',win:-1,mate:true};
   else if(kb.b&&!ka.b)end={title:'King captured',text:'White wins',win:1,mate:true};
-  else if(G.rules.check){var lm=legal(G,G.turn,{});if(!lm.length){if(chk){end={title:'Checkmate',text:(G.turn>0?'Black':'White')+' wins',win:-G.turn,mate:true};label+='#'}else end={title:'Stalemate',text:'Draw',win:0}}}
+  else if(G.rules.check){var lm=legal(G,G.turn,{});if(!lm.length&&!end){if(chk){end={title:'Checkmate',text:(G.turn>0?'Black':'White')+' wins',win:-G.turn,mate:true};label+='#'}else{var st=G.rules.stale;end=st==='win'?{title:'Stalemate',text:(G.turn>0?'Black':'White')+' wins (stalemate counts as a win)',win:-G.turn,mate:true}:st==='lose'?{title:'Stalemate',text:(G.turn>0?'White':'Black')+' wins (stalemate counts as a loss)',win:G.turn,mate:true}:{title:'Stalemate',text:'Draw',win:0}}}}
+  if(wc===1||wc===-1)label+='#';
   if(chk&&label.slice(-1)!=='#')label+='+';
   sanList.push(label);
   if(end&&!demo)over=end;
@@ -579,7 +598,7 @@ var curTab='bot';
 function openSettings(tab){curTab=tab||curTab;$('ovSet').classList.add('on');drawTabs();drawTab()}
 function closeSettings(){$('ovSet').classList.remove('on');save();render();askEval();maybeBot()}
 $('setClose').onclick=closeSettings;
-function drawTabs(){$('setTabs').innerHTML=TABS.map(function(t){return '<button data-tab="'+t[0]+'" class="'+(curTab===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('')}
+function drawTabs(){var T=$('setTabs');T.innerHTML=TABS.map(function(t){return '<button data-tab="'+t[0]+'" class="'+(curTab===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('');var on=T.querySelector('.on');if(on)T.scrollLeft=on.offsetLeft-(T.clientWidth-on.offsetWidth)/2}
 $('setTabs').onclick=function(e){var b=e.target.closest('[data-tab]');if(b){curTab=b.getAttribute('data-tab');drawTabs();drawTab();$('setBody').scrollTop=0}};
 function sw(key,label,sub){var v=get(key);return '<div class="row"><div class="l">'+label+(sub?'<small>'+sub+'</small>':'')+'</div><button class="sw'+(v?' on':'')+'" data-sw="'+key+'"></button></div>'}
 function num(key,label,sub,min,max,step){return '<div class="row"><div class="l">'+label+(sub?'<small>'+sub+'</small>':'')+'</div><input class="t n" type="number" inputmode="numeric" data-num="'+key+'" value="'+esc(get(key))+'" min="'+min+'" max="'+max+'" step="'+(step||1)+'"></div>'}
@@ -632,6 +651,83 @@ function movesUI(){var h='<div class="sub">Piece moves</div><div style="color:#9
   h+='<div class="sub">Can it be captured?</div>';
   ['you','bot'].forEach(function(role){var L=S.safe[role]||[];h+='<div class="row"><div class="l">'+(role==='you'?'Your':'The bot\'s')+' '+TNAME[mvPiece].toLowerCase()+'s can be captured</div><button class="sw'+(L.indexOf(mvPiece)<0?' on':'')+'" data-safe="'+role+'"></button></div>'});
   return h}
+var HOW={cap:'takes',next:'lands next to',attack:'attacks'},RES={win:'wins',lose:'loses',draw:'draw'},WHO={any:'Anyone',you:'You',bot:'Bot'};
+function pieceBtn(t,attr,i){return '<button class="tb" '+attr+'="'+i+'" style="padding:4px 8px">'+(t?'<img src="'+img(t)+'" style="width:30px;height:30px">':'Any piece')+'</button>'}
+function winsUI(){var h='<div class="sub">Custom checkmates</div><div style="color:#9e9c98;font-size:12.5px;font-weight:600">Make your own ways to win. Tap a part to change it. Normal checkmate still counts while Check rules are on.</div>';
+  (S.wins||[]).forEach(function(r,i){h+='<div class="ev"><div class="r"><button class="tb" data-ww="'+i+'">'+WHO[r.who]+'</button>'+pieceBtn(r.a,'data-wa',i)+'<button class="tb" data-wh="'+i+'">'+HOW[r.how]+'</button><span style="font-weight:700;color:#bdbcb8">'+(r.b?'a':'')+'</span>'+pieceBtn(r.b,'data-wb',i)+'</div><div class="r"><span style="font-weight:700;color:#bdbcb8">then that player</span><button class="tb on" data-wr="'+i+'">'+RES[r.res]+'</button><span style="flex:1"></span><button class="x" data-wdel="'+i+'">Delete</button></div></div>'});
+  h+='<button class="btn" data-wadd="1" style="margin-top:6px">Add a custom checkmate</button>';return h}
+function cyc(list,v){var i=list.indexOf(v);return list[(i+1)%list.length]}
+var PNAMES={pawn:1,knight:2,horse:2,bishop:3,rook:4,castle:4,queen:5,king:6,archbishop:7,chancellor:8,amazon:9,piece:0,any:0,anything:0,pieces:0};
+function pword(w){if(w==null)return null;w=w.replace(/'s$/,'');if(PNAMES[w]!=null)return PNAMES[w];if(/s$/.test(w)&&PNAMES[w.slice(0,-1)]!=null)return PNAMES[w.slice(0,-1)];return null}
+function parseRules(text){var out={rules:[],stale:'draw',mateOff:false,lines:[]};
+  text.split('\n').forEach(function(raw,n){var line=raw.trim();if(!line||/^(#|\/\/)/.test(line)){out.lines.push(null);return}
+    var L=line.toLowerCase().replace(/[.!]+$/,'');var eq=L.split('=');if(eq.length!==2){out.lines.push({err:'Put = before the result, like: rook takes rook = win'});return}
+    var left=eq[0].trim(),right=eq[1].trim();
+    if(/^(normal )?checkmate$/.test(left)){if(/^(off|no)$/.test(right)){out.mateOff=true;out.lines.push({ok:'Normal checkmate is off'})}else if(/^(on|yes)$/.test(right))out.lines.push({ok:'Normal checkmate is on'});else out.lines.push({err:'Use: checkmate = on  or  checkmate = off'});return}
+    var res=/^(win|wins|checkmate|mate)$/.test(right)?'win':/^(lose|loses|loss)$/.test(right)?'lose':/^(draw|tie)$/.test(right)?'draw':null;
+    if(!res){out.lines.push({err:'After = write win, lose or draw'});return}
+    if(left==='stalemate'){out.stale=res;out.lines.push({ok:'Stalemate: the player who stalemates '+(res==='win'?'wins':res==='lose'?'loses':'gets a draw')});return}
+    var w=left.replace(/next to/g,'next_to').replace(/lands on|goes to|moves to|reaches|gets to/g,'on').split(/\s+/),i=0,r={who:'any',a:0,b:0,how:null,res:res,own:false,sq:null};
+    if(/^(my|your|you|i|me)$/.test(w[i])){r.who='you';i++}else if(/^(bot|bot's|bots|the)$/.test(w[i])){if(w[i]==='the')i++;if(/^(bot|bot's|bots)$/.test(w[i])){r.who='bot';i++}}
+    else if(w[i]==='white'||w[i]==='black'){r.who=w[i]==='white'?1:-1;i++}else if(/^(anyone|anyone's|any|a|an)$/.test(w[i])&&pword(w[i+1])!=null){i++}
+    var a=pword(w[i]);if(a==null){out.lines.push({err:'"'+(w[i]||'')+'" is not a piece. Use pawn, knight, bishop, rook, queen, king, archbishop, chancellor, amazon or piece'});return}r.a=a;i++;
+    var v=w[i];i++;
+    if(/^(takes|captures|eats|kills|take|capture)$/.test(v))r.how='cap';else if(/^(next_to|touches|beside|touching)$/.test(v))r.how='next';else if(/^(attacks|checks|threatens|attack|check)$/.test(v))r.how='attack';else if(v==='on')r.how='on';
+    else{out.lines.push({err:'"'+(v||'')+'" is not an action. Use takes, next to, attacks or on'});return}
+    if(r.how==='on'){var sq=w.slice(i).join(' ').split(/[\s,]+/).filter(Boolean);if(!sq.length||sq.some(function(q){return !/^[a-p]\d{1,2}$/.test(q)})){out.lines.push({err:'After "on" write squares like e4 or d4 e5'});return}r.sq=sq;i=w.length}
+    else{if(/^(a|an|the|any)$/.test(w[i]))i++;if(/^(my|own|their|your|its)$/.test(w[i])){r.own=/^(own|its)$/.test(w[i])||(w[i]==='my'&&r.who==='you')||(w[i]==='their');i++;if(w[i]==='own'){r.own=true;i++}}
+      else if(/^(enemy|bot's|bot|white|black|opponent's)$/.test(w[i]))i++;
+      var bb=pword(w[i]);if(bb==null){out.lines.push({err:'Name the piece after "'+v+'", like: '+v+' king'});return}r.b=bb;i++}
+    if(i<w.length){out.lines.push({err:'I don\'t understand "'+w.slice(i).join(' ')+'"'});return}
+    out.rules.push(r);out.lines.push({ok:ruleText(r)})});return out}
+function ruleText(r){var who=r.who==='any'?'Anyone\'s':r.who==='you'?'Your':r.who==='bot'?'The bot\'s':(r.who===1?'White\'s':'Black\'s');
+  var a=r.a?TNAME[r.a].toLowerCase():'piece',b=r.b?TNAME[r.b].toLowerCase():'piece';
+  var act=r.how==='on'?'lands on '+r.sq.join(', '):(r.how==='cap'?'takes ':r.how==='next'?'lands next to ':'attacks ')+(r.own?'its own ':'an enemy ')+b;
+  return who+' '+a+' '+act+' → that player '+(r.res==='win'?'wins':r.res==='lose'?'loses':'gets a draw')}
+function capUI(){var h='<div class="sub">Who can capture who</div><div style="color:#9e9c98;font-size:12.5px;font-weight:600">Rows capture, columns get captured. Tap a box to switch it. A piece that can\'t capture the king can\'t give check either.</div>';
+  var T=[1,2,3,4,5,6,7,8,9],z=34;h+='<div style="overflow-x:auto;padding:8px 0"><table style="border-collapse:collapse"><tr><td></td>'+T.map(function(t){return '<td><img src="'+img(-t)+'" style="width:'+z+'px;height:'+z+'px;display:block"></td>'}).join('')+'</tr>';
+  T.forEach(function(a){h+='<tr><td><img src="'+img(a)+'" style="width:'+z+'px;height:'+z+'px;display:block"></td>'+T.map(function(b){var no=(S.nocap[a]||[]).indexOf(b)>=0;return '<td><button data-nc="'+a+'_'+b+'" style="width:'+(z-2)+'px;height:'+(z-2)+'px;border:0;border-radius:3px;margin:1px;background:'+(no?'#4a4743':'#81b64c')+';color:#fff;font-weight:800">'+(no?'':'✓')+'</button></td>'}).join('')+'</tr>'});
+  h+='</table></div><div class="row"><div class="l">The king can capture</div><button class="sw'+((S.nocap[6]||[]).length<9?' on':'')+'" data-kingcap="1"></button></div>';
+  h+='<div class="row"><div class="l">Reset who can capture who</div><button class="btn g" data-ncreset="1">Reset</button></div>';return h}
+var RULE_EX=['rook takes rook = win','my knight next to king = win','bot queen attacks king = win','pawn on e8 d8 = win','stalemate = win','checkmate = off'];
+function editorUI(){var P=parseRules(S.ruleText||''),h='<div class="sub">What counts as checkmate</div><div style="color:#9e9c98;font-size:12.5px;font-weight:600;line-height:1.5">Type one rule per line: <b>who</b> (my, bot, white, black, or leave it out for anyone), a <b>piece</b>, an <b>action</b> (takes, next to, attacks, on squares), the other <b>piece</b>, then <b>= win</b>, <b>= lose</b> or <b>= draw</b>. The bot knows your rules too.</div>';
+  h+='<textarea id="ruleBox" spellcheck="false" autocapitalize="off" style="width:100%;min-height:150px;margin-top:8px;background:#1d1c1a;color:#fff;border:1px solid #4a4743;border-radius:4px;padding:10px;font:600 15px/1.6 ui-monospace,Menlo,Consolas,monospace">'+esc(S.ruleText||'')+'</textarea><div id="ruleCheck">'+ruleCheckHTML(P)+'</div>';
+  h+='<div class="sub">Examples (tap to add)</div><div style="display:flex;gap:6px;flex-wrap:wrap">'+RULE_EX.map(function(x){return '<button class="tb" data-rex="'+esc(x)+'" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px">'+esc(x)+'</button>'}).join('')+'</div>';
+  return h}
+function ruleCheckHTML(P){var h='',k=0;P.lines.forEach(function(l,n){if(!l)return;h+='<div style="font-size:13px;font-weight:700;padding:3px 0;color:'+(l.ok?'#9bd36a':'#ef7d72')+'">Line '+(n+1)+': '+esc(l.ok||l.err)+'</div>'});
+  if(P.rules.length){h+='<div class="sub">Preview</div><div class="mates">'+P.rules.map(function(r,i){return '<div class="mate"><canvas width="200" height="200" data-rp="'+i+'"></canvas><small style="display:block;margin-top:6px">'+esc(ruleText(r))+'</small></div>'}).join('')+'</div>'}
+  setTimeout(function(){drawPreviews(P)},0);return h}
+function exampleFor(r){ // find a small position that shows the rule happening: {W,H,b,from,to,hl}
+  var N=5,mv=null;var base=newGame(N,N);base.rules.check=false;base.rules.castle=false;base.rules.ep=false;base.rules.mv=G.rules.mv;base.rules.nocap=G.rules.nocap;base.rules.pz={1:{from:[],to:[],sq:null},'-1':{from:[],to:[],sq:null}};
+  var A=r.a||5,B=r.b||6,bs=r.own?1:-1;
+  if(r.how==='on'){var W=G.W,H=G.H,g=newGame(W,H);g.rules=base.rules;var tq=parseSq(r.sq[0]);if(tq<0)return null;g.W=W;
+    var ms=[];for(var f=0;f<W*H;f++){if(f===tq)continue;g.b=new Int16Array(W*H);g.mv=new Uint8Array(W*H);g.b[f]=A;g.mv[f]=1;if(gen(g,1,{}).some(function(m){return m.t===tq})){ms.push(f)}}
+    if(!ms.length)return{W:W,H:H,b:[],from:-1,to:tq,piece:A,hl:r.sq.map(parseSq)};
+    var best=ms.sort(function(x,y){return Math.abs((x%W)-(tq%W))+Math.abs(((x/W)|0)-((tq/W)|0))-(Math.abs((y%W)-(tq%W))+Math.abs(((y/W)|0)-((tq/W)|0)))})[0];
+    var b1=[];b1[best]=A;return{W:W,H:H,b:b1,from:best,to:tq,piece:A,hl:r.sq.map(parseSq)}}
+  var bq=2*N+2; // target in the middle
+  for(var f2=0;f2<N*N;f2++){if(f2===bq)continue;var g2=newGame(N,N);g2.rules=base.rules;g2.b[f2]=A;g2.mv[f2]=1;g2.b[bq]=B*bs;
+    var moves=gen(g2,1,{capOwn:r.own});
+    for(var j=0;j<moves.length;j++){var m=moves[j];
+      if(r.how==='cap'){if(m.t===bq)return{W:N,H:N,b:g2.b.slice(),from:f2,to:bq,piece:A,cap:true}}
+      else{if(m.t===bq||g2.b[m.t])continue;var fx=f2%N,fy=(f2/N)|0,tx=m.t%N,ty=(m.t/N)|0,bx=bq%N,by=(bq/N)|0;
+        var adjF=Math.max(Math.abs(fx-bx),Math.abs(fy-by))<=1,adjT=Math.max(Math.abs(tx-bx),Math.abs(ty-by))<=1;
+        if(r.how==='next'&&adjT&&!adjF)return{W:N,H:N,b:g2.b.slice(),from:f2,to:m.t,piece:A};
+        if(r.how==='attack'){var g3=newGame(N,N);g3.rules=base.rules;g3.b=g2.b.slice();g3.b[m.t]=A;g3.b[f2]=0;
+          var before=moves.some(function(x){return x.t===bq});var after=gen(g3,1,{capsOnly:true,capOwn:r.own}).some(function(x){return x.f===m.t&&x.t===bq});
+          if(after&&!before)return{W:N,H:N,b:g2.b.slice(),from:f2,to:m.t,piece:A}}}}}
+  return null}
+function drawPreviews(P){var cs=$('setBody').querySelectorAll('[data-rp]');cs.forEach(function(c){var r=P.rules[+c.getAttribute('data-rp')],x=c.getContext('2d'),ex=exampleFor(r);
+  x.fillStyle='#302e2b';x.fillRect(0,0,200,200);if(!ex){x.fillStyle='#bdbcb8';x.font='700 14px sans-serif';x.textAlign='center';x.fillText('This piece can never',100,92);x.fillText('do that',100,112);return}
+  var W=ex.W,H=ex.H,z=200/Math.max(W,H),ox=(200-W*z)/2,oy=(200-H*z)/2,sx=function(q){return ox+(q%W)*z},sy=function(q){return oy+(H-1-((q/W)|0))*z};
+  for(var q=0;q<W*H;q++){x.fillStyle=(((q%W)+((q/W)|0))%2)?LIGHT:DARK;x.fillRect(sx(q),sy(q),z,z)}
+  (ex.hl||[]).forEach(function(q){if(q<0)return;x.fillStyle='rgba(255,255,51,.5)';x.fillRect(sx(q),sy(q),z,z)});
+  if(ex.from>=0){x.fillStyle='rgba(255,255,51,.5)';x.fillRect(sx(ex.from),sy(ex.from),z,z);x.fillRect(sx(ex.to),sy(ex.to),z,z)}
+  var pending=[];ex.b.forEach(function(v,q){if(v)pending.push([v,q])});
+  var t0=0;function piece(v,q,a){var im=new Image();im.onload=function(){x.globalAlpha=a;x.drawImage(im,sx(q),sy(q),z,z);x.globalAlpha=1;if(a<1)arrow()};im.src=img(v)}
+  function arrow(){if(ex.from<0)return;var x0=sx(ex.from)+z/2,y0=sy(ex.from)+z/2,x1=sx(ex.to)+z/2,y1=sy(ex.to)+z/2,an=Math.atan2(y1-y0,x1-x0),L=Math.hypot(x1-x0,y1-y0)-z*0.3;
+    x.save();x.translate(x0,y0);x.rotate(an);x.fillStyle='rgba(255,170,0,.85)';var w=z*0.14;x.fillRect(0,-w/2,L-z*0.28,w);x.beginPath();x.moveTo(L,0);x.lineTo(L-z*0.32,-z*0.25);x.lineTo(L-z*0.32,z*0.25);x.closePath();x.fill();x.restore()}
+  pending.forEach(function(p){piece(p[0],p[1],p[1]===ex.from?0.55:1)});if(!pending.some(function(p){return p[1]===ex.from}))arrow()})}
 function drawTab(){var h='';
   if(curTab==='bot'){
     h+='<div class="sub">Pick a bot</div><div class="pics">'+BOTS.map(function(b,i){return '<div style="text-align:center;width:64px"><div class="av" data-bot="'+i+'">'+picHTML(b.pic)+'</div><small style="font-size:11px;font-weight:700;color:#bdbcb8">'+esc(b.name)+'<br>'+b.elo+'</small></div>'}).join('')+'</div>';
@@ -652,7 +748,7 @@ function drawTab(){var h='';
   if(curTab==='rules'){h+=sw('rules.check','Check rules','Kings must get out of check; checkmate and stalemate end the game');
     h+=sw('rules.castle','Castling');h+=sw('rules.ep','En passant');h+=sw('rules.double','Pawns can move 2 squares on their first move');
     h+=sw('rules.autoQueen','Promote automatically','Uses the first piece in the list instead of asking');
-    h+=promoUI();h+=movesUI();
+    h+=promoUI();h+=movesUI();h+=capUI();
     h+=sw('rules.endCard','Show the game over card')}
   if(curTab==='sandbox'){h+='<div class="sub">Tools</div><div style="color:#bdbcb8;font-weight:600;font-size:14px;line-height:1.5">Use the buttons under the board: <b>Move anywhere</b> drags any piece (yours or the bot\'s) to any square without using a turn, <b>Spawn</b> places pieces, <b>Transform</b> turns a piece into another, <b>Erase</b> removes pieces.</div>';
     h+='<div class="sub">Pieces</div><div style="color:#bdbcb8;font-weight:600;font-size:14px;line-height:1.5">Archbishop = bishop + knight. Chancellor = rook + knight. Amazon = queen + knight. Walls block everything and can\'t be taken.</div>';
@@ -669,7 +765,7 @@ function drawTab(){var h='';
   if(curTab==='events'){h+='<div style="color:#bdbcb8;font-weight:600;font-size:14px;line-height:1.5;padding-top:10px">Each change happens right after that many moves have been played in the game (your moves and the bot\'s moves each count as 1, so move 10 is after 5 moves each). Moves played so far: <b>'+movesMade+'</b></div>';
     S.events.forEach(function(e,i){h+=eventRow(e,i)});
     h+='<div class="sub">Add a change</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+Object.keys(EVTYPES).map(function(k){return '<button class="tb" data-act="addEv" data-w="'+k+'">'+EVTYPES[k]+'</button>'}).join('')+'</div>'}
-  if(curTab==='mates'){h+='<div style="color:#bdbcb8;font-weight:600;font-size:14px;padding-top:10px">Tap one to see how it looks. The mating move plays by itself.</div><div class="mates">'+MATES.map(function(m,i){return '<button class="mate" data-mate="'+i+'"><canvas width="160" height="160" data-mc="'+i+'"></canvas><b>'+esc(m.name)+'</b><small>'+esc(m.how)+'</small></button>'}).join('')+'</div>'}
+  if(curTab==='mates'){h+=editorUI()+'<div class="sub">Famous checkmates</div><div style="color:#bdbcb8;font-weight:600;font-size:14px;padding-top:4px">Tap one to see how it looks. The mating move plays by itself.</div><div class="mates">'+MATES.map(function(m,i){return '<button class="mate" data-mate="'+i+'"><canvas width="160" height="160" data-mc="'+i+'"></canvas><b>'+esc(m.name)+'</b><small>'+esc(m.how)+'</small></button>'}).join('')+'</div>'}
   var bdy=$('setBody'),st0=bdy.scrollTop;bdy.innerHTML=h;bdy.scrollTop=st0;
   if(curTab==='mates')drawMini();if(curTab==='events')bindEventSelects()}
 function eventRow(e,i){var h='<div class="ev" data-ev="'+i+'"><div class="r"><b style="flex:1">'+EVTYPES[e.what]+'</b><span style="font-weight:700;color:#bdbcb8">after move</span><input class="t n" type="number" inputmode="numeric" data-evk="n" value="'+(e.n||0)+'" min="0"><button class="x" data-act="delEv">Delete</button></div><div class="r">';
@@ -692,6 +788,14 @@ $('setBody').addEventListener('click',function(e){var t=e.target,b;
     setk(k2,v);drawTab();return}
   if((b=t.closest('[data-pic]'))){var key=b.getAttribute('data-pic'),p=b.hasAttribute('data-u')?{u:+b.getAttribute('data-u')}:{p:b.getAttribute('data-p')};setk(key,p);drawTab();return}
   if((b=t.closest('[data-bot]'))){var bt=BOTS[+b.getAttribute('data-bot')];setk('bot.name',bt.name);setk('bot.elo',bt.elo);setk('bot.pic',bt.pic);setk('bot.defPic',bt.pic);setk('bot.on',true);drawTab();toast(bt.name+' ('+bt.elo+') is your bot now');return}
+  if((b=t.closest('[data-rex]'))){var bx2=$('ruleBox');S.ruleText=(S.ruleText&&!/\n$/.test(S.ruleText)?S.ruleText+'\n':S.ruleText||'')+b.getAttribute('data-rex');if(bx2)bx2.value=S.ruleText;$('ruleCheck').innerHTML=ruleCheckHTML(parseRules(S.ruleText));syncRules();save();return}
+  if((b=t.closest('[data-nc]'))){var pr=b.getAttribute('data-nc').split('_'),A=+pr[0],B=+pr[1];if(!S.nocap[A])S.nocap[A]=[];tog(S.nocap[A],B);syncRules();save();drawTab();return}
+  if((b=t.closest('[data-kingcap]'))){S.nocap[6]=(S.nocap[6]||[]).length<9?[1,2,3,4,5,6,7,8,9]:[];syncRules();save();drawTab();return}
+  if((b=t.closest('[data-ncreset]'))){S.nocap={};syncRules();save();drawTab();return}
+  if((b=t.closest('[data-wadd]'))){S.wins.push({who:'any',a:4,how:'cap',b:4,res:'win'});syncRules();save();drawTab();return}
+  var wi;if((b=t.closest('[data-ww],[data-wa],[data-wh],[data-wb],[data-wr],[data-wdel]'))){var W2=['ww','wa','wh','wb','wr','wdel'].filter(function(k){return b.hasAttribute('data-'+k)})[0];wi=+b.getAttribute('data-'+W2);var r=S.wins[wi];
+    if(W2==='ww')r.who=cyc(['any','you','bot'],r.who);if(W2==='wa')r.a=cyc([0,1,2,3,4,5,6,7,8,9],r.a);if(W2==='wb')r.b=cyc([0,1,2,3,4,5,6,7,8,9],r.b);
+    if(W2==='wh')r.how=cyc(['cap','next','attack'],r.how);if(W2==='wr')r.res=cyc(['win','lose','draw'],r.res);if(W2==='wdel')S.wins.splice(wi,1);syncRules();save();drawTab();return}
   if((b=t.closest('[data-prole]'))){promoRole=b.getAttribute('data-prole');drawTab();return}
   if((b=t.closest('[data-pfrom]'))){tog(S.promo[promoRole].from,+b.getAttribute('data-pfrom'));syncRules();save();drawTab();return}
   if((b=t.closest('[data-pto]'))){tog(S.promo[promoRole].to,+b.getAttribute('data-pto'));syncRules();save();drawTab();return}
@@ -724,6 +828,7 @@ $('setBody').addEventListener('click',function(e){var t=e.target,b;
         if(act==='clearAll'||(act==='clearW'&&pv>0)||(act==='clearB'&&pv<0))G.b[i]=0;if(act==='swapCol')G.b[i]=-pv}render();saveGame();toast('Done')}
     if(act==='saveStart'){S.board.custom={W:G.W,H:G.H,b:Array.from(G.b),turn:G.turn};S.board.start='custom';save();drawTab();toast('Saved as your starting position')}}});
 $('setBody').addEventListener('input',function(e){var t=e.target,k;
+  if(t.id==='ruleBox'){S.ruleText=t.value;$('ruleCheck').innerHTML=ruleCheckHTML(parseRules(t.value));syncRules();save();return}
   if((k=t.getAttribute('data-rng'))){setk(k,+t.value);var o=$('setBody').querySelector('[data-rv="'+k+'"]');if(o)o.textContent=t.value+(/speed/.test(k)?'ms':'%')}
   if((k=t.getAttribute('data-txt'))){setk(k,t.value)}
   if((k=t.getAttribute('data-num'))){if(t.value!=='')setk(k,+t.value)}
