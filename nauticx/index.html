@@ -7730,19 +7730,26 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
   const q=location.search,gm=q.match(/[?&]game=([A-Za-z0-9_-]{3,80})/),rq=q.match(/[?&]greq=([A-Za-z0-9_-]{3,80})/);
   if(!window.BX_MODMODE&&/[?&]library=1/.test(q))setTimeout(()=>{try{openLibrary();}catch(e){}},300);
   if((gm||rq)&&!window.BX_MODMODE&&/[?&]edit=1/.test(q)){
-    // Outernautica's Open in editor: a look-only copy of a player's game (or a game waiting for review).
-    // Everything can be looked at, moved, played and tested, but nothing is ever saved: not your own place,
-    // not My Games, and nothing goes back to the player's game or the hub (the hub only gives the game to Outernautica).
+    // Outernautica's Open in editor: Outernautica's own copy of a player's game (or a game waiting for review).
+    // Changes save to that copy on this phone ('nauticx-ownercopy:<kind>:<id>') and it opens again from there next time.
+    // It can never be published or put in My Games, and nothing goes back to the player's game or the hub
+    // (the hub only gives the game to Outernautica).
     window.BX_LOOKONLY=true;
-    const note='This is a look-only copy of a player\'s game. Changes are never saved.';
-    save=function(){};saveToLibrary=function(){bxAlert(note);};
+    const KEY='nauticx-ownercopy:'+(rq?'req':'game')+':'+(rq||gm)[1];let ready=false,warned=false;
+    save=function(){if(!ready||G)return;try{localStorage.setItem(KEY,snapState());}catch(e){if(!warned){warned=true;bxAlert('Not enough space on this phone to save your changes to this game.');}}};
+    saveToLibrary=function(){bxAlert('Your changes to this game save by themselves. It can\'t go in My Games or be published, because it is a player\'s game.');};
+    // no way out of the copy: no My Games, new place, opening files, Save to File or Export for Roblox here
+    const hide=document.createElement('style');hide.textContent='#f_lib,#f_save,#f_new,#f_obby,#f_export,#f_import,#f_roblox,#b_games{display:none!important}';document.head.appendChild(hide);
     const bar=document.createElement('div');
     bar.style.cssText='position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;background:#1e2229;border:1px solid #3a4150;color:#e8ecf2;padding:7px 12px;pointer-events:none;font:13px system-ui,sans-serif;max-width:calc(100% - 16px)';
-    bar.innerHTML='<span id="lookName" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Look-only copy. Changes are not saved.</span>';
+    bar.innerHTML='<span id="lookName" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Your copy. Changes save, but it can\'t be published.</span>';
     document.body.appendChild(bar);
     setTimeout(async()=>{const h=H();if(!h){bxAlert('Open this game from UltraNautic Hub.');return;}
-      try{const g=await h.load(rq?'req':'game',(rq||gm)[1],true);if(G)stopPlay();restore(g.data);hist=[];fut=[];updateToolbar();
-        bar.querySelector('#lookName').textContent='"'+(g.name||'Game')+'"'+(g.by?' by '+g.by:'')+'. Look-only copy: changes are not saved.';}
+      try{const g=await h.load(rq?'req':'game',(rq||gm)[1],true);if(G)stopPlay();
+        let mine=null;try{mine=localStorage.getItem(KEY);}catch(e){}
+        try{restore(mine||g.data);}catch(e){restore(g.data);}
+        hist=[];fut=[];lastSnap=snapState();updateToolbar();ready=true;
+        bar.querySelector('#lookName').textContent='"'+(g.name||'Game')+'"'+(g.by?' by '+g.by:'')+'. Your copy: changes save, but it can\'t be published.';}
       catch(e){bxAlert(e.message||'This game could not be opened.');}},400);
     return;
   }
