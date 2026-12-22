@@ -27,6 +27,8 @@ const PH_TOOLS = [['tf', 'Move', 'ptf'], ['marquee', 'Select box', 'pmarq'], ['l
 Object.assign(DW_PREF, Object.assign({ selMode: 'new', feather: 0, marq: 'rect', lasso: 'free', wtol: 32, wcont: true, wall: true, qadd: true, qsmart: true, cropR: 'free', psize: 60, phard: 50, pstr: 50, csample: 'layer', caligned: true, gtype: 'linear', gcols: 'fb', grev: false, bg: '#ffffffff', drange: 'mid', sponge: 'desat', liq: 'push', tfKeep: true }, DW_PREF));
 // re-apply any saved preferences over the defaults above
 try { Object.assign(DW_PREF, JSON.parse(localStorage.getItem('fw-draw') || '{}')); } catch (e) { }
+// the eraser used to start as the grainy 2B pencil, which erased in patches: start with a solid round tip
+if (DW_PREF.eraser === 1 || DW_PREF.eraser == null) DW_PREF.eraser = BRUSHES.findIndex(b => b.n === 'Technical pen 0.8');
 const PH_H = {};
 
 /* ---------- shared option rows ---------- */

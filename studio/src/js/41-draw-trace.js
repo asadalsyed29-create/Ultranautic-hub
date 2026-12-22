@@ -29,7 +29,7 @@ PH_H.trace = {
     o.append(h('div', { class: 'dwo' }, h('label', null, ''), segBox({ options: TR_PICK, value: mode, onChange: v => { DW_PREF.trPick = v; savePref(); DW.trLasso = null; dwToolUI(); dwRender(); } })));
     o.append(rangeRow('Tolerance', { min: 1, max: 200, step: 1, value: DW_PREF.trTol, onInput: v => { DW_PREF.trTol = v; savePref(); } }));
     o.append(h('div', { class: 'dwo' }, h('label', null, ''),
-      h('button', { class: 'btn sm', onclick: () => { DW.trPick = null; dwRender(); } }, 'Clear pick'),
+      h('button', { class: 'btn sm', onclick: () => { if (!DW.trPick) return; trPickUndoStep(); DW.trPick = null; dwRender(); } }, 'Clear pick'),
       h('button', { class: 'btn sm', onclick: () => { trPickAll(); dwRender(); } }, 'Pick everything')));
     o.append(h('div', { class: 'hint' }, mode === 'tap' ? 'Tap a shape in the picture to pick it. Tap more shapes to add them.' : 'Draw a loop around the part you want. Only the shapes inside it are picked. Draw more loops to add more.'));
     o.append(h('div', { class: 'phtitle' }, 'Trace it'));
@@ -46,7 +46,7 @@ PH_H.trace = {
     if (!trSrc()) { toast('Add a picture first'); return null; }
     if (DW_PREF.trPick === 'lasso') {
       DW.trLasso = [p];
-      return { move(q) { const l = DW.trLasso, z = l[l.length - 1]; if (Math.hypot(q.x - z.x, q.y - z.y) * DW.view.z > 3) l.push(q); }, up() { const l = DW.trLasso; DW.trLasso = null; if (l && l.length > 2) trPickLasso(l); dwRender(); } };
+      return { move(q) { const l = DW.trLasso, z = l[l.length - 1]; if (Math.hypot(q.x - z.x, q.y - z.y) * DW.view.z > 3) l.push(q); }, up() { const l = DW.trLasso; DW.trLasso = null; if (l && l.length > 2) trPickLasso(l); dwRender(); }, cancel() { DW.trLasso = null; dwRender(); } };
     }
     return { up() { trPickTap(p); }, cancel() { } }; // a tap, picked when the finger lifts (two fingers move the view instead)
   },
@@ -98,11 +98,24 @@ function trInfo() {
   for (let y = 0; y < H; y += 2) idx.push(y * W, y * W + W - 1);
   return { src, fg: trFillHoles(trFg(src, W, H, trBgColors(src, idx)), W, H) };
 }
+// undo / redo also covers picking: an undo step { trp } holds the pick before the change ({ doc, trp } for a trace)
+const trPickCopy = () => DW.trPick ? { m: DW.trPick.m.slice() } : null;
+function trPickUndoStep() { DW.undo.push({ trp: trPickCopy() }); DW.redo = []; phUndoTrim(); dwUndoUI(); }
+dwSwap = (orig => function (from, to) {
+  const s = from[from.length - 1]; if (!s || !('trp' in s)) return orig.apply(this, arguments);
+  from.pop(); const cur = { trp: trPickCopy() }; if (s.doc) cur.doc = phDocState(); to.push(cur);
+  DW.trPick = s.trp ? { m: s.trp.m } : null;
+  if (s.doc) phDocRestore(s.doc);
+  dwUndoUI(); dwRender();
+})(dwSwap);
 function trPickAdd(m) {
   const n = DW.w * DW.h;
+  let any = 0; for (let i = 0; i < n; i++) if (m[i]) { any = 1; break; }
+  if (!any) return 0;
+  trPickUndoStep();
   if (!DW.trPick || DW.trPick.m.length !== n) DW.trPick = { m: new Uint8Array(n) };
-  const P_ = DW.trPick.m; let any = 0; for (let i = 0; i < n; i++) if (m[i]) { P_[i] = 1; any = 1; }
-  DW.trPick.cv = null; return any;
+  const P_ = DW.trPick.m; for (let i = 0; i < n; i++) if (m[i]) P_[i] = 1;
+  DW.trPick.cv = null; return 1;
 }
 function trPickAll() { if (!trPickAdd(trInfo().fg)) toast('Nothing stands out from the background. Try another Tolerance.'); }
 function trGrow(m, W, H, r) {
@@ -165,7 +178,7 @@ async function trAuto() {
     for (const pts of loops) { for (let k = 0; k < pts.length; k += 2) k ? x.lineTo(pts[k], pts[k + 1]) : x.moveTo(pts[k], pts[k + 1]); x.closePath(); }
     x.stroke();
   }
-  phSnapDoc();
+  DW.undo.push({ doc: phDocState(), trp: trPickCopy() }); DW.redo = []; phUndoTrim();
   DW.layers.splice(DW.layers.length, 0, L); DW.cur = DW.layers.length - 1; DW.trPick = null;
   dwUndoUI(); dwRender(); toast('Traced onto "' + L.name + '". Hide the picture layer in Layers to see it on its own.');
 }
