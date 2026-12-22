@@ -27,14 +27,25 @@ const L2 = {
     return lorTopY(I.top, Math.min(1, Math.hypot(x - I.x, z - I.z) / I.r));
   },
   // a wall or floor you can't see but can't roll through (glass panes are drawn see-through, so they need this)
+  hexOf(c) { return '#' + c.slice(0, 3).map(v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join(''); },
+  // a quick ground height on an island's top: its top triangles sorted into 4 m squares (null off the top)
+  ground(I) {
+    const B = new Map(), S = 4, key = (i, j) => i * 100003 + j;
+    for (const t of I.g) { const i0 = Math.floor(Math.min(t[0][0], t[1][0], t[2][0]) / S), i1 = Math.floor(Math.max(t[0][0], t[1][0], t[2][0]) / S), j0 = Math.floor(Math.min(t[0][2], t[1][2], t[2][2]) / S), j1 = Math.floor(Math.max(t[0][2], t[1][2], t[2][2]) / S);
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = key(i, j); let l = B.get(k); if (!l) B.set(k, l = []); l.push(t); } }
+    return (x, z) => { const l = B.get(key(Math.floor(x / S), Math.floor(z / S))); if (l) for (const [a, b, c] of l) { const d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]); if (!d) continue; const u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d, v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d;
+      if (u >= -1e-4 && v >= -1e-4 && u + v <= 1.0001) return a[1] * u + b[1] * v + c[1] * (1 - u - v); } return null; };
+  },
   solid(mb, a, b, c, d) { mb.tris.push([a, b, c]); if (d) mb.tris.push([a, c, d]); },
   // a round leafy tree
   tree(dmb, x, y, z, sc, R, k, leaf, bark) {
+    if (L2.out) { L2.out.trees.push({ kind: 'leafy', x, y, z, s: sc * 1.15, col: L2.hexOf(leaf), seed: R(k, 11) }); dmb = L2.out.t; }
     dmb.cyl(x, y - 0.2, z, 0.34 * sc, 0.24 * sc, 3.4 * sc, 7, bark || hex('#5e4430'));
     for (let q = 0; q < 4; q++) { const b = q * 1.7 + k; dmb.ico(x + Math.cos(b) * 1.1 * sc * (q ? 1 : 0), y + (3.9 + R(q, k) * 1.1) * sc, z + Math.sin(b) * 1.1 * sc * (q ? 1 : 0), (1.6 + R(k, q + 3) * 0.7) * sc * (q ? 0.85 : 1.15), 1, () => shadeC(leaf, 0.78 + R(q, k + 7) * 0.24)); }
   },
   // a blossom tree: a bent trunk, a few branches, clouds of pink with lighter tips
   blossom(dmb, x, y, z, sc, R, k) {
+    if (L2.out) { L2.out.trees.push({ kind: 'blossom', x, y, z, s: sc * 1.1, seed: R(k, 12) }); dmb = L2.out.t; }
     const lean = (R(k, 1) - 0.5) * 1.2, top = [x + lean * sc, y + 2.8 * sc, z + (R(k, 2) - 0.5) * sc];
     MB.tube(dmb, [[x, y - 0.2, z], [x + lean * 0.4 * sc, y + 1.4 * sc, z], top], t => (0.32 - t * 0.12) * sc, 6, hex('#4a3428'));
     for (let b = 0; b < 4; b++) { const a = b * 1.57 + R(k, b) * 0.8, e = [top[0] + Math.cos(a) * 2.3 * sc, top[1] + (1 + R(b, k) * 0.9) * sc, top[2] + Math.sin(a) * 2.3 * sc];
@@ -113,10 +124,11 @@ const L2 = {
       if (rim) dmb.ico(cx + Math.cos(a0) * (r + 0.3), y + 0.05, cz + Math.sin(a0) * (r + 0.3), 0.5 + R(i, k) * 0.45, 0, () => shadeC(rim, 0.85 + R(i, k + 1) * 0.2)); }
   },
   // flowers scattered in a patch
-  flowers(dmb, I, cx, cz, rad, n, cols, R, k) { for (let f = 0; f < n; f++) { const a = R(f, k) * 6.283, d = Math.sqrt(R(f, k + 1)) * rad, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, y = L2.gy(I, x, z);
+  flowers(dmb, I, cx, cz, rad, n, cols, R, k) { if (L2.out) dmb = L2.out.g; for (let f = 0; f < n; f++) { const a = R(f, k) * 6.283, d = Math.sqrt(R(f, k + 1)) * rad, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, y = L2.gy(I, x, z);
+    if (L2.out) L2.out.fl.push(x, y, z, R(f, k + 5));
     dmb.cyl(x, y, z, 0.03, 0.03, 0.35, 3, hex('#4a7a34'), false); dmb.ico(x, y + 0.4, z, 0.16 + R(f, k + 2) * 0.08, 0, () => hex(cols[f % cols.length])); } },
   // grass tufts
-  tufts(dmb, I, n, R, k, col, keep) { for (let t = 0; t < n; t++) { const a = R(t, k) * 6.283, d = Math.sqrt(R(t, k + 1)) * I.r * 0.92, x = I.x + Math.cos(a) * d, z = I.z + Math.sin(a) * d; if (keep && !keep(x, z)) continue; const y = L2.gy(I, x, z);
+  tufts(dmb, I, n, R, k, col, keep) { if (L2.out) dmb = L2.out.g; for (let t = 0; t < n; t++) { const a = R(t, k) * 6.283, d = Math.sqrt(R(t, k + 1)) * I.r * 0.92, x = I.x + Math.cos(a) * d, z = I.z + Math.sin(a) * d; if (keep && !keep(x, z)) continue; const y = L2.gy(I, x, z);
     for (let b = 0; b < 3; b++) { const ba = b * 2.1 + t, h = 0.5 + R(t, b + k) * 0.5; dmb.tri2([x + Math.cos(ba) * 0.25, y - 0.05, z + Math.sin(ba) * 0.25], [x - Math.cos(ba) * 0.25, y - 0.05, z - Math.sin(ba) * 0.25], [x + Math.cos(ba + 1) * 0.2, y + h, z + Math.sin(ba + 1) * 0.2], shadeC(col, 0.85 + R(t, b) * 0.2)); } } },
   // a sloping ramp (solid) with a stone body underneath: from a (low) to b (high), w wide
   ramp(mb, dmb, a, b, w, top, side) {
@@ -142,11 +154,12 @@ L2.dress = function (Q, R, C, L, clear, k) {
     const at = i => { const t = i / n, o = Math.sin(t * Ln * 0.045 + j * 2 + k) * 3 * Math.min(1, t * 4, (1 - t) * 4), w = 1.25 + R(i, sd + j) * 0.4, x = ax + (bx - ax) * t + px * o, z = az + (bz - az) * t + pz * o; return [x, z, w]; };
     for (let i = 0; i < n; i++) { const [x0, z0, w0] = at(i), [x1, z1, w1] = at(i + 1); if (inKeep(x0, z0) || inKeep(x1, z1)) continue; const c = shadeC(pc, 0.88 + R(i, sd + 7) * 0.16);
       const A = [x0 - px * w0, 0, z0 - pz * w0], B = [x0 + px * w0, 0, z0 + pz * w0], Cc = [x1 + px * w1, 0, z1 + pz * w1], D = [x1 - px * w1, 0, z1 - pz * w1]; for (const p of [A, B, Cc, D]) p[1] = gy(p[0], p[2]) + 0.05;
-      dmb.quad(A, B, Cc, D, c, true);
+      dmb.quad(A, B, Cc, D, c, true); (Q.paths = Q.paths || []).push([x0, z0, x1, z1, Math.max(w0, w1)]);
       if (R(i, sd + 9) < 0.35) { const sdd = R(i, sd + 10) < 0.5 ? -1 : 1, sx = x0 + px * (w0 + 0.3) * sdd, sz = z0 + pz * (w0 + 0.3) * sdd; dmb.ico(sx, gy(sx, sz) + 0.05, sz, 0.18 + R(i, sd + 11) * 0.2, 0, () => shadeC(C(L.stone), 0.85 + R(i, sd + 12) * 0.25)); } } });
   // patches of different grass, laid flat on the ground
   for (let t = 0; t < I.r * 0.45; t++) { const a = R(t, sd + 20) * 6.283, d = Math.sqrt(R(t, sd + 21)) * I.r * 0.9, x = I.x + Math.cos(a) * d, z = I.z + Math.sin(a) * d, rr = 3 + R(t, sd + 22) * 7; if (inKeep(x, z, rr)) continue;
     const col = shadeC(C(L.patch[t % L.patch.length]), 0.94 + R(t, sd + 23) * 0.1), m = 10, pts = []; for (let q = 0; q < m; q++) { const b = q / m * 6.283, f = rr * (0.6 + R(q, t + sd) * 0.45), px = x + Math.cos(b) * f, pz = z + Math.sin(b) * f; pts.push([px, gy(px, pz) + 0.025, pz]); }
+    (Q.patches = Q.patches || []).push([x, z, rr * 0.8, col]);
     const mid = [x, gy(x, z) + 0.025, z]; for (let q = 0; q < m; q++) dmb.tri(mid, pts[(q + 1) % m], pts[q], col, true); }
   // bushes and stones
   for (let t = 0; t < I.r * 0.8; t++) { const a = R(t, sd + 30) * 6.283, d = Math.sqrt(R(t, sd + 31)) * I.r * 0.9, x = I.x + Math.cos(a) * d, z = I.z + Math.sin(a) * d; if (!clear(Q, x, z, 1.5)) continue; const y = gy(x, z);
@@ -168,6 +181,7 @@ function buildLorRegion(gl, st, T, game, th) {
     'lor-skyhold': { grass: '#88a066', rock: '#b0a890', wall: '#c8c2b0', shapes: [0, 3, 1, 0], path: '#aca48c', bush: '#5f8a44', patch: ['#7a925c', '#7e965e', '#76905a'], stone: '#b0a890', bloom: ['#ffffff', '#e8a0c0', '#b8a0e0', '#f0d060'] },
   }[th];
   // every island its own landmark: a mesh you can roll on (mb), details (dmb) and see-through bits (cl)
+  L2.out = { t: new MeshBuilder(), g: new MeshBuilder(), trees: [], fl: [] };
   const P = IS.map((I, k) => { const mb = new MeshBuilder().collect(), dmb = new MeshBuilder(), cl = new MeshBuilder(), s = { key: 'L:lor-' + I.id, items: [], lights: [], triggers: [], label: null, x: I.x, z: I.z, far: 7000, rad: I.r + 90, signs: [], spots: [] };
     const n0 = mb.tris.length, rim = floatIsle(mb, dmb, I.x, I.z, I.top, I.r, LOOK.shapes[k], 9500 + LR.cloud * 31 + k * 17, R, C(LOOK.grass), C(LOOK.rock), LOOK.raw);
     I.g = mb.tris.slice(n0).filter(t => t.every(p => p[1] > I.top - 0.45)); // its grassy top
@@ -193,6 +207,14 @@ function buildLorRegion(gl, st, T, game, th) {
   bridges.forEach(([ea, eb], k) => { const mb = new MeshBuilder().collect(), dmb = new MeshBuilder(), mx = (ea[1][0] + eb[1][0]) / 2, mz = (ea[1][2] + eb[1][2]) / 2;
     const s = { key: 'L:lor-br' + k, items: [], lights: [], triggers: [], label: null, x: mx, z: mz, far: 7000, rad: Math.hypot(ea[1][0] - eb[1][0], ea[1][2] - eb[1][2]) / 2 + 30, signs: [], spots: [] };
     isleBridge(mb, dmb, ea, eb, th === 'lor-storm' ? 2.4 : 2.6); s.mesh = mb.build(gl); s.deco = dmb.build(gl); st.grid.add(mb.tris, s); out.push(s); });
+  // the detailed world (js/detail-world.js) grows grass blades and detailed trees on the islands near you; the plain trees and
+  // tufts sit in their own meshes so they can step aside there
+  const O = L2.out; L2.out = null; lor.decoT = O.t.build(gl); lor.decoG = O.g.build(gl);
+  lor.det = { trees: O.trees, fl: O.fl, isles: P.map(Q => { const I = Q.I, segD = (x, z, [ax, az, bx, bz]) => { const vx = bx - ax, vz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1))); return Math.hypot(x - ax - vx * t, z - az - vz * t); };
+    return { I, gy: L2.ground(I), skip: new Set(I.g), grass: C(LOOK.grass), dry: !!LOOK.raw,
+      keepAt: (x, z) => Q.keep.some(([kx, kz, kr]) => Math.hypot(x - kx, z - kz) < kr),
+      bare: (x, z) => Math.hypot(x - I.x, z - I.z) > I.r * 0.97 || Q.keep.some(([kx, kz, kr]) => Math.hypot(x - kx, z - kz) < kr) || (Q.paths || []).some(sg => segD(x, z, sg) < sg[4] + 0.15),
+      colAt: (x, z) => { for (const [px, pz, pr, pc] of Q.patches || []) if (Math.hypot(x - px, z - pz) < pr) return pc; return null; } }; }) };
   lor.extra = lorExtra; lor.bridges = bridges; // (the bridges' ends: [[in, edge] of one isle, [in, edge] of the other])
   return out;
 }
@@ -604,6 +626,9 @@ function lorExtra(game, G, vis, t, M0, h) {
       const bolt = (p0, p1, n, w, depth) => { let prev = p0; for (let k = 1; k <= n; k++) { const tt = k / n, j = (p0[1] - p1[1]) / n * 0.6; const cur = k === n ? p1 : [p0[0] + (p1[0] - p0[0]) * tt + (rnd() - 0.5) * j * 2, p0[1] + (p1[1] - p0[1]) * tt, p0[2] + (p1[2] - p0[2]) * tt + (rnd() - 0.5) * j * 2]; mb.caps(prev, cur, w, w, 4, col); if (depth < 1 && rnd() < 0.25 && k < n - 2) { const L = (p0[1] - p1[1]) * 0.22; bolt(cur, [cur[0] + (rnd() - 0.5) * L, cur[1] - L, cur[2] + (rnd() - 0.5) * L], 5, w * 0.5, depth + 1); } prev = cur; } };
       bolt([(rnd() - 0.5) * 0.5, 1, (rnd() - 0.5) * 0.5], [0, 0, 0], 18, 0.012, 0); M.bolts.push(mb.build(gl)); } }
   const M = Lor2.M;
+  // the plain trees and tufts; inside the detailed world's circles the detailed ones show instead
+  if (lor.decoT) { const zt = window.Detail && Detail.zones && Detail.zones(); G.mat(1, 0.2, 0.1); G.fog(Math.min((G.S && G.S.fogD) || 1, 1 / 1400));
+    if (zt && G.zoneHide) G.zoneHide(zt[0]); G.draw(lor.decoT); if (zt && G.zoneHide) G.zoneHide(zt[1]); G.draw(lor.decoG); if (G.zoneHide) G.zoneHide(null); G.fog(); G.mat(0, 0, 0); }
   // wind cups and the vane at the weather station, the hut's fire, the koi
   for (const sp of lor.spin) { const p = sp.p; if (!vis(p[0], p[2], 400, 6)) continue;
     if (sp.kind === 'cups') G.draw(M.cups, M4.model(p, M4.rotY(t * sp.sp), 1));

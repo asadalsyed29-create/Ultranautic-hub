@@ -388,6 +388,7 @@ void main(){
   },
   // ---------- a tile's ground, grass and flowers ----------
   *buildGround(gm, t, C) {
+    if (gm.lor && gm.lor.det) { yield* this.isleGround(gm, t, C); return; }
     const T = gm.T, Th = THREE, TL = this.TILE, CL = this.CELL, NC = TL / CL, x0 = t.ix * TL, z0 = t.iz * TL, gi0 = x0 / CL, gj0 = z0 / CL;
     // the world's own heights, colours and normals at its 4 m points (one more round the edge for the normals)
     const P = NC + 1, hs = [], inf = [], col = [], nor = [];
@@ -472,7 +473,12 @@ void main(){
       }
     }
     yield;
-    const M4t = new Th.Matrix4(), Q = new Th.Quaternion(), E = new Th.Euler(), V = new Th.Vector3(), Sc = new Th.Vector3(), Cl = new Th.Color(), sphere = new Th.Sphere(new Th.Vector3(x0 + TL / 2, hs[Math.floor(P * P / 2)], z0 + TL / 2), TL * 0.75 + 4);
+    this.plant(t, bl, fl, salt, hs[Math.floor(P * P / 2)]);
+  },
+  // a tile's blades and flowers as instanced meshes (bl: x y z height width r g b; fl: x y z size yaw tilt u v)
+  plant(t, bl, fl, salt, cy) {
+    const Th = THREE, TL = this.TILE, x0 = t.ix * TL, z0 = t.iz * TL;
+    const M4t = new Th.Matrix4(), Q = new Th.Quaternion(), E = new Th.Euler(), V = new Th.Vector3(), Sc = new Th.Vector3(), Cl = new Th.Color(), sphere = new Th.Sphere(new Th.Vector3(x0 + TL / 2, cy, z0 + TL / 2), TL * 0.75 + 4);
     const geoFor = base => { const g = new Th.BufferGeometry(); for (const a in base.attributes) g.setAttribute(a, base.attributes[a]); g.setIndex(base.index); g.boundingSphere = sphere; g.boundingBox = null; g.shared = false; g.dispose = () => {}; return g; };
     if (bl.length) {
       const n = bl.length / 8, im = new Th.InstancedMesh(geoFor(this.mats.bladeGeo), this.mats.blade, n);
@@ -493,6 +499,7 @@ void main(){
   },
   // ---------- a tile's trees ----------
   *buildTrees(gm, t, C) {
+    if (gm.lor && gm.lor.det) { yield* this.isleTrees(gm, t, C); return; }
     const T = gm.T, Th = THREE, TL = this.TILE, CL = this.CELL, NC = TL / CL, N0 = T.N, list = [];
     for (let gj = t.iz * NC; gj < (t.iz + 1) * NC; gj++) for (let gi = t.ix * NC; gi < (t.ix + 1) * NC; gi++) {
       const r = N0.hash(gi, gj, 501); if (r >= 0.125) continue;
@@ -502,6 +509,10 @@ void main(){
       list.push({ dk, x, y, z, s: (0.8 + N0.hash(gi, gj, 504) * 0.6) * (dk.k || dk.rock), r2, b: info.b, seed: r2 * 0.7 + N0.hash(gi, gj, 505) * 0.3 });
     }
     if (!list.length) return;
+    yield* this.treeMeshes(t, list, C);
+  },
+  *treeMeshes(t, list, C) {
+    const Th = THREE;
     const B = { bark: this.batch(), birch: this.batch(), rock: this.batch(), leaf: [], needle: [], blossom: [] };
     for (const sp of list) { if (sp.dk.rock) this.boulder(sp, B.rock); else this.grow(sp, B, C); yield; }
     if (t.dead || !t.trees) return;
@@ -521,6 +532,78 @@ void main(){
       for (let i = 0; i < n; i++) { const o = i * 10; E.set(L[o + 4], L[o + 5], L[o + 6]); Q.setFromEuler(E); V.set(L[o], L[o + 1], L[o + 2]); Sc.set(L[o + 3], L[o + 3], L[o + 3]); M4t.compose(V, Q, Sc); im.setMatrixAt(i, M4t); Cl.setRGB(L[o + 7], L[o + 8], L[o + 9]); im.setColorAt(i, Cl); }
       im.castShadow = true; im.receiveShadow = true; im.customDepthMaterial = dmat; this.add(t, t.trees, im);
     }
+  },
+  // ---------- Lorinix's floating islands (js/lorinix2.js hands over gm.lor.det) ----------
+  // grass blades on each island's grassy top, coloured like the grass (or the patch) under them, thick in clumps; none on
+  // paths, in courtyards and ponds (the island's keep list) or under anything built there
+  *isleGround(gm, t, C) {
+    const D = gm.lor.det, TL = this.TILE, x0 = t.ix * TL, z0 = t.iz * TL;
+    const near = D.isles.filter(q => Math.hypot(Math.max(x0 - q.I.x, 0, q.I.x - x0 - TL), Math.max(z0 - q.I.z, 0, q.I.z - z0 - TL)) < q.I.r); if (!near.length) return;
+    yield;
+    const isleAt = (x, z) => { for (const q of near) if (Math.hypot(x - q.I.x, z - q.I.z) < q.I.r) return q; return null; };
+    const block = new Uint8Array(TL * TL), tris = [];
+    if (gm.St && gm.St.grid) gm.St.grid.near(x0 + TL / 2, z0 + TL / 2, TL * 0.75, tris);
+    // only the squares a triangle really covers (seen from above), or that a wall stands on: walls round a flower bed don't bare its middle
+    const segD = (px, pz, a, b) => { const vx = b[0] - a[0], vz = b[2] - a[2], u = Math.max(0, Math.min(1, ((px - a[0]) * vx + (pz - a[2]) * vz) / (vx * vx + vz * vz || 1))); return Math.hypot(px - a[0] - vx * u, pz - a[2] - vz * u); };
+    for (const tr of tris) {
+      if (near.some(q => q.skip.has(tr))) continue;
+      const cx = (tr[0][0] + tr[1][0] + tr[2][0]) / 3, cz = (tr[0][2] + tr[1][2] + tr[2][2]) / 3, q = isleAt(cx, cz), gy = q && q.gy(cx, cz); if (gy == null || tr.ylo > gy + 2.5 || tr.yhi < gy - 0.6) continue;
+      const [A, B, Cc] = tr, d = (B[2] - Cc[2]) * (A[0] - Cc[0]) + (Cc[0] - B[0]) * (A[2] - Cc[2]);
+      const ax = Math.max(0, Math.floor(Math.min(A[0], B[0], Cc[0]) - x0 - 1)), bx = Math.min(TL - 1, Math.floor(Math.max(A[0], B[0], Cc[0]) - x0 + 1));
+      const az = Math.max(0, Math.floor(Math.min(A[2], B[2], Cc[2]) - z0 - 1)), bz = Math.min(TL - 1, Math.floor(Math.max(A[2], B[2], Cc[2]) - z0 + 1));
+      for (let z = az; z <= bz; z++) for (let x = ax; x <= bx; x++) { const px = x0 + x + 0.5, pz = z0 + z + 0.5; let hit = Math.min(segD(px, pz, A, B), segD(px, pz, B, Cc), segD(px, pz, Cc, A)) < 0.45;
+        if (!hit && Math.abs(d) > 1e-6) { const u = ((B[2] - Cc[2]) * (px - Cc[0]) + (Cc[0] - B[0]) * (pz - Cc[2])) / d, v = ((Cc[2] - A[2]) * (px - Cc[0]) + (A[0] - Cc[0]) * (pz - Cc[2])) / d; hit = u >= 0 && v >= 0 && u + v <= 1; }
+        if (hit) block[z * TL + x] = 1; }
+    }
+    const blocked = (x, z) => block[Math.min(TL - 1, Math.max(0, Math.floor(z - z0))) * TL + Math.min(TL - 1, Math.max(0, Math.floor(x - x0)))];
+    yield;
+    // the ground: 0.5 m squares on the island's top, a hair above it, coloured like the grass and its patches (the paths stay on top)
+    { const Th = THREE, S = 2, N = TL * S, V = N + 1, pos = [], nrm = [], clr = [], uv = [], idx = [], vi = new Int32Array(V * V).fill(-1);
+      const vert = (i, j) => { const k = j * V + i; if (vi[k] >= 0) return vi[k]; const x = x0 + i / S, z = z0 + j / S, q = isleAt(x, z), y = q && q.gy(x, z); if (y == null) return vi[k] = -2;
+        const yx = q.gy(x + 0.5, z), yz = q.gy(x, z + 0.5); let nx = yx == null ? 0 : y - yx, nz = yz == null ? 0 : y - yz, ny = 0.5; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
+        const c = q.colAt(x, z) || q.grass, bump = (RbZone.vn(x * 1.7, z * 1.7, 1e6, 7) - 0.5) * 0.05;
+        pos.push(x, y + 0.035 + bump, z); nrm.push(nx, ny, nz); clr.push(c[0], c[1], c[2], 1); uv.push(x / 3.5, z / 3.5); return vi[k] = pos.length / 3 - 1; };
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+        const x = x0 + (i + 0.5) / S, z = z0 + (j + 0.5) / S, q = isleAt(x, z); if (!q || blocked(x, z)) continue;
+        const A = vert(i, j), B = vert(i + 1, j), Cc = vert(i, j + 1), D = vert(i + 1, j + 1); if (A < 0 || B < 0 || Cc < 0 || D < 0) continue;
+        idx.push(A, Cc, B, B, Cc, D);
+      }
+      if (idx.length) { const geo = new Th.BufferGeometry(); geo.setAttribute('position', new Th.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new Th.Float32BufferAttribute(nrm, 3)); geo.setAttribute('color', new Th.Float32BufferAttribute(clr, 4)); geo.setAttribute('uv', new Th.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeBoundingSphere();
+        const m = new Th.Mesh(geo, this.mats.ground); m.receiveShadow = true; m.castShadow = false; this.add(t, t.objs, m); } }
+    yield;
+    const bl = [], salt = (t.ix * 7919 + t.iz * 104729) | 0, want = Math.round(TL * TL * C.blades);
+    const blade = (x, z, y, hgt, c, wide) => bl.push(x, y, z, hgt, wide, c[0], c[1], c[2]);
+    let cy = null;
+    for (let k = 0; k < want; k++) {
+      const x = x0 + this.h2(k, salt, 71) * TL, z = z0 + this.h2(k, salt, 72) * TL, q = isleAt(x, z); if (!q) continue;
+      const clump = RbZone.fbm(x * 0.21, z * 0.21, 1e6, 73, 2); if (this.h2(k, salt, 74) > 0.62 + clump * 0.5) continue;
+      if (blocked(x, z) || q.bare(x, z)) continue; const y = q.gy(x, z); if (y == null) continue; if (cy == null) cy = y;
+      const c = q.colAt(x, z) || q.grass, v = this.h2(k, salt, 75), dry = this.h2(k, salt, 76) > (q.dry ? 0.9 : 0.96), sh = 0.8 + v * 0.32;
+      const bc = dry ? [c[0] * 1.3 + 0.07, c[1] * 1.1, c[2] * 0.9] : [c[0] * sh * 0.92, c[1] * sh, c[2] * sh * 0.85];
+      blade(x, z, y, (0.15 + this.h2(k, salt, 77) * 0.24) * (0.55 + clump * 0.8), bc, 0.03 + v * 0.018);
+      if (k % 2000 === 1999) yield;
+    }
+    // thick, taller clumps here and there
+    for (let k = 0; k < 14; k++) {
+      const x = x0 + this.h2(k, salt, 91) * TL, z = z0 + this.h2(k, salt, 92) * TL, q = isleAt(x, z); if (!q || blocked(x, z) || q.bare(x, z)) continue; const y = q.gy(x, z); if (y == null) continue;
+      const rr = this.rnd(this.h2(k, salt, 93)), c = q.colAt(x, z) || q.grass;
+      for (let n = 0; n < 22; n++) { const a = rr() * 6.283, d = Math.sqrt(rr()) * 0.45, sh = 0.8 + rr() * 0.3, fx = x + Math.cos(a) * d, fz = z + Math.sin(a) * d, fy = q.gy(fx, fz); if (fy != null) blade(fx, fz, fy, 0.25 + rr() * 0.3, [c[0] * sh * 0.95, c[1] * sh * 1.02, c[2] * sh * 0.85], 0.04); }
+    }
+    // the flowers lorinix2.js put down, on thin stems with real flower heads
+    const fl = [], F = gm.lor.det.fl, kinds = [[0, 0], [0.5, 0], [0, 0.5], [0.5, 0.5]];
+    for (let i = 0; i < F.length; i += 4) { const x = F[i], y = F[i + 1], z = F[i + 2]; if (x < x0 || x >= x0 + TL || z < z0 || z >= z0 + TL) continue; const r = F[i + 3], hgt = 0.34 + r * 0.16;
+      for (let m = 0; m < 2; m++) { const fx = x + (m ? Math.cos(r * 50) * 0.3 : 0), fz = z + (m ? Math.sin(r * 50) * 0.3 : 0), hh = hgt * (m ? 0.8 : 1);
+        blade(fx, fz, y, hh, [0.3, 0.52, 0.2], 0.03); fl.push(fx + hh * 0.02, y + hh * 0.97, fz + hh * 0.06, 0.24 + r * 0.1, r * 40 + m * 2, 0.45 + (r * 7 % 1) * 0.5, ...kinds[(Math.floor(r * 97) + m) % 4]); } if (cy == null) cy = y; }
+    if (!bl.length || t.dead) return;
+    yield;
+    this.plant(t, bl, fl, salt, cy);
+  },
+  // the islands' trees (the ones lorinix2.js wrote down where it put its plain ones), in detail
+  *isleTrees(gm, t, C) {
+    const TL = this.TILE, x0 = t.ix * TL, z0 = t.iz * TL;
+    const list = gm.lor.det.trees.filter(p => p.x >= x0 && p.x < x0 + TL && p.z >= z0 && p.z < z0 + TL).map(p => ({ dk: { tree: p.kind, k: 1, col: p.col }, x: p.x, y: p.y, z: p.z, s: p.s, r2: p.seed, b: 2, seed: p.seed }));
+    if (!list.length) return;
+    yield* this.treeMeshes(t, list, C);
   },
   batch() { return { P: [], N: [], U: [], C: [], I: [] }; },
   // weathered rock: grey grain with dark and pale specks, fine cracks and a few lichen-pale blotches (white-ish, tinted per rock)
