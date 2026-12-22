@@ -719,14 +719,14 @@ class Game {
         G.tex(4);
         G.fog();
       } else if (s.hideNear && Math.hypot(c.eye[0] - s.x, c.eye[2] - s.z) < s.hideNear) continue;
-      else if (vis(s.x, s.z, s.far || far + 80, s.rad || 30)) { if (s.far) G.fog(Math.min(fogD, 1 / 1400)); G.draw(s.mesh); if (s.far) G.fog(); }
+      else if (vis(s.x, s.z, s.far || far + 80, s.rad || 30)) { if (s.far) G.fog(Math.min(fogD, 1 / 1400)); G.draw(s.mesh); if (s.cabs) for (const c of s.cabs) if (!(window.Detail && Detail.coversS(c))) G.draw(c.mesh); if (s.far) G.fog(); }
     }
     if (!this.under) for (const s of this.St.list.values()) if (s && vis(s.x, s.z, far, 40) && !(window.Detail && Detail.coversS && Detail.coversS(s))) G.draw(s.mesh);
     if (o.cu && o.cu.on) { o.cu.draw(this, G, vis); G.mat(0, 0, 0.06); }
     if (window.Lorinix && Lorinix.on) Lorinix.draw(this, G, vis);
     if (!this.under) {
       G.mat(1, 0.2, 0.1); G.tex(0);
-      for (const s of this.landmarks) if (s.deco && vis(s.x, s.z, s.far || far, s.rad || 40)) { G.fog(Math.min(fogD, 1 / 1400)); G.draw(s.deco); G.fog(); }
+      for (const s of this.landmarks) if (s.deco && vis(s.x, s.z, s.far || far, s.rad || 40)) { G.fog(Math.min(fogD, 1 / 1400)); G.draw(s.deco); if (s.cabs) for (const c of s.cabs) if (!(window.Detail && Detail.coversS(c))) G.draw(c.deco); G.fog(); }
       G.mat(1, 0.3, 0.5); for (const cn of this.cannons) if (vis(cn.p[0], cn.p[2], far, 6)) { const d = [cn.to[0] - cn.p[0], cn.to[2] - cn.p[2]], M = M4.model(cn.p, M4.rotY(-Math.atan2(d[1], d[0])), 1); G.draw(this.cannonM, M); G.outline(this.cannonM, M, 0.03); }
       G.mat(1, 0.5, 0.8); this.portals.forEach((pt, i) => { if (vis(pt.p[0], pt.p[2], far, 6)) G.draw(this.portalM[i], M4.model([0, Math.sin(t * 1.5 + i) * 0.15, 0]), 1, null, 0.6); });
       G.mat(0, 0.12, 0.2); G.tex(2);

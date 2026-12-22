@@ -339,10 +339,11 @@ void main(){
   // while one is shown its plain mesh isn't drawn and its solid triangles and lights are the detailed one's
   structs(gm, here, p) {
     if (typeof DetailProps === 'undefined' || !DetailProps.ST || !gm.St) return;
-    const on = this.sOn = this.sOn || new Map(), list = gm.St.list, ty = typeof Device !== 'undefined' ? Device.type : 'computer', R = ty === 'phone' ? 90 : ty === 'tablet' ? 120 : 160;
-    for (const [k, e] of on) { const s = list.get(k), d = s ? Math.hypot(s.x - p[0], s.z - p[2]) : 1e9; if (!here || s !== e.s || d > R + 30) this.unStruct(gm, k, e, s === e.s); }
-    if (!here || gm.T.theme) return;
-    for (const [k, s] of list) {
+    if (gm.cabFor !== gm.landmarks) { gm.cabFor = gm.landmarks; gm.cabList = new Map(); for (const s of gm.landmarks || []) for (const c of (s && s.cabs) || []) gm.cabList.set(c.key, c); } // the mountain-top cabins
+    const on = this.sOn = this.sOn || new Map(), list = gm.St.list, cabs = gm.cabList, get = k => list.get(k) || cabs.get(k), ty = typeof Device !== 'undefined' ? Device.type : 'computer', R = ty === 'phone' ? 90 : ty === 'tablet' ? 120 : 160;
+    for (const [k, e] of on) { const s = get(k), d = s ? Math.hypot(s.x - p[0], s.z - p[2]) : 1e9; if (!here || s !== e.s || d > R + 30) this.unStruct(gm, k, e, s === e.s); }
+    if (!here) return;
+    for (const [k, s] of [...(gm.T.theme ? [] : list), ...cabs]) {
       if (!s || on.has(k) || !DetailProps.ST[s.type] || (s.type === 'cave' && window.CaveSites) || Math.hypot(s.x - p[0], s.z - p[2]) > R) continue;
       let r = null; try { r = DetailProps.struct(this, s); } catch (e) { console.warn('detail struct', s.type, e); }
       const e = { s, objs: r ? r.objs : [], owner: { key: 'ds:' + k } }; on.set(k, e);
