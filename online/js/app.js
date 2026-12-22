@@ -1372,8 +1372,10 @@
       case 'players': reply([...G.players.values()].map(x => x.name).join(', ')); break;
       case 'spawn': { // drop coins or items around the admin for anyone to pick up
         const type = ITEMS[o.type] && o.type !== 'trophy' ? o.type : 'coin', n = Math.max(1, Math.floor(+o.n) || 1), add = [], spread = 4 + Math.sqrt(n) * 1.2;
+        // o.r = the owner's spread in metres (0 = all on one spot 2.5 m away); no o.r = the normal spread
+        const r = o.r == null || o.r === '' || !isFinite(+o.r) ? null : Math.max(0, Math.min(500, +o.r)), ca = Math.random() * 6.283, cx = admin.tp[0] + Math.cos(ca) * 2.5, cz = admin.tp[2] + Math.sin(ca) * 2.5;
         for (let k = 0; k < n; k++) {
-          const a = Math.random() * 6.283, d = n > 1 ? 1.5 + Math.sqrt(Math.random()) * spread : 2.5, x = admin.tp[0] + Math.cos(a) * d, z = admin.tp[2] + Math.sin(a) * d;
+          const a = Math.random() * 6.283, d = r != null ? Math.sqrt(Math.random()) * r : n > 1 ? 1.5 + Math.sqrt(Math.random()) * spread : 2.5, x = (r != null ? cx : admin.tp[0]) + Math.cos(a) * d, z = (r != null ? cz : admin.tp[2]) + Math.sin(a) * d;
           const g = G.game.realm ? admin.tp[1] - 0.4 : G.game.cave ? G.game.cave.floor(x, z) : Math.max(G.game.T.ground(x, z), SEA);
           const it = { id: 'drop:' + Date.now().toString(36) + ':' + k.toString(36) + ':' + Math.floor(Math.random() * 1e6).toString(36), type, p: [+x.toFixed(2), +(g + 0.6).toFixed(2), +z.toFixed(2)] };
           G.drops.set(it.id, it); add.push(it);
@@ -1555,7 +1557,7 @@
   function runAdmin(o) { if (G.role === 'guest') Net.toKeeper({ t: 'adminCmd', o }); else adminCommand(G.me, o); }
   function setFly(on) { G.me.fly = on; G.body.v = [0, 0, 0]; showToast(on ? 'Flying! Jump to go up, Shift or the down button to go down' : 'Back on the ground', 1600); $('downBtn').classList.toggle('hidden', !on || !Device.useTouch); renderAdmin(); }
 
-  let panelPlayer = null; const spawnPick = { type: 'coin', cloud: 'cumulus', n: 5 };
+  let panelPlayer = null; const spawnPick = { type: 'coin', cloud: 'cumulus', n: 5, r: '' };
   $('adminBtn').onclick = () => { $('adminPanel').classList.toggle('hidden'); renderAdmin(); };
   function renderAdmin() {
     const box = $('adminPanel'); if (!G || box.classList.contains('hidden')) return;
@@ -1619,9 +1621,14 @@
     for (const t of ['coin', 'shell', 'mushroom', 'feather', 'crystal', 'gem', 'cloud', 'pepper', 'pearl', 'relic', 'star', 'fossil', 'key']) sp.append(tbtn(ITEMS[t].name, () => { spawnPick.type = t; renderAdmin(); }, spawnPick.type === t));
     sp.append(tbtn('Real clouds', () => { spawnPick.type = 'sky'; renderAdmin(); }, spawnPick.type === 'sky'));
     if (spawnPick.type === 'sky') { const cs = sec('sun', 'Which kind of cloud?'); for (const [k, n] of Object.entries(CLOUD_KINDS)) cs.append(tbtn(n, () => { spawnPick.cloud = k; renderAdmin(); }, spawnPick.cloud === k)); }
+    if (spawnPick.type !== 'sky') { // how far apart the items land: Normal, one spot, or a size in metres
+      const ss = sec('coin', 'Spread: how far apart they land'); const cur = spawnPick.r === '' ? '' : String(+spawnPick.r);
+      for (const [v, n] of [['', 'Normal'], ['0', 'One spot'], ['1', '1 m'], ['3', '3 m'], ['8', '8 m'], ['20', '20 m']]) ss.append(tbtn(n, () => { spawnPick.r = v; renderAdmin(); }, cur === v));
+      const r = document.createElement('div'); r.className = 'aRow'; const sm = document.createElement('input'); sm.type = 'number'; sm.min = 0; sm.step = 0.5; sm.value = spawnPick.r; sm.placeholder = 'Spread in metres (empty = normal)';
+      sm.oninput = () => { spawnPick.r = sm.value.trim() === '' ? '' : String(Math.max(0, +sm.value || 0)); }; r.append(sm); box.appendChild(r); }
     { const r = document.createElement('div'); r.className = 'aRow'; const amt = document.createElement('input'); amt.type = 'number'; amt.min = 1; amt.value = spawnPick.n; amt.placeholder = 'How many'; amt.oninput = () => { spawnPick.n = amt.value; };
       const what = spawnPick.type === 'sky' ? CLOUD_KINDS[spawnPick.cloud] : ITEMS[spawnPick.type].name;
-      const go = n => { spawnPick.warn = 0; if (spawnPick.type === 'sky') runAdmin({ cmd: 'clouds', kind: spawnPick.cloud, n, at: G.body.p.map(v => +v.toFixed(1)) }); else runAdmin({ cmd: 'spawn', type: spawnPick.type, n }); renderAdmin(); };
+      const go = n => { spawnPick.warn = 0; if (spawnPick.type === 'sky') runAdmin({ cmd: 'clouds', kind: spawnPick.cloud, n, at: G.body.p.map(v => +v.toFixed(1)) }); else runAdmin({ cmd: 'spawn', type: spawnPick.type, n, r: spawnPick.r === '' ? null : Math.max(0, +spawnPick.r || 0) }); renderAdmin(); };
       r.append(amt, btn('check', 'Spawn ' + what, () => { const n = Math.max(1, Math.floor(+amt.value) || 1); if (n > (spawnPick.type === 'sky' ? OWNER_CLOUD_WARN : OWNER_SPAWN_WARN)) { spawnPick.warn = n; renderAdmin(); } else go(n); })); box.appendChild(r);
       // a big number: warn first, it can make the game slow or freeze for everyone
       if (spawnPick.warn) { const w = document.createElement('div'); w.className = 'aWarn'; w.textContent = 'Spawning ' + spawnPick.warn.toLocaleString() + (spawnPick.type === 'sky' ? ' clouds' : ' items') + ' can make the game very slow, or freeze it, for you and everyone on the server. Spawn anyway?'; box.appendChild(w);
