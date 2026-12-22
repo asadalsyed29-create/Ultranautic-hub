@@ -391,8 +391,52 @@ Object.assign(DetailProps, {
     for (let i = -N; i < N; i++) for (let j = -N; j < N; j++) { const cx = (i + 0.5) / N * r, cz = (j + 0.5) / N * r; if (Math.hypot(cx, cz) > r) continue; const a = idx[i + ',' + j], b = idx[(i + 1) + ',' + j], c = idx[(i + 1) + ',' + (j + 1)], d = idx[i + ',' + (j + 1)]; I.push(a, d, c, a, c, b); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); this.add(K.S[k], g, K.B.clone(), col, uv === 'own' ? 'own' : uv); if (solid) this.trisOf(K, g, K.B); return g; },
   // ---------- the structures ----------
-  FOOT: { pyramid: 20, pod: 15, igloo: 11, frozen: 13, stilts: 9, arch: 12, shroomring: 9, wreck: 13 },
+  FOOT: { pyramid: 20, pod: 15, igloo: 11, frozen: 13, stilts: 9, arch: 12, shroomring: 9, wreck: 13, circle: 8 },
   ST: {
+
+    // Moon henge: a three-tiered round dais of curved dressed blocks with a moon-blue inlay and steps cut into it, a
+    // weathered four-sided monolith carved with glowing runes, three tilted rings of stone blocks floating round it,
+    // a pale cratered moon above, and a spiral of rough lichened standing stones, each with one glowing rune.
+    circle(D, K, p) {
+      const T = THREE, st = K.H('#a8a49c', 1.18), stD = K.H('#8a8680', 1.15), blue = [0.6, 0.75, 1, 0.8], lich = K.H('#9aa06a', 1.05);
+      const rune = (F, s2, seed) => { for (let q = 0; q < 3; q++) { const a = (K.r(q, seed) - 0.5) * 1.6, L = 0.25 + K.r(q, seed + 1) * 0.3; this.add(K.S.plain, new T.BoxGeometry(0.035, L * s2, 0.02), F.clone().multiply(this.M((q - 1) * 0.09 * s2, (K.r(q, seed + 2) - 0.5) * 0.15 * s2, 0, 0, 0, a)), blue); } };
+      // the dais: rings of curved blocks per tier, a coping, the inlay, steps
+      const tiers = [[6.5, -0.5, 0.95], [4.9, -0.05, 0.95], [3.3, 0.4, 0.95]];
+      tiers.forEach(([R, y0, h], ti) => { const top = y0 + h;
+        for (let c = 0, y = y0; y < top - 0.05; c++, y += 0.32) { const n = Math.round(R * 3.2); for (let i = 0; i < n; i++) { const a0 = (i + (c % 2) * 0.5) / n * 6.2832, da = 6.2832 / n; this.add(K.S.stone, new T.CylinderGeometry(R, R, Math.min(0.31, top - y - 0.01), 3, 1, false, a0 + 0.008, da - 0.016), K.at(0, y + Math.min(0.31, top - y - 0.01) / 2, 0), this.sCol(K, st, i + c * 40 + ti * 300, 2100, y), 0.8); } }
+        const n = Math.round(R * 2.4); for (let i = 0; i < n; i++) { const a0 = i / n * 6.2832, da = 6.2832 / n; this.add(K.S.stone, new T.CylinderGeometry(R + 0.08, R + 0.08, 0.1, 4, 1, false, a0 + 0.006, da - 0.012), K.at(0, top + 0.05, 0), this.sCol(K, K.H('#c0bcb2', 1.18), i + ti * 50, 2101), 0.8); }
+        K.prism(0, y0, 0, R, h + 0.1, 20); });
+      { const flag = (r0, r1, y, n, seed) => { for (let i = 0; i < n; i++) { const a0 = i / n * 6.2832, da = 6.2832 / n; this.add(K.S.stone, new T.RingGeometry(r0, r1, 3, 1, a0 + 0.01, da - 0.02).rotateX(-Math.PI / 2), K.at(0, y, 0), this.sCol(K, K.H('#b4b0a6', 1.18), i, seed), 0.8); } };
+        flag(4.98, 6.5, 0.556, 36, 2102); flag(3.38, 4.9, 1.006, 26, 2103); flag(0, 3.3, 1.456, 1, 2104);
+        for (const [r, y] of [[5.6, 0.56], [4.1, 1.01], [2.2, 1.46]]) this.add(K.S.plain, new T.TorusGeometry(r, 0.035, 4, 64).rotateX(Math.PI / 2), K.at(0, y, 0), blue); }
+      for (let t = 0; t < 3; t++) { const R = tiers[t][0], top = tiers[t][1] + tiers[t][2] + 0.1, low = t === 0 ? this.gy(K, 0, R + 0.6) : tiers[t - 1][1] + tiers[t - 1][2] + 0.1, ns = Math.max(1, Math.round((top - low) / 0.15) - 1);
+        for (let k = 0; k < ns; k++) { const st2 = top - (top - low) * (k + 1) / (ns + 1), z = R + 0.16 + k * 0.32, bot = low - 0.4; this.add(K.S.stone, this.rbox(1.8, st2 - bot, 0.34, 0.02), K.at(0, (st2 + bot) / 2, z), this.sCol(K, st, k + t * 7, 2105), 0.8); K.box(K.at(0, (st2 + bot) / 2, z), 1.8, st2 - bot, 0.34); } }
+      // the monolith
+      { const F = K.at(0, 1.45, 0, 0.785), g = new T.CylinderGeometry(0.55 * 1.414 * 0.72, 0.95 * 1.414 * 0.72, 9.5, 4, 6), ps = g.attributes.position;
+        for (let i = 0; i < ps.count; i++) { const y = ps.getY(i), k = 1 + (RbZone.fbm(ps.getX(i) * 2, y * 0.8 + ps.getZ(i), 6, 2110, 2) - 0.5) * 0.08; ps.setX(i, ps.getX(i) * k); ps.setZ(i, ps.getZ(i) * k); if (y > 4.7) ps.setY(i, y + (RbZone.h2(i, 3, 2111) - 0.5) * 0.2); }
+        g.computeVertexNormals(); this.add(K.S.stone, g.toNonIndexed(), F.clone().multiply(this.M(0, 4.75, 0)), K.H('#7e7a84', 1.15), 1.2);
+        for (let sd = 0; sd < 4; sd++) { const a = sd * 1.5708 + 0.785; for (let k = 0; k < 6; k++) { const y = 0.9 + k * 1.4, w = (0.95 - (y / 9.5) * 0.4) * 0.72; rune(K.at(Math.sin(a) * w * 1.0, 1.45 + y, Math.cos(a) * w * 1.0, a).multiply(this.M(0, 0, 0.02)), 1.2, 2112 + sd * 10 + k); } }
+        for (let k = 0; k < 12; k++) { const a = K.r(k, 2113) * 6.28, y = 1.6 + K.r(k, 2114) * 1.2; K.ivy.push([K.at(Math.sin(a) * 0.62, y, Math.cos(a) * 0.62, a, 0, 0, 0.5), 0.8, [0.5, 0.55, 0.32]]); }
+        K.prism(0, 1.4, 0, 0.85, 9.6, 8); }
+      // the floating rings: blocks around a tilted circle, a glowing inner band
+      for (const [y, R, tx, tz, seed] of [[4.5, 2.6, 0.4, 0, 2120], [7, 2.1, -0.3, 0.5, 2130], [9.4, 1.6, 0.2, -0.6, 2140]]) { const F = K.at(0, y, 0).multiply(this.M(0, 0, 0, 0, tx, tz)), n = Math.round(R * 5);
+        for (let i = 0; i < n; i++) { const a0 = i / n * 6.2832, da = 6.2832 / n, g = new T.CylinderGeometry(R + 0.22, R + 0.22, 0.38, 3, 1, false, a0 + 0.02, da - 0.04), ps = g.attributes.position; for (let v = 0; v < ps.count; v++) { const x = ps.getX(v), z = ps.getZ(v), r = Math.hypot(x, z); if (r < 0.01) { ps.setX(v, Math.sin(a0 + da / 2) * (R - 0.2)); ps.setZ(v, Math.cos(a0 + da / 2) * (R - 0.2)); } } g.computeVertexNormals();
+          this.add(K.S.stone, g, F.clone().multiply(this.M(0, (K.r(i, seed) - 0.5) * 0.06, 0)), this.sCol(K, K.H('#8e8a96', 1.15), i, seed), 0.8); }
+        this.add(K.S.plain, new T.TorusGeometry(R - 0.24, 0.04, 4, 48).rotateX(Math.PI / 2), F.clone(), [0.75, 0.85, 1, 0.8]); }
+      // the moon: a pale orb with soft dark seas and craters
+      { const g = new T.SphereGeometry(0.9, 40, 24), ps = g.attributes.position, cols = [];
+        for (let i = 0; i < ps.count; i++) { const x = ps.getX(i), y = ps.getY(i), z = ps.getZ(i), n = RbZone.fbm(x * 2 + 5, y * 2 + z * 1.5, 8, 2150, 3); ps.setXYZ(i, x * (1 - Math.max(0, 0.5 - n) * 0.04), y * (1 - Math.max(0, 0.5 - n) * 0.04), z * (1 - Math.max(0, 0.5 - n) * 0.04)); } g.computeVertexNormals();
+        this.add(K.S.plain, g, K.at(0, 11.6, 0), [0.92, 0.94, 1, 0.8]);
+        for (let k = 0; k < 9; k++) { const a = K.r(k, 2151) * 6.28, e = (K.r(k, 2152) - 0.5) * 2.4, d = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)]; this.add(K.S.plain, new T.CircleGeometry(0.08 + K.r(k, 2153) * 0.14, 12), this.along(K, [d[0] * 0.905, 11.6 + d[1] * 0.905, d[2] * 0.905], d).multiply(new T.Matrix4().makeRotationX(-Math.PI / 2)), [0.72, 0.76, 0.86, 0.8]); } }
+      // the spiral of standing stones
+      for (let k = 0; k < 16; k++) { const t = k / 16, a = t * 9.4, r = 13 - t * 5.5, h = 1.2 + t * 3.4, x = Math.cos(a) * r, z = Math.sin(a) * r, y0 = this.gy(K, x, z), F = K.at(x, y0 - 0.5, z, -a + Math.PI / 2, 0, (K.r(k, 2160) - 0.5) * 0.15);
+        const g = new T.BoxGeometry(1.0, h + 0.6, 0.6, 3, 8, 2), ps = g.attributes.position;
+        for (let i = 0; i < ps.count; i++) { const yy = (ps.getY(i) + (h + 0.6) / 2) / (h + 0.6), tp = 1 - Math.pow(yy, 3) * 0.55, n = 1 + (RbZone.h2(i, k, 2161) - 0.5) * 0.18; ps.setX(i, ps.getX(i) * tp * n); ps.setZ(i, ps.getZ(i) * tp * n * (0.9 + K.r(k, 2162) * 0.3)); ps.setY(i, ps.getY(i) + (yy > 0.98 ? (RbZone.h2(i, k, 2163) - 0.5) * 0.25 : 0)); }
+        g.computeVertexNormals(); this.add(K.S.stone, g.toNonIndexed(), F.clone().multiply(this.M(0, (h + 0.6) / 2, 0)), this.vary(K.H('#8a8690', 1.15), K.r(k, 2164), 0.08), 1.0);
+        for (let q = 0; q < 3; q++) K.ivy.push([F.clone().multiply(this.M((K.r(q, k) - 0.5) * 0.6, 0.6 + q * 0.3 + K.r(q, k + 1) * 0.4, 0.31, 0, 0, K.r(q, k + 2) * 3, 0.35)), 0.9, [0.62, 0.64, 0.4]]);
+        rune(F.clone().multiply(this.M(0, 0.5 + h * 0.5, 0.31)), 1.0, 2165 + k); K.prism(x, y0 - 0.5, z, 0.5, h + 0.6, 8); }
+      K.light(0, 11.6, 0, 16, [0.6, 0.7, 1]); K.light(0, 2.5, 0, 8, [0.6, 0.7, 1]);
+    },
 
     // Pirate wreck: a big ship on its side, half sunk in the sand: a hull of planked strakes with a breach stove in
     // (ribs showing), gunports with cannons, a planked deck with a rail, the stern cabin with its windows, two masts
