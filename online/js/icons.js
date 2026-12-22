@@ -2,6 +2,7 @@
 const F = d => `<path d="${d}" fill="currentColor" fill-opacity=".22" stroke="none"/>`;
 const ICON_PATHS = {
   seat: F('M6 4h6v9h6l1 7H7z') + '<path d="M6 4h6v9h6l1 7H7z"/><path d="M4 12h3M10 8l6-4"/>',
+  base: F('M5 18.5a7 2.5 0 1 0 14 0 7 2.5 0 1 0-14 0z') + '<ellipse cx="12" cy="18.5" rx="7" ry="2.5"/><path d="M12 18.5V3"/><path d="M12 3.5h6.5l-2 2.5 2 2.5H12"/><path d="M8.5 18.5h7"/>',
   sofa: F('M3 11h18v6H3z') + '<path d="M3 11h18v6H3zM5 11V7h14v4M5 17v2M19 17v2"/>',
   news: F('M4 5h13v14a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z') + '<path d="M17 9h3v10a2 2 0 0 1-4 0V5H4v14a2 2 0 0 0 2 2h13"/><path d="M7 8.5h6M7 12h6M7 15.5h4"/>',
   shirt: F('M8 3l4 2 4-2 5 3.5-2.5 4-2.5-1.3V21H8V9.2L5.5 10.5 3 6.5z') + '<path d="M8 3l4 2 4-2 5 3.5-2.5 4-2.5-1.3V21H8V9.2L5.5 10.5 3 6.5z"/><path d="M9.5 3.7c.5 1.6 1.4 2.4 2.5 2.4s2-.8 2.5-2.4"/>',

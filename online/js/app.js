@@ -757,6 +757,7 @@
     game.onTouch = () => { prog.add('touched'); questCheck(); };
     if (window.Cumulus && !Cumulus.h) Cumulus.init({ prog, questCheck, toast: showToast, Sound });
     if (window.Riebeck && !Riebeck.h) Riebeck.init({ toast: showToast });
+    if (window.Bases && !Bases.h) Bases.init({ G: () => G, toast: showToast, Sound, travel: id => spaceTravel && spaceTravel(id, null), color: () => (G && G.me && G.me.color) || '#5b6cff' });
     if (window.Lorinix && !Lorinix.h) Lorinix.init({ prog, questCheck, toast: showToast, Sound, isOwner, renderBag: () => renderBag(), travel: id => spaceTravel && spaceTravel(id, null) });
     const circ = new Circuits(B); for (const l of s.levers || []) circ.levers.add(l);
     const spawn = region ? defaultSpawn() : (server && server.test && safeSpawn(game, server.at)) || safeSpawn(game, store.json('spawn6', null)) || defaultSpawn();
@@ -2188,6 +2189,7 @@
     if (window.Cumulus) Cumulus.tick(G, dt, now);
     if (window.Lorinix) Lorinix.tick(G, dt, now);
     if (window.Riebeck) Riebeck.tick(G, dt, now);
+    if (window.Bases) Bases.tick(G, dt, now);
     if (window.Detail) Detail.tick(G, dt);
     let cursor = null;
     if (mouse && G.myId && !drags.size && G.building) { const k = curTool(); const t = target(mouse.x, mouse.y, k === 0 || k === 'wire' || k === 'cut' ? 'pick' : 'place'); if (t) cursor = t; }
