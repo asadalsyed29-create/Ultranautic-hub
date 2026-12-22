@@ -65,6 +65,8 @@ export class SocialStore extends DurableObject {
     this.sql = ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS people (uid TEXT PRIMARY KEY, name TEXT, low TEXT, photo TEXT, yt TEXT, admin INTEGER)`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS people_low ON people (low)`);
+    // each player's Nautic Online progress (coins, items, quests, look, name), backed up by the hub so a new phone gets it back
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS gamesaves (uid TEXT PRIMARY KEY, data TEXT, at INTEGER)`);
     // the YouTube channel each player linked (proved by a code in the channel description); one channel = one account
     const cols = this.rows(`PRAGMA table_info(people)`).map(c => c.name);
     if (!cols.includes('ytid')) { this.sql.exec(`ALTER TABLE people ADD COLUMN ytid TEXT`); this.sql.exec(`ALTER TABLE people ADD COLUMN ytname TEXT`); this.sql.exec(`UPDATE people SET yt = ''`); }
@@ -381,6 +383,14 @@ export class SocialStore extends DurableObject {
       this.sql.exec(`UPDATE people SET ytid = ?, yt = ?, ytname = ?, ytpic = ?, ytlow = ?, ytat = ? WHERE uid = ?`, info.id, info.handle, info.title, info.pic, info.title.toLowerCase(), Date.now(), uid);
       this.sql.exec(`DELETE FROM codes WHERE uid = ?`, uid);
       return json({ me: this.card(this.person(uid), uid) });
+    }
+    // Nautic Online progress backup (hub/gamesave.js): only ever your own
+    if (what === 'gamesave-get' && req.method === 'POST') { const r = this.rows(`SELECT data, at FROM gamesaves WHERE uid = ?`, uid)[0]; return json(r ? { data: r.data, at: r.at } : { data: null }); }
+    if (what === 'gamesave-put' && req.method === 'POST') {
+      const d = typeof b.data === 'string' ? b.data : '';
+      try { const o = JSON.parse(d); if (!o || typeof o !== 'object' || Array.isArray(o)) throw 0; } catch (e) { return json({ error: 'Bad save.' }, 400); }
+      if (d.length > 1800000) return json({ error: 'Save too big.' }, 413); // one row can hold about 2 MB; a real save is a few KB
+      const at = Date.now(); this.sql.exec(`INSERT OR REPLACE INTO gamesaves (uid, data, at) VALUES (?, ?, ?)`, uid, d, at); return json({ at });
     }
     return json({ error: 'Not found' }, 404);
   }
