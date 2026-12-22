@@ -348,7 +348,9 @@ function dwDraw() {
   x.imageSmoothingEnabled = v.z < 2;
   x.fillStyle = dwChecker(); x.save(); x.scale(1 / v.z, 1 / v.z); x.fillRect(0, 0, DW.w * v.z, DW.h * v.z); x.restore();
   if (DW.ref && DW_PREF.ref) { x.globalAlpha = .55; x.drawImage(DW.ref, 0, 0, DW.w, DW.h); x.globalAlpha = 1; }
+  if (typeof trDraw === 'function') trDraw(x, 'under');
   x.drawImage(docRender(true), 0, 0);
+  if (typeof trDraw === 'function') trDraw(x, 'over');
   x.setTransform(1, 0, 0, 1, 0, 0); x.strokeStyle = '#383a41'; x.lineWidth = 1; x.strokeRect(d * v.x - .5, d * v.y - .5, DW.w * v.z * d + 1, DW.h * v.z * d + 1);
   if (DW_PREF.ruler !== 'off' && DW.mode !== 'photo') dwDrawRuler(x, d, v);
   phOverlay(x, d, v);
