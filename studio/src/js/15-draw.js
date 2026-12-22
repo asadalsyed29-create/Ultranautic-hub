@@ -226,7 +226,7 @@ function dwToolUI() {
     o.append(h('div', { class: 'dwo' }, h('label', null, t === 'eraser' ? 'Eraser tip' : t === 'air' ? 'Airbrush' : t === 'water' ? 'Watercolor' : 'Brush'), h('button', { class: 'bpick', onclick: () => dwBrushSheet(t) }, pv, h('span', null, b.n), h('small', null, b.cat))));
     o.append(sizeRow(pk.size));
     o.append(rangeRow(t === 'eraser' ? 'Strength' : 'Opacity', { min: 1, max: 100, step: 1, value: DW_PREF.op, suf: '%', onInput: v => { DW_PREF.op = v; savePref(); } }));
-    o.append(rangeRow('Steady', { min: 0, max: 95, step: 1, value: DW_PREF.steady, suf: '%', onInput: v => { DW_PREF.steady = v; savePref(); } }));
+    if (t !== 'eraser') o.append(rangeRow('Steady', { min: 0, max: 95, step: 1, value: DW_PREF.steady, suf: '%', onInput: v => { DW_PREF.steady = v; savePref(); } }));
     if (isPaint(t) && b.mode !== 'smudge' && b.mode !== 'blur') o.append(colorRow());
     if (DW_PREF.ruler !== 'off') o.append(h('div', { class: 'hint' }, 'The ruler is on: strokes that start near it follow it.'));
     if (t === 'eraser') o.append(h('div', { class: 'hint' }, 'Erasing makes those parts see-through. Any brush can be an eraser tip.'));
@@ -429,12 +429,13 @@ function smudgeAt(x, st, px, py, size) {
   }
 }
 function dwBindStage(stage) {
-  const pts = new Map(); let st = null, pinch = null, sm = null, rd = null, phSt = null;
+  const pts = new Map(); let st = null, pinch = null, sm = null, rd = null, phSt = null, tap = null;
   stage.addEventListener('pointerdown', e => {
     e.preventDefault(); stage.setPointerCapture(e.pointerId);
     pts.set(e.pointerId, dwUnrot(e.clientX, e.clientY));
     if (pts.size === 2) { // second finger: cancel the stroke and pan / zoom instead
       if (st) { dwCancelStroke(st); st = null; }
+      tap = null; if (DW.cursor) DW.cursor = null;
       if (phSt) { phSt.cancel ? phSt.cancel() : phSt.up && phSt.up(); phSt = null; }
       const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, z: DW.view.z, vx: DW.view.x, vy: DW.view.y }; return;
     }
@@ -444,13 +445,13 @@ function dwBindStage(stage) {
     if (PH_H[t]) { phSt = PH_H[t].down(p, e) || null; dwRender(); return; }
     if (!DW.editMask && (L.kind === 'adj' || L.kind === 'text') && t !== 'pick' && t !== 'ruler') { toast(L.kind === 'text' ? 'This is a text layer. Use the Text tool, or Layer > Text to pixels to paint on it.' : 'This is an adjustment layer. Paint on its mask from the Layers panel.'); return; }
     if (!L.vis && t !== 'pick') { toast('This layer is hidden'); return; }
-    if (t === 'pick') { dwPick(p); return; }
-    if (t === 'fill') { dwFill(p); return; }
+    if (t === 'pick' || t === 'fill') { tap = { t, p, id: e.pointerId }; return; } // runs when the finger lifts, unless a second finger turned it into a pan or zoom
     if (t === 'photo') return;
     if (t === 'ruler') { rd = dwRulerGrab(p); if (rd) { DW.rulerDrag = 1; } return; }
     let snap = false;
     if ((PAINT[t]) && DW_PREF.ruler !== 'off' && dwRulerDist(p) * DW.view.z < 60) { snap = true; Object.assign(p, dwRulerSnap(p)); }
     st = dwStartStroke(t, p, e); st.snap = snap; sm = { x: p.x, y: p.y }; DW.stroking = true;
+    DW.cursor = { x: p.x, y: p.y, r: st.size / 2 }; dwRender();
   });
   stage.addEventListener('pointermove', e => {
     if (!pts.has(e.pointerId)) { if (e.pointerType === 'mouse' && (PAINT[DW_PREF.tool] || (PH_H[DW_PREF.tool] && PH_H[DW_PREF.tool].brush))) { const p = dwPt(e); DW.cursor = { x: p.x, y: p.y, r: (PAINT[DW_PREF.tool] ? DW_PREF[PAINT[DW_PREF.tool].size] : DW_PREF.psize) / 2 }; dwRender(); } return; }
@@ -466,20 +467,22 @@ function dwBindStage(stage) {
     if (!st) return;
     const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
     for (const ev of evs.length ? evs : [e]) {
-      const p = dwPt(ev), k = st.snap ? 0 : DW_PREF.steady / 100;
+      const p = dwPt(ev), k = st.snap || st.t === 'eraser' ? 0 : DW_PREF.steady / 100; // the eraser goes exactly where the finger is
       sm.x += (p.x - sm.x) * (1 - k); sm.y += (p.y - sm.y) * (1 - k);
       if (st.snap) { const q = dwRulerSnap(sm); dwMoveStroke(st, q.x, q.y, ev.pressure || .5, q); }
       else dwMoveStroke(st, sm.x, sm.y, ev.pressure || .5, p);
     }
-    if (e.pointerType === 'mouse') { const p = dwPt(e); DW.cursor = { x: p.x, y: p.y, r: st.size / 2 }; }
+    { const p = dwPt(e); DW.cursor = { x: p.x, y: p.y, r: st.size / 2 }; } // the brush / eraser ring under the finger
     dwRender();
   });
   const up = e => {
     pts.delete(e.pointerId);
     if (pinch) { if (pts.size < 2) pinch = null; return; }
+    if (tap) { const t_ = tap; tap = null; if (t_.id === e.pointerId && e.type === 'pointerup') { if (t_.t === 'pick') dwPick(t_.p); else dwFill(t_.p); } return; }
     if (rd) { rd = null; DW.rulerDrag = 0; savePref(); return; }
     if (phSt) { const s_ = phSt; phSt = null; s_.up && s_.up(); dwRender(); return; }
     if (st) { dwEndStroke(st); st = null; } DW.stroking = false;
+    if (DW.cursor && e.pointerType !== 'mouse') { DW.cursor = null; dwRender(); }
   };
   stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
   stage.addEventListener('pointerleave', () => { if (DW.cursor) { DW.cursor = null; dwRender(); } });
