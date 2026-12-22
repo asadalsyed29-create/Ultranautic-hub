@@ -274,7 +274,7 @@
   const css = document.createElement('style');
   css.textContent = `html,body{background:transparent!important}body.bxrun>*:not(#app){display:none!important}body.bxrun #app>*:not(#main){display:none!important}body.bxrun #app{position:fixed!important;inset:0!important;display:block!important;background:transparent!important}
 body.bxrun #main{position:fixed!important;inset:0!important;display:block!important}body.bxrun #view{position:absolute!important;inset:0!important;background:transparent!important}
-body.bxrun #left,body.bxrun #right,body.bxrun #dock,body.bxrun .edge,body.bxrun #keyshelp,body.bxrun #hpw,body.bxrun #lb,body.bxrun #joyb,body.bxrun #jumpb,body.bxrun #stopb,body.bxrun #pmbtn,body.bxrun #pmenu,body.bxrun #downb,body.bxrun #ctrlexit,body.bxrun #gmenu,body.bxrun #dead,body.bxrun #chatlog,body.bxrun #output{display:none!important}
+body.bxrun #left,body.bxrun #right,body.bxrun #dock,body.bxrun .edge,body.bxrun #keyshelp,body.bxrun #hpw,body.bxrun #lb,body.bxrun #joyb,body.bxrun #jumpb,body.bxrun #stopb,body.bxrun #pmbtn,body.bxrun #pmenu,body.bxrun #downb,body.bxrun #ctrlup,body.bxrun #ctrldn,body.bxrun #ctrlexit,body.bxrun #gmenu,body.bxrun #dead,body.bxrun #chatlog,body.bxrun #output{display:none!important}
 body.bxrun #gl,body.bxrun #ov{pointer-events:none!important}`;
   document.head.appendChild(css);
   M.map = host.map; M.on = true; M.hold = true;
