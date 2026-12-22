@@ -7102,7 +7102,7 @@ function editorStart(mode) {
 })();
 
 /* ================= Nautic Studio: shell (name, storage, tool rail) ================= */
-const STUDIO_VER = 10;
+const STUDIO_VER = 11;
 document.title = 'Nautic Studio';
 Object.assign(ICONS, {
   shape: 'M4 4h7v7H4zM17.5 4.5l3.5 6h-7zM17.5 20a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM4 14h7v6H4z',
@@ -10636,24 +10636,46 @@ PH_H.trace = {
 };
 
 /* ---------- picking ---------- */
-// the most common color along the layer's edge = the picture's background (null when the background is see-through)
-function trBackground(d, W, H) {
-  const cnt = new Map(); let clear = 0, n = 0;
-  const add = (X, Y) => { const i = (Y * W + X) * 4; n++; if (d[i + 3] < 128) { clear++; return; } const k = (d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4); cnt.set(k, (cnt.get(k) || 0) + 1); };
-  for (let X = 0; X < W; X += 2) { add(X, 0); add(X, H - 1); }
-  for (let Y = 0; Y < H; Y += 2) { add(0, Y); add(W - 1, Y); }
-  if (clear > n * .3) return null;
-  let best = 0, bk = 0; for (const [k, v] of cnt) if (v > best) { best = v; bk = k; }
-  return [((bk >> 8) & 15) * 16 + 8, ((bk >> 4) & 15) * 16 + 8, (bk & 15) * 16 + 8];
+// the background colors, read from sample pixels (the picture's edge, or the line you drew around a shape).
+// A board or busy background has several colors: every color that is common along the samples counts.
+// Returns null when the background is see-through.
+function trBgColors(d, idx) {
+  const cnt = new Map(); let clear = 0;
+  for (const i of idx) { const j = i * 4; if (d[j + 3] < 128) { clear++; continue; } const k = (d[j] >> 4) << 8 | (d[j + 1] >> 4) << 4 | (d[j + 2] >> 4); let c = cnt.get(k); if (!c) cnt.set(k, c = [0, 0, 0, 0]); c[0]++; c[1] += d[j]; c[2] += d[j + 1]; c[3] += d[j + 2]; }
+  if (clear > idx.length * .3) return null;
+  const min = Math.max(3, (idx.length - clear) * .02), out = [];
+  for (const c of cnt.values()) if (c[0] >= min) out.push([c[1] / c[0], c[2] / c[0], c[3] / c[0]]);
+  return out;
 }
-// the source layer's pixels, and which of them stand out from the background
-function trInfo() {
-  const L = trSrc(), W = DW.w, H = DW.h, src = L.cv.getContext('2d').getImageData(0, 0, W, H).data, bg = trBackground(src, W, H), tol = DW_PREF.trTol, fg = new Uint8Array(W * H);
+// 1 where a pixel stands out from every background color
+function trFg(src, W, H, bg, inside) {
+  const tol = DW_PREF.trTol, fg = new Uint8Array(W * H);
   for (let i = 0; i < W * H; i++) {
+    if (inside && !inside[i]) continue;
     const j = i * 4; if (src[j + 3] < 128) continue;
-    fg[i] = bg ? (Math.max(Math.abs(src[j] - bg[0]), Math.abs(src[j + 1] - bg[1]), Math.abs(src[j + 2] - bg[2])) > tol ? 1 : 0) : 1;
+    if (!bg) { fg[i] = 1; continue; }
+    let far = 1; for (const c of bg) if (Math.max(Math.abs(src[j] - c[0]), Math.abs(src[j + 1] - c[1]), Math.abs(src[j + 2] - c[2])) <= tol) { far = 0; break; }
+    fg[i] = far;
   }
-  return { src, fg };
+  return fg;
+}
+// fill the holes: background that can't be reached from the outside is part of the shape
+// (a white piece with a dark outline on a light square is picked whole)
+function trFillHoles(fg, W, H, outside) {
+  const seen = new Uint8Array(W * H), st = [];
+  const seed = i => { if (!fg[i] && !seen[i]) { seen[i] = 1; st.push(i); } };
+  if (outside) { for (let i = 0; i < W * H; i++) if (outside[i]) seed(i); }
+  else { for (let x = 0; x < W; x++) { seed(x); seed((H - 1) * W + x); } for (let y = 0; y < H; y++) { seed(y * W); seed(y * W + W - 1); } }
+  while (st.length) { const i = st.pop(), x = i % W; if (x > 0) seed(i - 1); if (x < W - 1) seed(i + 1); if (i >= W) seed(i - W); if (i < W * (H - 1)) seed(i + W); }
+  const out = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) out[i] = (outside && outside[i]) ? 0 : seen[i] ? 0 : 1;
+  return out;
+}
+// the source layer's pixels, and the shapes in it (against the colors along the picture's edge)
+function trInfo() {
+  const L = trSrc(), W = DW.w, H = DW.h, src = L.cv.getContext('2d').getImageData(0, 0, W, H).data, idx = [];
+  for (let x = 0; x < W; x += 2) idx.push(x, (H - 1) * W + x);
+  for (let y = 0; y < H; y += 2) idx.push(y * W, y * W + W - 1);
+  return { src, fg: trFillHoles(trFg(src, W, H, trBgColors(src, idx)), W, H) };
 }
 function trPickAdd(m) {
   const n = DW.w * DW.h;
@@ -10662,24 +10684,33 @@ function trPickAdd(m) {
   DW.trPick.cv = null; return any;
 }
 function trPickAll() { if (!trPickAdd(trInfo().fg)) toast('Nothing stands out from the background. Try another Tolerance.'); }
-// tap: the whole shape under the finger (everything joined to it that stands out from the background);
-// tapping the background picks that area of similar color instead
+function trGrow(m, W, H, r) {
+  const a = new Uint8Array(W * H), b = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) { let last = -1e9; for (let x = 0; x < W; x++) { if (m[y * W + x]) last = x; if (x - last <= r) a[y * W + x] = 1; } last = 1e9; for (let x = W - 1; x >= 0; x--) { if (m[y * W + x]) last = x; if (last - x <= r) a[y * W + x] = 1; } }
+  for (let x = 0; x < W; x++) { let last = -1e9; for (let y = 0; y < H; y++) { if (a[y * W + x]) last = y; if (y - last <= r) b[y * W + x] = 1; } last = 1e9; for (let y = H - 1; y >= 0; y--) { if (a[y * W + x]) last = y; if (last - y <= r) b[y * W + x] = 1; } }
+  return b;
+}
+// tap: the whole shape under the finger
 function trPickTap(p) {
   const W = DW.w, H = DW.h, X = Math.floor(p.x), Y = Math.floor(p.y); if (X < 0 || Y < 0 || X >= W || Y >= H) return;
   const I = trInfo(), i0 = Y * W + X; if (I.src[i0 * 4 + 3] < 128) { toast('Nothing there on "' + trSrc().name + '"'); return; }
-  let same;
-  if (I.fg[i0]) same = i => I.fg[i];
-  else { const s = I.src, r0 = s[i0 * 4], g0 = s[i0 * 4 + 1], b0 = s[i0 * 4 + 2], tol = DW_PREF.trTol; same = i => s[i * 4 + 3] >= 128 && !I.fg[i] && Math.max(Math.abs(s[i * 4] - r0), Math.abs(s[i * 4 + 1] - g0), Math.abs(s[i * 4 + 2] - b0)) <= tol; }
-  const m = new Uint8Array(W * H), st = [i0]; m[i0] = 1;
-  while (st.length) { const i = st.pop(), x = i % W; for (const k of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (k >= 0 && k < W * H && !m[k] && same(k)) { m[k] = 1; st.push(k); } }
+  if (!I.fg[i0]) { toast('That looks like background. Tap the shape itself, or use Draw around it.'); return; }
+  // parts a few pixels apart (a piece's head and body) count as one shape: grow the shapes a little to join them, then keep only the real pixels
+  const g = trGrow(I.fg, W, H, 3), m = new Uint8Array(W * H), st = [i0]; m[i0] = 1;
+  while (st.length) { const i = st.pop(), x = i % W; for (const k of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (k >= 0 && k < W * H && !m[k] && g[k]) { m[k] = 1; st.push(k); } }
+  for (let i = 0; i < W * H; i++) if (!I.fg[i]) m[i] = 0;
   trPickAdd(m); dwRender(); toast('Picked. Tap more shapes to add them, or trace it.');
 }
-// draw around it: the shapes inside the loop
+// draw around it: the background is whatever colors the loop runs over, the shape is what stands out inside it
 function trPickLasso(l) {
   const W = DW.w, H = DW.h, c = newLayerCanvas(W, H), x = c.getContext('2d');
   x.fillStyle = '#fff'; x.beginPath(); l.forEach((q, i) => i ? x.lineTo(q.x, q.y) : x.moveTo(q.x, q.y)); x.closePath(); x.fill();
-  const a = x.getImageData(0, 0, W, H).data, I = trInfo(), m = new Uint8Array(W * H);
-  for (let i = 0; i < W * H; i++) if (a[i * 4 + 3] > 127 && I.fg[i]) m[i] = 1;
+  const a = x.getImageData(0, 0, W, H).data, inside = new Uint8Array(W * H), outside = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) { if (a[i * 4 + 3] > 127) inside[i] = 1; else outside[i] = 1; }
+  const L = trSrc(), src = L.cv.getContext('2d').getImageData(0, 0, W, H).data, idx = [];
+  for (let k = 0; k < l.length; k++) { const p0 = l[k], p1 = l[(k + 1) % l.length], n = Math.max(1, Math.ceil(Math.hypot(p1.x - p0.x, p1.y - p0.y))); for (let t = 0; t < n; t++) { const X = Math.round(p0.x + (p1.x - p0.x) * t / n), Y = Math.round(p0.y + (p1.y - p0.y) * t / n); if (X >= 0 && Y >= 0 && X < W && Y < H) idx.push(Y * W + X); } }
+  if (!idx.length) return;
+  const m = trFillHoles(trFg(src, W, H, trBgColors(src, idx), inside), W, H, outside);
   if (!trPickAdd(m)) toast('No shapes inside that loop. Try another Tolerance.'); else toast('Picked. Draw more loops to add more, or trace it.');
 }
 function trPickCanvas() {
