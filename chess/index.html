@@ -111,7 +111,7 @@ input[type=range]{flex:1;accent-color:#81b64c}
 <script id="eng">// Chess sandbox engine: any board size, extra pieces, walls. Used by the page and by the bot worker.
 // Pieces: +white / -black. 1 P, 2 N, 3 B, 4 R, 5 Q, 6 K, 7 A (bishop+knight), 8 C (rook+knight), 9 M (queen+knight). 20 = wall.
 var WALL=20;
-var VAL=[0,100,320,335,500,950,0,860,900,1300];
+var VAL=[0,100,320,335,500,950,0,860,900,1300];VAL[20]=0;
 var KN=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
 var DG=[[1,1],[1,-1],[-1,1],[-1,-1]],OR=[[1,0],[-1,0],[0,1],[0,-1]];
 function side(v){return v>0&&v<WALL?1:v<0?-1:0}
@@ -119,33 +119,54 @@ function typ(v){return v<0?-v:v}
 function hasN(t){return t===2||t>=7&&t<=9}
 function hasB(t){return t===3||t===5||t===7||t===9}
 function hasR(t){return t===4||t===5||t===8||t===9}
+var CD=[[0,1],[1,1],[1,0],[1,-1],[0,-1],[-1,-1],[-1,0],[-1,1]]; // N NE E SE S SW W NW, N = forward for that side
+function isSafe(G,v){var z=G.rules.safe;return !!(z&&z[side(v)]&&z[side(v)].indexOf(typ(v))>=0)}
+function rng(c,i){return Array.isArray(c.r)?c.r[i]:c.r}
+function cust(G,t){var m=G.rules.mv;return m&&m[t]?m[t]:null}
+function custAttacks(G,f,sq,c){ // does custom piece on f (side s) attack sq?
+  var W=G.W,s=side(G.b[f]),x=f%W,y=(f/W)|0,tx=sq%W,ty=(sq/W)|0,dx=tx-x,dy=ty-y;
+  if(c.n){var ax=Math.abs(dx),ay=Math.abs(dy);if((ax===1&&ay===2)||(ax===2&&ay===1))return true}
+  if(dx!==0&&dy!==0&&Math.abs(dx)!==Math.abs(dy))return false;
+  var sx=Math.sign(dx),sy=Math.sign(dy),n=Math.max(Math.abs(dx),Math.abs(dy));if(!n)return false;
+  for(var i=0;i<8;i++){if(c.d[i]!==1&&c.d[i]!==3)continue;if(CD[i][0]===sx&&CD[i][1]*s===sy){if(rng(c,i)&&n>rng(c,i))return false;
+    for(var k=1;k<n;k++)if(G.b[(y+sy*k)*W+x+sx*k])return false;return true}}
+  return false}
 function newGame(W,H){return{W:W,H:H,b:new Int16Array(W*H),mv:new Uint8Array(W*H),turn:1,ep:-1,
   rules:{castle:true,ep:true,check:true,promo:[5,4,3,2],kingCapture:false}}}
 function clone(G){return{W:G.W,H:G.H,b:G.b.slice(),mv:G.mv.slice(),turn:G.turn,ep:G.ep,rules:JSON.parse(JSON.stringify(G.rules))}}
 function attacked(G,sq,by){
   var W=G.W,H=G.H,b=G.b,x=sq%W,y=(sq/W)|0,i,d,nx,ny,v,t,k;
-  for(i=0;i<8;i++){nx=x+KN[i][0];ny=y+KN[i][1];if(nx<0||ny<0||nx>=W||ny>=H)continue;v=b[ny*W+nx];if(side(v)===by&&hasN(typ(v)))return true}
+  for(i=0;i<8;i++){nx=x+KN[i][0];ny=y+KN[i][1];if(nx<0||ny<0||nx>=W||ny>=H)continue;v=b[ny*W+nx];if(side(v)===by&&hasN(typ(v))&&!cust(G,typ(v)))return true}
   for(i=0;i<4;i++){d=DG[i];nx=x+d[0];ny=y+d[1];k=1;
-    while(nx>=0&&ny>=0&&nx<W&&ny<H){v=b[ny*W+nx];if(v){if(side(v)===by){t=typ(v);if(hasB(t)||(k===1&&(t===6||(t===1&&d[1]===-by))))return true}break}nx+=d[0];ny+=d[1];k++}}
+    while(nx>=0&&ny>=0&&nx<W&&ny<H){v=b[ny*W+nx];if(v){if(side(v)===by){t=typ(v);if(!cust(G,t)&&(hasB(t)||(k===1&&(t===6||(t===1&&d[1]===-by)))))return true}break}nx+=d[0];ny+=d[1];k++}}
   for(i=0;i<4;i++){d=OR[i];nx=x+d[0];ny=y+d[1];k=1;
-    while(nx>=0&&ny>=0&&nx<W&&ny<H){v=b[ny*W+nx];if(v){if(side(v)===by){t=typ(v);if(hasR(t)||(k===1&&t===6))return true}break}nx+=d[0];ny+=d[1];k++}}
+    while(nx>=0&&ny>=0&&nx<W&&ny<H){v=b[ny*W+nx];if(v){if(side(v)===by){t=typ(v);if(!cust(G,t)&&(hasR(t)||(k===1&&t===6)))return true}break}nx+=d[0];ny+=d[1];k++}}
+  if(G.rules.mv)for(i=0;i<b.length;i++){v=b[i];if(v&&side(v)===by){var c=cust(G,typ(v));if(c&&custAttacks(G,i,sq,c))return true}}
   return false}
 function kings(G,s){var r=[],b=G.b;for(var i=0;i<b.length;i++)if(b[i]===6*s)r.push(i);return r}
 function inCheck(G,s){var b=G.b;for(var i=0;i<b.length;i++)if(b[i]===6*s&&attacked(G,i,-s))return true;return false}
 // move: {f,t,p:promo type,k:0 normal 1 double 2 ep 3 castle,r:rook from,rt:rook to}
 function gen(G,s,o){
   o=o||{};var W=G.W,H=G.H,b=G.b,out=[],capOwn=!!o.capOwn,capsOnly=!!o.capsOnly;
-  function add(f,t,k){var v=b[t];if(v===WALL)return false;if(v&&side(v)===s&&!capOwn)return false;
+  function add(f,t,k){var v=b[t];if(v===WALL)return false;if(v&&isSafe(G,v))return false;if(v&&side(v)===s&&!capOwn)return false;
     if(v&&typ(v)===6&&side(v)===s)return false;
     if(capsOnly&&!v)return true;out.push({f:f,t:t,k:k||0});return !v}
   for(var f=0;f<b.length;f++){var v=b[f];if(side(v)!==s)continue;var t=typ(v),x=f%W,y=(f/W)|0,i,nx,ny,d;
+    var cu=cust(G,t);
+    if(cu){if(cu.n)for(i=0;i<8;i++){nx=x+KN[i][0];ny=y+KN[i][1];if(nx>=0&&ny>=0&&nx<W&&ny<H)add(f,ny*W+nx)}
+      for(i=0;i<8;i++){var md=cu.d[i];if(!md)continue;var sx=CD[i][0],sy=CD[i][1]*s;nx=x+sx;ny=y+sy;var steps=0;
+        var lim=rng(cu,i);while(nx>=0&&ny>=0&&nx<W&&ny<H&&(!lim||steps<lim)){steps++;var tq2=ny*W+nx,tv2=b[tq2];
+          if(!tv2){if(md!==3&&!capsOnly)out.push({f:f,t:tq2,k:0})}
+          else{if(md!==2&&tv2!==WALL&&!isSafe(G,tv2)&&(side(tv2)===-s||(capOwn&&typ(tv2)!==6)))out.push({f:f,t:tq2,k:0});break}
+          nx+=sx;ny+=sy}}
+      continue}
     if(t===1){var dy=s,ny1=y+dy,last=s>0?H-1:0;
       if(ny1>=0&&ny1<H){
         if(!b[ny1*W+x]&&!capsOnly){pushP(f,ny1*W+x,0,ny1===last);
           var ny2=y+2*dy;if(!G.mv[f]&&ny2>=0&&ny2<H&&!b[ny2*W+x]&&!(o.noDouble))pushP(f,ny2*W+x,1,ny2===last)}
         for(var dx=-1;dx<=1;dx+=2){nx=x+dx;if(nx<0||nx>=W)continue;var tq=ny1*W+nx,tv=b[tq];
-          if(tv&&tv!==WALL&&(side(tv)===-s||(capOwn&&typ(tv)!==6)))pushP(f,tq,0,ny1===last);
-          else if(!tv&&G.rules.ep&&tq===G.ep)out.push({f:f,t:tq,k:2})}}
+          if(tv&&tv!==WALL&&!isSafe(G,tv)&&(side(tv)===-s||(capOwn&&typ(tv)!==6)))pushP(f,tq,0,ny1===last);
+          else if(!tv&&G.rules.ep&&tq===G.ep&&!isSafe(G,b[tq-s*W]))out.push({f:f,t:tq,k:2})}}
       continue}
     if(hasN(t))for(i=0;i<8;i++){nx=x+KN[i][0];ny=y+KN[i][1];if(nx>=0&&ny>=0&&nx<W&&ny<H)add(f,ny*W+nx)}
     if(hasB(t))for(i=0;i<4;i++){d=DG[i];nx=x+d[0];ny=y+d[1];while(nx>=0&&ny>=0&&nx<W&&ny<H){if(!add(f,ny*W+nx))break;nx+=d[0];ny+=d[1]}}
@@ -156,18 +177,26 @@ function gen(G,s,o){
           if(rx<0||rx>=W)continue;var rq=y*W+rx;if(b[rq]!==4*s||G.mv[rq])continue;if(Math.abs(rx-x)<3)continue;
           var kt=x+2*dir,ok=true;for(var cx=x+dir;cx!==kt+dir;cx+=dir){if(cx!==rx&&b[y*W+cx]){ok=false;break}if(attacked(G,y*W+cx,-s)){ok=false;break}}
           if(ok)out.push({f:f,t:y*W+kt,k:3,r:rq,rt:y*W+x+dir})}}}}
-  function pushP(f,t,k,promo){if(promo){for(var j=0;j<G.rules.promo.length;j++)out.push({f:f,t:t,k:k,p:G.rules.promo[j]})}else out.push({f:f,t:t,k:k})}
-  return out}
+  function pushP(f,t,k){out.push({f:f,t:t,k:k})}
+  // promotions: which pieces, on which squares, into what (per side)
+  var P=promoRule(G,s);if(!P.from.length||!P.to.length)return out;var res=[];
+  for(var i2=0;i2<out.length;i2++){var m=out[i2],pt=typ(b[m.f]);
+    if(m.k!==3&&P.from.indexOf(pt)>=0&&isPromoSq(G,s,m.t,P)){if(pt!==1)res.push(m);
+      for(var j=0;j<P.to.length;j++)if(P.to[j]!==pt)res.push({f:m.f,t:m.t,k:m.k,p:P.to[j]})}
+    else res.push(m)}
+  return res}
+function promoRule(G,s){var z=G.rules.pz&&G.rules.pz[s];return z||{from:[1],to:G.rules.promo||[5,4,3,2],sq:null}}
+function isPromoSq(G,s,t,P){P=P||promoRule(G,s);if(P.sq)return P.sq.indexOf(t)>=0;var y=(t/G.W)|0;return s>0?y===G.H-1:y===0}
 function make(G,m){
-  var b=G.b,u={m:m,cap:b[m.t],mvf:G.mv[m.f],mvt:G.mv[m.t],ep:G.ep,turn:G.turn,epCap:0,epSq:-1};
-  var v=b[m.f];b[m.t]=m.p?m.p*side(v):v;b[m.f]=0;G.mv[m.t]=1;G.mv[m.f]=0;G.ep=-1;
+  var b=G.b,u={m:m,pv:b[m.f],cap:b[m.t],mvf:G.mv[m.f],mvt:G.mv[m.t],ep:G.ep,turn:G.turn,epCap:0,epSq:-1};
+  var v=b[m.f];b[m.t]=m.p?(m.p===WALL?WALL:m.p*side(v)):v;b[m.f]=0;G.mv[m.t]=1;G.mv[m.f]=0;G.ep=-1;
   if(m.k===1)G.ep=m.f+(m.t-m.f)/2;
   if(m.k===2){var cs=m.t-side(v)*G.W;u.epSq=cs;u.epCap=b[cs];b[cs]=0}
   if(m.k===3){u.rv=b[m.r];u.rmv=G.mv[m.r];b[m.rt]=b[m.r];b[m.r]=0;G.mv[m.rt]=1}
   G.turn=-G.turn;return u}
 function unmake(G,u){var m=u.m,b=G.b;var v=b[m.t];
   if(m.k===3){b[m.r]=u.rv;b[m.rt]=0;G.mv[m.r]=u.rmv;G.mv[m.rt]=0}
-  b[m.f]=m.p?1*side(v):v;b[m.t]=u.cap;G.mv[m.f]=u.mvf;G.mv[m.t]=u.mvt;
+  b[m.f]=u.pv;b[m.t]=u.cap;G.mv[m.f]=u.mvf;G.mv[m.t]=u.mvt;
   if(m.k===2){b[u.epSq]=u.epCap}
   G.ep=u.ep;G.turn=u.turn}
 function legal(G,s,o){var ms=gen(G,s,o);if(!G.rules.check)return ms;var r=[];
@@ -246,9 +275,9 @@ var $=function(id){return document.getElementById(id)};
 var LET='abcdefghijklmnop';
 var TYPES=[1,2,3,4,5,6,7,8,9];
 var TNAME={1:'Pawn',2:'Knight',3:'Bishop',4:'Rook',5:'Queen',6:'King',7:'Archbishop',8:'Chancellor',9:'Amazon',20:'Wall'};
-var TCH={1:'',2:'N',3:'B',4:'R',5:'Q',6:'K',7:'A',8:'C',9:'M'};
+var TCH={20:'W',1:'',2:'N',3:'B',4:'R',5:'Q',6:'K',7:'A',8:'C',9:'M'};
 var TKEY={1:'p',2:'n',3:'b',4:'r',5:'q',6:'k',7:'a',8:'c',9:'m'};
-function img(v){if(v===WALL)return IMG.xw;return IMG[(v>0?'w':'b')+TKEY[typ(v)]]}
+function img(v){if(v===WALL||v===-WALL)return IMG.xw;return IMG[(v>0?'w':'b')+TKEY[typ(v)]]}
 // ---------- pictures ----------
 var TILES={pawn:['#888785','wp'],knight:['#4f7aa8','bn'],rook:['#a65a3a','wr'],bishop:['#7a5aa0','wb'],queen:['#c2952e','bq'],king:['#3d6b55','wk'],
   amazon:['#8c3b52','wm'],chancellor:['#2f8a8a','bc'],archbishop:['#5d6b2e','wa'],bpawn:['#c9c3b3','bp'],wall:['#6b5f52','xw'],wknight:['#2f2e2a','wn']};
@@ -261,6 +290,7 @@ var DEF={bot:{on:true,side:'b',name:'Marlo',elo:1200,pic:{p:'knight'},defPic:{p:
   you:{name:'Outernautica',elo:400,pic:{p:'pawn'},anywhere:false,capOwn:false,moveBot:true,ignoreTurns:false},
   rules:{check:true,castle:true,ep:true,double:true,autoQueen:false,promo:[5,4,3,2],kingCapture:false,endCard:true},
   board:{w:8,h:8,start:'standard',coords:true,dots:true,last:true,evalBar:true,anim:true,flip:false,sound:true,vol:80,custom:null},
+  promo:{you:{from:[1],to:[5,4,3,2],sq:null},bot:{from:[1],to:[5,4,3,2],sq:null}},moves:{},safe:{you:[],bot:[]},
   events:[],pics:[],eventNotes:false};
 var S;
 try{S=JSON.parse(localStorage.getItem('chess-sandbox.settings'))}catch(e){}
@@ -275,7 +305,11 @@ function snapshot(){return{G:{W:G.W,H:G.H,b:Array.from(G.b),mv:Array.from(G.mv),
 function restore(s){G.W=s.G.W;G.H=s.G.H;G.b=Int16Array.from(s.G.b);G.mv=Uint8Array.from(s.G.mv);G.turn=s.G.turn;G.ep=s.G.ep;
   live=JSON.parse(JSON.stringify(s.live));movesMade=s.movesMade;lastMv=s.lastMv;caps=JSON.parse(JSON.stringify(s.caps));sanList=s.san.slice();
   S.events.forEach(function(e,i){e.done=!!s.done[i]});over=s.over;demo=s.demo}
-function syncRules(){G.rules.check=S.rules.check;G.rules.castle=S.rules.castle;G.rules.ep=S.rules.ep;G.rules.promo=S.rules.promo.length?S.rules.promo.slice():[5]}
+function roleOf(c){if(!live||!live.bot.on)return 'you';var bs=S.bot.side==='both'?2:S.bot.side==='w'?1:-1;return(bs===2||bs===c)?'bot':'you'}
+function syncRules(){G.rules.check=S.rules.check;G.rules.castle=S.rules.castle;G.rules.ep=S.rules.ep;G.rules.promo=[5,4,3,2];
+  G.rules.pz={};[1,-1].forEach(function(c){var P=S.promo[roleOf(c)];G.rules.pz[c]={from:P.from.slice(),to:P.to.slice(),sq:P.sq?P.sq.map(parseSq).filter(function(q){return q>=0}):null}});
+  G.rules.safe={};[1,-1].forEach(function(c){G.rules.safe[c]=(S.safe&&S.safe[roleOf(c)]||[]).slice()});
+  var mv={},any=false;for(var k in S.moves){if(S.moves[k]){mv[k]=S.moves[k];any=true}}G.rules.mv=any?mv:null}
 function setup(kind){
   var W=S.board.w,H=S.board.h;G=newGame(W,H);syncRules();
   if(kind==='empty'){G.b[Math.floor(W/2)]=6;G.b[(H-1)*W+Math.floor(W/2)]=-6;return}
@@ -384,10 +418,10 @@ function san(m,v,cap){if(m.k===9)return (typ(v)===1?'':TCH[typ(v)])+'@'+sqName(m
     if(cap)s+='x'}
   s+=sqName(m.t);if(m.p)s+='='+TCH[m.p];return s}
 function apply(m,who){ // who: 'you'|'bot'
-  redo=[];hist.push(snapshot());
+  syncRules();redo=[];hist.push(snapshot());
   var v=G.b[m.f],cap=m.k===2?G.b[m.t-side(v)*G.W]:G.b[m.t],s=side(v),label=san(m,v,cap&&cap!==WALL),kb={w:kings(G,1).length,b:kings(G,-1).length};
   if(m.k===9){G.b[m.t]=v;G.b[m.f]=0;G.mv[m.t]=1;G.mv[m.f]=0;G.ep=-1;
-    if(typ(v)===1&&((s>0&&((m.t/G.W)|0)===G.H-1)||(s<0&&((m.t/G.W)|0)===0)))G.b[m.t]=(m.p||5)*s;
+    var PR=promoRule(G,s);if(m.p)G.b[m.t]=m.p===WALL?WALL:m.p*s;else if(typ(v)===1&&PR.from.indexOf(1)>=0&&PR.to.length&&isPromoSq(G,s,m.t,PR))G.b[m.t]=PR.to[0]*s;
     G.turn=-s}else make(G,m);
   if(cap&&cap!==WALL){(s>0?caps.w:caps.b).push(cap)}
   lastMv=[m.f,m.t];movesMade++;sel=-1;targets=[];
@@ -434,10 +468,10 @@ function resize(edge,d){var W=G.W,H=G.H,nW=W,nH=H,dx=0,dy=0;
   for(var i=0;i<W*H;i++){var x=i%W+dx,y=((i/W)|0)+dy;if(x<0||y<0||x>=nW||y>=nH)continue;nb[y*nW+x]=G.b[i];nm[y*nW+x]=G.mv[i]}
   var map=function(q){if(q==null||q<0)return -1;var x=q%W+dx,y=((q/W)|0)+dy;return(x<0||y<0||x>=nW||y>=nH)?-1:y*nW+x};
   if(lastMv)lastMv=[map(lastMv[0]),map(lastMv[1])];
-  G.W=nW;G.H=nH;G.b=nb;G.mv=nm;G.ep=-1;S.board.w=nW;S.board.h=nH;sel=-1;targets=[];return true}
+  G.W=nW;G.H=nH;G.b=nb;G.mv=nm;G.ep=-1;S.board.w=nW;S.board.h=nH;sel=-1;targets=[];syncRules();return true}
 // ---------- bot ----------
 var botTimer=null;
-function maybeBot(){clearTimeout(botTimer);if(!isBotTurn()||busy)return;busy=true;bars();var g=gid,t0=Date.now();
+function maybeBot(){clearTimeout(botTimer);syncRules();if(!isBotTurn()||busy)return;busy=true;bars();var g=gid,t0=Date.now();
   var s=G.turn;
   // cheats first
   if(live.bot.anywhere&&Math.random()*100<S.bot.anyChance){var m=bestTeleport(s,false);if(m)return later(m)}
@@ -466,7 +500,7 @@ function canTouch(q){var v=G.b[q];if(!v)return false;if(busy)return false;
   if(ys!==0&&s!==ys&&!S.you.moveBot)return false;
   if(botSide()===2&&!S.you.moveBot)return false;
   if(!S.you.ignoreTurns&&s!==G.turn)return false;return true}
-function targetsFor(q){var v=G.b[q],s=side(v);
+function targetsFor(q){syncRules();var v=G.b[q],s=side(v);
   if(tool==='any'||S.you.anywhere){var r=[];for(var t=0;t<G.b.length;t++){if(t===q)continue;var c=G.b[t];if(c&&(side(c)===s||c===WALL)&&!(S.you.capOwn&&c!==WALL&&typ(c)!==6))continue;r.push({f:q,t:t,k:9})}return r}
   var saveT=G.turn;G.turn=s;var ms=legal(G,s,{capOwn:S.you.capOwn}).filter(function(m){return m.f===q});G.turn=saveT;
   if(!S.rules.double)ms=ms.filter(function(m){return m.k!==1});return ms}
@@ -485,19 +519,21 @@ boardEl.addEventListener('pointermove',function(e){if(!drag)return;var p=evPos(e
 boardEl.addEventListener('pointerup',function(e){if(!drag)return;var d=drag;drag=null;var p=evPos(e),q=at(p[0],p[1]);
   if(d.moved&&q>=0&&q!==d.q){var m=targets.filter(function(t){return t.t===q});if(m.length){tryMove(m,true);return}}
   render()});
-function tryMove(ms,dragged){var m=ms[0];
+function tryMove(ms,dragged){var m=ms.filter(function(x){return !x.p})[0]||ms[0];
   if(tool==='any'){redo=[];hist.push(snapshot());var v=G.b[m.f];G.b[m.t]=v;G.b[m.f]=0;G.mv[m.t]=1;G.mv[m.f]=0;lastMv=[m.f,m.t];sel=-1;targets=[];play(G.b[m.t]?'move':'move');render(false,dragged?null:[[m.f,m.t]]);saveGame();askEval();return}
-  var v=G.b[m.f],s=side(v),last=s>0?G.H-1:0;
-  var promo=typ(v)===1&&((m.t/G.W)|0)===last;
-  if(promo){var opts=S.rules.promo.length?S.rules.promo:[5];
-    if(S.rules.autoQueen||opts.length===1){m=clone1(m,opts[0]);go(m)}else pickPromo(m,s,opts,function(p){if(p)go(clone1(m,p));else{sel=-1;targets=[];render()}});return}
+  var v=G.b[m.f],s=side(v),opts=[],keep=false;
+  if(m.k===9){var PR=promoRule(G,s);if(PR.from.indexOf(typ(v))>=0&&isPromoSq(G,s,m.t,PR)){opts=PR.to.filter(function(t){return t!==typ(v)});keep=typ(v)!==1}}
+  else{ms.forEach(function(x){if(x.p)opts.push(x.p);else keep=true});if(!opts.length)keep=false}
+  if(opts.length){
+    if(S.rules.autoQueen){go(clone1(m,opts[0]))}else pickPromo(m,s,opts,function(p){if(p>0)go(clone1(m,p));else if(p===-1){var k=clone1(m,0);delete k.p;go(k)}else{sel=-1;targets=[];render()}},keep);return}
   go(m);
   function go(m){if(!S.you.ignoreTurns||G.turn===s){apply(m,'you')}else{var t=G.turn;G.turn=s;apply(m,'you')}}}
 function clone1(m,p){var o={};for(var k in m)o[k]=m[k];o.p=p;return o}
-function pickPromo(m,s,opts,cb){var el=$('promo'),p=pos(m.t),h='';
-  opts.forEach(function(t){h+='<img data-t="'+t+'" src="'+img(t*s)+'" style="width:'+SQ+'px;height:'+SQ+'px">'});h+='<div data-t="0" style="height:'+Math.round(SQ*0.5)+'px;background:#f1f1f1;color:#8b8987;font-weight:800;display:flex;align-items:center;justify-content:center;cursor:pointer">X</div>';
+function pickPromo(m,s,opts,cb,keep){var el=$('promo'),p=pos(m.t),h='';
+  opts.forEach(function(t){h+='<img data-t="'+t+'" src="'+img(t*s)+'" style="width:'+SQ+'px;height:'+SQ+'px">'});
+  if(keep)h+='<div data-t="-1" style="height:'+Math.round(SQ*0.5)+'px;background:#e4e4e4;color:#555;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;cursor:pointer">Keep</div>';h+='<div data-t="0" style="height:'+Math.round(SQ*0.5)+'px;background:#f1f1f1;color:#8b8987;font-weight:800;display:flex;align-items:center;justify-content:center;cursor:pointer">X</div>';
   el.innerHTML=h;el.style.display='flex';var br=boardEl.getBoundingClientRect(),mr=$('mid').getBoundingClientRect();
-  var top=br.top-mr.top+p[1],H2=opts.length*SQ+SQ*0.5;if(top+H2>mr.height)top=Math.max(0,top+SQ-H2);
+  var top=br.top-mr.top+p[1],H2=opts.length*SQ+SQ*(keep?1:0.5);if(top+H2>mr.height)top=Math.max(0,top+SQ-H2);
   el.style.left=(br.left-mr.left+p[0])+'px';el.style.top=top+'px';
   el.onclick=function(e){var t=e.target.getAttribute('data-t');if(t==null)return;el.style.display='none';cb(+t)}}
 // ---------- transform picker ----------
@@ -560,6 +596,42 @@ function setk(k,v){var o=S,p=k.split('.');for(var i=0;i<p.length-1;i++)o=o[p[i]]
   if(k==='bot.name')live.bot.name=v;if(k==='bot.elo')live.bot.elo=v;if(k==='bot.pic')live.bot.pic=v;if(k==='bot.on')live.bot.on=v;if(k==='bot.anywhere')live.bot.anywhere=v;
   if(k==='you.name')live.you.name=v;if(k==='you.elo')live.you.elo=v;if(k==='you.pic')live.you.pic=v;
   if(k.indexOf('rules.')===0)syncRules();save()}
+var promoRole='you',mvPiece=1;
+function setMoves(C){var st=$('setBody').scrollTop;S.moves[mvPiece]=C;syncRules();save();drawTab();$('setBody').scrollTop=st}
+function tog(a,v){var i=a.indexOf(v);if(i>=0)a.splice(i,1);else a.push(v)}
+function promoUI(){var P=S.promo[promoRole],h='<div class="sub">Promotion</div>';
+  h+='<div class="row"><div class="l">Settings for</div><button class="tb'+(promoRole==='you'?' on':'')+'" data-prole="you">You</button><button class="tb'+(promoRole==='bot'?' on':'')+'" data-prole="bot">Bot</button></div>';
+  h+='<div class="row" style="border:0;padding-bottom:0"><div class="l">Pieces that can promote<small>Pawns must promote; other pieces can choose to stay</small></div></div><div class="pics">'+[1,2,3,4,5,6,7,8,9].map(function(t){return '<div class="av'+(P.from.indexOf(t)>=0?' on':'')+'" data-pfrom="'+t+'" style="background:#3c3a36"><img src="'+img(t)+'"></div>'}).join('')+'</div>';
+  h+='<div class="row" style="border:0;padding-bottom:0"><div class="l">They can become</div></div><div class="pics">'+[5,4,3,2,7,8,9,6,1].map(function(t){return '<div class="av'+(P.to.indexOf(t)>=0?' on':'')+'" data-pto="'+t+'" style="background:#3c3a36"><img src="'+img(t)+'"></div>'}).join('')+'<div class="av'+(P.to.indexOf(20)>=0?' on':'')+'" data-pto="20" style="background:#3c3a36"><img src="'+IMG.xw+'"></div></div>';
+  h+='<div class="row"><div class="l">Promotion squares</div><button class="tb'+(!P.sq?' on':'')+'" data-psqmode="last">Last row</button><button class="tb'+(P.sq?' on':'')+'" data-psqmode="pick">Pick squares</button></div>';
+  if(P.sq){var z=Math.max(18,Math.min(38,Math.floor(330/G.W)));h+='<div style="color:#9e9c98;font-size:12.5px;font-weight:600;padding:6px 0">Tap squares to turn them on or off ('+(promoRole==='you'?'your':'the bot\'s')+' pieces promote there)</div><div style="display:grid;grid-template-columns:repeat('+G.W+','+z+'px);width:max-content;margin:4px 0 10px">';
+    for(var r=G.H-1;r>=0;r--)for(var x=0;x<G.W;x++){var n=LET[x]+(r+1),on=P.sq.indexOf(n)>=0;h+='<div data-psq="'+n+'" style="width:'+z+'px;height:'+z+'px;background:'+(on?'#f5f682':((x+r)%2?LIGHT:DARK))+';font-size:9px;font-weight:800;color:'+(on?'#555':((x+r)%2?DARK:LIGHT))+';display:flex;align-items:flex-end;justify-content:flex-end;padding:1px 2px">'+(on?n:'')+'</div>'}
+    h+='</div>'}
+  return h}
+var DIRN=['Forward','Forward-right','Right','Back-right','Back','Back-left','Left','Forward-left'];
+var PRESET={1:{d:[2,3,0,0,0,0,0,3],r:1,n:false},2:{d:[0,0,0,0,0,0,0,0],r:0,n:true},3:{d:[0,1,0,1,0,1,0,1],r:0,n:false},4:{d:[1,0,1,0,1,0,1,0],r:0,n:false},5:{d:[1,1,1,1,1,1,1,1],r:0,n:false},
+  6:{d:[1,1,1,1,1,1,1,1],r:1,n:false},7:{d:[0,1,0,1,0,1,0,1],r:0,n:true},8:{d:[1,0,1,0,1,0,1,0],r:0,n:true},9:{d:[1,1,1,1,1,1,1,1],r:0,n:true}};
+function custOf(t){return S.moves[t]?JSON.parse(JSON.stringify(S.moves[t])):JSON.parse(JSON.stringify(PRESET[t]))}
+var mvDir=0;
+function rOf(C,i){return Array.isArray(C.r)?C.r[i]:C.r}
+function movesUI(){var h='<div class="sub">Piece moves</div><div style="color:#9e9c98;font-size:12.5px;font-weight:600">Pick a piece. Use a quick pick, or tap an arrow and set what it does and how far it goes. Forward is toward the other side.</div><div class="pics">';
+  [1,2,3,4,5,6,7,8,9].map(function(t){h+='<div class="av'+(mvPiece===t?' on':'')+'" data-mvpiece="'+t+'" style="background:#3c3a36">'+'<img src="'+img(t)+'">'+(S.moves[t]?'<i style="position:absolute;right:2px;top:2px;width:9px;height:9px;border-radius:50%;background:#e2a33a"></i>':'')+'</div>'});
+  h+='</div>';var C=custOf(mvPiece),cell=58,ARR=['↑','↗','→','↘','↓','↙','←','↖'],COL=['#4a4743','#81b64c','#4f8fd6','#d65a4f'],LAB=['Off','Both','Move','Capture'],POS=[[1,0],[2,0],[2,1],[2,2],[1,2],[0,2],[0,1],[0,0]];
+  h+='<div class="row"><div class="l">Quick pick</div><div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">'+[['rook','Rook'],['bishop','Bishop'],['both','Both'],['clear','None']].map(function(q){return '<button class="tb" data-mvq="'+q[0]+'">'+q[1]+'</button>'}).join('')+'</div></div>';
+  h+='<div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;padding-top:8px"><div style="position:relative;width:'+cell*3+'px;height:'+cell*3+'px;flex:none">';
+  for(var i=0;i<8;i++){var r=rOf(C,i);h+='<button data-mvsel="'+i+'" style="position:absolute;left:'+POS[i][0]*cell+'px;top:'+POS[i][1]*cell+'px;width:'+(cell-4)+'px;height:'+(cell-4)+'px;border:'+(mvDir===i?'3px solid #fff':'0')+';border-radius:4px;background:'+COL[C.d[i]]+';color:#fff;font:800 20px inherit;font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1"><span>'+ARR[i]+'</span><small style="font-size:10px;margin-top:3px">'+(C.d[i]?(r?r+(r===1?' square':' sq'):'Any'):'Off')+'</small></button>'}
+  h+='<div style="position:absolute;left:'+cell+'px;top:'+cell+'px;width:'+(cell-4)+'px;height:'+(cell-4)+'px;background:'+LIGHT+';border-radius:4px"><img src="'+img(mvPiece)+'" style="width:100%;height:100%"></div></div>';
+  var rr=rOf(C,mvDir);
+  h+='<div style="flex:1;min-width:170px"><div style="font-weight:800;margin-bottom:6px">'+DIRN[mvDir]+'</div><div style="display:flex;gap:4px;flex-wrap:wrap">'+[0,1,2,3].map(function(k){return '<button class="tb'+(C.d[mvDir]===k?' on':'')+'" data-mvst="'+k+'">'+LAB[k]+'</button>'}).join('')+'</div>';
+  h+='<div style="font-weight:800;margin:10px 0 6px">How far</div><div style="display:flex;gap:4px;flex-wrap:wrap">'+[1,2,3,4,5,6,7,0].map(function(r){return '<button class="tb'+(rr===r?' on':'')+'" data-mvr="'+r+'">'+(r?r:'Any')+'</button>'}).join('')+'</div>';
+  h+='<button class="tb" data-mvrall="1" style="margin-top:6px">Use this distance for every direction</button></div></div>';
+  h+='<div class="row"><div class="l">Knight jumps</div><button class="sw'+(C.n?' on':'')+'" data-mvn="1"></button></div>';
+  h+='<div class="row"><div class="l">Moves</div>'+(S.moves[mvPiece]?'<button class="btn g" data-mvreset="1">Back to normal</button>':'<span style="color:#9e9c98;font-weight:700">Normal</span>')+'</div>';
+  if(mvPiece===1&&S.moves[1])h+='<div style="color:#9e9c98;font-size:12.5px;font-weight:600">A changed pawn loses its 2-square first move and en passant.</div>';
+  if(mvPiece===6&&S.moves[6])h+='<div style="color:#9e9c98;font-size:12.5px;font-weight:600">A changed king can\'t castle.</div>';
+  h+='<div class="sub">Can it be captured?</div>';
+  ['you','bot'].forEach(function(role){var L=S.safe[role]||[];h+='<div class="row"><div class="l">'+(role==='you'?'Your':'The bot\'s')+' '+TNAME[mvPiece].toLowerCase()+'s can be captured</div><button class="sw'+(L.indexOf(mvPiece)<0?' on':'')+'" data-safe="'+role+'"></button></div>'});
+  return h}
 function drawTab(){var h='';
   if(curTab==='bot'){
     h+='<div class="sub">Pick a bot</div><div class="pics">'+BOTS.map(function(b,i){return '<div style="text-align:center;width:64px"><div class="av" data-bot="'+i+'">'+picHTML(b.pic)+'</div><small style="font-size:11px;font-weight:700;color:#bdbcb8">'+esc(b.name)+'<br>'+b.elo+'</small></div>'}).join('')+'</div>';
@@ -579,8 +651,8 @@ function drawTab(){var h='';
     h+=sw('you.moveBot','Move the bot\'s pieces','On your turn, move its pieces too');h+=sw('you.ignoreTurns','Ignore turns','Move whenever you want')}
   if(curTab==='rules'){h+=sw('rules.check','Check rules','Kings must get out of check; checkmate and stalemate end the game');
     h+=sw('rules.castle','Castling');h+=sw('rules.ep','En passant');h+=sw('rules.double','Pawns can move 2 squares on their first move');
-    h+=sw('rules.autoQueen','Always promote to a queen');
-    h+='<div class="sub">Pawns can become</div><div class="pics">'+[5,4,3,2,7,8,9,6].map(function(t){return '<div class="av'+(S.rules.promo.indexOf(t)>=0?' on':'')+'" data-promo="'+t+'" style="background:#3c3a36"><img src="'+img(t)+'"></div>'}).join('')+'</div>';
+    h+=sw('rules.autoQueen','Promote automatically','Uses the first piece in the list instead of asking');
+    h+=promoUI();h+=movesUI();
     h+=sw('rules.endCard','Show the game over card')}
   if(curTab==='sandbox'){h+='<div class="sub">Tools</div><div style="color:#bdbcb8;font-weight:600;font-size:14px;line-height:1.5">Use the buttons under the board: <b>Move anywhere</b> drags any piece (yours or the bot\'s) to any square without using a turn, <b>Spawn</b> places pieces, <b>Transform</b> turns a piece into another, <b>Erase</b> removes pieces.</div>';
     h+='<div class="sub">Pieces</div><div style="color:#bdbcb8;font-weight:600;font-size:14px;line-height:1.5">Archbishop = bishop + knight. Chancellor = rook + knight. Amazon = queen + knight. Walls block everything and can\'t be taken.</div>';
@@ -598,7 +670,7 @@ function drawTab(){var h='';
     S.events.forEach(function(e,i){h+=eventRow(e,i)});
     h+='<div class="sub">Add a change</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+Object.keys(EVTYPES).map(function(k){return '<button class="tb" data-act="addEv" data-w="'+k+'">'+EVTYPES[k]+'</button>'}).join('')+'</div>'}
   if(curTab==='mates'){h+='<div style="color:#bdbcb8;font-weight:600;font-size:14px;padding-top:10px">Tap one to see how it looks. The mating move plays by itself.</div><div class="mates">'+MATES.map(function(m,i){return '<button class="mate" data-mate="'+i+'"><canvas width="160" height="160" data-mc="'+i+'"></canvas><b>'+esc(m.name)+'</b><small>'+esc(m.how)+'</small></button>'}).join('')+'</div>'}
-  $('setBody').innerHTML=h;
+  var bdy=$('setBody'),st0=bdy.scrollTop;bdy.innerHTML=h;bdy.scrollTop=st0;
   if(curTab==='mates')drawMini();if(curTab==='events')bindEventSelects()}
 function eventRow(e,i){var h='<div class="ev" data-ev="'+i+'"><div class="r"><b style="flex:1">'+EVTYPES[e.what]+'</b><span style="font-weight:700;color:#bdbcb8">after move</span><input class="t n" type="number" inputmode="numeric" data-evk="n" value="'+(e.n||0)+'" min="0"><button class="x" data-act="delEv">Delete</button></div><div class="r">';
   if(/Elo$/.test(e.what))h+='<span>New Elo</span><input class="t n" type="number" data-evk="val" value="'+esc(e.val||'')+'">';
@@ -620,7 +692,20 @@ $('setBody').addEventListener('click',function(e){var t=e.target,b;
     setk(k2,v);drawTab();return}
   if((b=t.closest('[data-pic]'))){var key=b.getAttribute('data-pic'),p=b.hasAttribute('data-u')?{u:+b.getAttribute('data-u')}:{p:b.getAttribute('data-p')};setk(key,p);drawTab();return}
   if((b=t.closest('[data-bot]'))){var bt=BOTS[+b.getAttribute('data-bot')];setk('bot.name',bt.name);setk('bot.elo',bt.elo);setk('bot.pic',bt.pic);setk('bot.defPic',bt.pic);setk('bot.on',true);drawTab();toast(bt.name+' ('+bt.elo+') is your bot now');return}
-  if((b=t.closest('[data-promo]'))){var pt=+b.getAttribute('data-promo'),a=S.rules.promo,ix=a.indexOf(pt);if(ix>=0){if(a.length>1)a.splice(ix,1)}else a.push(pt);syncRules();save();drawTab();return}
+  if((b=t.closest('[data-prole]'))){promoRole=b.getAttribute('data-prole');drawTab();return}
+  if((b=t.closest('[data-pfrom]'))){tog(S.promo[promoRole].from,+b.getAttribute('data-pfrom'));syncRules();save();drawTab();return}
+  if((b=t.closest('[data-pto]'))){tog(S.promo[promoRole].to,+b.getAttribute('data-pto'));syncRules();save();drawTab();return}
+  if((b=t.closest('[data-psqmode]'))){var PP=S.promo[promoRole];PP.sq=b.getAttribute('data-psqmode')==='pick'?(PP.sq||[]):null;syncRules();save();drawTab();return}
+  if((b=t.closest('[data-psq]'))){var PQ=S.promo[promoRole];if(!PQ.sq)PQ.sq=[];tog(PQ.sq,b.getAttribute('data-psq'));syncRules();save();drawTab();return}
+  if((b=t.closest('[data-mvpiece]'))){mvPiece=+b.getAttribute('data-mvpiece');drawTab();return}
+  if((b=t.closest('[data-mvsel]'))){mvDir=+b.getAttribute('data-mvsel');drawTab();return}
+  if((b=t.closest('[data-mvst]'))){var C=custOf(mvPiece);C.d[mvDir]=+b.getAttribute('data-mvst');setMoves(C);return}
+  if((b=t.closest('[data-mvq]'))){var CQ=custOf(mvPiece),q=b.getAttribute('data-mvq');CQ.d=CQ.d.map(function(v,i){var orth=i%2===0;return q==='clear'?0:q==='both'?1:q==='rook'?(orth?1:0):(orth?0:1)});setMoves(CQ);return}
+  if((b=t.closest('[data-mvrall]'))){var CA=custOf(mvPiece),rv=rOf(CA,mvDir);CA.r=[rv,rv,rv,rv,rv,rv,rv,rv];setMoves(CA);return}
+  if((b=t.closest('[data-safe]'))){var role=b.getAttribute('data-safe');if(!S.safe[role])S.safe[role]=[];tog(S.safe[role],mvPiece);syncRules();save();drawTab();return}
+  if((b=t.closest('[data-mvr]'))){var C2=custOf(mvPiece);if(!Array.isArray(C2.r))C2.r=[C2.r,C2.r,C2.r,C2.r,C2.r,C2.r,C2.r,C2.r];C2.r[mvDir]=+b.getAttribute('data-mvr');setMoves(C2);return}
+  if((b=t.closest('[data-mvn]'))){var C3=custOf(mvPiece);C3.n=!C3.n;setMoves(C3);return}
+  if((b=t.closest('[data-mvreset]'))){delete S.moves[mvPiece];syncRules();save();drawTab();return}
   if((b=t.closest('[data-grow]'))){if(resize(b.getAttribute('data-grow'),+b.getAttribute('data-d'))){hist.push(snapshot());save();render()}drawTab();return}
   if((b=t.closest('[data-mate]'))){showMate(MATES[+b.getAttribute('data-mate')]);return}
   var ev=t.closest('[data-ev]'),E2=ev?S.events[+ev.getAttribute('data-ev')]:null;
