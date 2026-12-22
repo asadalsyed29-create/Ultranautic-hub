@@ -174,7 +174,7 @@ function buildIbBar() {
   if (!DW.stageEl) return; const old = $('#ibbar'); if (old) old.remove();
   const bar = h('div', { id: 'ibbar' });
   const size = vSlider({ min: 1, max: 500, log: true, get: () => DW_PREF[ibSizeKey()] || 10, set: v => { DW_PREF[ibSizeKey()] = Math.round(v * 10) / 10; savePref(); }, fmt: v => v < 10 ? v.toFixed(1) : Math.round(v) }); size.id = 'ibSize';
-  const op = vSlider({ min: 1, max: 100, step: 1, get: () => DW_PREF.op, set: v => { DW_PREF.op = v; savePref(); }, fmt: v => Math.round(v) + '%' }); op.id = 'ibOp';
+  const op = vSlider({ min: 1, max: 100, step: 1, get: () => DW_PREF[dwOpKey()], set: v => { DW_PREF[dwOpKey()] = v; savePref(); }, fmt: v => Math.round(v) + '%' }); op.id = 'ibOp';
   const col = colorBtn({ value: DW_PREF.color, onInput: (v, f) => { DW_PREF.color = v; savePref(); if (DW.colorBtn) DW.colorBtn.set(v); if (f) rememberColor(v); } }); col.id = 'ibColor'; col.classList.add('ibsw');
   bar.append(h('div', { class: 'iblab' }, 'Size'), size, h('div', { class: 'iblab' }, 'Opacity'), op, col, h('div', { id: 'ibCols' }),
     h('button', { class: 'ibb', title: 'Eyedropper', html: icon('dpick'), onclick: () => { DW_PREF.tool = 'pick'; savePref(); dwToolUI(); } }));

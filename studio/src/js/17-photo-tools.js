@@ -28,6 +28,7 @@ Object.assign(DW_PREF, Object.assign({ selMode: 'new', feather: 0, marq: 'rect',
 // re-apply any saved preferences over the defaults above
 try { Object.assign(DW_PREF, JSON.parse(localStorage.getItem('fw-draw') || '{}')); } catch (e) { }
 // the eraser used to start as the grainy 2B pencil, which erased in patches: start with a solid round tip
+if (DW_PREF.eop == null) DW_PREF.eop = 100;
 if (DW_PREF.eraser === 1 || DW_PREF.eraser == null) DW_PREF.eraser = BRUSHES.findIndex(b => b.n === 'Technical pen 0.8');
 const PH_H = {};
 
