@@ -7117,7 +7117,7 @@ function editorStart(mode) {
 })();
 
 /* ================= Nautic Studio: shell (name, storage, tool rail) ================= */
-const STUDIO_VER = 14;
+const STUDIO_VER = 15;
 document.title = 'Nautic Studio';
 Object.assign(ICONS, {
   shape: 'M4 4h7v7H4zM17.5 4.5l3.5 6h-7zM17.5 20a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM4 14h7v6H4z',
@@ -7697,7 +7697,8 @@ dwStartStroke = (orig => function (t, p, e) {
   st.mir = st.maps.map(() => ({ b: st.b, size: st.size, color: st.color, last: null, dist: 0, n: 0, rnd: tipRand((Date.now() & 0xffff) + 7), pen: st.pen }));
   if (st.maps.length) { const sx = DW.stroke.getContext('2d'); st.maps.forEach((f, i) => { const q = f(p); dabTo(sx, st.mir[i], q.x, q.y, e.pressure || .5); }); }
   st.pp = paint && !st.direct && PERSP(DW_PREF.ruler) && DW.mode !== 'photo' ? { p0: { x: p.x, y: p.y }, dir: null } : null;
-  st.qs = paint && !st.direct ? { pts: [{ x: p.x, y: p.y }], last: { x: p.x, y: p.y }, timer: 0 } : null;
+  st.qs = paint && !st.direct && st.t !== 'eraser' ? { // holding still turns a brush stroke into a straight line; never the eraser, which pauses a lot
+    pts: [{ x: p.x, y: p.y }], last: { x: p.x, y: p.y }, timer: 0 } : null;
   return st;
 })(dwStartStroke);
 function redrawStraight(st, q) {

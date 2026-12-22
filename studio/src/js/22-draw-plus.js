@@ -125,7 +125,8 @@ dwStartStroke = (orig => function (t, p, e) {
   st.mir = st.maps.map(() => ({ b: st.b, size: st.size, color: st.color, last: null, dist: 0, n: 0, rnd: tipRand((Date.now() & 0xffff) + 7), pen: st.pen }));
   if (st.maps.length) { const sx = DW.stroke.getContext('2d'); st.maps.forEach((f, i) => { const q = f(p); dabTo(sx, st.mir[i], q.x, q.y, e.pressure || .5); }); }
   st.pp = paint && !st.direct && PERSP(DW_PREF.ruler) && DW.mode !== 'photo' ? { p0: { x: p.x, y: p.y }, dir: null } : null;
-  st.qs = paint && !st.direct ? { pts: [{ x: p.x, y: p.y }], last: { x: p.x, y: p.y }, timer: 0 } : null;
+  st.qs = paint && !st.direct && st.t !== 'eraser' ? { // holding still turns a brush stroke into a straight line; never the eraser, which pauses a lot
+    pts: [{ x: p.x, y: p.y }], last: { x: p.x, y: p.y }, timer: 0 } : null;
   return st;
 })(dwStartStroke);
 function redrawStraight(st, q) {
