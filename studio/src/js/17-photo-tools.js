@@ -39,6 +39,8 @@ function selModeRow(o) {
 }
 function selQuick(o) {
   o.append(h('div', { class: 'dwo' }, h('label', null, ''), h('button', { class: 'btn sm', onclick: () => { phSetSel(phSelInvert(null), 'new'); } }, 'All'), h('button', { class: 'btn sm', onclick: phDeselect }, 'None'), h('button', { class: 'btn sm', onclick: () => { if (DW.sel) { DW.sel = phSelInvert(DW.sel); phSelChanged(); } } }, 'Invert')));
+  // copy and paste right under the selection buttons, in Draw and Photo
+  o.append(h('div', { class: 'dwo' }, h('label', null, ''), h('button', { class: 'btn sm', onclick: () => phCopy(true) }, 'Cut'), h('button', { class: 'btn sm', onclick: () => phCopy(false) }, 'Copy'), h('button', { class: 'btn sm', onclick: () => { if (!DW.clipb) return toast('Copy something first'); phPaste(); DW_PREF.tool = 'tf'; savePref(); dwToolUI(); toast('Pasted as a new layer. Drag it where you want it.'); } }, 'Paste')));
 }
 function brushRows(o, str, strLabel) {
   o.append(rangeRow('Size', { min: 1, max: 800, step: 1, value: DW_PREF.psize, suf: 'px', onInput: v => { DW_PREF.psize = v; savePref(); } }));
