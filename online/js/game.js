@@ -593,7 +593,7 @@ class Game {
         if (!list) { list = cloudsInCell(this.T.N, this.T, i, j, this.wxForce); for (const cl of list) { const ms = this.cloudM[cl.kind]; cl.puffs = ms[cl.v % ms.length]; } this.cloudCells.set(key, list); if (this.cloudCells.size > 80) this.cloudCells.delete(this.cloudCells.keys().next().value); }
         for (const cl of list) near.push({ ...cl, x: cl.x + W + Math.sin(t * 0.012 + cl.ph) * 40 });
       }
-      if (window.Storms) Storms.add(near, this.T, c.target, t); // thunderstorms that form, grow, travel and die
+      if (window.Storms && !(this.region && (regionTheme(this.region) || {}).calm)) Storms.add(near, this.T, c.target, t); // thunderstorms that form, grow, travel and die (not in the calm Lorinix regions)
       if (Math.hypot(c.target[0] - CLOUD_SEA.x, c.target[2] - CLOUD_SEA.z) < 2600) near.push(this.cloudSea || (this.cloudSea = cloudSea(this.T.N)));
       // landmark smoke, steam and cloud rings (they move, so they're made fresh every frame)
       for (const s of this.landmarks) { if (!s || (!s.plumes && !s.ring)) continue; const dx = s.x - c.target[0], dz = s.z - c.target[2]; if (dx * dx + dz * dz > 5000 * 5000) continue;
@@ -601,11 +601,11 @@ class Game {
         if (s.ring) { s.ring.rot = t * 0.004; near.push(s.ring); } }
       for (const cl of this.extraClouds || []) if (Math.abs(cl.x - c.target[0]) < (cl.kind === 'supercell' ? 6000 : 2200) && Math.abs(cl.z - c.target[2]) < (cl.kind === 'supercell' ? 6000 : 2200)) near.push({ ...cl, x: cl.x + Math.sin(t * 0.012 + cl.ph) * 40 });
       // weather the owner set (everywhere, on an island or in an area): its clouds sit over a grid around you, so it rains wherever you go
-      const WH = this.wxHere;
+      const RTw = this.region && regionTheme(this.region), WH = this.wxHere || (RTw && RTw.wx) || null; // some regions have their own weather (Stormreach: a storm that never ends)
       if (WH === 'clear') { for (let q = near.length - 1; q >= 0; q--) if (near[q].kind === 'nimbo' || STORM_KINDS[near[q].kind]) near.splice(q, 1); }
       else if (WH === 'rain' || WH === 'storm' || WH === 'cloudy') {
         const kind = WH === 'storm' ? 'cb' : WH === 'rain' ? 'nimbo' : 'strato', ms = this.cloudM[kind], GS = WH === 'storm' ? 300 : 520, gi = Math.round(c.target[0] / GS), gj = Math.round(c.target[2] / GS);
-        if (ms) for (let i = gi - 1; i <= gi + 1; i++) for (let j = gj - 1; j <= gj + 1; j++) { const h = this.T.N.hash(i, j, 977); near.push({ kind, v: 0, x: i * GS + (h - 0.5) * 120, y: WH === 'storm' ? 240 : WH === 'rain' ? 245 : 320, z: j * GS + (this.T.N.hash(j, i, 978) - 0.5) * 120, s: 1.15, rot: h * 6.28, ph: h * 100, puffs: ms[0], w: 0.8 }); }
+        if (ms) for (let i = gi - 1; i <= gi + 1; i++) for (let j = gj - 1; j <= gj + 1; j++) { const h = this.T.N.hash(i, j, 977); near.push({ kind, v: 0, x: i * GS + (h - 0.5) * 120, y: (RTw && RTw.cloudY) || (WH === 'storm' ? 240 : WH === 'rain' ? 245 : 320), z: j * GS + (this.T.N.hash(j, i, 978) - 0.5) * 120, s: 1.15, rot: h * 6.28, ph: h * 100, puffs: ms[0], w: 0.8 }); }
       }
     }
     // the cloud that just made lightning glows and flickers from inside
@@ -845,7 +845,7 @@ class Game {
       G.draw(this.shadow, M4.model([p.p[0], gy + 0.06, p.p[2]], null, (p.r || 0.45) * 1.2 * (1 - Math.min(0.6, hgt / 12))), Math.max(0.2, 1 - hgt / 14));
     }
     if (!this.under && !inSt) {
-      G.depthWrite(true); if (this.region !== 'lorinix') G.water(this.water, [Math.round(c.target[0] / 10) * 10, SEA - 0.1, Math.round(c.target[2] / 10) * 10]); G.depthWrite(false);
+      G.depthWrite(true); if (!isLorRegion(this.region)) G.water(this.water, [Math.round(c.target[0] / 10) * 10, SEA - 0.1, Math.round(c.target[2] / 10) * 10]); G.depthWrite(false);
       // clouds: soft puffs (see sky.js); 'near' was worked out above
       const top = L3(L3([1, 1, 1], [1, 0.84, 0.72], dusk), [0.28, 0.31, 0.42], Math.max(0, (k - 0.35) / 0.65)), bot = L3(L3([0.6, 0.64, 0.75], [0.55, 0.42, 0.5], dusk), [0.1, 0.11, 0.18], Math.max(0, (k - 0.35) / 0.65));
       if (!this.cloudData) this.cloudData = new Float32Array(6000 * 44);
@@ -1076,6 +1076,6 @@ class Game {
       if (this.waypoint) mark(this.waypoint.x, this.waypoint.z, '#ffe14a', '');
     }
     this.miniBox = [cx, cy, size / 2];
-    this.place = this.shipHook && this.shipHook.aboard && this.shipHook.aboard() ? 'Aboard the ' + this.shipHook.aboard() : this.realm ? this.realm.name : this.cave ? 'Cave' : insideStation(me.p) ? 'Inside the station' : (this.region === 'lorinix' && window.Lorinix ? Lorinix.placeAt(me.p) : BIOMES[this.T.info(me.p[0], me.p[2]).b].name) + (this.weather ? ' · ' + this.weather : '');
+    this.place = this.shipHook && this.shipHook.aboard && this.shipHook.aboard() ? 'Aboard the ' + this.shipHook.aboard() : this.realm ? this.realm.name : this.cave ? 'Cave' : insideStation(me.p) ? 'Inside the station' : (isLorRegion(this.region) && window.Lorinix ? Lorinix.placeAt(me.p, this.region) : BIOMES[this.T.info(me.p[0], me.p[2]).b].name) + (this.weather ? ' · ' + this.weather : '');
   }
 }

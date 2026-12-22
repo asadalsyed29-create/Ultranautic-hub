@@ -282,7 +282,7 @@ const Lorinix = window.Lorinix = {
   // ---------- each frame ----------
   tick(G, dt, now) {
     if (!this.on || !G || !G.game) { this.show(null); return; }
-    this.t += dt; const gm = G.game, b = G.body, me = b.p, lor = gm.lor && G.region === 'lorinix' ? gm.lor : null;
+    this.t += dt; const gm = G.game, b = G.body, me = b.p, lor = gm.lor && isLorRegion(G.region) ? gm.lor : null;
     // falling off: the wind carries you back up to the last place you stood
     if (lor) {
       if (b.grounded && !b.path && now - this.safeAt > 400 && Math.hypot(b.v[0], b.v[2]) < 14) { this.safeAt = now; this.safe.push([...me]); if (this.safe.length > 12) this.safe.shift(); }
@@ -304,7 +304,7 @@ const Lorinix = window.Lorinix = {
           this.h.Sound.play('pickup'); this.h.toast(n < q.goal ? nm + ' ' + n + ' of ' + q.goal : nm + ' · go back to ' + LOR_LINES[q.who].name, 2500); prog.save && prog.save(); this.h.questCheck(); } } }
   },
   show(b) { if (!this.btn) return; const want = b ? '' : 'none'; if (b) { const t = 'Talk to ' + LOR_LINES[b.who].name; if (this.btn.textContent !== t) this.btn.textContent = t; } if (this.btn.style.display !== want) this.btn.style.display = want; },
-  placeAt(p) { const P = LOR.plaza; if (Math.hypot(p[0] - P.x, p[2] - P.z) < P.r + 60) return 'Floating Plaza'; if (p[0] > 400) return 'Home Islands'; if (p[0] < -400) return 'Floating Rocks'; return 'Lorinix skies'; },
+  placeAt(p, region) { if (region && region !== 'lorinix' && typeof lorRegionPlace === 'function') return lorRegionPlace(p, region); const P = LOR.plaza; if (Math.hypot(p[0] - P.x, p[2] - P.z) < P.r + 60) return 'Floating Plaza'; if (p[0] > 400) return 'Home Islands'; if (p[0] < -400) return 'Floating Rocks'; return 'Lorinix skies'; },
   // ---------- talking ----------
   talk() {
     const n = this.near; if (!n) return; this.talking = n;
@@ -420,6 +420,7 @@ const Lorinix = window.Lorinix = {
         else if (q.stat === 'lorSpark') G.draw(M.spark, M4.model([p[0], p[1] + bob * 2, p[2]], M4.mul3(M4.rotY(t * 3), M4.rotX(t * 2)), 1 + Math.sin(t * 17) * 0.12), 1, null, 1);
         else if (q.stat === 'lorDigit') G.draw(M.digit[sp.d], M4.model([p[0], p[1] + 1.1, p[2]], M4.rotY(face(p)), 1));
         else G.draw(M.puff, M4.model([p[0], p[1] + bob, p[2]], M4.rotY(t * 0.3), 1)); } }
+    if (lor.extra) { G.mat(0, 0, 0); G.tex(0); lor.extra(game, G, vis, t, M, this.h); } // the other regions' moving things (js/lorinix2.js)
     G.mat(0, 0, 0.06);
   },
   // the cloud sea, drawn where the water would be

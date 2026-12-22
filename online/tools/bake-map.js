@@ -4,9 +4,10 @@
 // Writes map/world.raw (RGB, SIZE x SIZE) and map/world.json (size, area, region names).
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const ROOT = path.join(__dirname, '..'), SIZE = +process.env.SIZE || 2048, SPAN = 16000, REGION = process.env.REGION || 'berekor', FILE = REGION === 'berekor' ? 'world' : REGION;
-const ctx = { console, Math, Map, Set, Float32Array, Uint16Array, Uint32Array, Uint8Array, Int32Array, Array, Object, JSON, performance: { now: () => 0 }, window: { NAUTIC_BETA: true }, MAP_BAKE: !!process.env.REGION && process.env.REGION === 'lorinix', document: { createElement: () => ({ getContext: () => null }) }, navigator: { userAgent: '' }, addEventListener() {} };
+const ctx = { console, Math, Map, Set, Float32Array, Uint16Array, Uint32Array, Uint8Array, Int32Array, Array, Object, JSON, performance: { now: () => 0 }, window: { NAUTIC_BETA: true }, MAP_BAKE: ['lorinix', 'mistfall', 'stormreach', 'lantern', 'skyhold'].includes(process.env.REGION), document: { createElement: () => ({ getContext: () => null }) }, navigator: { userAgent: '' }, addEventListener() {} };
 vm.createContext(ctx);
 for (const f of ['js/gl.js', 'js/isles.js', 'js/terrain.js', 'js/worlds.js', 'js/lands.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+vm.runInContext('for (const th of Object.keys(LOR_R)) _lands[th] = []; _lands.lorinix = [];', ctx); // Lorinix is laid out by hand (js/lorinix*.js)
 vm.runInContext('VOLCANO.on = true; globalThis.K = { Terrain, BIOMES, VOLCANO, STATION, REGIONS, hex, mixC, shadeC, smooth, lavaAt };', ctx);
 const { Terrain, BIOMES, REGIONS, VOLCANO, hex, mixC, smooth, lavaAt } = ctx.K, RG = REGIONS[REGION];
 if (REGION !== 'berekor') { VOLCANO.on = false; vm.runInContext('REGION_NOW = ' + JSON.stringify(REGION), ctx); }
@@ -192,7 +193,8 @@ if (TBL) {
 const far = new Int32Array(L * L).fill(-1); let fr = []; for (let c = 0; c < L * L; c++) if (!land[c]) { far[c] = 0; fr.push(c); }
 while (fr.length) { const nf = []; for (const c of fr) { const ci = c % L, cj = (c / L) | 0; for (const [a, d] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ni = ci + a, nj = cj + d; if (ni < 0 || nj < 0 || ni >= L || nj >= L) continue; const n = nj * L + ni; if (far[n] < 0) { far[n] = far[c] + 1; nf.push(n); } } } fr = nf; }
 for (const it of isles) { let best = -1, bc = 0; for (const c of it.cells) if (far[c] > best) { best = far[c]; bc = c; } it.lx = Math.round(-SPAN / 2 + ((bc % L) + 0.5) * SPAN / L); it.lz = Math.round(-SPAN / 2 + (((bc / L) | 0) + 0.5) * SPAN / L); }
-isles.forEach((it, k) => { it.name = REGION === 'lorinix' ? (Math.abs(it.lx) < 300 ? 'Floating Plaza' : it.lx > 0 ? 'Home Islands' : 'Floating Rocks') : ISLE_NAMES[k] || 'Isle ' + (k + 1); });
+const LRB = vm.runInContext('LOR_R', ctx)[RG.theme]; // Lorinix's other regions: each island is named in LOR_R (js/worlds.js)
+isles.forEach((it, k) => { it.name = REGION === 'lorinix' ? (Math.abs(it.lx) < 300 ? 'Floating Plaza' : it.lx > 0 ? 'Home Islands' : 'Floating Rocks') : LRB ? LRB.isles.reduce((b, q) => Math.hypot(q.x - it.lx, q.z - it.lz) < Math.hypot(b.x - it.lx, b.z - it.lz) ? q : b).name : ISLE_NAMES[k] || 'Isle ' + (k + 1); });
 // themed regions: every island is a landmark island, named after its landmark
 { const LL = vm.runInContext('landsOf(' + JSON.stringify(RG.theme || 'berekor') + ')', ctx); for (const I of LL) { const c = Math.floor((I.z + SPAN / 2) / SPAN * L) * L + Math.floor((I.x + SPAN / 2) / SPAN * L), it = isles.find(q => q.cells.has(c)); if (it && !it.lm) { it.name = I.name; it.lm = I.id; } } }
 // which island each name sits on
