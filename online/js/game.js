@@ -487,7 +487,7 @@ class Game {
       if (blocked || (part && PARTS[part.id].cat === 'blocks' && !PARTS[part.id].glass)) { d = Math.max(0.9, s - 0.4); break; }
     }
     if (!window.__freeCam) { // landmarks, buildings and other solid meshes: pull the camera in front of them so it never looks through walls or rock
-      const tris = [], G = this.realm ? this.realm.grid : this.St.grid; for (let s = 0; s < d + 3; s += 3) G.near(c.target[0] + dir[0] * s, c.target[2] + dir[2] * s, 3.5, tris);
+      const tris = [], G = this.realm ? this.realm.grid : this.cave && this.cave.grid ? this.cave.grid : this.St.grid; for (let s = 0; s < d + 3; s += 3) G.near(c.target[0] + dir[0] * s, c.target[2] + dir[2] * s, 3.5, tris);
       for (const tr of tris) { const tt = rayTri(c.target, dir, tr[0], tr[1], tr[2]); if (tt > 0 && tt < d + 0.3) d = Math.max(0.6, tt - 0.45); }
     }
     if (this.shipHook && this.shipHook.cam) d = this.shipHook.cam(c.target, dir, d);
@@ -629,7 +629,8 @@ class Game {
     // inside a great cavern (js/caves.js): the light fades to the cave's own as you go in
     const CV = !this.cave && !this.under && window.CaveSites ? CaveSites.inside(this.T, me.p) : null; this.inCavern = CV && CV.k > 0.3 ? CV.S : null;
     if (CV && CV.k > 0) { const q = CV.k; zen = L3(zen, [0.015, 0.02, 0.035], q); hor = L3(hor, [0.015, 0.02, 0.035], q); fog = hor; amb = L3(amb, [0.15, 0.16, 0.21], q); gnd = L3(gnd, [0.07, 0.07, 0.09], q); sunC = sunC.map(v => v * (1 - q)); fogD += (1 / 140 - fogD) * q; }
-    if (this.cave) { zen = hor = fog = [0.015, 0.02, 0.035]; amb = [0.1, 0.11, 0.15]; gnd = [0.05, 0.05, 0.07]; sunC = [0, 0, 0]; fogD = 1 / 45; night = 0; }
+    if (this.cave && this.cave.look) { const lk = this.cave.look; zen = hor = fog = lk.fog; amb = lk.amb; gnd = lk.gnd; sunC = [0, 0, 0]; fogD = lk.fogD; night = 0; } // your underground base (js/bases.js): its own lamps
+    else if (this.cave) { zen = hor = fog = [0.015, 0.02, 0.035]; amb = [0.1, 0.11, 0.15]; gnd = [0.05, 0.05, 0.07]; sunC = [0, 0, 0]; fogD = 1 / 45; night = 0; }
     else if (typeof Flight !== 'undefined' && Flight.inside && Flight.ship.D.decks) { amb = [0.42, 0.43, 0.46]; gnd = [0.26, 0.26, 0.28]; sunC = sunC.map(v => v * 0.12); fog = [0.08, 0.09, 0.11]; fogD = 1 / 900; } // deep inside a mothership: its own lights
     else if (inSt) { amb = [0.24, 0.32, 0.36]; gnd = [0.12, 0.16, 0.18]; sunC = sunC.map(v => v * 0.3); fog = [0.05, 0.12, 0.14]; fogD = 1 / 110; }
     const proj = M4.persp(this.fov, this.w / this.h, 0.25, 8000), view = M4.lookAt(c.eye, c.target, [0, 1, 0]);
@@ -670,7 +671,7 @@ class Game {
     if (this.mods && !this.under) for (const l of this.mods.lights()) addL(l.p, l.r, l.c);
     for (const [kk, part] of this.B.parts) if (part.id === 60 && this.active(kk)) { const [x, y, z] = unkey(kk); addL([x + 0.5, y + 0.6, z + 0.5], 9, [1, 0.85, 0.5]); }
     for (const p of players) if (p.glow) addL([p.p[0], p.p[1] + 0.4, p.p[2]], 10, [0.5, 0.85, 1]);
-    if (this.cave || this.inCavern) addL([me.p[0], me.p[1] + 1.2, me.p[2]], 10, [0.6, 0.55, 0.45]);
+    if ((this.cave && !this.cave.look) || this.inCavern) addL([me.p[0], me.p[1] + 1.2, me.p[2]], 10, [0.6, 0.55, 0.45]);
     if (this.shipHook) this.shipHook.lights(addL);
     L.sort((a, b) => a[3] - b[3]);
     const lp = new Float32Array(32), lc = new Float32Array(24), lk = this.cave || inSt || (typeof Flight !== 'undefined' && Flight.inside) ? 1 : Math.min(1, o.dark / 0.45) * 0.85 + 0.15;
@@ -718,7 +719,7 @@ class Game {
       // the trees and grass the detailed world redraws near you (js/detail-world.js): drawn plain only outside its circles
       if (nr && (ch.decoT || ch.decoG)) { const zt = window.Detail && Detail.zones(); if (zt && G.zoneHide) G.zoneHide(zt[0]); G.draw(ch.decoT); if (zt && G.zoneHide) G.zoneHide(zt[1]); G.draw(ch.decoG); if (G.zoneHide) G.zoneHide(null); } } }
     G.mat(0, 0, 0.06);
-    if (this.cave) { G.draw(this.cave.mesh); if (this.cave.deco) G.draw(this.cave.deco); }
+    if (this.cave) { if (this.cave.draw) this.cave.draw(G, t); else { G.draw(this.cave.mesh); if (this.cave.deco) G.draw(this.cave.deco); } }
     if (RL) {
       for (const m of RL.meshes) { G.flat(m.kind !== 'world'); if (m.kind === 'deco') G.mat(1, 0.2, 0.1); else if (m.kind === 'glow') G.mat(1, 0.5, 0.8); else G.mat(0, 0.1, 0.1); G.tex(m.kind === 'world' ? 2 : 0); G.draw(m.mesh, null, 1, null, m.kind === 'glow' ? 0.6 : 0); }
       if (RL.planet) { G.mat(0, 0.3, 0.2); G.tex(0); G.fog(0); G.draw(RL.planet, null, 1, null, 0.15); G.fog(); }
@@ -745,6 +746,7 @@ class Game {
     if (!this.under) for (const s of this.St.list.values()) if (s && vis(s.x, s.z, far, 40) && !(window.Detail && Detail.coversS && Detail.coversS(s))) G.draw(s.mesh);
     if (o.cu && o.cu.on) { o.cu.draw(this, G, vis); G.mat(0, 0, 0.06); }
     if (window.Lorinix && Lorinix.on) Lorinix.draw(this, G, vis);
+    if (window.Bases && Bases.on) Bases.draw(this, G, vis);
     if (!this.under) {
       G.mat(1, 0.2, 0.1); G.tex(0);
       for (const s of this.landmarks) if (s.deco && vis(s.x, s.z, s.far || far, s.rad || 40)) { G.fog(Math.min(fogD, 1 / 1400)); G.draw(s.deco); if (s.cabs) for (const c of s.cabs) if (!(window.Detail && Detail.coversS(c))) G.draw(c.deco); G.fog(); }
@@ -897,7 +899,9 @@ class Game {
       else if (o.chase.alive > 0.05) sign(o.chase.p[0], o.chase.p[1] + 30, o.chase.p[2], EF_NAMES[o.chase.ef] + ' tornado · ' + Math.round(o.chase.near) + ' m', '#ff8a7a', 3000);
       for (const pt of this.portals) sign(pt.p[0], pt.p[1] + 3.2, pt.p[2], pt.label, pt.col, 90);
       for (const cn of this.cannons) if (cn.name) sign(cn.p[0], cn.p[1] + 3.4, cn.p[2], cn.name, '#ffc45a', 50);
+      if (window.Bases && Bases.on) for (const sg of Bases.signs(this)) sign(sg.p[0], sg.p[1], sg.p[2], sg.t, '#ffd24a', 60);
     } else if (this.realm) sign(this.realm.exit[0], this.realm.exit[1] + 2.6, this.realm.exit[2], 'Way back', '#ffc45a', 60);
+    else if (this.cave.base) { for (const sg of Bases.signs(this)) sign(sg.p[0], sg.p[1], sg.p[2], sg.t, '#ffd24a', 30); }
     else sign(this.cave.exit[0], this.cave.exit[1] + 2.4, this.cave.exit[2], 'Way out', '#ffc45a', 40);
     if (o.wireFrom) { const [x, y, z] = o.wireFrom; const s = this.project(x + 0.5, y + 1.2, z + 0.5); if (s) { g.font = '700 12px system-ui'; g.fillStyle = '#ff8a5a'; g.fillText('wire from here', s[0], s[1]); } }
     if (this.mods) this.mods.overlay(g, (x, y, z) => this.project(x, y, z));
@@ -1076,6 +1080,6 @@ class Game {
       if (this.waypoint) mark(this.waypoint.x, this.waypoint.z, '#ffe14a', '');
     }
     this.miniBox = [cx, cy, size / 2];
-    this.place = this.shipHook && this.shipHook.aboard && this.shipHook.aboard() ? 'Aboard the ' + this.shipHook.aboard() : this.realm ? this.realm.name : this.cave ? 'Cave' : insideStation(me.p) ? 'Inside the station' : (isLorRegion(this.region) && window.Lorinix ? Lorinix.placeAt(me.p, this.region) : BIOMES[this.T.info(me.p[0], me.p[2]).b].name) + (this.weather ? ' · ' + this.weather : '');
+    this.place = this.shipHook && this.shipHook.aboard && this.shipHook.aboard() ? 'Aboard the ' + this.shipHook.aboard() : this.realm ? this.realm.name : this.cave ? this.cave.name || 'Cave' : insideStation(me.p) ? 'Inside the station' : (isLorRegion(this.region) && window.Lorinix ? Lorinix.placeAt(me.p, this.region) : BIOMES[this.T.info(me.p[0], me.p[2]).b].name) + (this.weather ? ' · ' + this.weather : '');
   }
 }
