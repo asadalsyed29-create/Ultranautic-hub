@@ -126,6 +126,8 @@ export class ModStore extends DurableObject {
     if (req.method === 'GET' && what === 'mine') return json({ sent: this.rows(`SELECT game_id, status, at FROM greqs WHERE uid = ? ORDER BY at`, uid) });
     if (!owner) return json({ error: 'Only Outernautica can do that.' }, 403);
     if (req.method === 'GET' && what === 'requests' && !id) return json({ requests: this.rows(`SELECT rid, by, game_id, name, about, icon, parts, bots, at FROM greqs WHERE status = 'wait' ORDER BY at`) });
+    // Outernautica's Open in editor: a published game's data for a look-only copy in NauticX (no play counted)
+    if (req.method === 'GET' && what === 'edit' && id) { const r = this.rows(`SELECT ${G} FROM games WHERE id = ?`, id)[0]; return r ? json(Object.assign(r, { data: this.getData('g:' + id) })) : json({ error: 'That game is not in the hub any more.' }, 404); }
     if (req.method === 'GET' && what === 'requests') { const r = this.rows(`SELECT rid, by, name, about, icon, at FROM greqs WHERE rid = ?`, id)[0]; return r ? json(Object.assign(r, { data: this.getData('r:' + id) })) : json({ error: 'That request is gone.' }, 404); }
     if (req.method === 'POST' && (what === 'accept' || what === 'decline')) {
       const r = this.rows(`SELECT * FROM greqs WHERE rid = ? AND status = 'wait'`, String(b.rid || ''))[0];

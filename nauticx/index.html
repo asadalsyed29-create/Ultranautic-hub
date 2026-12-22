@@ -7703,6 +7703,7 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
 // UltraNautic Hub badges: what you build here earns badges on your hub profile (not while looking at someone else's mod)
 (function(){
   if(window.BX_MODMODE&&/[?&]review=1/.test(location.search))return;
+  if(/[?&](game|greq)=/.test(location.search)&&/[?&]edit=1/.test(location.search))return;
   const K='ultranautic.badges',got=new Set();
   const earn=id=>{if(got.has(id))return;got.add(id);try{const b=JSON.parse(localStorage.getItem(K)||'{}');if(b[id])return;b[id]=Date.now();localStorage.setItem(K,JSON.stringify(b));}catch(e){}};
   const on=(name,f)=>{const o=window[name];if(typeof o!=='function')return;window[name]=function(){try{f.apply(this,arguments);}catch(e){}return o.apply(this,arguments);};};
@@ -7728,6 +7729,23 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
   const H=()=>{try{return parent!==window&&parent.HubGames?parent.HubGames:null;}catch(e){return null;}};
   const q=location.search,gm=q.match(/[?&]game=([A-Za-z0-9_-]{3,80})/),rq=q.match(/[?&]greq=([A-Za-z0-9_-]{3,80})/);
   if(!window.BX_MODMODE&&/[?&]library=1/.test(q))setTimeout(()=>{try{openLibrary();}catch(e){}},300);
+  if((gm||rq)&&!window.BX_MODMODE&&/[?&]edit=1/.test(q)){
+    // Outernautica's Open in editor: a look-only copy of a player's game (or a game waiting for review).
+    // Everything can be looked at, moved, played and tested, but nothing is ever saved: not your own place,
+    // not My Games, and nothing goes back to the player's game or the hub (the hub only gives the game to Outernautica).
+    window.BX_LOOKONLY=true;
+    const note='This is a look-only copy of a player\'s game. Changes are never saved.';
+    save=function(){};saveToLibrary=function(){bxAlert(note);};
+    const bar=document.createElement('div');
+    bar.style.cssText='position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;background:#1e2229;border:1px solid #3a4150;color:#e8ecf2;padding:7px 12px;pointer-events:none;font:13px system-ui,sans-serif;max-width:calc(100% - 16px)';
+    bar.innerHTML='<span id="lookName" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Look-only copy. Changes are not saved.</span>';
+    document.body.appendChild(bar);
+    setTimeout(async()=>{const h=H();if(!h){bxAlert('Open this game from UltraNautic Hub.');return;}
+      try{const g=await h.load(rq?'req':'game',(rq||gm)[1],true);if(G)stopPlay();restore(g.data);hist=[];fut=[];updateToolbar();
+        bar.querySelector('#lookName').textContent='"'+(g.name||'Game')+'"'+(g.by?' by '+g.by:'')+'. Look-only copy: changes are not saved.';}
+      catch(e){bxAlert(e.message||'This game could not be opened.');}},400);
+    return;
+  }
   if((gm||rq)&&!window.BX_MODMODE){
     // play only: someone else's game never replaces your own saved place
     window.BX_PLAYONLY=true;const _save=save;save=function(){if(window.BX_PLAYONLY)return;return _save.apply(this,arguments);};

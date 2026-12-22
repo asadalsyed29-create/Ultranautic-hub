@@ -24,10 +24,12 @@ const HubGames = (() => {
   // NauticX calls these (it runs inside the hub, on the same site)
   async function send(g) { const j = await call('send', g); return j.again ? 'Your newer version replaced the one waiting for review.' : 'Sent! Outernautica will look at it. If it is accepted, everyone can play it in the hub.'; }
   const mine = () => call('mine', null, true).then(j => j.sent || []);
-  // the game NauticX should play: a published game, or (for Outernautica) one waiting for review
-  async function load(kind, id) {
-    if (kind === 'req') { const j = await call('requests/' + encodeURIComponent(id), null, true); return { name: j.name, data: j.data }; }
-    const j = await call('one/' + encodeURIComponent(id)); call('play', { id }).catch(() => { }); return { name: j.name, data: j.data };
+  // the game NauticX should play: a published game, or (for Outernautica) one waiting for review.
+  // edit: Outernautica's Open in editor (look-only copy; the server only gives it to Outernautica, and no play is counted)
+  async function load(kind, id, edit) {
+    if (edit && kind !== 'req') { const j = await call('edit/' + encodeURIComponent(id), null, true); return { name: j.name, data: j.data, by: j.by }; }
+    if (kind === 'req') { const j = await call('requests/' + encodeURIComponent(id), null, true); return { name: j.name, data: j.data, by: j.by }; }
+    const j = await call('one/' + encodeURIComponent(id)); call('play', { id }).catch(() => { }); return { name: j.name, data: j.data, by: j.by };
   }
   function play(id) { openApp('nauticx/index.html?game=' + encodeURIComponent(id)); }
 
@@ -42,7 +44,9 @@ const HubGames = (() => {
       <div class="bar" style="margin:0 0 12px"><button class="pri" data-open="nauticx/index.html?library=1">Make a game in NauticX</button></div>
       <div id="gmReq"></div><div class="gmGrid" id="gmAll"><p class="note">Loading…</p></div>`;
     el.onclick = onClick;
-    try { const L = await all(true); $('gmAll').innerHTML = L.length ? L.map(tile).join('') : '<p class="note">No games yet. Be the first to publish one!</p>'; }
+    // Outernautica gets Open in editor under every game
+    const cell = g => owner() ? `<div class="gmCell">${tile(g)}<button class="gmEdit" data-edit="${esc(g.id)}">Open in editor</button></div>` : tile(g);
+    try { const L = await all(true); $('gmAll').innerHTML = L.length ? L.map(cell).join('') : '<p class="note">No games yet. Be the first to publish one!</p>'; }
     catch (e) { $('gmAll').innerHTML = `<p class="note">${esc(e.message)}</p>`; }
     if (owner()) requests();
   }
@@ -50,13 +54,15 @@ const HubGames = (() => {
     let r; try { r = await call('requests', null, true); } catch (e) { $('gmReq').innerHTML = `<p class="note">${esc(e.message)}</p>`; return; }
     const L = r.requests || [];
     $('gmReq').innerHTML = !L.length ? '' : `<div class="hmHead"><h3>Waiting for your review</h3></div>` + L.map(q => `<section class="gmReq">${okIcon(q.icon) ? `<img src="${esc(q.icon)}" alt="">` : '<div></div>'}<div class="t"><b>${esc(q.name)}</b><div>by ${esc(q.by)} · ${q.parts | 0} parts, ${q.bots | 0} bots</div>${q.about ? `<p>${esc(q.about)}</p>` : ''}
-      <div class="bar"><button data-test="${esc(q.rid)}">Test</button><button class="pri" data-acc="${esc(q.rid)}">Accept</button><button data-dec="${esc(q.rid)}">Decline</button></div></div></section>`).join('');
+      <div class="bar"><button data-test="${esc(q.rid)}">Test</button><button data-editreq="${esc(q.rid)}">Open in editor</button><button class="pri" data-acc="${esc(q.rid)}">Accept</button><button data-dec="${esc(q.rid)}">Decline</button></div></div></section>`).join('');
   }
   async function onClick(e) {
-    const t = e.target.closest('[data-play],[data-test],[data-acc],[data-dec],[data-go],[data-open],[data-del]'); if (!t) return;
+    const t = e.target.closest('[data-play],[data-test],[data-edit],[data-editreq],[data-acc],[data-dec],[data-go],[data-open],[data-del]'); if (!t) return;
     if (t.dataset.play) return play(t.dataset.play);
     if (t.dataset.open) return openApp(t.dataset.open);
     if (t.dataset.go) return goTab(t.dataset.go);
+    if (t.dataset.edit) return openApp('nauticx/index.html?game=' + encodeURIComponent(t.dataset.edit) + '&edit=1');
+    if (t.dataset.editreq) return openApp('nauticx/index.html?greq=' + encodeURIComponent(t.dataset.editreq) + '&edit=1');
     if (t.dataset.test) return openApp('nauticx/index.html?greq=' + encodeURIComponent(t.dataset.test));
     const rid = t.dataset.acc || t.dataset.dec; if (!rid) return;
     t.disabled = true;

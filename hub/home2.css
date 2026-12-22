@@ -34,6 +34,7 @@
 .gmMake .im{border-style:dashed}.gmMake .im b{font-size:34px;font-weight:400;color:var(--dim);margin:0}
 .gmGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .gmGrid .gmTile{width:auto}
+.gmCell{display:flex;flex-direction:column;gap:6px;min-width:0}.gmCell .gmTile{width:auto}.gmEdit{width:100%}
 .gmReq{display:flex;gap:12px;background:var(--panel);border:1px solid var(--line);padding:10px;margin-bottom:10px}
 .gmReq img,.gmReq>div:first-child{width:84px;height:84px;object-fit:cover;flex:none;background:#061428}
 .gmReq .t{flex:1;min-width:0}.gmReq .t>div{font-size:12.5px;color:var(--dim)}.gmReq p{margin:6px 0 0;font-size:13.5px;color:var(--dim)}
