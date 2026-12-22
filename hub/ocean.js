@@ -40,6 +40,8 @@
   }
   function draw(t) {
     const dt = last ? Math.min(64, t - last) : 16;
+    // clear first: if the phone threw away the water picture while the hub was in the background, old frames must not pile up
+    x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.fillStyle = '#041a2b'; x.fillRect(0, 0, c.width, c.height);
     x.setTransform(D, 0, 0, D, 0, 0); x.drawImage(back, 0, 0, W, H);
     // light shafts from the surface, swaying slowly
     x.globalCompositeOperation = 'lighter';
@@ -81,6 +83,9 @@
   }
   const again = () => { clearTimeout(size.t); size.t = setTimeout(size, 150); };
   addEventListener('resize', again);
+  // Android can drop canvas pictures while the hub is hidden: paint everything again on the way back
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) size(); });
+  c.addEventListener('contextrestored', size); addEventListener('pageshow', e => { if (e.persisted) size(); });
   if (window.ResizeObserver) new ResizeObserver(() => { if (Math.abs(c.clientWidth - W) > 1 || Math.abs(c.clientHeight - H) > 1) again(); }).observe(c);
   size(); if (!still) requestAnimationFrame(loop);
 })();
