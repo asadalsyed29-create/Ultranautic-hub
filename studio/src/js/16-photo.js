@@ -136,7 +136,7 @@ function phDocRestore(s) {
 }
 function phSnapDoc() { DW.undo.push({ doc: phDocState() }); DW.redo = []; phUndoTrim(); dwUndoUI(); }
 function phUndoTrim() {
-  const size = e => e.doc ? e.doc.layers.reduce((a, L) => a + L.cv.width * L.cv.height * (L.mask ? 8 : 4), 0) : e.c.width * e.c.height * 4;
+  const size = e => (e.doc ? e.doc.layers.reduce((a, L) => a + L.cv.width * L.cv.height * (L.mask ? 8 : 4), 0) : e.c ? e.c.width * e.c.height * 4 : 0) + (e.trp ? e.trp.m.length : 0);
   let tot = DW.undo.reduce((a, e) => a + size(e), 0);
   while (DW.undo.length > 1 && (DW.undo.length > 40 || tot > 420e6)) tot -= size(DW.undo.shift());
 }

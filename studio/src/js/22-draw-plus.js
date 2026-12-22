@@ -125,7 +125,8 @@ dwStartStroke = (orig => function (t, p, e) {
   st.mir = st.maps.map(() => ({ b: st.b, size: st.size, color: st.color, last: null, dist: 0, n: 0, rnd: tipRand((Date.now() & 0xffff) + 7), pen: st.pen }));
   if (st.maps.length) { const sx = DW.stroke.getContext('2d'); st.maps.forEach((f, i) => { const q = f(p); dabTo(sx, st.mir[i], q.x, q.y, e.pressure || .5); }); }
   st.pp = paint && !st.direct && PERSP(DW_PREF.ruler) && DW.mode !== 'photo' ? { p0: { x: p.x, y: p.y }, dir: null } : null;
-  st.qs = paint && !st.direct ? { pts: [{ x: p.x, y: p.y }], last: { x: p.x, y: p.y }, timer: 0 } : null;
+  st.qs = paint && !st.direct && st.t !== 'eraser' ? { // holding still turns a brush stroke into a straight line; never the eraser, which pauses a lot
+    pts: [{ x: p.x, y: p.y }], last: { x: p.x, y: p.y }, timer: 0 } : null;
   return st;
 })(dwStartStroke);
 function redrawStraight(st, q) {
@@ -174,7 +175,7 @@ function buildIbBar() {
   if (!DW.stageEl) return; const old = $('#ibbar'); if (old) old.remove();
   const bar = h('div', { id: 'ibbar' });
   const size = vSlider({ min: 1, max: 500, log: true, get: () => DW_PREF[ibSizeKey()] || 10, set: v => { DW_PREF[ibSizeKey()] = Math.round(v * 10) / 10; savePref(); }, fmt: v => v < 10 ? v.toFixed(1) : Math.round(v) }); size.id = 'ibSize';
-  const op = vSlider({ min: 1, max: 100, step: 1, get: () => DW_PREF.op, set: v => { DW_PREF.op = v; savePref(); }, fmt: v => Math.round(v) + '%' }); op.id = 'ibOp';
+  const op = vSlider({ min: 1, max: 100, step: 1, get: () => DW_PREF[dwOpKey()], set: v => { DW_PREF[dwOpKey()] = v; savePref(); }, fmt: v => Math.round(v) + '%' }); op.id = 'ibOp';
   const col = colorBtn({ value: DW_PREF.color, onInput: (v, f) => { DW_PREF.color = v; savePref(); if (DW.colorBtn) DW.colorBtn.set(v); if (f) rememberColor(v); } }); col.id = 'ibColor'; col.classList.add('ibsw');
   bar.append(h('div', { class: 'iblab' }, 'Size'), size, h('div', { class: 'iblab' }, 'Opacity'), op, col, h('div', { id: 'ibCols' }),
     h('button', { class: 'ibb', title: 'Eyedropper', html: icon('dpick'), onclick: () => { DW_PREF.tool = 'pick'; savePref(); dwToolUI(); } }));

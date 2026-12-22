@@ -564,6 +564,7 @@ textarea.txt{height:76px;padding:6px 7px;resize:vertical;line-height:1.35}
 .nxlist .opt small{font-family:system-ui,sans-serif;color:var(--dim)}
 .fxcat{margin:10px 0 6px;font-size:12px;color:var(--dim);text-transform:none}
 .dwanim{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:var(--bg2,#1b1d22);border:1px solid var(--ln,#33363d);padding:4px 6px;z-index:5;white-space:nowrap}.dwanim .dwfnum{font-size:12px;min-width:44px;text-align:center;color:var(--dim)}
+.tile .galdel{position:absolute;right:3px;top:3px;width:28px;height:28px;background:rgba(0,0,0,.65);color:#fff;display:flex;align-items:center;justify-content:center;border:0}
 </style></head><body>
 <div id="app">
   <header id="top">
@@ -4933,6 +4934,8 @@ const DW_PREF = { tool: 'brush', brush: 0, eraser: 1, size: null, esize: 30, asi
 try { Object.assign(DW_PREF, JSON.parse(localStorage.getItem('fw-draw') || '{}')); } catch (e) { }
 if (DW_PREF.air == null) DW_PREF.air = BRUSHES.findIndex(b => b.cat === 'Airbrush');
 if (DW_PREF.water == null) DW_PREF.water = BRUSHES.findIndex(b => b.cat === 'Watercolor');
+// the eraser keeps its own strength, so a see-through brush never makes a weak eraser
+const dwOpKey = () => DW_PREF.tool === 'eraser' ? 'eop' : 'op';
 function savePref() { try { localStorage.setItem('fw-draw', JSON.stringify(DW_PREF)); } catch (e) { } }
 
 function newLayerCanvas(w, hh) { const c = document.createElement('canvas'); c.width = w; c.height = hh; return c; }
@@ -5019,11 +5022,11 @@ function dwToolUI() {
     const pv = h('canvas', { class: 'bprev' }); pv.width = 160; pv.height = 40; brushPreview(pv, b, t === 'eraser' ? '#e4e5e8ff' : DW_PREF.color);
     o.append(h('div', { class: 'dwo' }, h('label', null, t === 'eraser' ? 'Eraser tip' : t === 'air' ? 'Airbrush' : t === 'water' ? 'Watercolor' : 'Brush'), h('button', { class: 'bpick', onclick: () => dwBrushSheet(t) }, pv, h('span', null, b.n), h('small', null, b.cat))));
     o.append(sizeRow(pk.size));
-    o.append(rangeRow(t === 'eraser' ? 'Strength' : 'Opacity', { min: 1, max: 100, step: 1, value: DW_PREF.op, suf: '%', onInput: v => { DW_PREF.op = v; savePref(); } }));
+    o.append(rangeRow(t === 'eraser' ? 'Strength' : 'Opacity', { min: 1, max: 100, step: 1, value: DW_PREF[dwOpKey()], suf: '%', onInput: v => { DW_PREF[t === 'eraser' ? 'eop' : 'op'] = v; savePref(); } }));
     if (t !== 'eraser') o.append(rangeRow('Steady', { min: 0, max: 95, step: 1, value: DW_PREF.steady, suf: '%', onInput: v => { DW_PREF.steady = v; savePref(); } }));
     if (isPaint(t) && b.mode !== 'smudge' && b.mode !== 'blur') o.append(colorRow());
     if (DW_PREF.ruler !== 'off') o.append(h('div', { class: 'hint' }, 'The ruler is on: strokes that start near it follow it.'));
-    if (t === 'eraser') o.append(h('div', { class: 'hint' }, 'Erasing makes those parts see-through. Any brush can be an eraser tip.'));
+    if (t === 'eraser') o.append(h('div', { class: 'hint' }, 'Erasing on the layer "' + DW.layers[DW.cur].name + '". Pick another layer in Layers to erase there. Erasing makes those parts see-through. Any brush can be an eraser tip.'));
   } else if (t === 'fill') {
     o.append(h('div', { class: 'dwo' }, h('label', null, 'Mode'), segBox({ options: [{ v: 'fill', l: 'Fill' }, { v: 'erase', l: 'Erase' }], value: DW_PREF.fillMode, onChange: v => { DW_PREF.fillMode = v; savePref(); dwToolUI(); } })));
     o.append(rangeRow('Tolerance', { min: 0, max: 255, step: 1, value: DW_PREF.tol, onInput: v => { DW_PREF.tol = v; savePref(); } }));
@@ -5154,6 +5157,7 @@ function dwPt(e) { const r = DW.stageEl.getBoundingClientRect(), q = dwUnrot(e.c
 function dwSnap(L) { const c = newLayerCanvas(DW.w, DW.h); c.getContext('2d').drawImage(L.cv, 0, 0); DW.undo.push({ L, c }); phUndoTrim(); DW.redo = []; dirty(L); dwUndoUI(); }
 function dwSwap(from, to) {
   const s = from.pop(); if (!s) return;
+  if ('selp' in s) { to.push({ selp: DW.sel }); DW.sel = s.selp; phSelChanged(); dwUndoUI(); dwRender(); return; }
   if (s.doc) { to.push({ doc: phDocState() }); phDocRestore(s.doc); dwUndoUI(); dwRender(); return; }
   const own = s.L.owner || s.L;
   if (!DW.layers.includes(own) || s.L.cv.width !== s.c.width || s.L.cv.height !== s.c.height || (s.L.owner && s.L.cv !== own.mask)) { dwUndoUI(); return; }
@@ -5179,7 +5183,7 @@ function dabTo(sx, st, x, y, pr, layerCtx) {
 function stampAt(sx, st, x, y, pr, ang, layerCtx) {
   const b = st.b, R = st.rnd; st.n++;
   // taper: thin at the start of the stroke
-  const taper = b.tp ? Math.min(1, st.n / (6 + b.tp * 18)) : 1;
+  const taper = b.tp && st.t !== 'eraser' ? Math.min(1, st.n / (6 + b.tp * 18)) : 1; // the eraser is full size from the first touch
   let size = st.size * (st.pen ? .25 + pr * .75 : 1) * taper;
   if (b.mode === 'smudge' || b.mode === 'blur') { smudgeAt(layerCtx, st, x, y, size); return; }
   for (let k = 0; k < (b.cnt || 1); k++) {
@@ -5223,7 +5227,7 @@ function smudgeAt(x, st, px, py, size) {
   }
 }
 function dwBindStage(stage) {
-  const pts = new Map(); let st = null, pinch = null, sm = null, rd = null, phSt = null, tap = null;
+  const pts = new Map(); let st = null, pinch = null, sm = null, rd = null, phSt = null, tap = null, base = null;
   stage.addEventListener('pointerdown', e => {
     e.preventDefault(); stage.setPointerCapture(e.pointerId);
     pts.set(e.pointerId, dwUnrot(e.clientX, e.clientY));
@@ -5231,9 +5235,12 @@ function dwBindStage(stage) {
       if (st) { dwCancelStroke(st); st = null; }
       tap = null; if (DW.cursor) DW.cursor = null;
       if (phSt) { phSt.cancel ? phSt.cancel() : phSt.up && phSt.up(); phSt = null; }
+      // a pan or zoom never changes the picture: put back anything the first finger already did
+      if (base) { while (DW.undo.length > base.n) dwSwap(DW.undo, DW.redo); DW.redo = base.redo; if (DW.sel !== base.sel) { DW.sel = base.sel; DW.ants = base.ants; if (typeof phSelChanged === 'function') phSelChanged(); } dwUndoUI(); dwRender(); base = null; }
       const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, z: DW.view.z, vx: DW.view.x, vy: DW.view.y }; return;
     }
     if (pts.size > 2) return;
+    base = { n: DW.undo.length, redo: DW.redo.slice(), sel: DW.sel, ants: DW.ants };
     const p = dwPt(e), L = DW.layers[DW.cur], t = DW_PREF.tool;
     if (DW.panel && DW.panel.tap) { DW.panel.tap(p); return; }
     if (PH_H[t]) { phSt = PH_H[t].down(p, e) || null; dwRender(); return; }
@@ -5269,7 +5276,7 @@ function dwBindStage(stage) {
     { const p = dwPt(e); DW.cursor = { x: p.x, y: p.y, r: st.size / 2 }; } // the brush / eraser ring under the finger
     dwRender();
   });
-  const up = e => {
+  const up0 = e => {
     pts.delete(e.pointerId);
     if (pinch) { if (pts.size < 2) pinch = null; return; }
     if (tap) { const t_ = tap; tap = null; if (t_.id === e.pointerId && e.type === 'pointerup') { if (t_.t === 'pick') dwPick(t_.p); else dwFill(t_.p); } return; }
@@ -5278,6 +5285,8 @@ function dwBindStage(stage) {
     if (st) { dwEndStroke(st); st = null; } DW.stroking = false;
     if (DW.cursor && e.pointerType !== 'mouse') { DW.cursor = null; dwRender(); }
   };
+  // a selection made with one finger is a step that Undo can take back
+  const up = e => { up0(e); if (base && !pts.size) { if (DW.sel !== base.sel && DW.undo.length === base.n) { DW.undo.push({ selp: base.sel }); DW.redo = []; dwUndoUI(); } base = null; } };
   stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
   stage.addEventListener('pointerleave', () => { if (DW.cursor) { DW.cursor = null; dwRender(); } });
   stage.addEventListener('wheel', e => { e.preventDefault(); const r = stage.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, z0 = DW.view.z, z = clamp(z0 * Math.exp(-e.deltaY * .0015), .05, 40); DW.view = { z, x: mx - (mx - DW.view.x) * z / z0, y: my - (my - DW.view.y) * z / z0, fit: false }; dwRender(); }, { passive: false });
@@ -5299,10 +5308,10 @@ function dwStartStroke(t, p, e) {
 // how the current layer looks while the stroke is still going
 function dwLiveFor(st) {
   if (st.t === 'move') return L => st.moved || L.cv;
-  const tmp = newLayerCanvas(DW.w, DW.h), gtmp = st.b && st.b.grain && st.t !== 'line' && st.t !== 'shape' ? newLayerCanvas(DW.w, DW.h) : null;
+  const tmp = newLayerCanvas(DW.w, DW.h), gtmp = st.b && st.b.grain && st.t !== 'line' && st.t !== 'shape' && st.t !== 'eraser' ? newLayerCanvas(DW.w, DW.h) : null;
   return L => {
     const x = tmp.getContext('2d'); x.globalCompositeOperation = 'copy'; x.globalAlpha = 1; x.drawImage(L.cv, 0, 0);
-    x.globalAlpha = DW_PREF.op / 100;
+    x.globalAlpha = (st.t === 'eraser' ? DW_PREF.eop : DW_PREF.op) / 100;
     x.globalCompositeOperation = st.t === 'eraser' ? 'destination-out' : L.lock ? 'source-atop' : 'source-over';
     x.drawImage(phClipSel(gtmp ? grainStroke(DW.stroke, st.b.grain, gtmp) : DW.stroke), 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
     return tmp;
@@ -5348,9 +5357,9 @@ function dwEndStroke(st) {
   const L = st.L, x = L.cv.getContext('2d');
   if (st.t === 'move') { if (st.moved) { x.clearRect(0, 0, DW.w, DW.h); x.drawImage(st.moved, 0, 0); } }
   else if (!st.direct) {
-    x.save(); x.globalAlpha = DW_PREF.op / 100;
+    x.save(); x.globalAlpha = (st.t === 'eraser' ? DW_PREF.eop : DW_PREF.op) / 100;
     x.globalCompositeOperation = st.t === 'eraser' ? 'destination-out' : L.lock ? 'source-atop' : 'source-over';
-    x.drawImage(phClipSel(st.b && st.b.grain && st.t !== 'line' && st.t !== 'shape' && st.t !== 'gradient' ? grainStroke(DW.stroke, st.b.grain, newLayerCanvas(DW.w, DW.h)) : DW.stroke), 0, 0); x.restore();
+    x.drawImage(phClipSel(st.b && st.b.grain && st.t !== 'line' && st.t !== 'shape' && st.t !== 'gradient' && st.t !== 'eraser' ? grainStroke(DW.stroke, st.b.grain, newLayerCanvas(DW.w, DW.h)) : DW.stroke), 0, 0); x.restore();
   }
   dirty(L);
   DW.stroke.getContext('2d').clearRect(0, 0, DW.w, DW.h); DW.live = null; dwRender();
@@ -5668,7 +5677,7 @@ function phDocRestore(s) {
 }
 function phSnapDoc() { DW.undo.push({ doc: phDocState() }); DW.redo = []; phUndoTrim(); dwUndoUI(); }
 function phUndoTrim() {
-  const size = e => e.doc ? e.doc.layers.reduce((a, L) => a + L.cv.width * L.cv.height * (L.mask ? 8 : 4), 0) : e.c.width * e.c.height * 4;
+  const size = e => (e.doc ? e.doc.layers.reduce((a, L) => a + L.cv.width * L.cv.height * (L.mask ? 8 : 4), 0) : e.c ? e.c.width * e.c.height * 4 : 0) + (e.trp ? e.trp.m.length : 0);
   let tot = DW.undo.reduce((a, e) => a + size(e), 0);
   while (DW.undo.length > 1 && (DW.undo.length > 40 || tot > 420e6)) tot -= size(DW.undo.shift());
 }
@@ -5913,6 +5922,9 @@ const PH_TOOLS = [['tf', 'Move', 'ptf'], ['marquee', 'Select box', 'pmarq'], ['l
 Object.assign(DW_PREF, Object.assign({ selMode: 'new', feather: 0, marq: 'rect', lasso: 'free', wtol: 32, wcont: true, wall: true, qadd: true, qsmart: true, cropR: 'free', psize: 60, phard: 50, pstr: 50, csample: 'layer', caligned: true, gtype: 'linear', gcols: 'fb', grev: false, bg: '#ffffffff', drange: 'mid', sponge: 'desat', liq: 'push', tfKeep: true }, DW_PREF));
 // re-apply any saved preferences over the defaults above
 try { Object.assign(DW_PREF, JSON.parse(localStorage.getItem('fw-draw') || '{}')); } catch (e) { }
+// the eraser used to start as the grainy 2B pencil, which erased in patches: start with a solid round tip
+if (DW_PREF.eop == null) DW_PREF.eop = 100;
+if (DW_PREF.eraser === 1 || DW_PREF.eraser == null) DW_PREF.eraser = BRUSHES.findIndex(b => b.n === 'Technical pen 0.8');
 const PH_H = {};
 
 /* ---------- shared option rows ---------- */
@@ -7105,7 +7117,7 @@ function editorStart(mode) {
 })();
 
 /* ================= Nautic Studio: shell (name, storage, tool rail) ================= */
-const STUDIO_VER = 12;
+const STUDIO_VER = 16;
 document.title = 'Nautic Studio';
 Object.assign(ICONS, {
   shape: 'M4 4h7v7H4zM17.5 4.5l3.5 6h-7zM17.5 20a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM4 14h7v6H4z',
@@ -7685,7 +7697,8 @@ dwStartStroke = (orig => function (t, p, e) {
   st.mir = st.maps.map(() => ({ b: st.b, size: st.size, color: st.color, last: null, dist: 0, n: 0, rnd: tipRand((Date.now() & 0xffff) + 7), pen: st.pen }));
   if (st.maps.length) { const sx = DW.stroke.getContext('2d'); st.maps.forEach((f, i) => { const q = f(p); dabTo(sx, st.mir[i], q.x, q.y, e.pressure || .5); }); }
   st.pp = paint && !st.direct && PERSP(DW_PREF.ruler) && DW.mode !== 'photo' ? { p0: { x: p.x, y: p.y }, dir: null } : null;
-  st.qs = paint && !st.direct ? { pts: [{ x: p.x, y: p.y }], last: { x: p.x, y: p.y }, timer: 0 } : null;
+  st.qs = paint && !st.direct && st.t !== 'eraser' ? { // holding still turns a brush stroke into a straight line; never the eraser, which pauses a lot
+    pts: [{ x: p.x, y: p.y }], last: { x: p.x, y: p.y }, timer: 0 } : null;
   return st;
 })(dwStartStroke);
 function redrawStraight(st, q) {
@@ -7734,7 +7747,7 @@ function buildIbBar() {
   if (!DW.stageEl) return; const old = $('#ibbar'); if (old) old.remove();
   const bar = h('div', { id: 'ibbar' });
   const size = vSlider({ min: 1, max: 500, log: true, get: () => DW_PREF[ibSizeKey()] || 10, set: v => { DW_PREF[ibSizeKey()] = Math.round(v * 10) / 10; savePref(); }, fmt: v => v < 10 ? v.toFixed(1) : Math.round(v) }); size.id = 'ibSize';
-  const op = vSlider({ min: 1, max: 100, step: 1, get: () => DW_PREF.op, set: v => { DW_PREF.op = v; savePref(); }, fmt: v => Math.round(v) + '%' }); op.id = 'ibOp';
+  const op = vSlider({ min: 1, max: 100, step: 1, get: () => DW_PREF[dwOpKey()], set: v => { DW_PREF[dwOpKey()] = v; savePref(); }, fmt: v => Math.round(v) + '%' }); op.id = 'ibOp';
   const col = colorBtn({ value: DW_PREF.color, onInput: (v, f) => { DW_PREF.color = v; savePref(); if (DW.colorBtn) DW.colorBtn.set(v); if (f) rememberColor(v); } }); col.id = 'ibColor'; col.classList.add('ibsw');
   bar.append(h('div', { class: 'iblab' }, 'Size'), size, h('div', { class: 'iblab' }, 'Opacity'), op, col, h('div', { id: 'ibCols' }),
     h('button', { class: 'ibb', title: 'Eyedropper', html: icon('dpick'), onclick: () => { DW_PREF.tool = 'pick'; savePref(); dwToolUI(); } }));
@@ -10611,7 +10624,7 @@ PH_H.trace = {
     o.append(h('div', { class: 'dwo' }, h('label', null, ''), segBox({ options: TR_PICK, value: mode, onChange: v => { DW_PREF.trPick = v; savePref(); DW.trLasso = null; dwToolUI(); dwRender(); } })));
     o.append(rangeRow('Tolerance', { min: 1, max: 200, step: 1, value: DW_PREF.trTol, onInput: v => { DW_PREF.trTol = v; savePref(); } }));
     o.append(h('div', { class: 'dwo' }, h('label', null, ''),
-      h('button', { class: 'btn sm', onclick: () => { DW.trPick = null; dwRender(); } }, 'Clear pick'),
+      h('button', { class: 'btn sm', onclick: () => { if (!DW.trPick) return; trPickUndoStep(); DW.trPick = null; dwRender(); } }, 'Clear pick'),
       h('button', { class: 'btn sm', onclick: () => { trPickAll(); dwRender(); } }, 'Pick everything')));
     o.append(h('div', { class: 'hint' }, mode === 'tap' ? 'Tap a shape in the picture to pick it. Tap more shapes to add them.' : 'Draw a loop around the part you want. Only the shapes inside it are picked. Draw more loops to add more.'));
     o.append(h('div', { class: 'phtitle' }, 'Trace it'));
@@ -10628,7 +10641,7 @@ PH_H.trace = {
     if (!trSrc()) { toast('Add a picture first'); return null; }
     if (DW_PREF.trPick === 'lasso') {
       DW.trLasso = [p];
-      return { move(q) { const l = DW.trLasso, z = l[l.length - 1]; if (Math.hypot(q.x - z.x, q.y - z.y) * DW.view.z > 3) l.push(q); }, up() { const l = DW.trLasso; DW.trLasso = null; if (l && l.length > 2) trPickLasso(l); dwRender(); } };
+      return { move(q) { const l = DW.trLasso, z = l[l.length - 1]; if (Math.hypot(q.x - z.x, q.y - z.y) * DW.view.z > 3) l.push(q); }, up() { const l = DW.trLasso; DW.trLasso = null; if (l && l.length > 2) trPickLasso(l); dwRender(); }, cancel() { DW.trLasso = null; dwRender(); } };
     }
     return { up() { trPickTap(p); }, cancel() { } }; // a tap, picked when the finger lifts (two fingers move the view instead)
   },
@@ -10680,11 +10693,24 @@ function trInfo() {
   for (let y = 0; y < H; y += 2) idx.push(y * W, y * W + W - 1);
   return { src, fg: trFillHoles(trFg(src, W, H, trBgColors(src, idx)), W, H) };
 }
+// undo / redo also covers picking: an undo step { trp } holds the pick before the change ({ doc, trp } for a trace)
+const trPickCopy = () => DW.trPick ? { m: DW.trPick.m.slice() } : null;
+function trPickUndoStep() { DW.undo.push({ trp: trPickCopy() }); DW.redo = []; phUndoTrim(); dwUndoUI(); }
+dwSwap = (orig => function (from, to) {
+  const s = from[from.length - 1]; if (!s || !('trp' in s)) return orig.apply(this, arguments);
+  from.pop(); const cur = { trp: trPickCopy() }; if (s.doc) cur.doc = phDocState(); to.push(cur);
+  DW.trPick = s.trp ? { m: s.trp.m } : null;
+  if (s.doc) phDocRestore(s.doc);
+  dwUndoUI(); dwRender();
+})(dwSwap);
 function trPickAdd(m) {
   const n = DW.w * DW.h;
+  let any = 0; for (let i = 0; i < n; i++) if (m[i]) { any = 1; break; }
+  if (!any) return 0;
+  trPickUndoStep();
   if (!DW.trPick || DW.trPick.m.length !== n) DW.trPick = { m: new Uint8Array(n) };
-  const P_ = DW.trPick.m; let any = 0; for (let i = 0; i < n; i++) if (m[i]) { P_[i] = 1; any = 1; }
-  DW.trPick.cv = null; return any;
+  const P_ = DW.trPick.m; for (let i = 0; i < n; i++) if (m[i]) P_[i] = 1;
+  DW.trPick.cv = null; return 1;
 }
 function trPickAll() { if (!trPickAdd(trInfo().fg)) toast('Nothing stands out from the background. Try another Tolerance.'); }
 function trGrow(m, W, H, r) {
@@ -10747,9 +10773,9 @@ async function trAuto() {
     for (const pts of loops) { for (let k = 0; k < pts.length; k += 2) k ? x.lineTo(pts[k], pts[k + 1]) : x.moveTo(pts[k], pts[k + 1]); x.closePath(); }
     x.stroke();
   }
-  phSnapDoc();
+  DW.undo.push({ doc: phDocState(), trp: trPickCopy() }); DW.redo = []; phUndoTrim();
   DW.layers.splice(DW.layers.length, 0, L); DW.cur = DW.layers.length - 1; DW.trPick = null;
-  dwUndoUI(); dwRender(); toast('Traced onto "' + L.name + '". Hide the picture layer in Layers to see it on its own.');
+  dwUndoUI(); dwRender(); toast('Traced onto "' + L.name + '". New drawing now goes on that layer: pick the picture in Layers to change the picture.');
 }
 // outlines of a 0/1 mask: pixel edges chained into closed loops, then smoothed
 function trContours(m, W, H, speck) {
@@ -10788,6 +10814,102 @@ function trSmooth(p) {
   return out;
 }
 openDraw = (orig => function () { DW.trPick = null; DW.trSrc = null; DW.trLasso = null; return orig.apply(this, arguments); })(openDraw);
+
+/* ================= Nautic Studio: Draw / Photo gallery (shown in the UltraNautic Hub's Gallery tab too) ================= */
+/* Done saves the picture (all its layers) to the Gallery on this device. It only goes into the video when you
+   press "Add to video", or when it came from the video in the first place (Draw on picture / Edit drawing).
+   Gallery = IndexedDB 'nautic-studio-gallery', store 'art': { id, name, mode, w, h, at, thumb, flat (the finished picture), anim, layers: [{ ...meta, png, maskPng }] } */
+
+let GAL_DB = null;
+function galDb() {
+  if (GAL_DB) return GAL_DB;
+  GAL_DB = new Promise((res, rej) => { const r = indexedDB.open('nautic-studio-gallery', 1); r.onupgradeneeded = () => r.result.createObjectStore('art', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => { GAL_DB = null; rej(r.error); }; });
+  return GAL_DB;
+}
+async function galReq(mode, f) { const db = await galDb(); return new Promise((res, rej) => { const tx = db.transaction('art', mode), q = f(tx.objectStore('art')); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); }); }
+const galAll = async () => ((await galReq('readonly', s => s.getAll())) || []).sort((a, b) => b.at - a.at);
+const galGet = id => galReq('readonly', s => s.get(id));
+const galPut = rec => galReq('readwrite', s => s.put(rec));
+const galDel = id => galReq('readwrite', s => s.delete(id));
+
+// the picture in the editor, saved to the gallery (a new entry, or the one it was opened from)
+async function galSaveCurrent() {
+  if (DW.tf) phTfApply();
+  const layers = [];
+  for (const L of DW.layers) layers.push({ id: L.id, name: L.name, vis: L.vis, op: L.op, blend: L.blend, lock: L.lock, kind: L.kind, adj: L.adj, text: L.text, fx: L.fx, clip: L.clip, hold: L.hold, maskOff: L.maskOff,
+    png: L.kind === 'adj' ? null : await canvasBlob(L.cv), maskPng: L.mask ? await canvasBlob(L.mask) : null });
+  const flat = docFlat(), s = Math.min(1, 320 / Math.max(DW.w, DW.h)), th = newLayerCanvas(Math.max(1, Math.round(DW.w * s)), Math.max(1, Math.round(DW.h * s)));
+  th.getContext('2d').drawImage(flat, 0, 0, th.width, th.height);
+  let id = DW.galId || (DW.clip && DW.clip.galId), old = id ? await galGet(id) : null;
+  if (!old) id = uid();
+  const n = old ? old.name : DW.clip && DW.clip.name ? DW.clip.name : (DW.mode === 'photo' ? (DW.name || 'Photo') : 'Drawing') + ' ' + ((await galAll()).length + 1);
+  const flatBlob = await canvasBlob(flat);
+  await galPut({ id, name: n, mode: DW.mode, w: DW.w, h: DW.h, at: Date.now(), thumb: await canvasBlob(th), flat: flatBlob, anim: DW.anim && DW.anim.on ? { on: true, fps: DW.anim.fps, loop: DW.anim.loop } : null, layers: JSON.parse(JSON.stringify(layers.map(l => ({ ...l, png: null, maskPng: null })))).map((l, i) => ({ ...l, png: layers[i].png, maskPng: layers[i].maskPng })) });
+  DW.galId = id; if (DW.clip) DW.clip.galId = id;
+  return { n, flat: flatBlob };
+}
+async function galOpen(rec, mode) {
+  toast('Opening…', 6000);
+  const load = async b => { const c = newLayerCanvas(rec.w, rec.h); if (b) { const bm = await createImageBitmap(b); c.getContext('2d').drawImage(bm, 0, 0, rec.w, rec.h); } return c; };
+  const layers = [];
+  for (const l of rec.layers) { const L = { ...l, cv: await load(l.png) }; delete L.png; delete L.maskPng; if (l.maskPng) L.mask = await load(l.maskPng); layers.push(L); }
+  await openDraw(null, { src: layers[0].cv, w: rec.w, h: rec.h, layers, mode: mode || rec.mode, name: rec.name, galId: rec.id });
+  if (rec.anim) DW.anim = Object.assign({}, rec.anim);
+  toast(rec.name);
+}
+
+openDraw = (orig => function (c, opts) { DW.galId = opts && opts.galId || null; return orig.apply(this, arguments); })(openDraw);
+
+// Done = save to the gallery; "Add to video" = save and put it on the timeline
+closeDraw = (orig => async function (save, toVideo) {
+  if (!save) return orig.apply(this, arguments);
+  let r;
+  try { toast('Saving…', 8000); r = await galSaveCurrent(); } catch (e) { toast('Could not save to the gallery'); return; }
+  if (DW.clip || toVideo) return orig.call(this, true);
+  DW.on = false; DW.root.remove(); toast('Saved');
+  // saved; the picture can also go to the phone
+  const fname = r.n.replace(/[^\w\- ]+/g, '').trim() || 'drawing';
+  modal('Saved to your gallery', h('div', { class: 'note', style: { color: 'var(--tx)', fontSize: '13px' } }, '"' + r.n + '" is in your Gallery here and in the UltraNautic Hub. Open it again any time to keep drawing.'),
+    [{ l: 'Save picture to phone', onClick: () => { downloadBlob(r.flat, fname + '.png'); } }, { l: 'OK', pri: 1 }]);
+})(closeDraw);
+
+buildDrawUI = (orig => function () {
+  orig.apply(this, arguments);
+  const done = $('.dwtop .btn.pri', DW.root); if (!done) return;
+  if (!DW.clip) done.before(h('button', { class: 'btn', onclick: () => closeDraw(true, true) }, 'Add to video'));
+})(buildDrawUI);
+
+// the gallery on the Draw / Photo start screen
+editorStart = (orig => function (mode) {
+  orig.apply(this, arguments);
+  const all = $$('.estart'), body = all[all.length - 1]; if (!body) return;
+  const bg = body.closest('.modal-bg'), box = h('div');
+  body.querySelector('.ebigs').after(box);
+  const fill = async () => {
+    let list = []; try { list = await galAll(); } catch (e) { }
+    box.innerHTML = '';
+    box.append(h('div', { class: 'sect' }, 'Gallery'));
+    if (!list.length) { box.append(h('div', { class: 'note' }, 'Nothing saved yet. Press Done in the editor to save a picture here.')); return; }
+    const g = h('div', { class: 'grid' });
+    for (const r of list) {
+      const url = URL.createObjectURL(r.thumb);
+      g.append(h('div', { class: 'tile media', onclick: () => { if (bg) bg.remove(); closeSheets(); galOpen(r, mode); } },
+        h('img', { src: url, alt: '' }),
+        h('div', { class: 'nm' }, r.name),
+        h('button', { class: 'galdel', title: 'Delete', html: icon('trash'), onclick: async e => { e.stopPropagation(); if (await confirmBox('Delete "' + r.name + '" from the gallery?', 'Delete', 'Keep')) { await galDel(r.id); fill(); } } })));
+    }
+    box.append(g);
+  };
+  fill();
+  const hint = $('.hint', body); if (hint) hint.textContent = 'Draw, Photo and Animate share your work: switch at the top of the editor any time, and your layers come along. Done saves the picture to the Gallery. Add to video puts it on the video.';
+})(editorStart);
+
+// the hub's Gallery tab opens a picture here with studio/?gal=<id>
+(function galFromLink() {
+  const id = new URLSearchParams(location.search).get('gal'); if (!id) return;
+  const go = async () => { try { const r = await galGet(id); if (r) { history.replaceState(null, '', location.pathname); await galOpen(r); } else toast('That picture is not in the gallery any more'); } catch (e) { toast('Could not open the gallery'); } };
+  if (document.readyState === 'complete') setTimeout(go, 400); else addEventListener('load', () => setTimeout(go, 400));
+})();
 
 // inside UltraNautic Hub: the Hub button goes back to the hub
 (() => { const b = document.getElementById('bHub'); if (!b || parent === window) return; b.style.display = ''; b.onclick = () => { try { parent.postMessage({ t: 'ultranautic' }, location.origin); } catch (e) { } }; })();
