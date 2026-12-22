@@ -417,24 +417,34 @@ body:not(.touch) #baseBtns{right:calc(12px + var(--sr))}
 #baseBtns button{display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:12px;font-weight:700;color:#2a1a08;background:linear-gradient(#f2cf8a,#c8904a);border:2px solid #7a5232;box-shadow:0 3px 0 #7a5232}
 body.menuOpen #baseBtns{visibility:hidden}
 #baseMenu .baseRow{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
-#baseBuild{position:absolute;left:0;right:0;margin:0 auto;top:calc(6px + var(--st,0px));width:min(760px,calc(100vw - 360px));display:flex;flex-direction:column;gap:5px;padding:6px 8px;border-radius:12px;background:rgba(10,14,24,.82);border:1px solid rgba(160,190,230,.25);color:#fff;pointer-events:auto;z-index:6}
-#baseBuild.hidden,#baseBuild .hidden{display:none}
-#baseBuild .bbTop{display:flex;align-items:center;gap:6px}
-#baseBuild .bbTabs{flex:1;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
-#baseBuild .bbTabs button{background:rgba(255,255,255,.08);color:#fff;padding:4px 9px;font-size:12px;border-radius:99px;white-space:nowrap}
-#baseBuild .bbTabs button.on{background:#fff;color:#122241}
-#baseBuild .bbStrip{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:thin;padding-bottom:2px}
-#baseBuild .bbCard{flex:0 0 auto;width:104px;display:flex;flex-direction:column;gap:2px;padding:4px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(160,190,230,.14);color:#fff;font:inherit;text-align:center}
-#baseBuild .bbCard.on{border-color:#8fd0ff;box-shadow:0 0 0 1px #8fd0ff inset;background:rgba(143,208,255,.12)}
-#baseBuild .bbCard canvas{width:100%;height:auto;aspect-ratio:150/100;border-radius:5px;background:#11151e}
-#baseBuild .bbCard b{font:700 11px Georgia,serif;line-height:1.15}
-#baseBuild .bbBar{position:fixed;left:50%;bottom:calc(14px + var(--sb,0px));transform:translateX(-50%);width:min(620px,calc(100vw - 340px));display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:6px 8px;border-radius:12px;background:rgba(10,14,24,.82);border:1px solid rgba(160,190,230,.25)}
-body:not(.touch) #baseBuild .bbBar{width:min(620px,calc(100vw - 40px))}
-#baseBuild .bbInfo{flex:1 1 100%;font-size:12px;color:#d8e2f0;text-align:center;line-height:1.25}
-#baseBuild .bbInfo.bad{color:#ff9a8a}
-#baseBuild .bbBar button.on{background:#e85a4a;color:#fff}
-body.baseBuilding #sideBtns,body.baseBuilding #baseBtns,body.baseBuilding #quick{visibility:hidden}
+#baseEd3{position:fixed;inset:0;z-index:6;pointer-events:none;color:#fff}
+#baseEd3.hidden,#baseEd3 .hidden{display:none}
+#baseEd3 .ebCv{position:absolute;inset:0;width:100%;height:100%;pointer-events:auto;touch-action:none}
+#baseEd3 .ebTop{position:absolute;left:0;right:0;margin:0 auto;top:calc(6px + var(--st,0px));width:min(780px,calc(100vw - 250px));display:flex;flex-direction:column;gap:5px;padding:6px 8px;border-radius:12px;background:rgba(10,14,24,.82);border:1px solid rgba(160,190,230,.25);pointer-events:auto}
+#baseEd3 .ebTabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+#baseEd3 .ebTabs button{background:rgba(255,255,255,.08);color:#fff;padding:4px 9px;font-size:12px;border-radius:99px;white-space:nowrap}
+#baseEd3 .ebTabs button.on{background:#fff;color:#122241}
+#baseEd3 .ebStrip{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:thin;padding-bottom:2px}
+#baseEd3 .ebStrip.cust{flex-direction:column;gap:4px;max-height:min(34vh,190px);overflow-y:auto;overflow-x:hidden}
+#baseEd3 .bbCard{flex:0 0 auto;width:104px;display:flex;flex-direction:column;gap:2px;padding:4px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(160,190,230,.14);color:#fff;font:inherit;text-align:center}
+#baseEd3 .bbCard.on{border-color:#8fd0ff;box-shadow:0 0 0 1px #8fd0ff inset;background:rgba(143,208,255,.12)}
+#baseEd3 .bbCard canvas{width:100%;height:auto;aspect-ratio:150/100;border-radius:5px;background:#11151e}
+#baseEd3 .bbCard b{font:700 11px Georgia,serif;line-height:1.15}
+#baseEd3 .ebRow{display:flex;align-items:center;gap:5px;overflow-x:auto;scrollbar-width:none;flex:0 0 auto}
+#baseEd3 .ebRow>span{flex:0 0 86px;font:700 12px Georgia,serif;color:#d8e2f0}
+#baseEd3 .ebOpt{flex:0 0 auto;background:rgba(255,255,255,.08);color:#fff;padding:5px 9px;font-size:12px;border-radius:7px;white-space:nowrap;border:1px solid transparent}
+#baseEd3 .ebOpt.on{background:#fff;color:#122241}
+#baseEd3 .ebOpt.sw{width:26px;height:26px;padding:0;border:2px solid rgba(255,255,255,.25)}
+#baseEd3 .ebOpt.sw.on{border-color:#fff;box-shadow:0 0 0 2px #8fd0ff}
+#baseEd3 .ebHelp{margin:2px 0;font-size:12px;color:#d8e2f0;line-height:1.3}
+#baseEd3 .ebBar{position:absolute;left:0;right:0;margin:0 auto;bottom:calc(10px + var(--sb,0px));width:min(780px,calc(100vw - 24px));display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px 8px;border-radius:12px;background:rgba(10,14,24,.82);border:1px solid rgba(160,190,230,.25);pointer-events:auto}
+#baseEd3 .ebInfo{font-size:12px;color:#d8e2f0;text-align:center;line-height:1.25;min-height:1.2em}
+#baseEd3 .ebInfo.bad{color:#ff9a8a}
+#baseEd3 .ebRowB{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px}
+#baseEd3 .ebRowB b{font:700 13px Georgia,serif;min-width:60px;text-align:center}
+#baseEd3 .ebRowB i{width:10px}
+body.baseEd3 #sideBtns,body.baseEd3 #baseBtns,body.baseEd3 #quick,body.baseEd3 #stick,body.baseEd3 #jumpBtn,body.baseEd3 #people,body.baseEd3 #baseLift{visibility:hidden}
+@media (max-height:440px){#baseEd3 .bbCard{width:84px}#baseEd3 .ebInfo{font-size:11px}#baseEd3 .ebStrip.cust{max-height:30vh}}
 #baseLift{position:absolute;left:50%;bottom:calc(96px + var(--sb,0px));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;max-width:calc(100vw - 340px);padding:7px 10px;border-radius:12px;background:rgba(10,14,24,.85);border:1px solid rgba(160,190,230,.25);color:#fff;font:700 13px Georgia,serif;pointer-events:auto;z-index:5}
 #baseLift.hidden{display:none}
 #baseLift button.on{background:#8fd0ff;color:#0a1a2a}
-@media (max-height:440px){#baseBuild .bbCard{width:84px}#baseBuild .bbInfo{font-size:11px}}

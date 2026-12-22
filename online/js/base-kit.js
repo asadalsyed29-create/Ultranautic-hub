@@ -375,7 +375,7 @@ function bkGrid(pieces) {
   pieces.forEach((p, n) => { const f = bkFoot(p); if (!f) return; for (const c of f.cells) { const k = key(c[0], c[1], c[2]); if (g.has(k)) { bad.push(n); continue; } g.set(k, { n, c }); } });
   const cell = (i, j, l) => g.get(key(i, j, l)), at = (i, j, l) => { const e = cell(i, j, l); return e ? e.n : -1; };
   // does cell (i, j, l) open towards side s (world side)?
-  const opens = (i, j, l, s) => { const e = cell(i, j, l); if (!e) return false; const p = pieces[e.n], P = BK_PIECES[p[0]], ls = (s - (p[3] & 3) + 4) % 4; if (P.cat === 'hall') return !!P.open[ls]; if (P.openAt) return P.openAt(e.c[3], e.c[4], e.c[5], ls); return true; };
+  const opens = (i, j, l, s) => { const e = cell(i, j, l); if (!e) return false; const p = pieces[e.n], P = BK_PIECES[p[0]], ls = (s - (p[3] & 3) + 4) % 4; if (p[5] && p[5].shut && p[5].shut.includes(i + ',' + j + ',' + l + ',' + s)) return false; if (P.cat === 'hall') return !!P.open[ls]; if (P.openAt) return P.openAt(e.c[3], e.c[4], e.c[5], ls); return true; };
   // how two cells meet across side s: 'same' (one piece), 'door', 'open' (hall to hall), 'wall'
   const join = (i, j, l, s) => { const n = at(i, j, l), [dx, dz] = BK_SIDES[s], m = at(i + dx, j + dz, l); if (n < 0) return 'none'; if (m === n) return 'same'; if (m < 0) return 'wall'; if (!opens(i, j, l, s) || !opens(i + dx, j + dz, l, (s + 2) % 4)) return 'wall'; const a = BK_PIECES[pieces[n][0]].cat === 'hall', b = BK_PIECES[pieces[m][0]].cat === 'hall'; return a && b ? 'open' : 'door'; };
   // a lift shaft: lift cells stacked straight up and down join
@@ -398,12 +398,28 @@ function bkOnFloor(pieces, x, z, rad = 0.4, Gr, l = 0) {
 
 // build the whole base (in base-local coordinates; the caller moves it to the base's spot)
 function bkBuild(pieces, stuff, opt = {}) {
-  const K = opt.K || new BKit(!opt.noCollide), C = BK.C, H = BK.H, T = BK.T, Gr = bkGrid(pieces), open = !!opt.open; BK.open = open; // open: no roof and low walls in front (for pictures from above)
+  const K = opt.K || new BKit(!opt.noCollide), C = BK.C, H = BK.H, T = BK.T, Gr = bkGrid(pieces), open = !!(opt.open || opt.roofless), low = !!opt.open, only = opt.lv; BK.open = open; // open: no roof (and low walls in front, for pictures); lv: just that floor (the 3D editor)
   K.rnd = 12345;
-  const look = n => BK_LOOK[BK_PIECES[pieces[n][0]].look] || BK_LOOK.plain;
+  const look = n => bkLookOf(pieces[n]);
+  // a window in this wall? (either side can have put it there)
+  const winAt = (i, j, l, s) => { const k = (a, b, d) => a + ',' + b + ',' + l + ',' + d, n = Gr.at(i, j, l), [dx, dz] = BK_SIDES[s], m = Gr.at(i + dx, j + dz, l), c = n >= 0 && pieces[n][5], d = m >= 0 && pieces[m][5];
+    return !!((c && c.win && c.win.includes(k(i, j, s))) || (d && d.win && d.win.includes(k(i + dx, j + dz, (s + 2) % 4)))); };
   // a wall seen from one side, along x from u0 to u1, its face at z = T (the cell is at +z). door: a gap in the middle
-  const wallSide = (L, u0, u1, door, hh) => {
-    const segs = door ? [[u0, -BK.DW], [BK.DW, u1]] : [[u0, u1]];
+  const wallSide = (L, u0, u1, door, hh, win, niche) => {
+    const WW = 2.2, W0 = 1.0, W1 = 2.9, segs = door ? [[u0, -BK.DW], [BK.DW, u1]] : win ? [[u0, -WW], [WW, u1]] : [[u0, u1]];
+    if (win) { // a window: wall under and over it, a frame, glass, and (into the rock) a lit hollow with crystals
+      K.box(L.wm, -WW, 0, 0, WW, W0, T, L.wc, true); if (hh > W1) K.box(L.wm, -WW, W1, 0, WW, hh, T, L.wc, true);
+      if (L.low) K.box(L.low[0], -WW, 0, T, WW, Math.min(W0, 1.05), T + 0.03, L.low[1]); if (L.trim) K.box('wood', -WW, 0, T, WW, 0.14, T + 0.04, L.trim);
+      const fc = L.trim || '#5a3c28', fm = L.ribs ? 'metal' : 'wood';
+      K.box(fm, -WW - 0.1, W0 - 0.1, -0.02, WW + 0.1, W0 + 0.02, T + 0.18, fc); K.box(fm, -WW - 0.1, W1 - 0.02, -0.02, WW + 0.1, W1 + 0.1, T + 0.06, fc);
+      for (const sx of [-1, 1]) K.box(fm, sx * WW - 0.1, W0, -0.02, sx * WW + 0.1, W1, T + 0.06, fc); K.box(fm, -0.04, W0, T * 0.4, 0.04, W1, T * 0.6, fc);
+      K.box('glass', -WW, W0, T * 0.45, WW, W1, T * 0.55, glassC('#cfe8f8', 0.14)); K.solid(-WW, W0, 0, WW, W1, T);
+      if (niche) { const D = 1.4; K.box('rock', -WW - 0.3, W0 - 0.4, -D - 0.2, WW + 0.3, W0, 0, '#4a4452'); K.box('rock', -WW - 0.3, W1, -D - 0.2, WW + 0.3, W1 + 0.4, 0, '#3a3442'); K.box('rock', -WW - 0.3, W0, -D - 0.2, WW + 0.3, W1, -D, '#3a3442');
+        for (const sx of [-1, 1]) K.box('rock', sx > 0 ? WW : -WW - 0.3, W0, -D, sx > 0 ? WW + 0.3 : -WW, W1, 0, '#3a3442');
+        for (let k = 0; k < 7; k++) { const x = -WW + 0.4 + K.r() * (WW * 2 - 0.8), z = -D + 0.2 + K.r() * 0.8; K.ico('rock', x, W0 + 0.1, z, [0.25 + K.r() * 0.25, 0.2 + K.r() * 0.2, 0.25], 1, (p, q) => shadeC(BKc('#5a5466'), 0.7 + q * 0.3), (x2, y2, z2) => 0.04 * Math.sin(x2 * 13 + z2 * 7)); }
+        const cc = ['#8fd0ff', '#c89aff', '#7af0c8'][Math.floor(K.r() * 3)]; for (let k = 0; k < 4; k++) { const x = -WW + 0.6 + K.r() * (WW * 2 - 1.2), z = -D + 0.3 + K.r() * 0.6, h = 0.4 + K.r() * 0.7; K.push([x, W0, z], M4.rotZ((K.r() - 0.5) * 0.6)); K.lathe('plain', [[0, 0], [0.09, 0.05], [0.07, h * 0.8], [0, h]], 6, glowH(cc)); K.pop(); }
+        K.light([0, (W0 + W1) / 2, -0.6], 5, BKc(cc).slice(0, 3)); }
+    }
     for (const [a, b] of segs) if (b - a > 0.01) {
       K.box(L.wm, a, 0, 0, b, hh, T, L.wc, true);
       if (L.low) { K.box(L.low[0], a, 0, T, b, Math.min(hh, 1.05), T + 0.03, L.low[1]); if (hh > 1.12) K.box('wood', a, 1.05, T, b, 1.12, T + 0.06, L.trim || '#5a3c28'); }
@@ -418,10 +434,11 @@ function bkBuild(pieces, stuff, opt = {}) {
       K.box(L.fm, -BK.DW, -0.3, -0.001, BK.DW, 0.002, T + 0.001, L.trim || L.fc);
     }
   };
-  const roomWalls = (L, i, j, l, cx, cz, hh) => { for (let s = 0; s < 4; s++) { const J = Gr.join(i, j, l, s); if (J === 'same') continue; const [dx, dz] = BK_SIDES[s]; K.push([cx + dx * C / 2, 0, cz + dz * C / 2], M4.rotY(BK_ANG[s])); wallSide(L, -C / 2, C / 2, J === 'door', open && (s === 1 || s === 2) ? 1.0 : hh); K.pop(); } };
+  const roomWalls = (L, i, j, l, cx, cz, hh, wins) => { for (let s = 0; s < 4; s++) { const J = Gr.join(i, j, l, s); if (J === 'same') continue; const [dx, dz] = BK_SIDES[s], w = wins && J === 'wall' && winAt(i, j, l, s); K.push([cx + dx * C / 2, 0, cz + dz * C / 2], M4.rotY(BK_ANG[s])); wallSide(L, -C / 2, C / 2, J === 'door', low && (s === 1 || s === 2) ? 1.0 : hh, w && !(low && (s === 1 || s === 2)), w && Gr.at(i + dx, j + dz, l) < 0); K.pop(); } };
   K.push([0, 0, 0]);
   const cells = [...Gr.g.values()].sort((a, b) => a.c[2] - b.c[2] || a.c[1] - b.c[1] || a.c[0] - b.c[0]);
   for (const { n, c } of cells) {
+    if (only != null && c[2] !== only) continue;
     const [i, j, l, , , dl] = c, p = pieces[n], P = BK_PIECES[p[0]], L = look(n), [cx, cz] = bkCellC(i, j), hall = P.cat === 'hall', hh = hall ? BK.HH : H;
     K.push([0, bkFY(l), 0]);
     if (P.vert) { // stairs, ladders, lifts: walls here, the rest in the piece's own frame below
@@ -433,12 +450,12 @@ function bkBuild(pieces, stuff, opt = {}) {
         if (a0 >= a1 || b0 >= b1) K.box(L.fm, X0, -0.3, Z0, X1, 0, Z1, L.fc, true);
         else { if (b0 > Z0) K.box(L.fm, X0, -0.3, Z0, X1, 0, b0, L.fc, true); if (b1 < Z1) K.box(L.fm, X0, -0.3, b1, X1, 0, Z1, L.fc, true); if (a0 > X0) K.box(L.fm, X0, -0.3, b0, a0, 0, b1, L.fc, true); if (a1 < X1) K.box(L.fm, a1, -0.3, b0, X1, 0, b1, L.fc, true); }
       } else K.box(L.fm, cx - C / 2, -0.3, cz - C / 2, cx + C / 2, 0, cz + C / 2, L.fc, true);
-      if (open) { } else if (!P.dome) { if (L.cm === 'glass') { K.box('plain', cx - C / 2, H + 0.6, cz - C / 2, cx + C / 2, H + 0.7, cz + C / 2, glowH('#cfe6f4')); for (let u = -C / 2; u < C / 2; u += 2.5) { K.box('metal', cx + u - 0.06, H - 0.1, cz - C / 2, cx + u + 0.06, H + 0.6, cz + C / 2, L.ribs); } K.box('glass', cx - C / 2, H, cz - C / 2, cx + C / 2, H + 0.02, cz + C / 2, glassC('#d8f0ff', 0.12)); K.solid(cx - C / 2, H, cz - C / 2, cx + C / 2, H + 0.3, cz + C / 2); }
+      if (open) { } else if (!P.dome) { if (L.cm === 'glass') { K.box('plain', cx - C / 2, H + 0.6, cz - C / 2, cx + C / 2, H + 0.7, cz + C / 2, glowH('#cfe6f4')); for (let u = -C / 2; u < C / 2; u += 2.5) { K.box('metal', cx + u - 0.06, H - 0.1, cz - C / 2, cx + u + 0.06, H + 0.6, cz + C / 2, L.ribs || '#3a4a3a'); } K.box('glass', cx - C / 2, H, cz - C / 2, cx + C / 2, H + 0.02, cz + C / 2, glassC('#d8f0ff', 0.12)); K.solid(cx - C / 2, H, cz - C / 2, cx + C / 2, H + 0.3, cz + C / 2); }
         else K.box(L.cm, cx - C / 2, H, cz - C / 2, cx + C / 2, H + 0.3, cz + C / 2, L.cc, true); }
       else K.solid(cx - C / 2, H + 3, cz - C / 2, cx + C / 2, H + 3.3, cz + C / 2);
       if (L.beams && !P.dome && !open) for (let u = -C / 2 + 1.25; u < C / 2; u += 2.5) K.box('wood', cx - C / 2, H - 0.28, cz + u - 0.13, cx + C / 2, H, cz + u + 0.13, L.beams);
       if (L.ribs && L.cm !== 'glass' && !open) for (let u = -C / 2 + 1.25; u < C / 2; u += 2.5) K.box('metal', cx + u - 0.1, H - 0.2, cz - C / 2, cx + u + 0.1, H, cz + C / 2, L.ribs);
-      roomWalls(L, i, j, l, cx, cz, H);
+      roomWalls(L, i, j, l, cx, cz, H, true);
       if (P.dome && !open) { // the observatory's walls go up under its dome
         for (let s = 0; s < 4; s++) if (Gr.join(i, j, l, s) !== 'same') { const [dx, dz] = BK_SIDES[s]; K.push([cx + dx * C / 2, 0, cz + dz * C / 2], M4.rotY(BK_ANG[s])); K.box(L.wm, -C / 2, H, 0, C / 2, H + 3, T, L.wc, true); K.pop(); } }
       // a lamp in the middle of the ceiling
@@ -448,7 +465,7 @@ function bkBuild(pieces, stuff, opt = {}) {
     } else { // a hall cell: a 4 m wide corridor shaped by its arms
       K.push([cx, 0, cz]);
       for (let s = 0; s < 4; s++) {
-        const arm = Gr.opens(i, j, l, s), J = Gr.join(i, j, l, s), hw2 = open ? 1.0 : hh; K.push([0, 0, 0], M4.rotY(BK_ANG[s]));
+        const arm = Gr.opens(i, j, l, s), J = Gr.join(i, j, l, s), hw2 = low ? 1.0 : hh; K.push([0, 0, 0], M4.rotY(BK_ANG[s]));
         if (arm) {
           K.box(L.fm, -2, -0.3, -C / 2, 2, 0, -2, L.fc, true); if (!open) K.box(L.cm, -2.15, hh, -C / 2, 2.15, hh + 0.3, -2, L.cc, true);
           for (const sd of [-1, 1]) { K.push([sd * 2, 0, -3.5], M4.rotY(sd > 0 ? Math.PI / 2 : -Math.PI / 2)); wallSide(L, -1.5, 1.5, false, hw2); K.pop(); }
@@ -464,7 +481,7 @@ function bkBuild(pieces, stuff, opt = {}) {
         K.pop();
       }
       K.box(L.fm, -2, -0.3, -2, 2, 0, 2, L.fc, true); if (!open) K.box(L.cm, -2, hh, -2, 2, hh + 0.3, 2, L.cc, true); if (L.fm === 'rock') K.box('plain', -0.9, 0.004, -0.9, 0.9, 0.012, 0.9, '#7a3a32');
-      for (const [a, b] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) K.box(L.beams ? 'wood' : 'metal', a - 0.15, 0, b - 0.15, a + 0.15, open ? 1.0 : hh, b + 0.15, L.beams || L.ribs || '#5a5a5a');
+      for (const [a, b] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) K.box(L.beams ? 'wood' : 'metal', a - 0.15, 0, b - 0.15, a + 0.15, low ? 1.0 : hh, b + 0.15, L.beams || L.ribs || '#5a5a5a');
       if (open) { } else if (L.lamp === 'wall') { K.cyl('metal', 0, hh - 0.7, 0, 0.012, 0.012, 0.7, 4, '#2a2a2a'); K.lathe('metal', [[0.05, hh - 0.62], [0.24, hh - 0.86], [0.05, hh - 0.86]], 14, '#2a2a2a'); K.sph('plain', [0, hh - 0.86, 0], 0.09, 10, glowH('#ffd890')); }
       else { K.box('metal', -0.5, hh - 0.06, -0.25, 0.5, hh, 0.25, '#c8ccd4'); K.box('plain', -0.44, hh - 0.07, -0.19, 0.44, hh - 0.06, 0.19, glowH('#eaf6ff')); }
       K.pop(); K.light([cx, hh - 1, cz], 9, L.lc);
@@ -473,12 +490,12 @@ function bkBuild(pieces, stuff, opt = {}) {
   }
   // furnish each piece in its own frame
   pieces.forEach((p, n) => {
-    const P = BK_PIECES[p[0]], f = bkFoot(p); if (!P || !P.fill || Gr.bad.includes(n)) return;
+    const P = BK_PIECES[p[0]], f = bkFoot(p); if (!P || !P.fill || Gr.bad.includes(n) || (only != null && !f.cells.some(c => c[2] === only))) return;
     const mx = (f.ci - (BK.N - 1) / 2) * C, mz = (f.cj - (BK.N - 1) / 2) * C, fy = bkFY(f.l0), a = -(p[3] & 3) * Math.PI / 2, R = M4.rotY(a);
     // doors in the piece's own frame (on its top floor)
-    const doors = []; for (const [i, j, l] of f.cells) { if (l !== f.l0) continue; for (let s = 0; s < 4; s++) { const J = Gr.join(i, j, l, s); if (J !== 'door' && J !== 'open') continue; const [cx, cz] = bkCellC(i, j), wx = cx + BK_SIDES[s][0] * C / 2 - mx, wz = cz + BK_SIDES[s][1] * C / 2 - mz; const q = M4.apply3(M4.rotY(-a), [wx, 0, wz]); doors.push([q[0], q[2]]); } }
+    const doors = []; for (const [i, j, l] of f.cells) { if (l !== f.l0) continue; for (let s = 0; s < 4; s++) { const J = Gr.join(i, j, l, s); if (J !== 'door' && J !== 'open' && !(J === 'wall' && winAt(i, j, l, s))) continue; const [cx, cz] = bkCellC(i, j), wx = cx + BK_SIDES[s][0] * C / 2 - mx, wz = cz + BK_SIDES[s][1] * C / 2 - mz; const q = M4.apply3(M4.rotY(-a), [wx, 0, wz]); doors.push([q[0], q[2]]); } }
     const taken = [], hw = P.w * C / 2 - T - 0.05, hd = P.h * C / 2 - T - 0.05;
-    const F = { hw, hd, doors, w: P.w, h: P.h, L: BK_LOOK[P.look] || BK_LOOK.plain, open,
+    const F = { hw, hd, doors, w: P.w, h: P.h, L: bkLookOf(p), open,
       // for lifts: is there more of the shaft above / below?
       above: Gr.stacked(f.cells[0][0], f.cells[0][1], f.l0, -1), below: Gr.stacked(f.cells[0][0], f.cells[0][1], f.l0, 1),
       free: (x, z, r) => doors.every(([dx, dz]) => Math.hypot(x - dx, z - dz) > r + 1.9) && taken.every(([tx, tz, tr]) => Math.hypot(x - tx, z - tz) > r + tr),
@@ -488,9 +505,28 @@ function bkBuild(pieces, stuff, opt = {}) {
     K.push([mx, fy, mz], R); P.fill(K, F); K.pop();
   });
   // the player's own stuff
-  for (const s of stuff || []) if (BK_STUFF[s[0]]) bkStuff(K, s[0], s[1], s[2], s[3] || 0, s[4] || 0);
+  for (const s of stuff || []) if (BK_STUFF[s[0]] && (only == null || bkLvl(s[4] || 0) === only)) bkStuff(K, s[0], s[1], s[2], s[3] || 0, s[4] || 0);
   K.pop();
   return { K, Gr };
+}
+// what a room can be customized to in the 3D editor
+const BK_CUST = {
+  walls: [['', 'Style default'], ['plaster', 'Plaster'], ['brick', 'Brick'], ['wood', 'Wood planks'], ['metal', 'Metal'], ['hull', 'Hull plates'], ['rock', 'Rock'], ['deck', 'Tiles']],
+  floors: [['', 'Style default'], ['wood', 'Wood'], ['deck', 'Tiles'], ['plain', 'Carpet'], ['brick', 'Brick'], ['metal', 'Metal'], ['rock', 'Rock'], ['dirt', 'Dirt'], ['sand', 'Sand']],
+  ceils: [['', 'Style default'], ['plaster', 'Plaster'], ['wood', 'Wood'], ['metal', 'Metal'], ['rock', 'Rock'], ['glass', 'Glass with lights']],
+  col: { plaster: '#e8e0d0', brick: '#a8705a', wood: '#9a7050', metal: '#9aa2ac', hull: '#7a8a9a', rock: '#6a6270', deck: '#d8d4c8', carpet: '#7a2a2a', dirt: '#7a5a40', sand: '#d8c090', glass: '#d8e8f0' },
+  lights: [['#ffd8a0', 'Warm'], ['#fff4e8', 'White'], ['#a8d8ff', 'Cool blue'], ['#a0ffb0', 'Green'], ['#ffa8d8', 'Pink'], ['#c8a0ff', 'Purple'], ['#ffb060', 'Orange'], ['#ff7060', 'Red']],
+};
+const BK_CUST_COLS = ['#f4f0e8', '#e8e0d0', '#d8c8a8', '#c8a878', '#9a7050', '#6a4a32', '#3a2a20', '#a8705a', '#7a2a2a', '#c85a4a', '#e8a8a0', '#f0d070', '#a8c87a', '#5a8a5a', '#2a4a3a', '#8ac8d8', '#5a8ab8', '#2a3a6a', '#8a7ab8', '#4a3a5a', '#c8ccd4', '#8a929c', '#4a4e56', '#1e2024'];
+// a piece's look: its style, with what you changed in the editor (p[5]) on top
+const BK_LOWC = { wood: '#6a4a32', brick: '#8a5a48', metal: '#6a7078', rock: '#5a5262' };
+function bkLookOf(p) {
+  const P = BK_PIECES[p[0]], L0 = BK_LOOK[P.look] || BK_LOOK.plain, c = p[5]; if (!c) return L0; const L = Object.assign({}, L0);
+  if (c.wm) { L.wm = c.wm; L.rough = c.wm === 'rock' ? (L0.rough || '#5a5466') : null; L.ribs = c.wm === 'metal' || c.wm === 'hull' ? (L0.ribs || '#4a525c') : null; if (c.wm !== L0.wm) L.beams = null; }
+  if (c.wc) L.wc = c.wc; if (c.low !== undefined) L.low = c.low ? [c.low, c.lowc || BK_LOWC[c.low] || '#6a4a32'] : null;
+  if (c.fm) L.fm = c.fm; if (c.fc) L.fc = c.fc; if (c.cm) L.cm = c.cm; if (c.cc) L.cc = c.cc; if (c.trim !== undefined) L.trim = c.trim || null;
+  if (c.lamp) L.lamp = c.lamp; if (c.lc) { const v = BKc(c.lc), m = Math.max(v[0], v[1], v[2], 0.01); L.lc = [v[0] / m, v[1] / m, v[2] / m]; }
+  return L;
 }
 // the lamps that hang in the middle of a ceiling (K is at the ceiling)
 function bkLamp(K, lp) {
