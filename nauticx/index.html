@@ -6273,7 +6273,7 @@ svg.gbd{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;ove
 #gehand .ax{height:0;transform-origin:0 50%}#gehand .ax i{position:absolute;left:0;top:-3px;height:6px;right:12px}#gehand .ax b{position:absolute;right:-2px;top:-9px;width:0;height:0;border-top:9px solid transparent;border-bottom:9px solid transparent;border-left:16px solid}
 #gehand .ax.x i{background:#e53935}#gehand .ax.x b{border-left-color:#e53935}#gehand .ax.y i{background:#43a047}#gehand .ax.y b{border-left-color:#43a047}
 #gehand .ax .hit{position:absolute;left:0;right:-6px;top:-14px;height:28px;cursor:grab}
-#gehand .tbox{border:2px dashed #ffd23f;background:rgba(255,210,63,.12);cursor:move;box-sizing:border-box}
+#gehand .thint{left:50%;bottom:10px;transform:translateX(-50%);background:rgba(20,22,28,.92);color:#fff;font:600 13px system-ui,sans-serif;padding:6px 10px;border:1px solid #ffd23f;max-width:80%;text-align:center;pointer-events:none!important}#gehand .tbox{border:2px dashed #ffd23f;background:rgba(255,210,63,.12);cursor:move;box-sizing:border-box}
 #gehand .mc{width:18px;height:18px;margin:-9px 0 0 -9px;background:#ffd23f;border:2px solid #1b1c20;cursor:move}
 #gehand .box{pointer-events:none!important;border:1px dashed #ffd23f}#gehand .box>*{pointer-events:auto;position:absolute;touch-action:none}
 #gehand .ball{width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%!important;background:#2f7cf6;border:2px solid #fff;cursor:pointer}
@@ -6288,7 +6288,8 @@ const GEo=()=>window.bxGE;const curEl=()=>{const E=GEo();return E&&E.sel&&E.g.el
 const GEZ={z:1,x:0,y:0};
 const hand=()=>{let h=$('gehand');if(!h){h=document.createElement('div');h.id='gehand';$('view').appendChild(h);}return h;};
 const r1=v=>Math.round(v*10)/10;
-function place(){geFit();const E=GEo();const H=hand();const el=curEl();if(!E||E.preview||!el||document.body.classList.contains('ganim')){if(H.innerHTML)H.innerHTML='';return;}
+const tHint=m=>`<div class="thint">${m}</div>`;
+function place(){geFit();const E=GEo();const H=hand();const el=curEl();if(!E||E.preview||!el||document.body.classList.contains('ganim')){const m=E&&!E.preview&&!el&&tool==='text'&&!document.body.classList.contains('ganim')?tHint('Tap a button or text first, then drag the yellow box and the dots to edit its words.'):'';if(H.innerHTML!==m)H.innerHTML=m;return;}
  const node=document.querySelector(`#bxgui .gx[data-id="${el.id}"]`);if(!node){if(H.innerHTML)H.innerHTML='';return;}const vr=$('view').getBoundingClientRect(),nr=node.getBoundingClientRect();
  const k=window.bxGEk||1,cx=nr.left+nr.width/2-vr.left,cy=nr.top+nr.height/2-vr.top,w=node.offsetWidth*k,h=node.offsetHeight*k,rot=el.rot||0;let html='';
  if(tool==='move'){const L=Math.max(46,Math.min(90,Math.max(w,h)/2+30));html=`<div class="ax x" data-h="x" style="left:${cx}px;top:${cy}px;width:${L}px"><i></i><b></b><span class="hit"></span></div><div class="ax y" data-h="y" style="left:${cx}px;top:${cy}px;width:${L}px;rotate:-90deg"><i></i><b></b><span class="hit"></span></div><div class="mc" data-h="xy" style="left:${cx}px;top:${cy}px"></div>`;}
@@ -6296,10 +6297,10 @@ function place(){geFit();const E=GEo();const H=hand();const el=curEl();if(!E||E.
   if(ptEdit&&(el.shape==='Custom'))html+=ptsOf(el).map((p,i)=>`<div class="pt${i===ptSel?' on':''}" data-pt="${i}" style="left:${p[0]}%;top:${p[1]}%"></div>`).join('');
   else[[0,50,'-x'],[100,50,'+x'],[50,0,'-y'],[50,100,'+y'],[0,0,'-x-y'],[100,0,'+x-y'],[0,100,'-x+y'],[100,100,'+x+y']].forEach(([x,y,k])=>{html+=`<div class="ball${k.length>2?' c':''}" data-s="${k}" style="left:${x}%;top:${y}%"></div>`;});html+='</div>';}
  if(tool==='text'){html='';const sp=node.querySelector('.gi>.gtx');if(sp){const tr=sp.getBoundingClientRect();const tx=tr.left+tr.width/2-vr.left,ty=tr.top+tr.height/2-vr.top;
-  /* the words themselves: measure them with a range so the box hugs the text */let bw=tr.width,bh=tr.height;try{const rg=document.createRange();rg.selectNodeContents(sp);const rr=rg.getBoundingClientRect();if(rr.width>0){bw=rr.width;bh=rr.height;}}catch(_){}
+  /* the words themselves: measure them with a range so the box hugs the text */let bw=tr.width,bh=tr.height;try{const rg=document.createRange();rg.selectNodeContents(sp);const rr=rg.getBoundingClientRect();if(rr.width>0){bw=rr.width;bh=rr.height;}}catch(_){}/* small words still get handles big enough for a finger */bw=Math.max(bw,64);bh=Math.max(bh,36);
   const ta=(+el.trot||0);const R=Math.max(bw,bh)/2+18;const a=(ta-90)*Math.PI/180;
   html=`<div class="box" style="left:${tx-bw/2}px;top:${ty-bh/2}px;width:${bw}px;height:${bh}px;rotate:${ta}deg"><div class="ball" data-ts="1" style="left:calc(100% + 14px);top:calc(100% + 14px)"></div><div class="ball c" data-tsw="1" style="left:calc(100% + 14px);top:50%"></div><div class="ball c" data-tsh="1" style="left:50%;top:calc(100% + 14px)"></div></div><div class="tbox" data-tm="1" style="left:${tx-bw/2-6}px;top:${ty-bh/2-6}px;width:${bw+12}px;height:${bh+12}px;rotate:${ta}deg"></div><div class="knob" data-trt="1" style="left:${tx+Math.cos(a)*R}px;top:${ty+Math.sin(a)*R}px"></div>`;}
-  else html='';}
+  else html=tHint(['TextBox','Dropdown','Toggle','Slider','Slot','Image','Scroll'].includes(el.type)?'This kind of thing has no words to move. Pick a Button, Text, Frame or Shape.':'It has no words yet. Type some in the Text box on the right.');}
  if(tool==='turn'&&!ptEdit){const R=Math.max(w,h)/2+22;const a=(rot-90)*Math.PI/180;html=`<div class="ring" data-h="ring" style="left:${cx-R}px;top:${cy-R}px;width:${2*R}px;height:${2*R}px"></div><div class="knob" data-h="ring" style="left:${cx+Math.cos(a)*R}px;top:${cy+Math.sin(a)*R}px"></div>`;}
  if(H.innerHTML!==html)H.innerHTML=html;H.dataset.cx=cx;H.dataset.cy=cy;H.dataset.w=w;H.dataset.h=h;}
 window.bxGEHandles=place;
