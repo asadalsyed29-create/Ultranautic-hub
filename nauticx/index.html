@@ -2216,8 +2216,13 @@ function stopControl(){if(!G||!G.ctrl)return;const C=G.ctrl;G.ctrl=null;ctrlStyl
 /* things you let go of drop to the ground */
 function ctrlFallStep(dt){if(!G.ctrlFall||!G.ctrlFall.length)return;G.ctrlFall=G.ctrlFall.filter(F=>{const P=F.C.P;if(P.alive===false||(G.ctrl&&G.ctrl.P===P))return false;F.t+=dt;const st=ctrlSt(P);
   F.vy-=(G.gravity||196.2)*0.6*dt;st.Position=add(st.Position,[0,F.vy*dt,0]);const ns=ctrlCollide(F.C,F.R);if(ns.some(n=>n[1]>0.5)){F.vy=0;return false;}return F.t<8&&st.Position[1]>-500;});}
+function ctrlRiders(C){const P=C.P;const parts=P.kind==='model'?P.parts.filter(Q=>Q.alive&&Q.obb):(P.obb?[P]:[]);if(!parts.length)return [];
+ return G.humans.filter(h=>!h.dead&&!h.seat&&parts.some(Q=>{const B=Q.obb;if(B.sph)return len(sub(h.pos,B.c))<B.sph+0.6;const l=toLoc(h.pos,B);return Math.abs(l[0])<=B.h[0]+0.4&&Math.abs(l[2])<=B.h[2]+0.4&&l[1]>B.h[1]-0.6&&l[1]<B.h[1]+1.2;}));}
+function ctrlCarry(riders,p0,R0,p1,R1){if(!riders.length)return;const T=[[R0[0][0],R0[1][0],R0[2][0]],[R0[0][1],R0[1][1],R0[2][1]],[R0[0][2],R0[1][2],R0[2][2]]];const dy=(headingOf(R1)-headingOf(R0))/D2R;
+ riders.forEach(h=>{const loc=Rapply(T,sub(h.pos,p0));h.pos=add(p1,Rapply(R1,loc));if(isFinite(dy)&&typeof h.yaw==='number')h.yaw+=dy;if(h.roll)h.roll.last=h.pos.slice();});}
 function ctrlStep(dt){const C=G.ctrl;if(!C)return;const P=C.P;if(P.alive===false||(P.kind==='part'&&!P.alive)){stopControl();return;}C.t+=dt;
  const st=ctrlSt(P);const K=G.keys;const mode=C.mode,sp=C.speed,opt=C.opt;
+ /* players and bots standing on it ride along instead of sliding off */const riders=ctrlRiders(C);const rp0=st.Position.slice(),rR0=eulerR(st.Orientation);
  const ix=opt.lr?clamp(joy.x+(K.d?1:0)-(K.a?1:0),-1,1):0,iy=opt.fb?clamp(joy.y+(K.s?1:0)-(K.w?1:0),-1,1):0;
  const upKey=opt.ud&&(ctrlUpHeld||K[' ']||K.e),dnKey=opt.ud&&(ctrlDnHeld||K.shift||K.q||K.control);
  const up=(mode==='roll'?0:(upKey?1:0)),dn=dnKey?1:0;
@@ -2275,6 +2280,7 @@ function ctrlStep(dt){const C=G.ctrl;if(!C)return;const P=C.P;if(P.alive===false
  if(st.Position[1]<-500){st.Position=add(st.Position,[0,0,0]);stopControl();return;}
  if(C.remote){const me=G.player;if(!me||me.dead||me.noChar){stopControl();return;}if(C.range>0){const c0=add(me.pos,[0,2,0]);const d=sub(st.Position,c0);const L=len(d);if(L>C.range){st.Position=add(c0,mul(d,C.range/L));const nd=norm(d);const vn=dot(C.vel,nd);if(vn>0)C.vel=sub(C.vel,mul(nd,vn));}}}
  st.Orientation=R2euler(R);if(P.kind==='part'&&P.obb)P.obb=obbOfSt(st);
+ ctrlCarry(riders,rp0,rR0,st.Position,R);
  G.player.frozen=Math.max(G.player.frozen||0,0.15);}
 /* the control camera: it always follows the part you control (never the player, never a camera part) */
 function ctrlCam(dt){const C=G.ctrl;if(!C||C.remote)return;const st=ctrlSt(C.P);const k=1-Math.exp(-12*dt);const B=ctrlBox(C,st.Position,eulerR(st.Orientation));const ext=ctrlUpExt(B);
