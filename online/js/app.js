@@ -719,12 +719,19 @@
   const grantMsg = g => 'name:' + g.k + ':' + g.f + ':' + g.t;
   const okGrant = g => !!g && typeof g.k === 'string' && g.k.length > 0 && g.k.length <= 20 && typeof g.f === 'string' && g.f.length > 0 && g.f.length <= 20 && Number.isFinite(+g.t) && typeof g.s === 'string' && g.s.length < 200;
   const grants = new Map(), grantChecked = new Map();
-  function checkGrant(g) { if (reservedName(g.k) || isRandomName(g.k)) return Promise.resolve(false); let v = grantChecked.get(g.s); if (!v) { v = adminVerify(grantMsg(g), g.s); grantChecked.set(g.s, v); } return v; }
+  // notes signed by the hub (your hub username = your name) are checked with the hub's own key, from /api/social/namekey
+  let hubNameKey = store.json('hubnamekey', null);
+  const hubKeyReady = fetch('/api/social/namekey', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (j && typeof j.x === 'string' && typeof j.y === 'string' && j.x.length < 60 && j.y.length < 60) { hubNameKey = { x: j.x, y: j.y }; store.set('hubnamekey', JSON.stringify(hubNameKey)); } }).catch(() => {});
+  async function hubVerify(msg, sig) {
+    if (!hubNameKey) await hubKeyReady; if (!hubNameKey) return false;
+    try { const k = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: hubNameKey.x, y: hubNameKey.y }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']); return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, unb64u(sig), new TextEncoder().encode(msg)); } catch (e) { return false; }
+  }
+  function checkGrant(g) { if (reservedName(g.k) || isRandomName(g.k)) return Promise.resolve(false); let v = grantChecked.get(g.s); if (!v) { v = g.h ? hubVerify(grantMsg(g), g.s) : adminVerify(grantMsg(g), g.s); grantChecked.set(g.s, v); if (g.h) v.then(ok => { if (!ok) grantChecked.delete(g.s); }); } return v; }
   async function takeGrants(list) {
     const fresh = [];
     for (const g0 of (Array.isArray(list) ? list : []).slice(0, 300)) {
       if (!okGrant(g0)) continue;
-      const n = cleanName(g0.n), g = { k: g0.k, f: g0.f, t: +g0.t, s: g0.s, n: nameKey(n) === g0.k ? n : '' };
+      const n = cleanName(g0.n), g = { k: g0.k, f: g0.f, t: +g0.t, s: g0.s, n: nameKey(n) === g0.k ? n : '' }; if (g0.h) g.h = 1;
       const have = grants.get(g.k); if (have && have.t >= g.t) continue;
       if (!(await checkGrant(g))) continue;
       const now = grants.get(g.k); if (now && now.t >= g.t) continue;
@@ -743,6 +750,7 @@
     for (const q of [...G.players.values()]) {
       const fp = q === G.me ? (idKey && idKey.fp) : q.fp;
       if (fp !== g.f || nameKey(q.name) === g.k) continue;
+      if (g.h && !isRandomName(q.name) && nameKey(q.wantName || (q === G.me ? store.get('name', '') : '')) !== g.k) continue; // a hub note doesn't change a name the player picked
       const name = g.n || (nameKey(q.wantName) === g.k ? cleanName(q.wantName) : '') || g.k;
       if (q === G.me) gotName(name); else { q.name = name; Net.toOne(q.id, { t: 'gotname', name }); }
     }
@@ -765,6 +773,28 @@
   // ---------- game state ----------
   let G = null;
   const grantsReady = takeGrants(store.json('namegrants', [])); // names the owner gave back, kept on this phone
+  // your hub username always belongs to you in Nautic Online: the hub signs it for this phone
+  async function hubNameGrant() {
+    try {
+      const A = window.parent !== window && window.parent.HubAccount; if (!A) return;
+      const acct = JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); if (!acct || !acct.name) return;
+      const k = await myIdentity(); if (!k.fp) return; await grantsReady;
+      const have = grants.get(nameKey(acct.name)), switched = store.get('hubnameset', '') === nameKey(acct.name);
+      if (have && have.f === k.fp && switched) return;
+      const u = await A.user(); if (!u) return;
+      const r = await fetch('/api/social/namegrant', { method: 'POST', headers: { authorization: 'Bearer ' + await u.getIdToken(), 'content-type': 'application/json' }, body: JSON.stringify({ fp: k.fp }) });
+      if (!r.ok) return; const j = await r.json();
+      const fresh = await takeGrants([j]), g = grants.get(j.k);
+      if (j.use && !switched && g && g.f === k.fp) { // the owner asked for this player to get their hub username back
+        store.set('hubnameset', j.k); store.set('name', g.n || j.k); nameInput.value = g.n || j.k;
+        if (G) { if (G.role === 'guest') Net.toKeeper({ t: 'ngrant', list: [g], want: 1 }); else { G.me.name = G.profile.name = g.n || j.k; renderPeople(); Net.toAll({ t: 'roster', roster: roster() }); } sys('Your name ' + (g.n || j.k) + ' is yours again!'); }
+        return;
+      }
+      if (fresh.length && G) { if (G.role === 'guest') Net.toKeeper({ t: 'ngrant', list: fresh }); else { Net.toAll({ t: 'ngrant', list: fresh }); fresh.forEach(giveNameNow); } }
+    } catch (e) {}
+  }
+  const hubGrantReady = hubNameGrant();
+  const hubGrantWait = () => Promise.race([hubGrantReady, new Promise(r => setTimeout(r, 4000))]);
   let saveKey = 'world5'; // the main world; each server has its own saved copy ('srvworld.<id>')
   function saved() { return store.json(saveKey, {}); }
   function saveWorld() { if (G && G.server && G.role === 'guest') G.dirty = true; // guests keep a copy too, so the server lives on
@@ -848,7 +878,7 @@
       G.role = role; G.lastHeard = performance.now();
       if (role !== 'guest') break;
       say('Joining the world…');
-      const k = await myIdentity(); if (G !== g) return;
+      const k = await myIdentity(); await hubGrantWait(); if (G !== g) return;
       Net.toKeeper({ t: 'hello', ...G.profile, ng: grantList(), pub: k.pub, p: G.body.p.map(v => +v.toFixed(2)), pwh: G.server ? G.server.pwh || '' : '' });
       if (await waitWelcome(12000)) return;
       if (G !== g || G.role !== 'guest') return; // left, or got sent back to the menu
@@ -864,7 +894,7 @@
     G.players.clear(); G.players.set('keeper', G.me);
     G.me.admin = !!(await adminSign(store.get('pass', ''), 'self-' + Math.random()));
     if (G.me.admin) await refreshProof(); else { G.me.proof = null; if (reservedName(G.me.name)) G.me.name = G.profile.name = randomName(); }
-    await grantsReady;
+    await grantsReady; await hubGrantWait();
     { const k = await myIdentity(), key = nameKey(G.me.name), owner = G.names.get(key);
       if (!G.me.admin && owner && owner !== k.fp) { const was = G.me.name; G.me.name = G.profile.name = randomName(); setTimeout(() => sys('The name "' + was + '" already belongs to another player, so you are ' + G.me.name + ' for now. Pick a new name in the menu!'), 1500); }
       else if (!owner && !isRandomName(G.me.name) && k.fp && !reservedName(G.me.name)) { G.names.set(key, k.fp); G.dirty = true; } }
@@ -1087,7 +1117,8 @@
     } else if (m.t === 'bossHit') {
       bossHit(p);
     } else if (m.t === 'ngrant') {
-      if (p.admin && allow(id, 'ng', 5, 10000)) takeGrants(m.list).then(fresh => { if (fresh.length && G) { Net.toAll({ t: 'ngrant', list: fresh }); fresh.forEach(giveNameNow); } });
+      if (allow(id, 'ng', 5, 10000)) takeGrants(m.list).then(fresh => { if (!G) return; if (fresh.length) { Net.toAll({ t: 'ngrant', list: fresh }); fresh.forEach(giveNameNow); }
+        if (m.want && Array.isArray(m.list) && m.list[0] && typeof m.list[0].k === 'string') { const g = grants.get(m.list[0].k); if (g && g.f === p.fp && p.idOk && nameKey(p.name) !== g.k) { p.wantName = g.n || g.k; giveNameNow(g); } } });
     } else if (m.t === 'adminCmd') {
       if (p.admin) adminCommand(p, typeof m.o === 'string' ? cleanText(m.o) : m.o);
     }

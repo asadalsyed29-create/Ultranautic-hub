@@ -144,3 +144,4 @@ const HubAccount = (() => {
   function rename(a) { save(Object.assign(saved() || {}, a)); paintBar(); }
   return { init, get: saved, signOut, checkName, user, needSignIn, rename, start, get db() { return db; }, get fs() { return firebase.firestore; } };
 })();
+window.HubAccount = HubAccount; // apps inside the hub (same site) use it to ask the Worker for things with your sign-in
