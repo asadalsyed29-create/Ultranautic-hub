@@ -2191,6 +2191,10 @@ function ctrlCollide(C,R){const st=ctrlSt(C.P);const ns=[];const rad=len(st.Size
  return ns;}
 /* first thing under a point (solids, plus water when asked) */
 window.bxRayDown=(...a)=>ctrlRayDown(...a);
+/* is the straight line from the eye to p blocked by a part? (GUIs on parts hide behind walls) */
+window.bxSightBlocked=function(eye,p){const d=sub(p,eye);const L=len(d);if(L<0.05)return false;const n=mul(d,1/L);const maxT=L-0.06;
+ if(G){for(const Q of G.parts){if(!Q.alive||!Q.obb||(Q.st.Transparency||0)>=0.95)continue;const t=rayOBB(eye,n,Q.obb,maxT);if(t!=null&&t>0.02)return true;}return false;}
+ for(const o of S.items){if(o.cls!=='Part'||!o.props||(o.props.Transparency||0)>=0.95)continue;let B;try{B=obbOfSt(o.props);}catch(e){continue;}const t=rayOBB(eye,n,B,maxT);if(t!=null&&t>0.02)return true;}return false;};
 function ctrlRayDown(C,p,maxT,water){let best=null;const d=[0,-1,0];
  for(const Q of G.parts){if(!Q.alive||!Q.obb||ctrlMine(C,Q))continue;const isW=Q.f&&Q.f.water;if(!(Q.collide||(water&&isW)))continue;if(Q.st.Transparency>=1.01&&!isW)continue;
   if(Math.abs(Q.st.Position[0]-p[0])>(Q.brad||len(Q.st.Size)/2)+1||Math.abs(Q.st.Position[2]-p[2])>(Q.brad||len(Q.st.Size)/2)+1)continue;
@@ -2204,7 +2208,7 @@ function startControl(P,arg,remote){if(!G||!P)return;if(P.kind==='bot'||P.kind==
  const st=ctrlSt(P);let R0=P.kind==='part'&&P.dyn&&P.R?P.R:eulerR(st.Orientation);if(P.kind==='part'&&P.dyn&&P.R)st.Orientation=R2euler(P.R);
  const yaw=headingOf(R0);const base=Rmul(Ryaw(-yaw),R0);
  const C={P,mode,speed:O.speed||A.speed||CTRL_SPEED[mode],tm:O.turnK,am:O.accK,yaw,base,pitch:0,roll:0,vel:[0,0,0],fs:0,tilt:[0,0],spinR:null,grounded:false,t:0,wasDyn:P.kind==='part'&&!!P.dyn,opt:O};
- if(P.kind==='model'){if(P.body){P.body.alive=false;P.body=null;}P.rigid=true;P.parts.forEach(Q=>{if(Q.dyn){if(Q.R)Q.st.Orientation=R2euler(Q.R);Q.dyn=false;Q.vel=[0,0,0];}});const Rr=eulerR(st.Orientation);P.parts.forEach(Q=>{Q.mOff=Rapply([Rr[0].slice(),Rr[1].slice(),Rr[2].slice()].map((c,i)=>[Rr[0][i],Rr[1][i],Rr[2][i]]),sub(Q.st.Position,st.Position));Q.localOri=R2euler(Rmul([[Rr[0][0],Rr[1][0],Rr[2][0]],[Rr[0][1],Rr[1][1],Rr[2][1]],[Rr[0][2],Rr[1][2],Rr[2][2]]],eulerR(Q.st.Orientation)));});}
+ if(P.kind==='model'){/* only re-measure where each part sits when the parts moved on their own; re-measuring a model that was already moving as one piece mixed its tilt into the parts each time, so a turned model slowly lost its angle */const loose=!P.rigid||!!P.body||P.parts.some(Q=>Q.dyn||!Q.mOff);if(P.body){P.body.alive=false;P.body=null;}P.rigid=true;P.parts.forEach(Q=>{if(Q.dyn){if(Q.R)Q.st.Orientation=R2euler(Q.R);Q.dyn=false;Q.vel=[0,0,0];}});const Rr=eulerR(st.Orientation);if(loose)P.parts.forEach(Q=>{Q.mOff=Rapply([Rr[0].slice(),Rr[1].slice(),Rr[2].slice()].map((c,i)=>[Rr[0][i],Rr[1][i],Rr[2][i]]),sub(Q.st.Position,st.Position));Q.localOri=R2euler(Rmul([[Rr[0][0],Rr[1][0],Rr[2][0]],[Rr[0][1],Rr[1][1],Rr[2][1]],[Rr[0][2],Rr[1][2],Rr[2][2]]],eulerR(Q.st.Orientation)));});}
  else{if(P.dyn&&P.vel)C.vel=P.vel.slice();P.dyn=false;P.vel=[0,0,0];if(P.w)P.w=[0,0,0];}
  if(mode==='roll')C.spinR=R0;
  if(mode==='hover'){const B=ctrlBox(C,st.Position,R0);const hit=ctrlRayDown(C,st.Position,400,true);C.hoverH=hit?clamp(hit.t-ctrlUpExt(B),3,40):5;}
@@ -6305,8 +6309,10 @@ function place(){geFit();const E=GEo();const H=hand();const el=curEl();if(!E||E.
  if(H.innerHTML!==html)H.innerHTML=html;H.dataset.cx=cx;H.dataset.cy=cy;H.dataset.w=w;H.dataset.h=h;}
 window.bxGEHandles=place;
 /* words that don't fit their box get smaller until they do (A.R.R.O.W used to break into lines and only the middle line showed) */
-function fitText(gi){const sp=gi.querySelector(':scope>.gtx');if(!sp||!gi.clientWidth||!gi.clientHeight)return;const key=sp.textContent+'|'+gi.style.fontSize+'|'+gi.clientWidth+'x'+gi.clientHeight+'|'+getComputedStyle(gi).getPropertyValue('--gs');if(gi._fk===key)return;gi._fk=key;
+function fitText(gi){const sp=gi.querySelector(':scope>.gtx');if(!sp||!gi.clientWidth||!gi.clientHeight)return;if(getComputedStyle(gi).overflow==='visible'){if(gi.style.getPropertyValue('--fit'))gi.style.removeProperty('--fit');gi._fk='';return;}const key=sp.textContent+'|'+gi.style.fontSize+'|'+gi.clientWidth+'x'+gi.clientHeight+'|'+getComputedStyle(gi).getPropertyValue('--gs');if(gi._fk===key)return;gi._fk=key;
  gi.style.setProperty('--fit','1');let f=1;for(let k=0;k<4;k++){const w=sp.scrollWidth,h=sp.offsetHeight;const r=Math.min(gi.clientWidth/Math.max(1,w),gi.clientHeight/Math.max(1,h));if(r>=0.995)break;f=Math.max(0.05,f*r*0.98);gi.style.setProperty('--fit',f.toFixed(3));}}
+/* words may go outside their box (buttons and texts): those don't shrink */
+{const st=document.createElement('style');st.textContent='.gi:has(>.gtx):not(:has(.gx)){overflow:visible}';document.head.appendChild(st);}
 window.bxFitText=(root)=>{(root||document).querySelectorAll('.gi>.gtx').forEach(sp=>{try{fitText(sp.parentNode);}catch(e){}});};
 setInterval(()=>window.bxFitText(),300);
 
@@ -6332,7 +6338,7 @@ window.bxGEZoom=geZoom;
   if(pins.size>=2){e.stopImmediatePropagation();e.preventDefault();}
   if(pins.size===2){const [a,b]=[...pins.values()];p0={d:Math.hypot(a[0]-b[0],a[1]-b[1]),z:GEZ.z};pan=null;pinched=true;
    try{if(snap&&bxGE.g){const was=JSON.parse(snap);bxGE.g.els.splice(0,bxGE.g.els.length,...was);bxGERedraw();place();}}catch(_){}}
-  else if(pins.size===1&&!e.target.closest('.gx')&&GEZ.z>1)pan={x:e.clientX,y:e.clientY,ox:GEZ.x,oy:GEZ.y,moved:false};},true);
+  else if(pins.size===1&&!e.target.closest('.gx')&&!(Hd&&Hd.contains(e.target))&&GEZ.z>1)pan={x:e.clientX,y:e.clientY,ox:GEZ.x,oy:GEZ.y,moved:false};},true);
  addEventListener('pointermove',e=>{if(!pins.has(e.pointerId))return;pins.set(e.pointerId,[e.clientX,e.clientY]);
   if(pinched){e.stopImmediatePropagation();e.preventDefault();}
   if(p0&&pins.size>=2){const [a,b]=[...pins.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);geZoom(p0.z*d/Math.max(20,p0.d));return;}
@@ -6347,7 +6353,7 @@ function drag(e,onMove){e.preventDefault();e.stopPropagation();const el=curEl();
 hand().addEventListener('pointerdown',e=>{const t=e.target.closest('[data-h],[data-s],[data-pt],[data-tm],[data-ts],[data-tsw],[data-tsh],[data-trt]');if(!t)return;
  /* text tool: move, size and turn the words inside the thing */
  if(t.dataset.tm||t.dataset.ts||t.dataset.tsw||t.dataset.tsh||t.dataset.trt){const el0=curEl();const node=el0&&document.querySelector(`#bxgui .gx[data-id="${el0.id}"] .gi>.gtx`);if(!node)return;const r0=node.getBoundingClientRect();const tcx=r0.left+r0.width/2,tcy=r0.top+r0.height/2;
-  if(t.dataset.tm){drag(e,(ev,st,el)=>{const sn=v=>Math.round(v*2)/2;const cl=v=>Math.max(-60,Math.min(60,v));el.tx=cl(sn((+st.el.tx||0)+(ev.clientX-st.x)/st.nr.width*100));el.ty=cl(sn((+st.el.ty||0)+(ev.clientY-st.y)/st.nr.height*100));});return;}
+  if(t.dataset.tm){drag(e,(ev,st,el)=>{const sn=v=>Math.round(v*2)/2;const cl=v=>Math.max(-300,Math.min(300,v));/* the finger's move turned into the thing's own sideways/up-down, so a turned thing moves its words the way the finger goes (was backwards when it was upside down) */const a=(+st.el.rot||0)*Math.PI/180,dx=ev.clientX-st.x,dy=ev.clientY-st.y;const lx=dx*Math.cos(a)+dy*Math.sin(a),ly=-dx*Math.sin(a)+dy*Math.cos(a);el.tx=cl(sn((+st.el.tx||0)+lx/Math.max(1,st.w)*100));el.ty=cl(sn((+st.el.ty||0)+ly/Math.max(1,st.h)*100));});return;}
   /* stretch: wider or taller, along the text's own turn */
   if(t.dataset.tsw||t.dataset.tsh){const wide=!!t.dataset.tsw;const a=(+el0.trot||0)*Math.PI/180;const ax=wide?[Math.cos(a),Math.sin(a)]:[-Math.sin(a),Math.cos(a)];const along=(x,y)=>Math.abs((x-tcx)*ax[0]+(y-tcy)*ax[1]);const d0=Math.max(8,along(e.clientX,e.clientY));
    drag(e,(ev,st,el)=>{const f=Math.max(0.1,Math.min(10,Math.round(((wide?+st.el.tsx:+st.el.tsy)||1)*along(ev.clientX,ev.clientY)/d0*100)/100));if(wide)el.tsx=f;else el.tsy=f;});return;}
@@ -7389,7 +7395,7 @@ function placeIn(L){const hosts=L.querySelectorAll('.ggui[data-kind]');if(!hosts
  hosts.forEach(host=>{const g=host._g,c=host._c;if(!g||!c)return;let show=false;
   if(g.kind==='surface'){const st=partProps(g.part||'');if(st){const F=FACE[g.face||'Front'];const M=partMatrix(st);const ctr=F.n.map(v=>v*0.5);
     const pt=(a,b)=>M4.xf(M,[ctr[0]+F.r[0]*a+F.u[0]*b,ctr[1]+F.r[1]*a+F.u[1]*b,ctr[2]+F.r[2]*a+F.u[2]*b]);const W=[pt(-0.5,0.5),pt(0.5,0.5),pt(0.5,-0.5),pt(-0.5,-0.5)];
-    const cw=M4.xf(M,ctr);const nw=sub(M4.xf(M,F.n),M4.xf(M,[0,0,0]));if(dot(nw,sub(eye,cw))>0){const Q=W.map(project);if(Q.every(Boolean)){const H=homography([[0,0],[c[0],0],[c[0],c[1]],[0,c[1]]],Q.map(q=>[q[0]/dpr,q[1]/dpr]));
+    const cw=M4.xf(M,ctr);const nw=sub(M4.xf(M,F.n),M4.xf(M,[0,0,0]));const seen=()=>{if(!window.bxSightBlocked)return true;const off=add(cw,mul(norm(nw),0.03));const pts=[off,...[[-0.3,0.3],[0.3,0.3],[0.3,-0.3],[-0.3,-0.3]].map(([a,b])=>add(pt(a,b),mul(norm(nw),0.03)))];return pts.some(q=>!bxSightBlocked(eye,q));};if(dot(nw,sub(eye,cw))>0&&seen()){const Q=W.map(project);if(Q.every(Boolean)){const H=homography([[0,0],[c[0],0],[c[0],c[1]],[0,c[1]]],Q.map(q=>[q[0]/dpr,q[1]/dpr]));
      if(H){host.style.transform=`matrix3d(${H[0]},${H[3]},0,${H[6]},${H[1]},${H[4]},0,${H[7]},0,0,1,0,${H[2]},${H[5]},0,${H[8]})`;show=true;}}}}
    host.style.opacity=g.lit?String(0.55+0.45*Math.max(0,Math.min(1,((G&&G.lighting&&G.lighting.Brightness)||S.lighting.Brightness||1)))):'';}
   else{let at=null;const f=g.follow||'player';const up=g.up==null?(f==='spot'?0:1.5):+g.up;
