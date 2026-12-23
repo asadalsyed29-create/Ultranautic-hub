@@ -216,7 +216,7 @@
   const myName = () => {
     const n = cleanName(nameInput.value) || 'Explorer' + Math.floor(Math.random() * 900 + 100);
     if (reservedName(n) && !isOwner()) { menuMsg('That name is special and can\'t be used. Pick another one!'); return null; }
-    const owner = (saved().names || []).find(e => Array.isArray(e) && e[0] === nameKey(n));
+    const gr = grants.get(nameKey(n)), owner = gr ? [gr.k, gr.f] : (saved().names || []).find(e => Array.isArray(e) && e[0] === nameKey(n));
     if (owner && idKey && owner[1] !== idKey.fp) { menuMsg('Someone else already took the name "' + n + '". Pick another one!'); return null; }
     nameInput.value = n; store.set('name', n); return n;
   };
@@ -713,10 +713,58 @@
   myIdentity();
   async function idSign(nonce) { try { const k = await myIdentity(); if (!k.priv) return null; return b64u(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, k.priv, new TextEncoder().encode(nonce))); } catch (e) { return null; } }
   async function idVerify(pub, nonce, sig) { try { const k = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: pub.x, y: pub.y }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']); return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, unb64u(sig), new TextEncoder().encode(nonce)); } catch (e) { return false; } }
+  // ---------- names the owner gives back ----------
+  // A player who loses their phone's save also loses the key that owns their name. The owner can sign
+  // "this name now belongs to this phone"; the signed note goes with players into every world.
+  const grantMsg = g => 'name:' + g.k + ':' + g.f + ':' + g.t;
+  const okGrant = g => !!g && typeof g.k === 'string' && g.k.length > 0 && g.k.length <= 20 && typeof g.f === 'string' && g.f.length > 0 && g.f.length <= 20 && Number.isFinite(+g.t) && typeof g.s === 'string' && g.s.length < 200;
+  const grants = new Map(), grantChecked = new Map();
+  function checkGrant(g) { if (reservedName(g.k) || isRandomName(g.k)) return Promise.resolve(false); let v = grantChecked.get(g.s); if (!v) { v = adminVerify(grantMsg(g), g.s); grantChecked.set(g.s, v); } return v; }
+  async function takeGrants(list) {
+    const fresh = [];
+    for (const g0 of (Array.isArray(list) ? list : []).slice(0, 300)) {
+      if (!okGrant(g0)) continue;
+      const n = cleanName(g0.n), g = { k: g0.k, f: g0.f, t: +g0.t, s: g0.s, n: nameKey(n) === g0.k ? n : '' };
+      const have = grants.get(g.k); if (have && have.t >= g.t) continue;
+      if (!(await checkGrant(g))) continue;
+      const now = grants.get(g.k); if (now && now.t >= g.t) continue;
+      grants.set(g.k, g); fresh.push(g);
+    }
+    if (fresh.length) { store.set('namegrants', JSON.stringify([...grants.values()].slice(-300))); if (G) { for (const g of fresh) G.names.set(g.k, g.f); G.dirty = true; } }
+    return fresh;
+  }
+  const grantList = () => [...grants.values()].slice(-100);
+  // the world's phone: hand the name to whoever now owns it, and move anyone else off it
+  function giveNameNow(g) {
+    for (const q of [...G.players.values()]) {
+      const fp = q === G.me ? (idKey && idKey.fp) : q.fp;
+      if (nameKey(q.name) === g.k && fp !== g.f && !q.admin) { if (q === G.me) { const was = q.name; q.name = G.profile.name = randomName(); sys('The name "' + was + '" belongs to another player, so you are ' + q.name + ' for now. Pick a new name in the menu!'); } else renamePlayer(q); }
+    }
+    for (const q of [...G.players.values()]) {
+      const fp = q === G.me ? (idKey && idKey.fp) : q.fp;
+      if (fp !== g.f || nameKey(q.name) === g.k) continue;
+      const name = g.n || (nameKey(q.wantName) === g.k ? cleanName(q.wantName) : '') || g.k;
+      if (q === G.me) gotName(name); else { q.name = name; Net.toOne(q.id, { t: 'gotname', name }); }
+    }
+    renderPeople(); Net.toAll({ t: 'roster', roster: roster() });
+  }
+  function gotName(name) { name = cleanName(name); if (!name) return; G.me.name = G.profile.name = name; nameInput.value = name; store.set('name', name); sys('The owner gave you your name back: you are ' + name + ' again!'); showToast('Your name ' + name + ' is yours again!', 3000); renderPeople(); }
+  // the owner's phone signs the note
+  async function signName(name, fp) {
+    name = cleanName(name); const k = nameKey(name), t = Date.now();
+    if (!k || !fp) return;
+    const s = await adminSign(store.get('pass', ''), grantMsg({ k, f: fp, t }));
+    if (!s || !G) { sys('Only the owner can give names back.'); return; }
+    const g = { k, f: fp, t, s, n: name };
+    if (G.role === 'guest') Net.toKeeper({ t: 'ngrant', list: [g] });
+    else { const fresh = await takeGrants([g]); if (fresh.length && G) { Net.toAll({ t: 'ngrant', list: fresh }); fresh.forEach(giveNameNow); } }
+    sys('Gave the name "' + name + '" back. It belongs to their phone now, in every world.');
+  }
   function addNames(list) { let n = 0; for (const e of list || []) if (Array.isArray(e) && typeof e[0] === 'string' && typeof e[1] === 'string' && e[0].length <= 20 && e[1].length <= 20 && !G.names.has(e[0]) && G.names.size < 6000) { G.names.set(e[0], e[1]); n++; } if (n) G.dirty = true; }
 
   // ---------- game state ----------
   let G = null;
+  const grantsReady = takeGrants(store.json('namegrants', [])); // names the owner gave back, kept on this phone
   let saveKey = 'world5'; // the main world; each server has its own saved copy ('srvworld.<id>')
   function saved() { return store.json(saveKey, {}); }
   function saveWorld() { if (G && G.server && G.role === 'guest') G.dirty = true; // guests keep a copy too, so the server lives on
@@ -774,6 +822,7 @@
       server: server || null, mod: {}, region,
       names: new Map((s.names || []).filter(e => Array.isArray(e) && typeof e[0] === 'string' && typeof e[1] === 'string')), pending: new Set(),
     };
+    for (const g of grants.values()) G.names.set(g.k, g.f);
     G.me = { id: 'me', ...G.profile, p: body.p, R: body.R, r: body.r };
     G.test = !!(server && server.test); G.modPow = {}; G.chatHist = G.test ? [] : loadChat();
     loadMods(server);
@@ -800,7 +849,7 @@
       if (role !== 'guest') break;
       say('Joining the world…');
       const k = await myIdentity(); if (G !== g) return;
-      Net.toKeeper({ t: 'hello', ...G.profile, pub: k.pub, p: G.body.p.map(v => +v.toFixed(2)), pwh: G.server ? G.server.pwh || '' : '' });
+      Net.toKeeper({ t: 'hello', ...G.profile, ng: grantList(), pub: k.pub, p: G.body.p.map(v => +v.toFixed(2)), pwh: G.server ? G.server.pwh || '' : '' });
       if (await waitWelcome(12000)) return;
       if (G !== g || G.role !== 'guest') return; // left, or got sent back to the menu
       Net.markBad(); Net.leave(); // that world's phone let us in but never answered: use a backup name next time
@@ -815,6 +864,7 @@
     G.players.clear(); G.players.set('keeper', G.me);
     G.me.admin = !!(await adminSign(store.get('pass', ''), 'self-' + Math.random()));
     if (G.me.admin) await refreshProof(); else { G.me.proof = null; if (reservedName(G.me.name)) G.me.name = G.profile.name = randomName(); }
+    await grantsReady;
     { const k = await myIdentity(), key = nameKey(G.me.name), owner = G.names.get(key);
       if (!G.me.admin && owner && owner !== k.fp) { const was = G.me.name; G.me.name = G.profile.name = randomName(); setTimeout(() => sys('The name "' + was + '" already belongs to another player, so you are ' + G.me.name + ' for now. Pick a new name in the menu!'), 1500); }
       else if (!owner && !isRandomName(G.me.name) && k.fp && !reservedName(G.me.name)) { G.names.set(key, k.fp); G.dirty = true; } }
@@ -974,7 +1024,8 @@
       if (G.server && G.server.vis === 'private' && G.server.pw && m.pwh !== G.server.pw) { Net.toOne(id, { t: 'badpw' }); Net.drop(id); return; }
       G.pending.add(id);
       const pub = m.pub && typeof m.pub.x === 'string' && typeof m.pub.y === 'string' && m.pub.x.length < 60 && m.pub.y.length < 60 ? { x: m.pub.x, y: m.pub.y } : null;
-      (pub ? fingerprint(pub).catch(() => '') : Promise.resolve('')).then(fp => { if (!G) return; G.pending.delete(id); if (!G.players.get(id)) welcome(id, m, pub, fp); });
+      const g0 = G;
+      Promise.all([pub ? fingerprint(pub).catch(() => '') : Promise.resolve(''), takeGrants(m.ng).catch(() => [])]).then(([fp, fresh]) => { if (!G || G !== g0) return; G.pending.delete(id); if (fresh.length) Net.toAll({ t: 'ngrant', list: fresh }); if (!G.players.get(id)) welcome(id, m, pub, fp); });
       return;
     }
     if (!p) return;
@@ -1035,6 +1086,8 @@
       const time = num(m.time, 5, 3600); if (time != null && allow(id, 'r', 2, 10000)) recordRace(p.name, time);
     } else if (m.t === 'bossHit') {
       bossHit(p);
+    } else if (m.t === 'ngrant') {
+      if (p.admin && allow(id, 'ng', 5, 10000)) takeGrants(m.list).then(fresh => { if (fresh.length && G) { Net.toAll({ t: 'ngrant', list: fresh }); fresh.forEach(giveNameNow); } });
     } else if (m.t === 'adminCmd') {
       if (p.admin) adminCommand(p, typeof m.o === 'string' ? cleanText(m.o) : m.o);
     }
@@ -1056,7 +1109,7 @@
       dev: cleanText(m.dev).slice(0, 40), devType: ['phone', 'tablet', 'computer'].includes(m.devType) ? m.devType : '',
       p: okVec(pos) ? pos : defaultSpawn() });
     const nonce = Math.random().toString(36).slice(2) + Date.now(); G.nonces.set(id, nonce); G.nonces.set('id' + id, nonce);
-    Net.toOne(id, { t: 'welcome', server: G.server || null, id, name, renamed, parts: G.B.list(), wires: [...G.B.wires], power: [...G.circ.on], bans: [...G.bans], taken: takenList(), board: G.board, phase: dayPhase(), wt: worldT(), roster: roster(), nonce, names: [...G.names], drops: [...G.drops.values()], wx: G.wx, clouds: (G.game.extraClouds || []).filter(c => !c.own), own: ownState(), chat: G.chatHist.map(c => ({ n: c.n, c: c.c, x: c.x, t: c.t })) });
+    Net.toOne(id, { t: 'welcome', server: G.server || null, id, name, renamed, parts: G.B.list(), wires: [...G.B.wires], power: [...G.circ.on], bans: [...G.bans], taken: takenList(), board: G.board, phase: dayPhase(), wt: worldT(), roster: roster(), nonce, names: [...G.names], ng: grantList(), drops: [...G.drops.values()], wx: G.wx, clouds: (G.game.extraClouds || []).filter(c => !c.own), own: ownState(), chat: G.chatHist.map(c => ({ n: c.n, c: c.c, x: c.x, t: c.t })) });
     renderPeople();
     if (!reservedName(wantName)) { const msg = np.name + ' joined (' + np.dev + ')'; sys(msg); Net.toAll({ t: 'sys', text: msg }, id); }
     // a name that belongs to someone has to be proven with that device's key
@@ -1098,7 +1151,7 @@
       if (G.server) { const sv = Servers.clean(m.server); if (sv) { G.server = Servers.put(Object.assign(sv, { seen: Date.now(), pwh: G.server.pwh || '' })); $('roomLabel').innerHTML = '<i class="live"></i>'; $('roomLabel').appendChild(document.createTextNode(sv.name)); } if (first) { loadMods(G.server); modsHello(); } }
       if (typeof m.name === 'string') { G.me.name = G.profile.name = cleanName(m.name); }
       if (m.renamed) setTimeout(() => sys('The name "' + cleanText(m.renamed) + '" is already taken, so you are ' + G.me.name + ' for now. Pick a new name in the menu!'), 1200);
-      addNames(m.names);
+      addNames(m.names); takeGrants(m.ng);
       G.drops = new Map((Array.isArray(m.drops) ? m.drops : []).filter(d => d && ITEMS[d.type] && okVec(vec(d.p))).map(d => [String(d.id), { id: String(d.id), type: d.type, p: vec(d.p) }])); syncDrops(); setWeather(m.wx); if (Array.isArray(m.clouds)) G.game.addClouds(m.clouds); gotOwnState(m.own);
       idSign('id:' + m.nonce).then(sig => { if (sig && G) Net.toKeeper({ t: 'idsig', sig }); });
       if (BUILDING) G.B.load(m.parts || [], m.wires || []); G.dirty = true; G.game.allPartsChanged(); G.game.setPower(new Set(m.power || []));
@@ -1135,6 +1188,9 @@
     if (m.t === 'boss') { setBossView(m.b); return; }
     if (m.t === 'clouds') { if (Array.isArray(m.add)) G.game.addClouds(m.add); return; }
     if (m.t === 'flash') { G.game.flash = 1; setTimeout(() => Sound.play('thunder'), 500); return; }
+    if (m.t === 'ngrant') { takeGrants(m.list); return; }
+    if (m.t === 'gotname') { if (typeof m.name === 'string') gotName(m.name); return; }
+    if (m.t === 'namefp') { if (typeof m.fp === 'string' && m.fp.length <= 20) signName(m.name, m.fp); return; }
     if (m.t === 'rename') { if (typeof m.name === 'string') { G.me.name = G.profile.name = cleanName(m.name); sys('The name "' + cleanText(m.was) + '" belongs to another player, so you are ' + G.me.name + ' for now. Pick a new name in the menu!'); renderPeople(); } return; }
     if (m.t === 'roster') {
       const ids = new Set(m.roster.map(r => r.id));
@@ -1345,7 +1401,7 @@
     const reply = t => { if (admin === G.me) sys(t); else Net.toOne(admin.id, { t: 'sys', text: t }); };
     const tell = (p, msg) => { if (p === G.me) guestGot(msg, true); else Net.toOne(p.id, msg); };
     const both = text => { sys(text); Net.toAll({ t: 'sys', text }); };
-    const needsTarget = ['kick', 'ban', 'mute', 'unmute', 'tp', 'bring', 'freeze', 'thaw', 'say', 'size', 'speed', 'launch', 'give', 'dban', 'rewind'];
+    const needsTarget = ['kick', 'ban', 'mute', 'unmute', 'tp', 'bring', 'freeze', 'thaw', 'say', 'size', 'speed', 'launch', 'give', 'dban', 'rewind', 'givename'];
     const p = G.players.get(o.target);
     if (needsTarget.includes(o.cmd) && !p) { reply('No player called "' + (o.who || '?') + '"'); return; }
     const text = cleanText(o.text);
@@ -1394,6 +1450,14 @@
       case 'launch': if (p) tell(p, { t: 'launch', v: 45 }); break;
       case 'launchall': for (const q of G.players.values()) if (q !== admin) tell(q, { t: 'launch', v: 45 }); reply('Everyone is flying!'); break;
       case 'give': { if (!p) break; const n = Math.max(0, Math.min(100000, o.coins | 0)), item = ITEMS[o.item] && o.item !== 'trophy' ? o.item : null; if (!n && !item) break; tell(p, { t: 'give', coins: n, item, n: o.n | 0 }); reply('Gave ' + p.name + ' ' + (n ? n + ' coins' : (Math.max(1, Math.min(20, o.n | 0 || 1))) + ' × ' + ITEMS[item].name)); break; }
+      case 'givename': {
+        const fp = p === G.me ? idKey && idKey.fp : p.idOk && p.fp;
+        if (!fp) { reply('Still checking ' + p.name + '\'s phone. Try again in a few seconds.'); break; }
+        const name = cleanName(o.name) || cleanName(p.wantName);
+        if (!name || isRandomName(name) || reservedName(name)) { reply('Type the name to give ' + p.name + '.'); break; }
+        if (admin === G.me) signName(name, fp); else Net.toOne(admin.id, { t: 'namefp', name, fp });
+        break;
+      }
       case 'giveall': { const n = Math.max(0, Math.min(100000, o.coins | 0)), hat = HATS[o.hat] && !ownerOnly('hat', o.hat) && o.hat !== 'none' ? o.hat : null; if (!n && !hat) break; for (const q of G.players.values()) if (q !== admin) tell(q, { t: 'give', coins: n, hat }); both('The owner gave everyone ' + (n ? n + ' coins' : 'the ' + HATS[hat].name) + '!'); break; }
       case 'dban': { if (!p || p.admin) break; if (!p.fp) { reply('Could not read ' + p.name + '\'s device. Use Ban instead.'); break; } G.bans.add('dev:' + p.fp + ':' + p.name); G.bans.add(p.name.toLowerCase()); G.dirty = true; Net.toAll({ t: 'bans', list: [...G.bans] });
         if (p !== G.me) { Net.toOne(p.id, { t: 'banned' }); Net.drop(p.id); G.players.delete(p.id); Net.toAll({ t: 'bye', id: p.id }); } renderPeople(); both(p.name + ' was banned by the admin'); break; }
@@ -1674,7 +1738,10 @@
         const sr = document.createElement('div'); sr.className = 'aRow';
         const si = document.createElement('input'); si.maxLength = 120; si.placeholder = 'Make ' + p.name + ' say…';
         sr.append(si, btn('say', 'Say', () => { if (si.value.trim()) { runAdmin({ cmd: 'say', target: p.id, text: si.value }); si.value = ''; } }));
-        pr.append(acts, lab('Size'), sz, lab('Speed'), spd, lab('Give'), gw, gr, sr);
+        const nr = document.createElement('div'); nr.className = 'aRow';
+        const ni = document.createElement('input'); ni.maxLength = 16; ni.placeholder = 'Their old name (empty = the name they tried)';
+        nr.append(ni, btn('check', 'Give name', () => { runAdmin({ cmd: 'givename', target: p.id, name: ni.value }); ni.value = ''; }));
+        pr.append(acts, lab('Size'), sz, lab('Speed'), spd, lab('Give'), gw, gr, sr, lab('Give name back'), nr);
       }
       box.appendChild(pr);
     }
