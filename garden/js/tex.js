@@ -1,0 +1,207 @@
+// Space Fruit Garden: every texture is painted here at load on small canvases (no image files).
+// Each surface gets a colour map and most get a bump map so light catches grain, cracks and soil clods.
+const Tex = (() => {
+  function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+  function makeNoise(seed, n) { // tileable value noise on an n x n lattice
+    const r = rng(seed), g = new Float32Array(n * n); for (let i = 0; i < g.length; i++) g[i] = r();
+    return (x, y) => {
+      const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+      const a = ((xi % n) + n) % n, b = ((yi % n) + n) % n, a1 = (a + 1) % n, b1 = (b + 1) % n;
+      const v00 = g[b * n + a], v10 = g[b * n + a1], v01 = g[b1 * n + a], v11 = g[b1 * n + a1];
+      const top = v00 + (v10 - v00) * sx; return top + ((v01 + (v11 - v01) * sx) - top) * sy;
+    };
+  }
+  // tileable fractal noise on a w x h grid (0..1); base = lattice cells across the width
+  function fbm(w, h, seed, base, oct, gain) {
+    const out = new Float32Array(w * h); let amp = 1, tot = 0, f = base;
+    for (let o = 0; o < oct; o++) {
+      const fy = Math.max(1, Math.round(f * h / w)), nz = makeNoise(seed + o * 977, Math.max(f, fy));
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out[y * w + x] += nz(x / w * f, y / h * fy) * amp;
+      tot += amp; amp *= gain; f *= 2;
+    }
+    for (let i = 0; i < out.length; i++) out[i] /= tot;
+    return out;
+  }
+  const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h || w; return c; };
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  function tex(c, rep, srgb = true) {
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+    if (srgb) t.encoding = THREE.sRGBEncoding; if (rep) t.repeat.set(rep, rep); return t;
+  }
+  function grey(w, h, f) { const c = canvas(w, h), x = c.getContext('2d'), im = x.createImageData(w, h); for (let i = 0; i < w * h; i++) { const v = clamp(f[i] * 255, 0, 255); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; } x.putImageData(im, 0, 0); return c; }
+  function paint(w, h, fn) { // fn(x, y, i) -> [r,g,b]
+    const c = canvas(w, h), x = c.getContext('2d'), im = x.createImageData(w, h);
+    for (let y = 0; y < h; y++) for (let X = 0; X < w; X++) { const i = y * w + X, p = fn(X, y, i); im.data[i * 4] = p[0]; im.data[i * 4 + 1] = p[1]; im.data[i * 4 + 2] = p[2]; im.data[i * 4 + 3] = p[3] == null ? 255 : p[3]; }
+    x.putImageData(im, 0, 0); return c;
+  }
+  const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+  // garden soil: dark crumbly earth with clods, little stones and bits of straw
+  function soil(seed = 11) {
+    const S = 256, n1 = fbm(S, S, seed, 4, 5, 0.55), n2 = fbm(S, S, seed + 50, 32, 3, 0.6), r = rng(seed);
+    const bump = new Float32Array(S * S);
+    for (let i = 0; i < S * S; i++) bump[i] = n1[i] * 0.5 + n2[i] * 0.5;
+    const pebbles = []; for (let k = 0; k < 70; k++) pebbles.push([r() * S, r() * S, 1.5 + r() * 3.5, 0.5 + r() * 0.5]);
+    const col = paint(S, S, (x, y, i) => {
+      let c = mix([46, 32, 22], [88, 64, 44], clamp(n1[i] * 1.6 - 0.3, 0, 1));
+      c = mix(c, [30, 21, 15], clamp((0.5 - n2[i]) * 2.2, 0, 0.7));
+      for (const p of pebbles) { let dx = Math.abs(x - p[0]); dx = Math.min(dx, S - dx); let dy = Math.abs(y - p[1]); dy = Math.min(dy, S - dy); const d = Math.hypot(dx, dy) / p[2]; if (d < 1) { c = mix(c, [120 * p[3] + 40, 110 * p[3] + 36, 96 * p[3] + 30], 0.9 * (1 - d * d)); bump[i] += 0.5 * (1 - d * d); } }
+      return c;
+    });
+    const x = col.getContext('2d'); x.lineCap = 'round';
+    for (let k = 0; k < 40; k++) { x.strokeStyle = `rgba(${170 + r() * 40},${140 + r() * 30},${70 + r() * 20},${0.35 + r() * 0.3})`; x.lineWidth = 0.8 + r() * 0.8; const a = r() * 6.28, L = 4 + r() * 9, px = r() * S, py = r() * S; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * L, py + Math.sin(a) * L); x.stroke(); }
+    return { map: tex(col), bump: tex(grey(S, S, bump), 0, false) };
+  }
+  // planks: wood grain along x, board seams, knots
+  function wood(seed = 3, base = [128, 88, 52], boards = 4) {
+    const W = 256, H = 256, r = rng(seed), g = fbm(W, H, seed, 2, 4, 0.5), fine = fbm(W, H, seed + 9, 64, 2, 0.5);
+    const bump = new Float32Array(W * H), tones = []; for (let b = 0; b < boards; b++) tones.push(0.82 + r() * 0.3);
+    const knots = []; for (let k = 0; k < 5; k++) knots.push([r() * W, r() * H, 4 + r() * 6]);
+    const col = paint(W, H, (x, y, i) => {
+      const bh = H / boards, b = Math.floor(y / bh), yy = y - b * bh;
+      let gy = y + g[i] * 26; for (const k of knots) { const dx = x - k[0], dy = y - k[1], d = Math.hypot(dx * 0.35, dy); if (d < k[2] * 3) gy += (k[2] * 3 - d) * 1.4 * Math.sign(dy || 1); }
+      const ring = 0.5 + 0.5 * Math.sin(gy * 0.55 + Math.sin(x * 0.02 + b) * 2);
+      let t = tones[b] * (0.86 + ring * 0.16 + (fine[i] - 0.5) * 0.18);
+      let c = base.map(v => v * t);
+      for (const k of knots) { const d = Math.hypot((x - k[0]) * 0.9, y - k[1]); if (d < k[2]) c = mix(c, base.map(v => v * 0.45), 1 - d / k[2]); }
+      const seam = yy < 1.5 || yy > bh - 1.5; if (seam) c = c.map(v => v * 0.45);
+      bump[i] = seam ? 0 : 0.6 + ring * 0.15 + fine[i] * 0.2;
+      return c;
+    });
+    return { map: tex(col), bump: tex(grey(W, H, bump), 0, false) };
+  }
+  // tree bark: vertical ridges and cracks
+  function bark(seed = 5) {
+    const W = 128, H = 256, n = fbm(W, H, seed, 6, 4, 0.55), v = fbm(W, H, seed + 3, 3, 3, 0.5), bump = new Float32Array(W * H);
+    const col = paint(W, H, (x, y, i) => {
+      const ridge = Math.abs(Math.sin((x + v[i] * 40) * 0.3)); const d = Math.pow(ridge, 0.6) * 0.7 + n[i] * 0.3;
+      bump[i] = d; const c = mix([42, 30, 22], [112, 86, 62], d); return c;
+    });
+    return { map: tex(col), bump: tex(grey(W, H, bump), 0, false) };
+  }
+  // flagstones for the paths
+  function stones(seed = 21) {
+    const S = 256, r = rng(seed), pts = []; for (let k = 0; k < 14; k++) pts.push([r() * S, r() * S, 0.75 + r() * 0.35]);
+    const n = fbm(S, S, seed, 8, 4, 0.55), bump = new Float32Array(S * S);
+    const col = paint(S, S, (x, y, i) => {
+      let d1 = 1e9, d2 = 1e9, t = 1;
+      for (const p of pts) { let dx = Math.abs(x - p[0]); dx = Math.min(dx, S - dx); let dy = Math.abs(y - p[1]); dy = Math.min(dy, S - dy); const d = Math.hypot(dx, dy); if (d < d1) { d2 = d1; d1 = d; t = p[2]; } else if (d < d2) d2 = d; }
+      const edge = d2 - d1, gap = edge < 4; bump[i] = gap ? 0.1 : 0.6 + n[i] * 0.4 - (edge < 9 ? (9 - edge) * 0.03 : 0);
+      if (gap) return mix([48, 52, 34], [70, 80, 44], n[i]);
+      return [150, 146, 136].map((v, j) => v * t * (0.8 + n[i] * 0.35) + (j === 0 ? 6 : 0));
+    });
+    return { map: tex(col), bump: tex(grey(S, S, bump), 0, false) };
+  }
+  // short mossy grass seen from above
+  function moss(seed = 31) {
+    const S = 256, n = fbm(S, S, seed, 4, 5, 0.55), f = fbm(S, S, seed + 7, 64, 2, 0.6), bump = new Float32Array(S * S);
+    const col = paint(S, S, (x, y, i) => { bump[i] = f[i] * 0.7 + n[i] * 0.3; return mix(mix([38, 62, 30], [92, 118, 52], n[i]), [24, 40, 22], clamp((0.45 - f[i]) * 2, 0, 0.6)); });
+    const x = col.getContext('2d'), r = rng(seed);
+    for (let k = 0; k < 900; k++) { const px = r() * S, py = r() * S; x.strokeStyle = `rgba(${110 + r() * 60},${140 + r() * 50},${60 + r() * 30},${0.25 + r() * 0.3})`; x.lineWidth = 0.7; x.beginPath(); x.moveTo(px, py); x.lineTo(px + (r() - 0.5) * 3, py - 2 - r() * 4); x.stroke(); }
+    return { map: tex(col), bump: tex(grey(S, S, bump), 0, false) };
+  }
+  // asteroid rock (the island's underside)
+  function rock(seed = 41) {
+    const S = 256, n = fbm(S, S, seed, 4, 6, 0.55), c2 = fbm(S, S, seed + 4, 16, 3, 0.5), bump = new Float32Array(S * S);
+    const col = paint(S, S, (x, y, i) => { const cr = Math.abs(c2[i] - 0.5) < 0.03 ? 1 : 0; bump[i] = n[i] - cr * 0.3; return mix([58, 52, 50], [128, 116, 104], n[i]).map(v => v * (1 - cr * 0.4)); });
+    return { map: tex(col), bump: tex(grey(S, S, bump), 0, false) };
+  }
+  // brushed brass and painted metal for the machines
+  function metal(base = [176, 140, 70], seed = 51, scratch = 0.6) {
+    const S = 128, n = fbm(S, S, seed, 2, 3, 0.5), r = rng(seed);
+    const col = paint(S, S, (x, y, i) => base.map(v => v * (0.82 + n[i] * 0.3)));
+    const x = col.getContext('2d'); for (let k = 0; k < 120 * scratch; k++) { x.strokeStyle = `rgba(255,255,255,${0.04 + r() * 0.08})`; x.lineWidth = 0.6; const px = r() * S, py = r() * S; x.beginPath(); x.moveTo(px, py); x.lineTo(px + 6 + r() * 20, py + (r() - 0.5) * 2); x.stroke(); }
+    return { map: tex(col) };
+  }
+  // the night sky: nebula clouds and stars, an equirectangular picture for a big sphere
+  function sky(seed = 61) {
+    const W = 2048, H = 1024, c = canvas(W, H), x = c.getContext('2d'), r = rng(seed);
+    const w = 512, h = 256, a = fbm(w, h, seed, 3, 6, 0.55), b = fbm(w, h, seed + 9, 5, 5, 0.55), d = fbm(w, h, seed + 21, 8, 4, 0.5);
+    const small = paint(w, h, (X, Y, i) => {
+      const lat = Y / h; const band = Math.exp(-Math.pow((lat - 0.5 + Math.sin(X / w * 6.283) * 0.12) / 0.16, 2));
+      const neb = clamp((a[i] - 0.42) * 2.4, 0, 1) * (0.25 + band * 0.9), neb2 = clamp((b[i] - 0.5) * 2.6, 0, 1) * band;
+      let col = [4, 6, 14];
+      col = mix(col, [70, 30, 90], neb * 0.8); col = mix(col, [30, 90, 120], neb2 * 0.55); col = mix(col, [200, 120, 150], clamp(neb * neb2 * 2.2, 0, 0.5));
+      const dust = clamp((d[i] - 0.55) * 3, 0, 1) * band; col = col.map(v => v * (1 - dust * 0.65));
+      return col;
+    });
+    x.imageSmoothingEnabled = true; x.drawImage(small, 0, 0, W, H);
+    for (let k = 0; k < 5200; k++) { // stars, more along the band
+      const px = r() * W; let py = r() * H; if (r() < 0.45) py = H * (0.5 + (r() + r() + r() - 1.5) * 0.18 + Math.sin(px / W * 6.283) * 0.12);
+      const m = Math.pow(r(), 6), s = 0.35 + m * 1.6, t = r();
+      const cc = t < 0.15 ? [255, 210, 170] : t < 0.3 ? [180, 200, 255] : [255, 255, 255];
+      x.fillStyle = `rgba(${cc},${0.35 + m * 0.65})`; x.beginPath(); x.arc(px, py, s, 0, 6.283); x.fill();
+      if (m > 0.5) { const g = x.createRadialGradient(px, py, 0, px, py, s * 6); g.addColorStop(0, `rgba(${cc},0.35)`); g.addColorStop(1, `rgba(${cc},0)`); x.fillStyle = g; x.fillRect(px - s * 6, py - s * 6, s * 12, s * 12); }
+    }
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+  }
+  // a banded gas giant and its ring
+  function planet(seed = 71) {
+    const W = 512, H = 256, n = fbm(W, H, seed, 6, 5, 0.55), r = rng(seed);
+    const bands = []; for (let k = 0; k < 14; k++) bands.push([r(), [180 + r() * 60, 130 + r() * 60, 90 + r() * 50]]);
+    const col = paint(W, H, (x, y, i) => {
+      const lat = y / H + (n[i] - 0.5) * 0.06 + Math.sin(x / W * 6.283 * 3 + y * 0.05) * 0.008;
+      const k = Math.floor(clamp(lat, 0, 0.999) * bands.length), k2 = Math.min(bands.length - 1, k + 1), f = lat * bands.length - k;
+      let c = mix(bands[k][1], bands[k2][1], Math.pow(f, 3)); c = c.map(v => v * (0.85 + n[i] * 0.25));
+      const spot = Math.hypot((x - W * 0.3) / 26, (y - H * 0.62) / 12); if (spot < 1) c = mix(c, [200, 110, 70], (1 - spot) * 0.8);
+      return c;
+    });
+    const ring = canvas(512, 8), rx = ring.getContext('2d');
+    for (let i = 0; i < 512; i++) { const t = i / 512, a = clamp(0.25 + 0.55 * Math.abs(Math.sin(t * 40 + Math.sin(t * 9) * 2)) - (Math.abs(t - 0.62) < 0.025 ? 0.7 : 0), 0, 1) * Math.sin(t * Math.PI); rx.fillStyle = `rgba(${200 + t * 30},${180 + t * 20},${150},${a})`; rx.fillRect(i, 0, 1, 8); }
+    const rt = new THREE.CanvasTexture(ring); rt.encoding = THREE.sRGBEncoding;
+    return { map: tex(col), ring: rt };
+  }
+  // a hand-lettered sign: dark painted board, cream letters
+  function sign(text, w = 512, h = 128, bg = '#2e3b30', fg = '#efe4c4') {
+    const c = canvas(w, h), x = c.getContext('2d'), r = rng(7);
+    x.fillStyle = bg; x.fillRect(0, 0, w, h);
+    for (let k = 0; k < 400; k++) { x.fillStyle = `rgba(0,0,0,${r() * 0.12})`; x.fillRect(r() * w, r() * h, 1 + r() * 30, 1); }
+    x.strokeStyle = 'rgba(239,228,196,0.55)'; x.lineWidth = 4; x.strokeRect(10, 10, w - 20, h - 20);
+    x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `600 ${Math.round(h * 0.42)}px Georgia, "Times New Roman", serif`;
+    x.fillText(text, w / 2, h / 2 + 2);
+    // worn paint
+    x.globalCompositeOperation = 'destination-out'; for (let k = 0; k < 260; k++) { x.fillStyle = `rgba(0,0,0,${r() * 0.5})`; x.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 2); }
+    x.globalCompositeOperation = 'destination-over'; x.fillStyle = bg; x.fillRect(0, 0, w, h);
+    return tex(c);
+  }
+  // leaves: drawn shape with a midrib and side veins, on transparent
+  function leaf(kind = 'broad', seed = 81) {
+    const W = 128, H = 256, c = canvas(W, H), x = c.getContext('2d'), r = rng(seed);
+    const shapes = { broad: [0.46, 0.55], long: [0.22, 0.5], round: [0.5, 0.45], palm: [0.16, 0.5] }, [wd, mid] = shapes[kind] || shapes.broad;
+    x.translate(W / 2, H);
+    const path = () => { x.beginPath(); x.moveTo(0, -4); x.bezierCurveTo(W * wd * 1.25, -H * mid * 0.6, W * wd * 0.9, -H * 0.85, 0, -H + 4); x.bezierCurveTo(-W * wd * 0.9, -H * 0.85, -W * wd * 1.25, -H * mid * 0.6, 0, -4); x.closePath(); };
+    path(); const g = x.createLinearGradient(-W / 2, 0, W / 2, 0); g.addColorStop(0, '#9ccf86'); g.addColorStop(0.5, '#d4f0bc'); g.addColorStop(1, '#8cc07a'); x.fillStyle = g; x.fill();
+    x.save(); path(); x.clip();
+    for (let k = 0; k < 600; k++) { x.fillStyle = `rgba(${r() < 0.5 ? '40,70,30' : '230,250,210'},${r() * 0.08})`; x.fillRect((r() - 0.5) * W, -r() * H, 2 + r() * 6, 2 + r() * 6); }
+    x.strokeStyle = 'rgba(240,255,220,0.75)'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, -2); x.quadraticCurveTo(2, -H * 0.5, 0, -H + 8); x.stroke();
+    x.lineWidth = 1.4; x.strokeStyle = 'rgba(235,252,215,0.55)';
+    for (let k = 1; k < 11; k++) { const y = -H * k / 12; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(0, y); x.quadraticCurveTo(s * W * 0.16, y - 10, s * W * wd * 0.95, y - 26 - k); x.stroke(); } }
+    x.restore();
+    x.strokeStyle = 'rgba(40,70,30,0.5)'; x.lineWidth = 1.5; path(); x.stroke();
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+  }
+  // a soft round glow for sprites
+  function glow(col = '255,240,200') {
+    const c = canvas(128), x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, `rgba(${col},1)`); g.addColorStop(0.25, `rgba(${col},0.45)`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+  }
+  // seed drawer fronts for the storage booth: rows of small drawers with brass pulls and label cards
+  function drawers(seed = 91) {
+    const W = 512, H = 512, c = canvas(W, H), x = c.getContext('2d'), r = rng(seed), wd = wood(seed, [120, 80, 48], 8);
+    x.drawImage(wd.map.image, 0, 0, W, H);
+    const cols = 8, rows = 8, cw = W / cols, ch = H / rows;
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const X = i * cw, Y = j * ch;
+      x.fillStyle = 'rgba(20,10,4,0.75)'; x.fillRect(X, Y, cw, 3); x.fillRect(X, Y, 3, ch);
+      x.fillStyle = `rgba(255,230,190,${0.05 + r() * 0.06})`; x.fillRect(X + 4, Y + 4, cw - 8, ch - 8);
+      x.fillStyle = '#efe6cc'; x.fillRect(X + cw * 0.22, Y + ch * 0.18, cw * 0.56, ch * 0.24);
+      x.strokeStyle = '#8a6a30'; x.lineWidth = 2; x.strokeRect(X + cw * 0.22, Y + ch * 0.18, cw * 0.56, ch * 0.24);
+      x.strokeStyle = 'rgba(60,50,40,0.7)'; x.lineWidth = 1.2; x.beginPath(); for (let k = 0; k < 2; k++) { const ly = Y + ch * (0.25 + k * 0.08); x.moveTo(X + cw * 0.28, ly); x.lineTo(X + cw * (0.5 + r() * 0.2), ly); } x.stroke();
+      const g = x.createRadialGradient(X + cw / 2 - 2, Y + ch * 0.65 - 2, 1, X + cw / 2, Y + ch * 0.65, 8); g.addColorStop(0, '#fff0b0'); g.addColorStop(0.5, '#c8962e'); g.addColorStop(1, '#5a3a10');
+      x.fillStyle = g; x.beginPath(); x.arc(X + cw / 2, Y + ch * 0.65, 7, 0, 6.283); x.fill();
+    }
+    return tex(c);
+  }
+  return { rng, fbm, makeNoise, canvas, paint, grey, tex, clamp, soil, wood, bark, stones, moss, rock, metal, sky, planet, sign, leaf, glow, drawers };
+})();

@@ -1,0 +1,14 @@
+<!doctype html><html><body style="margin:0;background:#000"><canvas id=c width=512 height=512></canvas>
+<!-- Renders the app icon from the game's own fruit models: three fruits in front of the garden's sky. -->
+<script src="../js/three.min.js"></script><script src="../js/tex.js"></script><script src="../js/seeds.js"></script><script src="../js/fruit.js"></script>
+<script>
+const R=new THREE.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;
+const S=new THREE.Scene();const sky=new THREE.Mesh(new THREE.SphereGeometry(50,48,24),new THREE.MeshBasicMaterial({map:Tex.sky(61),side:THREE.BackSide}));sky.rotation.set(0.35,2.2,0.2);S.add(sky);
+const pl=Tex.planet(71);const p=new THREE.Mesh(new THREE.SphereGeometry(4,48,24),new THREE.MeshStandardMaterial({map:pl.map}));p.position.set(-6,5.5,-38);S.add(p);
+S.add(new THREE.HemisphereLight(0xb8c4ff,0x403020,0.6));const d=new THREE.DirectionalLight(0xfff0dc,1.8);d.position.set(3,4,3);S.add(d);const rim=new THREE.DirectionalLight(0xa090ff,1.0);rim.position.set(-3,1,-3);S.add(rim);
+const cam=new THREE.PerspectiveCamera(32,1,0.01,200);cam.position.set(0,0.05,1.25);cam.lookAt(0,-0.02,0);
+const put=(k,x,y,z,s,ry)=>{const o=Fruit.display(k);o.scale.setScalar(s/o.userData.size);o.position.set(x,y,z);o.rotation.y=ry;S.add(o);};
+const K=(kind,fam)=>String(kind*25+fam);
+put(K(3,11),-0.17,-0.08,-0.05,0.42,0.4); put(K(1,5),0.16,-0.1,0.06,0.32,0.8); put(K(6,2),0.0,0.15,-0.16,0.3,0.2);
+R.render(S,cam);document.title='done';
+</script></body></html>
