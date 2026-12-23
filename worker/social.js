@@ -57,7 +57,9 @@ async function readChannel(ch) {
 const PUSH_HOSTS = /^(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com|web\.push\.apple\.com|[a-z0-9.-]+\.push\.apple\.com)$/;
 const okEndpoint = e => { try { const u = new URL(e); return typeof e === 'string' && e.length <= 1000 && u.protocol === 'https:' && PUSH_HOSTS.test(u.hostname); } catch (x) { return false; } };
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const NOTE_TEXT = { bug: ' sent you a bug report.', freport: ' reported a player.', idea: ' sent you an app idea.', reply: ' answered your bug report or idea.', ask: ' sent you a friend request.', yes: ' accepted your friend request.', msg: ' sent you a message.', report: ' reported something in chat.', online: ' is in Nautic Online now.' };
+const NOTE_TEXT = { bug: ' sent you a bug report.', freport: ' reported a player.', idea: ' sent you an app idea.', reply: ' answered your bug report or idea.', ask: ' sent you a friend request.', yes: ' accepted your friend request.', msg: ' sent you a message.', report: ' reported something in chat.', online: ' is in Nautic Online now.', appeal: ' sent you a ban appeal.', appealdone: ' answered your ban appeal.', warned: ' sent you a warning.' };
+// what a banned player can't do (they still read, and can send a ban appeal)
+const BANNED_NO = ['say', 'ask', 'accept', 'report', 'banner', 'watch', 'here', 'feedback-send', 'key-set'];
 
 export class SocialStore extends DurableObject {
   constructor(ctx, env) {
@@ -102,6 +104,11 @@ export class SocialStore extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS blocks (a TEXT, b TEXT, at INTEGER, PRIMARY KEY (a, b)) WITHOUT ROWID`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS blocks_b ON blocks (b)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS bans (uid TEXT PRIMARY KEY, at INTEGER, by TEXT, why TEXT) WITHOUT ROWID`);
+    // warnings from Outernautica or an admin (seen = when the player tapped I understand) and ban appeals (status: wait, yes = unbanned, no = ban kept)
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS warns (id INTEGER PRIMARY KEY, at INTEGER, uid TEXT, by TEXT, why TEXT, seen INTEGER)`);
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS warns_uid ON warns (uid)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS appeals (id INTEGER PRIMARY KEY, at INTEGER, uid TEXT, text TEXT, status TEXT DEFAULT 'wait', reply TEXT, rat INTEGER, by TEXT)`);
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS appeals_uid ON appeals (uid)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY, at INTEGER, by TEXT, who TEXT, room TEXT, msgid INTEGER, text TEXT, context TEXT, why TEXT, done INTEGER DEFAULT 0)`);
     // bug reports and app ideas that players send to Outernautica (status: new, seen, done; reply = Outernautica's answer)
     this.sql.exec(`CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY, at INTEGER, uid TEXT, kind TEXT, app TEXT, text TEXT, pic TEXT, device TEXT, status TEXT DEFAULT 'new', reply TEXT, rat INTEGER, who TEXT)`);
@@ -234,6 +241,20 @@ export class SocialStore extends DurableObject {
   // either one blocked the other: no friend requests and no messages between them
   blockedEither(a, b) { return this.rows(`SELECT 1 FROM blocks WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)`, a, b, b, a).length > 0; }
   isBanned(uid) { return this.rows(`SELECT 1 FROM bans WHERE uid = ?`, uid).length > 0; }
+  // a player's warnings, newest first, with who sent them
+  warnList(uid) {
+    const names = {};
+    return this.rows(`SELECT id, at, by, why, seen FROM warns WHERE uid = ? ORDER BY id DESC`, uid).map(w => {
+      if (!(w.by in names)) { const p = this.person(w.by); names[w.by] = p ? (p.ytid && p.ytname ? p.ytname : p.name) : 'An admin'; }
+      return { id: w.id, at: w.at, why: w.why, by: names[w.by], seen: w.seen || 0 };
+    });
+  }
+  // what a player needs to know about themselves: banned or not, their last ban appeal, and warnings they haven't tapped I understand on
+  standing(uid) {
+    const a = this.rows(`SELECT id, at, text, status, reply, rat FROM appeals WHERE uid = ? ORDER BY id DESC LIMIT 1`, uid)[0] || null;
+    return { banned: this.isBanned(uid), appeal: a, warns: this.warnList(uid).filter(w => !w.seen).reverse() };
+  }
+  owners() { return this.rows(`SELECT uid FROM people WHERE low = ? AND nameok IS NOT 0`, OWNER).map(r => r.uid); }
   admins() { return this.rows(`SELECT uid FROM people WHERE admin = 1 OR (low = ? AND nameok IS NOT 0)`, OWNER).map(r => r.uid); }
   // takes all of a player's messages out of the Everyone chat (when they are banned)
   wipeAll(uid) {
@@ -397,7 +418,7 @@ export class SocialStore extends DurableObject {
       // chatting and adding friends need a linked YouTube channel
       if (['say', 'ask', 'accept'].includes(m.t) && !mine.ytid) return re({ error: 'Link your YouTube channel first.' });
       const mod = owner || !!me.admin;
-      if (['say', 'ask', 'accept', 'report'].includes(m.t) && !mod && this.isBanned(uid)) return re({ error: 'You are banned from chat and friend requests.' });
+      if (BANNED_NO.includes(m.t) && !mod && this.isBanned(uid)) return re({ error: 'You are banned from UltraNautic Hub.' });
       if (['ask', 'accept'].includes(m.t) && this.blockedEither(uid, String(m.uid || ''))) return re({ error: 'You can\'t add this player.' });
       if (m.t === 'say' && String(m.to || 'all') !== 'all' && this.blockedEither(uid, String(m.to))) return re({ error: 'You can\'t message this player.' });
       switch (m.t) {
@@ -428,7 +449,11 @@ export class SocialStore extends DurableObject {
         case 'profile': {
           let p = m.uid ? this.person(String(m.uid)) : null;
           if (!p && m.name) p = this.rows(`SELECT ${COLS} FROM people WHERE low = ? AND nameok IS NOT 0`, String(m.name).toLowerCase().slice(0, 40))[0] || null;
-          return p ? re({ person: this.full(p, uid) }) : re({ error: 'That player was not found.' });
+          if (!p) return re({ error: 'That player was not found.' });
+          const out = this.full(p, uid);
+          // Outernautica and admins see a player's warnings on their profile
+          if (mod && p.uid !== uid) out.warns = this.warnList(p.uid);
+          return re({ person: out });
         }
         // your banner picture ('' takes it off)
         case 'banner': {
@@ -606,13 +631,64 @@ export class SocialStore extends DurableObject {
           if (!mod) return re({ error: 'Only Outernautica and admins can do that.' });
           const them = String(m.uid || ''), p = this.person(them);
           if (!p) return re({ error: 'That player was not found.' });
-          if (m.t === 'unban') { this.sql.exec(`DELETE FROM bans WHERE uid = ?`, them); return re({ banned: false }); }
+          if (m.t === 'unban') {
+            this.sql.exec(`DELETE FROM bans WHERE uid = ?`, them);
+            // an appeal still waiting is answered by the unban
+            this.sql.exec(`UPDATE appeals SET status = 'yes', rat = ?, by = ? WHERE uid = ? AND status = 'wait'`, Date.now(), uid, them);
+            this.push([them], { t: 'unbanned' });
+            return re({ banned: false });
+          }
           if (p.admin || (p.nameok !== 0 && p.name.toLowerCase() === OWNER)) return re({ error: 'Admins can\'t be banned.' });
           this.sql.exec(`INSERT OR REPLACE INTO bans VALUES (?, ?, ?, ?)`, them, Date.now(), uid, String(m.why || '').slice(0, 500));
           this.sql.exec(`UPDATE reports SET done = 1 WHERE who = ?`, them);
           const n = m.wipe ? this.wipeAll(them) : 0;
           this.push([them], { t: 'banned' });
           return re({ banned: true, removed: n });
+        }
+        // a warning: the player sees it the next time the hub is open and must tap I understand
+        case 'warn': {
+          if (!mod) return re({ error: 'Only Outernautica and admins can do that.' });
+          const them = String(m.uid || ''), p = this.person(them), why = String(m.why || '').trim().slice(0, 1000);
+          if (!p || them === uid) return re({ error: 'That player was not found.' });
+          if (p.admin || (p.nameok !== 0 && p.name.toLowerCase() === OWNER)) return re({ error: 'Admins can\'t be warned.' });
+          if (!why) return re({ error: 'Write why you are warning them. They will see it.' });
+          this.sql.exec(`INSERT INTO warns (at, uid, by, why) VALUES (?, ?, ?, ?)`, Date.now(), them, uid, why);
+          re({ warns: this.warnList(them) });
+          this.push([them], { t: 'warned' });
+          return this.notify(them, 'warned', uid, shown);
+        }
+        case 'standing': return re(this.standing(uid));
+        case 'warn-ok': { this.sql.exec(`UPDATE warns SET seen = ? WHERE id = ? AND uid = ? AND seen IS NULL`, Date.now(), +m.id || 0, uid); return re(this.standing(uid)); }
+        // a banned player asks to be unbanned (one appeal waiting at a time); only Outernautica reads appeals, in the Inbox
+        case 'appeal-send': {
+          if (!this.isBanned(uid)) return re({ error: 'You are not banned.' });
+          if (this.rows(`SELECT 1 FROM appeals WHERE uid = ? AND status = 'wait'`, uid).length) return re({ error: 'Your appeal is already waiting for Outernautica.' });
+          const raw = String(m.text || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 5000);
+          if (!raw) return re({ error: 'Write why you should be unbanned first.' });
+          this.sql.exec(`INSERT INTO appeals (at, uid, text) VALUES (?, ?, ?)`, Date.now(), uid, filterText(raw).text);
+          re(this.standing(uid));
+          const owners = this.owners().filter(a => a !== uid);
+          this.push(owners, { t: 'feedback' });
+          for (const a of owners) await this.notify(a, 'appeal', uid, shown);
+          return;
+        }
+        case 'appeal-list': {
+          if (!owner) return re({ error: 'Only Outernautica can do that.' });
+          const L = this.rows(`SELECT a.id, a.at, a.uid, a.text, a.status, a.reply, a.rat, b.at AS bat, b.why AS bwhy FROM appeals a LEFT JOIN bans b ON b.uid = a.uid ORDER BY a.id DESC`);
+          const cards = {}; for (const r of L) if (!(r.uid in cards)) cards[r.uid] = this.card(this.person(r.uid), uid);
+          return re({ list: L.map(r => Object.assign(r, { from: cards[r.uid] })) });
+        }
+        // Unban (yes) or Keep ban (no), with an answer the player sees if Outernautica writes one
+        case 'appeal-decide': {
+          if (!owner) return re({ error: 'Only Outernautica can do that.' });
+          const a = this.rows(`SELECT uid FROM appeals WHERE id = ? AND status = 'wait'`, +m.id || 0)[0];
+          if (!a) return re({ error: 'That appeal was already answered.' });
+          const yes = !!m.yes, reply = String(m.reply || '').trim().slice(0, 5000);
+          this.sql.exec(`UPDATE appeals SET status = ?, reply = ?, rat = ?, by = ? WHERE id = ?`, yes ? 'yes' : 'no', reply, Date.now(), uid, +m.id);
+          if (yes) this.sql.exec(`DELETE FROM bans WHERE uid = ?`, a.uid);
+          re({ ok: true });
+          this.push([a.uid], { t: yes ? 'unbanned' : 'appeal' });
+          return this.notify(a.uid, 'appealdone', uid, shown);
         }
         // Outernautica and admins can take a message out of the Everyone chat
         case 'delete': {

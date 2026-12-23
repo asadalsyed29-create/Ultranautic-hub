@@ -6,7 +6,7 @@
 <link rel="icon" href="icons/nautic10-192.png">
 <link rel="apple-touch-icon" href="icons/nautic10-touch.png">
 <meta name="mobile-web-app-capable" content="yes">
-<script>/* UltraNautic Hub: every app needs a hub account with a linked YouTube channel; without one, go to the hub to sign in and link */try{var A=JSON.parse(localStorage.getItem('ultranautic.account')||'null');if(!A||!A.ytid)(window.top===window?location:top.location).replace('/');}catch(e){}</script>
+<script>/* UltraNautic Hub: every app needs a hub account with a linked YouTube channel; without one (or when banned), go to the hub */try{var A=JSON.parse(localStorage.getItem('ultranautic.account')||'null');if(!A||!A.ytid||A.banned)(window.top===window?location:top.location).replace('/');}catch(e){}</script>
 <style>
 :root{
   --bg:#0e0f11;--p1:#16171a;--p2:#1c1d21;--p3:#24262b;--p4:#2e3036;--line:#2a2c31;--line2:#383a41;
