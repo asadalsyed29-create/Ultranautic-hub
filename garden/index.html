@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head><script>/* UltraNautic Hub: every app needs a hub account with a linked YouTube channel; without one (or when banned), go to the hub */try{var A=JSON.parse(localStorage.getItem('ultranautic.account')||'null');if((!A||!A.ytid||A.banned)&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname))(window.top===window?location:top.location).replace('/');}catch(e){}</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Space Fruit Garden</title>
+<meta name="theme-color" content="#0c0e18">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="loading"><b>Space Fruit Garden</b><span>Loading...</span></div>
+<div id="rotate"><b>Turn your phone sideways</b><span>Space Fruit Garden plays in landscape</span></div>
+<div id="gate" class="hidden"><b>Space Fruit Garden</b><span>Coming soon.</span></div>
+
+<div id="hud" class="hidden">
+  <div class="topL"><b>Space Fruit Garden</b><span id="found"></span></div>
+  <div class="topR"><button id="boothBtn">Seed Storage</button><button id="packBtn">Seeds</button><button id="combBtn">Combiner</button><button id="bookBtn">Fruit book</button><button id="setBtn">Settings</button><button id="hubBtn" class="hidden">Hub</button></div>
+  <div id="toast"></div>
+
+  <div id="boothPanel" class="panel hidden">
+    <div class="pHead"><b>Seed Storage</b><span>500 seeds, all free</span><button class="closeX">Close</button></div>
+    <input id="boothSearch" placeholder="Find a seed, like Comet or Plum" autocomplete="off">
+    <div id="boothGrid" class="grid"></div>
+    <div id="boothPages" class="pages"></div>
+  </div>
+  <div id="packPanel" class="panel hidden">
+    <div class="pHead"><b>Seeds</b><span id="packCount"></span><button class="closeX">Close</button></div>
+    <p id="packHint" class="hint"></p>
+    <div id="packGrid" class="grid"></div>
+  </div>
+  <div id="combPanel" class="panel hidden">
+    <div class="pHead"><b>Seed Combiner</b><span>Mix 2 to 10 seeds into a new seed</span><button class="closeX">Close</button></div>
+    <div id="combSlots" class="slots"></div>
+    <div id="combOut" class="out"></div>
+    <div class="row"><button id="combClear">Take all out</button><button id="combGo" class="pri">Combine</button></div>
+    <p class="hint">Tap your seeds to put them in:</p>
+    <div id="combPack" class="chips"></div>
+  </div>
+  <div id="bookPanel" class="panel hidden">
+    <div class="pHead"><b>Fruit book</b><span id="bookCount"></span><button class="closeX">Close</button></div>
+    <div id="bookGrid" class="grid"></div>
+  </div>
+  <div id="setPanel" class="panel hidden">
+    <div class="pHead"><b>Settings</b><button class="closeX">Close</button></div>
+    <p class="lbl">Graphics</p>
+    <div id="qRow" class="seg"><button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button></div>
+    <p id="qNote" class="hint"></p>
+    <label>Music <input type="range" id="musicVol" min="0" max="1" step="0.05"></label>
+    <label>Sounds <input type="range" id="sfxVol" min="0" max="1" step="0.05"></label>
+    <p class="hint">Your garden: <span id="saveState"></span></p>
+    <p class="hint">Music and sounds are played on real recorded instruments.</p>
+    <button id="hubBtn2" class="hidden full">Back to the hub</button>
+  </div>
+</div>
+
+<div id="card" class="hidden">
+  <div class="box">
+    <i id="cardTag"></i>
+    <img id="cardPic" alt="">
+    <b id="cardName"></b>
+    <small id="cardRecipe"></small>
+    <p id="cardInfo"></p>
+    <div class="row"><button id="cardSeed">Get this seed</button><button id="cardClose" class="pri">OK</button></div>
+  </div>
+</div>
+
+<script src="js/three.min.js?v=r147"></script>
+<script src="js/three-post.js?v=r147"></script>
+<script src="js/tex.js?v=1"></script>
+<script src="js/seeds.js?v=1"></script>
+<script src="js/fruit.js?v=1"></script>
+<script src="js/world.js?v=1"></script>
+<script src="js/sound.js?v=1"></script>
+<script src="js/save.js?v=1"></script>
+<script src="js/game.js?v=1"></script>
+<script>if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) navigator.serviceWorker.register('sw.js');</script>
+</body>
+</html>

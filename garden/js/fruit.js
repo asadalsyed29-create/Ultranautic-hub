@@ -1,0 +1,332 @@
+// Space Fruit Garden: builds a fruit (skin, shape, bunch) and the plant that grows it, from Seeds.fruit(key).
+// Skins are painted per fruit on a 256x128 canvas wrapped round the fruit (left/right edges join).
+const Fruit = (() => {
+  const W = 256, H = 128, PI = Math.PI, TAU = PI * 2;
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v, sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  const wrapD = (a, b) => { const d = Math.abs(a - b); return Math.min(d, W - d); };
+  const hsl = (h, s, l) => { const f = n => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))); }; return [f(0), f(8), f(4)]; };
+
+  // ---------- skin ----------
+  // returns colour, bump, glow masks as arrays so the shape can also be pushed out by the bump (real drupelets, scales)
+  function cells(r, n) { const p = []; for (let k = 0; k < n; k++) p.push([r() * W, r() * H]); return p; }
+  function voro(pts, x, y) { let d1 = 1e9, d2 = 1e9, id = 0; for (let k = 0; k < pts.length; k++) { const dx = wrapD(x, pts[k][0]), dy = y - pts[k][1], d = dx * dx + dy * dy; if (d < d1) { d2 = d1; d1 = d; id = k; } else if (d < d2) d2 = d; } return [Math.sqrt(d1), Math.sqrt(d2), id]; }
+  function pattern(name, f, r, x, y, u, v, nz, st) { // -> [amount 0..1, glows 0..1]
+    switch (name) {
+      case 'craters': { let a = 0; for (const c of st.cr) { const d = Math.hypot(wrapD(x, c[0]), (y - c[1]) * 1.6) / c[2]; if (d < 1.25) a = Math.max(a, d < 0.8 ? 0.55 * (1 - d) : 0.7 * (1 - Math.abs(d - 0.95) * 5)); } return [clamp(a, 0, 1), 0]; }
+      case 'flares': { const a = Math.pow(Math.abs(Math.sin(u * TAU * 7 + nz * 5)), 12) * sm(0.2, 0.9, v) + sm(0.75, 1, v) * 0.6; return [clamp(a, 0, 1), a]; }
+      case 'streaks': { const a = Math.pow(Math.abs(Math.sin((u * 6 + v * 1.4) * PI + nz * 3)), 18) * (0.4 + nz); return [clamp(a * 1.4, 0, 1), a * 0.6]; }
+      case 'marble': { const a = sm(0.35, 0.65, 0.5 + 0.5 * Math.sin((v * 5 + nz * 6 + u * 2) * PI)); return [a * 0.85, a * 0.4]; }
+      case 'rings': { const a = Math.pow(Math.abs(Math.sin(v * PI * 9 + nz)), 10); return [a, a]; }
+      case 'stars': { let a = 0; for (const s of st.sp) { const d = Math.hypot(wrapD(x, s[0]), y - s[1]); if (d < s[2]) a = Math.max(a, 1 - d / s[2]); } return [a, a]; }
+      case 'veins': { const [d1, d2] = voro(st.vc, x + nz * 20, y + nz * 10); const e = d2 - d1, a = e < 2.2 ? 1 - e / 2.2 : 0; return [a, a]; }
+      case 'waves': { const a = sm(0.55, 0.9, Math.sin(u * TAU * 3 + Math.sin(v * 7) * 1.5 + nz * 2) * 0.5 + 0.5) * sm(0.15, 0.6, v); return [a * 0.8, a * 0.6]; }
+      case 'speckle': { let a = 0; for (const s of st.sk) { const d = Math.hypot(wrapD(x, s[0]), y - s[1]); if (d < s[2]) { a = Math.max(a, 1 - d / s[2]); } } return [a * 0.9, 0]; }
+      case 'pulse': { const a = 0.5 + 0.5 * Math.sin(v * PI * 6); return [Math.pow(a, 4) * 0.8, Math.pow(a, 6)]; }
+      case 'spots': { let a = 0; for (const c of st.bl) { const d = Math.hypot(wrapD(x, c[0]), y - c[1]) / (c[2] * (0.8 + nz * 0.5)); if (d < 1) a = Math.max(a, sm(1, 0.7, d)); } return [a * 0.85, 0]; }
+      case 'orbits': { let a = 0; for (let k = 0; k < 3; k++) { const yy = H * (0.3 + k * 0.2) + Math.sin(u * TAU + k * 2) * H * 0.14; a = Math.max(a, 1 - Math.abs(y - yy) / 1.6); } return [clamp(a, 0, 1), clamp(a, 0, 1)]; }
+      case 'blush': { const d = Math.hypot(wrapD(x, st.bx) / W * 2.2, (v - 0.55) * 1.3); const a = sm(0.55, 0.05, d + (nz - 0.5) * 0.25); return [a * 0.9, a * 0.5]; }
+      case 'frost': { const a = sm(0.5, 0.95, v + (nz - 0.5) * 0.4) * (0.6 + 0.4 * Math.abs(Math.sin(x * 1.7 + y * 2.3))); return [a * 0.85, a * 0.25]; }
+      case 'cracks': { const [d1, d2] = voro(st.vc, x, y); const e = d2 - d1, a = e < 3 ? 1 - e / 3 : 0; return [a, a]; }
+      case 'spiral': { const a = Math.pow(Math.abs(Math.sin((u * 2 + v * 4) * PI + nz)), 8); return [a, a * 0.7]; }
+      case 'rainbow': return [0.85, 0.15];
+      case 'half': { const t = Math.sin(u * TAU + nz * 0.5); const rim = Math.exp(-Math.pow(t / 0.08, 2)); return [t > 0 ? 1 : rim, rim]; }
+      case 'eyes': { for (const e of st.ey) { const dx = wrapD(x, e[0]) / e[2], dy = (y - e[1]) / (e[2] * 0.55); const d = Math.hypot(dx, dy); if (d < 1) { // white, iris, pupil, a wet highlight
+          if (d < 0.17) return [1, 0, 'pupil']; const hl = Math.hypot(dx + 0.22, dy + 0.3); if (hl < 0.12) return [1, 0, 'shine'];
+          if (d < 0.42) { const ang = Math.atan2(dy, dx); return [1, 0, 'iris', 0.65 + 0.35 * Math.abs(Math.sin(ang * 9 + d * 12)) * (1 - d)]; }
+          if (d > 0.88) return [0.6 * (1 - (d - 0.88) / 0.12), 0, 'lid']; return [0, 0]; } }
+        const [d1, d2] = voro(st.vc, x + nz * 18, y + nz * 9); const e = d2 - d1; return [e < 1 ? (1 - e) * 0.5 : 0, 0, 'vein']; }
+      case 'bloodveins': { const [d1, d2] = voro(st.vc, x + nz * 30, y + nz * 16); const e = d2 - d1; let a = e < 1.8 ? 1 - e / 1.8 : 0;
+        const [f1, f2] = voro(st.vf, x + nz * 12, y); const e2 = f2 - f1; a = Math.max(a, e2 < 0.9 ? (1 - e2 / 0.9) * 0.6 : 0); return [a, 0, 'vein']; }
+      case 'bands': { const a = sm(0.3, 0.7, 0.5 + 0.5 * Math.sin(v * PI * 5 + nz * 2)); return [a * 0.6, 0]; }
+    }
+    return [0, 0];
+  }
+  function skin(f) {
+    const r = Seeds.rng(f.seed), s = f.shape;
+    const N = Tex.fbm(W, H, f.seed % 9973, 4, 5, 0.55), Nf = Tex.fbm(W, H, (f.seed >> 3) % 9973, 24, 3, 0.6);
+    const col = new Float32Array(W * H * 3), bump = new Float32Array(W * H), glow = new Float32Array(W * H);
+    const st = { cr: [], sp: [], vc: cells(r, 26), vf: cells(r, 70), sk: [], bl: [], bx: r() * W, ey: [] };
+    for (let k = 0, n = 3 + Math.floor(r() * 3); k < n; k++) st.ey.push([k / n * W + r() * 16, H * (0.32 + r() * 0.36), 22 + r() * 12]);
+    for (let k = 0; k < 9; k++) st.cr.push([r() * W, H * (0.15 + r() * 0.7), 5 + r() * 12]);
+    for (let k = 0; k < 90; k++) st.sp.push([r() * W, r() * H, 0.8 + r() * 1.8]);
+    for (let k = 0; k < 240; k++) st.sk.push([r() * W, r() * H, 0.6 + r() * 1.3]);
+    for (let k = 0; k < 16; k++) st.bl.push([r() * W, H * (0.1 + r() * 0.8), 4 + r() * 9]);
+    // skin texture cells
+    const dc = s.skin === 'drupe' ? (() => { const p = []; const rows = 9, cols = 18; for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) p.push([(i + (j % 2) * 0.5) * W / cols, (j + 0.5) * H / rows]); return p; })() : null;
+    const net = s.skin === 'net' ? cells(r, 220) : null;
+    const [p0, p1, p2] = f.pal;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, u = x / W, v = 1 - y / H, nz = N[i];
+      // base: two colours from bottom to top, mottled
+      let c = mix(p0, p1, sm(0.05, 1, v * 0.75 + (nz - 0.5) * 0.7));
+      c = c.map(q => q * (0.9 + (Nf[i] - 0.5) * 0.14));
+      if (s.stripe > 0.3) { const sp = Math.sin(u * TAU * 9 + Math.sin(v * 9 + nz * 4) * 1.2); c = mix(c, c.map(q => q * 0.45), sm(0.1, 0.6, sp) * s.stripe); }
+      let b = 0.5, g = 0;
+      for (const [pn, k] of [[f.pat, 1], [f.pat2, 0.55]]) {
+        if (!pn) continue;
+        const [a, gl, part, sh] = pattern(pn, f, r, x, y, u, v, nz, st);
+        if (part) { // eyeball and vein parts have their own colours
+          if (part === 'pupil') { c = [12, 10, 12]; b = 0.45; } else if (part === 'shine') c = [250, 250, 250];
+          else if (part === 'iris') { c = mix(p2.map(q => q * 0.35), p2.map(q => Math.min(255, q * 1.5)), sh); b = 0.5; }
+          else if (part === 'lid') { c = mix(c, [150, 70, 70], a * k); b += a * 0.2; }
+          else if (part === 'vein') { c = mix(c, pn === 'eyes' ? [190, 40, 40] : p2, a * k); b += a * 0.25 * k; }
+          continue; }
+        let pc = p2; if (pn === 'rainbow') pc = hsl((u * 3 + v * 0.3) % 1, 0.65, 0.58); if (pn === 'half') pc = a >= 1 ? p0.map(q => q * 0.35) : p2;
+        if (pn === 'craters') { c = mix(c, c.map(q => q * 0.72), a * k); b -= a * 0.25 * k; continue; }
+        c = mix(c, pc, a * k); g = Math.max(g, gl * k);
+      }
+      // surface
+      switch (s.skin) {
+        case 'pores': { const pr = Nf[i] > 0.62 ? (Nf[i] - 0.62) * 2.6 : 0; b -= pr; c = c.map(q => q * (1 - pr * 0.15)); break; }
+        case 'fuzz': b += (Nf[i] - 0.5) * 0.2; c = mix(c, [255, 235, 210], 0.07); break;
+        case 'bloom': c = mix(c, [210, 215, 230], clamp(0.18 + (nz - 0.5) * 0.3, 0, 0.35)); break;
+        case 'drupe': { const [d1] = voro(dc, x, y); const q = clamp(1 - d1 / 8, 0, 1); b = 0.15 + Math.sqrt(q) * 0.85; c = c.map(z => z * (0.6 + q * 0.5)); c = mix(c, [255, 255, 255], Math.pow(q, 8) * 0.25); break; }
+        case 'seeds': { const cw = W / 22, chh = H / 10, ix = Math.floor(x / cw), iy = Math.floor(y / chh), ox = (ix + (iy % 2) * 0.5) * cw, cx = x - ox - cw / 2, cy = y - (iy + 0.5) * chh; const d = Math.hypot(cx, cy * 1.3); if (d < 3.4) { b -= 0.3 * (1 - d / 3.4); } if (d < 1.7) { c = mix(c, [235, 205, 80], 0.9); b += 0.2; } break; }
+        case 'net': { const [d1, d2] = voro(net, x, y); const e = d2 - d1; if (e < 1.6) { c = mix(c, [228, 214, 170], 0.75 * (1 - e / 1.6)); b += 0.35 * (1 - e / 1.6); } break; }
+        case 'scale': { const cw = W / 16, chh = H / 9, iy = Math.floor(y / chh), ox = (iy % 2) * cw / 2, ix = Math.floor((x + ox) / cw), cx = (x + ox) - (ix + 0.5) * cw, cy = y - (iy + 0.5) * chh; const d = Math.hypot(cx / cw * 2, cy / chh * 2); const q = clamp(1 - d, 0, 1); b = 0.25 + q * 0.75; c = c.map(z => z * (0.62 + q * 0.5)); if (d > 0.82 && d < 1) c = mix(c, [60, 40, 20], 0.35); break; }
+        case 'fiber': { const fl = Math.abs(Math.sin(x * 2.1 + Nf[i] * 9 + y * 0.3)); c = mix(c, [150, 110, 70], fl * 0.35); b += (fl - 0.5) * 0.2; break; }
+        case 'flaps': b += (Nf[i] - 0.5) * 0.1; break;
+        default: b += (Nf[i] - 0.5) * 0.06;
+      }
+      col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2]; bump[i] = clamp(b, 0, 1); glow[i] = g * f.glow;
+    }
+    // canvases
+    const cc = Tex.canvas(W, H), cx = cc.getContext('2d'), im = cx.createImageData(W, H);
+    const bc = Tex.canvas(W, H), bx = bc.getContext('2d'), bim = bx.createImageData(W, H);
+    let ec = null, ex, eim; const glows = f.glow > 0.04; if (glows) { ec = Tex.canvas(W, H); ex = ec.getContext('2d'); eim = ex.createImageData(W, H); }
+    for (let i = 0; i < W * H; i++) {
+      im.data[i * 4] = clamp(col[i * 3], 0, 255); im.data[i * 4 + 1] = clamp(col[i * 3 + 1], 0, 255); im.data[i * 4 + 2] = clamp(col[i * 3 + 2], 0, 255); im.data[i * 4 + 3] = 255;
+      const bv = bump[i] * 255; bim.data[i * 4] = bim.data[i * 4 + 1] = bim.data[i * 4 + 2] = bv; bim.data[i * 4 + 3] = 255;
+      if (glows) { const gv = glow[i]; eim.data[i * 4] = clamp(col[i * 3] * gv * 1.4, 0, 255); eim.data[i * 4 + 1] = clamp(col[i * 3 + 1] * gv * 1.4, 0, 255); eim.data[i * 4 + 2] = clamp(col[i * 3 + 2] * gv * 1.4, 0, 255); eim.data[i * 4 + 3] = 255; }
+    }
+    cx.putImageData(im, 0, 0); bx.putImageData(bim, 0, 0); if (glows) ex.putImageData(eim, 0, 0);
+    return { color: cc, bump: bc, glow: ec, bumpData: bump };
+  }
+  function material(f, sk) {
+    const s = f.shape, T = c => { const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
+    const map = T(sk.color); map.encoding = THREE.sRGBEncoding;
+    const rough = { gloss: 0.28, smooth: 0.48, bloom: 0.72, pores: 0.5, fuzz: 0.92, drupe: 0.38, seeds: 0.42, net: 0.8, scale: 0.6, fiber: 1, flaps: 0.45 }[s.skin] || 0.5;
+    const m = new THREE.MeshPhysicalMaterial({ map, bumpMap: T(sk.bump), bumpScale: s.skin === 'drupe' || s.skin === 'scale' ? 0.012 : 0.006, roughness: rough, metalness: 0 });
+    if (s.skin === 'gloss') { m.clearcoat = 0.7; m.clearcoatRoughness = 0.18; }
+    if (s.skin === 'fuzz') { m.sheen = 1; m.sheenRoughness = 0.6; m.sheenColor = new THREE.Color(0xffe8d0); }
+    if (sk.glow) { const e = T(sk.glow); e.encoding = THREE.sRGBEncoding; m.emissiveMap = e; m.emissive = new THREE.Color(0xffffff); m.emissiveIntensity = 1.2; }
+    return m;
+  }
+
+  // ---------- shape ----------
+  function geometry(f, bumpData, seg) {
+    const s = f.shape, U = seg ? seg[0] : (s.skin === 'drupe' || s.skin === 'scale' ? 44 : 32), V = seg ? seg[1] : (s.skin === 'drupe' || s.skin === 'scale' ? 56 : 40);
+    const disp = { drupe: 0.1, scale: 0.05, fiber: 0.02, net: 0.015, seeds: 0.02 }[s.skin] || 0;
+    const pos = [], uv = [], idx = [];
+    for (let iu = 0; iu <= U; iu++) {
+      const u = iu / U, th = PI * (u < s.bulge ? 0.5 * u / s.bulge : 0.5 + 0.5 * (u - s.bulge) / (1 - s.bulge));
+      const e = th < PI / 2 ? s.pb : s.pt; let rr = Math.pow(Math.max(0, Math.sin(th)), e);
+      let y = -Math.cos(th) * s.h;
+      if (s.neck) rr *= 1 - s.neck * Math.exp(-Math.pow((u - 0.66) / 0.13, 2));
+      if (s.nip) y *= 1 + s.nip * Math.exp(-Math.pow(rr / 0.22, 2));
+      if (s.dt && u > 0.5) y -= s.dt * 2 * Math.exp(-Math.pow(rr / 0.42, 2)) * s.h;
+      if (s.db && u < 0.5) y += s.db * 2 * Math.exp(-Math.pow(rr / 0.42, 2)) * s.h;
+      for (let iv = 0; iv <= V; iv++) {
+        const vv = iv / V, ph = vv * TAU; let R = rr;
+        if (s.groove && s.rid) R *= 1 - s.groove * Math.pow(1 - Math.abs(Math.sin(s.rid * ph / 2)), 8) * Math.sin(th);
+        if (s.star && s.rid) R *= (1 - s.star) + s.star * (1 - Math.pow(Math.abs(Math.sin(s.rid * ph / 2)), 0.8));
+        if (s.facets) R *= 1 - 0.07 * (1 - Math.abs(Math.cos(s.facets * ph / 2)));
+        if (disp && bumpData) { const bx = Math.min(W - 1, Math.floor(vv * W)) % W, by = Math.min(H - 1, Math.floor((1 - u) * H)); R *= 1 + disp * (bumpData[by * W + bx] - 0.5) * Math.sin(th); }
+        let X = Math.cos(ph) * R, Z = Math.sin(ph) * R * (1 - s.flat);
+        let Y = y;
+        if (s.bend) { const t = Y / Math.max(0.5, s.h); X += s.bend * s.h * t * t * 0.9; }
+        pos.push(X, Y, Z); uv.push(vv, 1 - u);
+      }
+    }
+    for (let iu = 0; iu < U; iu++) for (let iv = 0; iv < V; iv++) { const a = iu * (V + 1) + iv, b = a + V + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    g.scale(s.size, s.size, s.size); g.computeVertexNormals(); g.computeBoundingBox();
+    // the seam where the left and right edges of the skin meet: average its normals so no line shows
+    const n = g.attributes.normal; for (let iu = 0; iu <= U; iu++) { const a = iu * (V + 1), b = a + V; const x = (n.getX(a) + n.getX(b)) / 2, y = (n.getY(a) + n.getY(b)) / 2, z = (n.getZ(a) + n.getZ(b)) / 2; n.setXYZ(a, x, y, z); n.setXYZ(b, x, y, z); }
+    return g;
+  }
+
+  // ---------- shared plant materials ----------
+  let M = null;
+  function mats() {
+    if (M) return M;
+    const bk = Tex.bark(5), lf = { broad: Tex.leaf('broad', 81), long: Tex.leaf('long', 82), round: Tex.leaf('round', 83), palm: Tex.leaf('palm', 84) };
+    bk.map.repeat.set(1, 2); bk.bump.repeat.set(1, 2);
+    M = {
+      bark: new THREE.MeshStandardMaterial({ map: bk.map, bumpMap: bk.bump, bumpScale: 0.01, roughness: 0.95 }),
+      stem: new THREE.MeshStandardMaterial({ color: 0x5a7a34, roughness: 0.7 }),
+      stemBrown: new THREE.MeshStandardMaterial({ color: 0x5a4428, roughness: 0.85 }),
+      twine: new THREE.MeshStandardMaterial({ color: 0xa89062, roughness: 1 }),
+      stake: new THREE.MeshStandardMaterial({ color: 0x8a6a44, roughness: 0.9 }),
+      leafTex: lf, leaf: new Map(), petal: new Map()
+    };
+    return M;
+  }
+  function leafMat(kind, rgb) {
+    const m = mats(), k = kind + rgb.join(',');
+    if (!m.leaf.has(k)) m.leaf.set(k, new THREE.MeshStandardMaterial({ map: m.leafTex[kind], color: new THREE.Color(`rgb(${rgb.map(v => Math.round(v)).join(',')})`), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.62 }));
+    return m.leaf.get(k);
+  }
+  function petalMat(rgb) {
+    const m = mats(), k = rgb.join(',');
+    if (!m.petal.has(k)) m.petal.set(k, new THREE.MeshStandardMaterial({ color: new THREE.Color(`rgb(${rgb.map(v => Math.round(v)).join(',')})`), roughness: 0.6, side: THREE.DoubleSide, emissive: new THREE.Color(`rgb(${rgb.map(v => Math.round(v * 0.15)).join(',')})`) }));
+    return m.petal.get(k);
+  }
+  // a leaf: a gently cupped, bent plane with its stalk end at the origin, pointing up +y
+  const leafGeos = {};
+  function leafGeo(kind) {
+    if (leafGeos[kind]) return leafGeos[kind];
+    const g = new THREE.PlaneGeometry(1, 2, 4, 8); g.translate(0, 1, 0);
+    const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, x * x * 0.5 + y * y * 0.12); }
+    g.computeVertexNormals(); g.userData.keep = true; return (leafGeos[kind] = g);
+  }
+
+  // ---------- the fruit (one, or a bunch) ----------
+  const built = new Map(); // key -> {geo, mat}
+  function parts(key) {
+    if (built.has(key)) return built.get(key);
+    const f = Seeds.fruit(key), sk = skin(f), geo = geometry(f, sk.bumpData), mat = material(f, sk); geo.userData.keep = true;
+    const o = { f, geo, mat }; built.set(key, o);
+    if (built.size > 80) { const [k0, v0] = built.entries().next().value; if (k0 !== key) { v0.geo.dispose(); for (const t of ['map', 'bumpMap', 'emissiveMap']) v0.mat[t] && v0.mat[t].dispose(); v0.mat.dispose(); built.delete(k0); } }
+    return o;
+  }
+  // a whole fruit object hanging from its top (y = 0 at the stem); ground fruits sit on y = 0
+  function object(key, opts = {}) {
+    const { f, geo, mat } = parts(key), s = f.shape, m = mats(), g = new THREE.Group();
+    const one = () => { const me = new THREE.Mesh(geo, mat); me.castShadow = true; return me; };
+    const top = geo.boundingBox.max.y, bot = geo.boundingBox.min.y, len = top - bot;
+    const n = opts.single ? 1 : s.cl;
+    if (n <= 1 || opts.single) {
+      const me = one(); me.position.y = -top; g.add(me); addCrown(g, f, 0, top);
+      if (s.ground && !opts.hang && !opts.upright) { g.rotation.x = s.h > 1.4 ? PI / 2 : 0; g.position.y = 0; }
+    } else if (s.bend > 0.25 && s.facets) { // a hand of bananas fanned out, curving up
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(s.size * 0.4, s.size * 0.5, len * 0.5, 8), m.stem); st.position.y = -len * 0.2; g.add(st);
+      for (let k = 0; k < n; k++) { const me = one(), a = (k / n) * TAU; me.rotation.set(0, a, PI); me.position.set(Math.cos(a) * s.size * 1.4, -len * 0.45, Math.sin(a) * s.size * 1.4); me.rotation.z = PI + 0.35; me.rotation.order = 'YZX'; g.add(me); }
+    } else if (n <= 3) { // a pair or three on thin stems from one point
+      for (let k = 0; k < n; k++) {
+        const a = k / n * TAU + 0.4, L = s.size * 3.2, me = one(), dx = Math.cos(a) * s.size * 1.2, dz = Math.sin(a) * s.size * 1.2;
+        const sg = new THREE.CylinderGeometry(s.size * 0.06, s.size * 0.08, L, 5); sg.translate(0, -L / 2, 0); const sm2 = new THREE.Mesh(sg, m.stem); sm2.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35); g.add(sm2);
+        me.position.set(dx, -L * 0.94 - top, dz); g.add(me);
+      }
+    } else { // a bunch: rings getting smaller towards the bottom, round a thin stalk
+      const R = s.size, rows = Math.max(2, Math.round(Math.sqrt(n * 0.9))); let left = n, y = -len * 0.4;
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.08, R * 0.12, len * rows * 0.7, 5), m.stemBrown); st.position.y = -len * rows * 0.3; g.add(st);
+      for (let j = 0; j < rows && left > 0; j++) {
+        const cnt = j === rows - 1 ? left : Math.max(1, Math.round(left * (rows - j) / ((rows - j) * (rows - j + 1) / 2))), rad = R * (1.15 * (rows - j) / rows + 0.2);
+        for (let k = 0; k < cnt; k++) { const a = k / cnt * TAU + j * 0.7, me = one(); me.position.set(Math.cos(a) * rad * (cnt > 1 ? 1 : 0), y - top * 0.2, Math.sin(a) * rad * (cnt > 1 ? 1 : 0)); me.rotation.set((Math.sin(a) * 0.3), 0, Math.cos(a) * 0.3); g.add(me); }
+        left -= cnt; y -= len * 0.78;
+      }
+    }
+    return g;
+  }
+  function addCrown(g, f, x, top) {
+    const s = f.shape, m = mats(), R = s.size;
+    const leafC = f.leaf;
+    switch (s.crown) {
+      case 'stem': case 'leafstem': case 'thickstem': case 'longstem': {
+        const thick = s.crown === 'thickstem', L = R * (thick ? 0.5 : s.crown === 'longstem' ? 1.4 : 0.45);
+        const sg = new THREE.CylinderGeometry(R * (thick ? 0.12 : 0.04), R * (thick ? 0.2 : 0.06), L, thick ? 7 : 5); sg.translate(0, L / 2, 0);
+        const st = new THREE.Mesh(sg, thick ? m.stemBrown : m.stemBrown); st.position.y = -R * s.dt * 1.2; st.rotation.z = 0.25; g.add(st);
+        if (s.crown === 'leafstem') { const lf = new THREE.Mesh(leafGeo('broad'), leafMat('broad', leafC)); lf.scale.setScalar(R * 0.55); lf.position.y = L * 0.6; lf.rotation.set(0.2, 0.4, -1.1); g.add(lf); }
+        break;
+      }
+      case 'calyx': case 'flaps': {
+        const n = s.crown === 'flaps' ? 6 : 6;
+        for (let k = 0; k < n; k++) { const lf = new THREE.Mesh(leafGeo('long'), leafMat('long', s.crown === 'flaps' ? mix(f.pal[1], [120, 200, 80], 0.5) : leafC)); const a = k / n * TAU; lf.scale.setScalar(R * (s.crown === 'flaps' ? 0.28 : 0.45)); lf.position.set(Math.cos(a) * R * 0.15, -R * 0.05, Math.sin(a) * R * 0.15); lf.rotation.set(0, -a + PI / 2, 0); lf.rotateX(s.crown === 'flaps' ? -0.6 : 1.9); g.add(lf); }
+        if (s.crown === 'flaps') { // pointed scale flaps all over the dragonfruit
+          for (let k = 0; k < 14; k++) { const a = k * 2.4, yy = -R * s.h * (0.3 + (k % 5) * 0.32); const lf = new THREE.Mesh(leafGeo('long'), leafMat('long', mix(f.pal[1], [140, 210, 90], 0.45))); lf.scale.setScalar(R * 0.3); const rr = R * 0.9 * Math.sin(PI * ((k % 5) * 0.18 + 0.15)); lf.position.set(Math.cos(a) * rr, yy - R * 0.1, Math.sin(a) * rr); lf.rotation.set(0, -a + PI / 2, 0); lf.rotateX(-0.5); g.add(lf); }
+        }
+        break;
+      }
+      case 'crown': { // pineapple leaves
+        for (let k = 0; k < 16; k++) { const a = k * 2.4, t = k / 16; const lf = new THREE.Mesh(leafGeo('palm'), leafMat('palm', mix(leafC, [70, 110, 60], 0.5))); lf.scale.set(R * 0.35, R * (0.9 + (1 - t) * 0.5), R * 0.35); lf.position.set(0, R * 0.02, 0); lf.rotation.set(0, a, 0); lf.rotateX(0.25 + t * 0.8); g.add(lf); }
+        break;
+      }
+    }
+  }
+
+  // ---------- plants ----------
+  // stage from progress p (0..1): 0 seed, then sprout, young, flowering, fruit growing, ripe at 1
+  function plant(key, p, rnd) {
+    const f = Seeds.fruit(key), s = f.shape, m = mats(), g = new THREE.Group(), r = Seeds.rng(Seeds.hash('plant:' + key + rnd));
+    const grow = clamp(p / 0.6, 0, 1), sz = 0.15 + 0.85 * sm(0, 1, grow);
+    const leafC = f.leaf.map(v => v * 0.82), lmat = k => leafMat(k, mix(leafC, [50, 80, 34], 0.15 + r() * 0.3));
+    const flowers = p > 0.55 && p < 0.92, fruitT = sm(0.75, 1, p);
+    const fruits = []; // spots where fruit goes: [x, y, z, hang]
+    const tube = (pts, r0, r1, mat) => { const c = new THREE.CatmullRomCurve3(pts.map(q => new THREE.Vector3(...q))); const tg = new THREE.TubeGeometry(c, 12, r0, 7, false); const pp = tg.attributes.position; // taper
+      for (let i = 0; i < pp.count; i++) { const t = Math.floor(i / 8) / 12; const cp = c.getPointAt(Math.min(1, t)); const k = (r0 + (r1 - r0) * t) / r0; pp.setXYZ(i, cp.x + (pp.getX(i) - cp.x) * k, cp.y + (pp.getY(i) - cp.y) * k, cp.z + (pp.getZ(i) - cp.z) * k); }
+      tg.computeVertexNormals(); const me = new THREE.Mesh(tg, mat); me.castShadow = true; g.add(me); return c; };
+    const addLeaf = (kind, pos, dir, scale) => { const lf = new THREE.Mesh(leafGeo(kind), lmat(kind)); lf.position.set(...pos); lf.scale.setScalar(scale); lf.lookAt(lf.position.clone().add(new THREE.Vector3(...dir))); lf.rotateX(PI / 2); lf.rotateY(r() * 6); lf.castShadow = true; g.add(lf); };
+    const addFlower = pos => { const pm = petalMat(mix(f.pal[1], [255, 250, 240], 0.55)), cm = petalMat(f.pal[2]); for (let k = 0; k < 5; k++) { const pe = new THREE.Mesh(leafGeo('round'), pm); pe.scale.setScalar(0.022); pe.position.set(...pos); pe.rotation.set(0, k / 5 * TAU, 0); pe.rotateX(1.25); g.add(pe); } const c = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 5), cm); c.position.set(...pos); g.add(c); };
+    if (p < 0.08) { // a little mound with the seed showing
+      const mnd = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 6, 0, TAU, 0, PI / 2), new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 1 })); mnd.scale.y = 0.35; g.add(mnd);
+      const sd = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), petalMat(f.pal[0])); sd.scale.set(1, 0.6, 0.8); sd.position.set(0.02, 0.035, 0); g.add(sd);
+      return g;
+    }
+    if (p < 0.3) { // sprout: a stalk and two seed leaves
+      const h = 0.05 + (p - 0.08) / 0.22 * 0.14; tube([[0, 0, 0], [0.01, h * 0.6, 0], [0, h, 0.01]], 0.006, 0.004, m.stem);
+      addLeaf('round', [0, h, 0.01], [1, 0.6, 0], 0.035 + p * 0.1); addLeaf('round', [0, h, 0.01], [-1, 0.6, 0], 0.035 + p * 0.1);
+      return g;
+    }
+    const style = s.plant;
+    if (style === 'tree') { // a small fruit tree with a few branches
+      const H = 1.35 * sz, trunk = tube([[0, 0, 0], [0.03, H * 0.4, 0.01], [-0.02, H * 0.75, 0]], 0.05 * sz + 0.01, 0.025 * sz + 0.006, m.bark);
+      const nb = 5;
+      for (let k = 0; k < nb; k++) {
+        const a = k / nb * TAU + r() * 0.6, y0 = H * (0.5 + k * 0.08), L = (0.35 + r() * 0.2) * sz;
+        const end = [Math.cos(a) * L, y0 + L * 0.55, Math.sin(a) * L];
+        tube([[0, y0, 0], [end[0] * 0.5, y0 + L * 0.35, end[2] * 0.5], end], 0.018 * sz + 0.004, 0.008 * sz + 0.002, m.bark);
+        for (let j = 0; j < 13; j++) { const t = 0.3 + r() * 0.8; addLeaf('broad', [end[0] * t + (r() - 0.5) * 0.12, end[1] * (0.9 + t * 0.12) + (r() - 0.3) * 0.1, end[2] * t + (r() - 0.5) * 0.12], [Math.cos(a) + (r() - 0.5), 0.5 + r(), Math.sin(a) + (r() - 0.5)], 0.075 * sz + 0.02); }
+        fruits.push([end[0] * 0.75, end[1] * 0.96 - 0.04, end[2] * 0.75, 1]); if (k % 2 === 0) fruits.push([end[0] * 0.45, end[1] * 0.9 - 0.06, end[2] * 0.45, 1]);
+        if (flowers) addFlower([end[0] * 0.85, end[1] + 0.02, end[2] * 0.85]);
+      }
+      for (let j = 0; j < 18; j++) addLeaf('broad', [(r() - 0.5) * 0.35, H * (0.85 + r() * 0.25), (r() - 0.5) * 0.25], [r() - 0.5, 1, r() - 0.5], 0.06 * sz + 0.02);
+    } else if (style === 'bush') { // a round leafy bush
+      const R = 0.32 * sz;
+      for (let k = 0; k < 9; k++) { const a = k / 9 * TAU + r() * 0.4, L = R * (0.8 + r() * 0.4); tube([[0, 0, 0], [Math.cos(a) * L * 0.4, L * 0.7, Math.sin(a) * L * 0.4], [Math.cos(a) * L, L * 1.1, Math.sin(a) * L]], 0.01 * sz + 0.003, 0.004, m.stem); }
+      for (let j = 0; j < 70; j++) { const a = r() * TAU, el = r() * 1.2, rr = R * (0.7 + r() * 0.5); const pos = [Math.cos(a) * Math.cos(el) * rr, R * 0.45 + Math.sin(el) * rr * 0.9, Math.sin(a) * Math.cos(el) * rr]; addLeaf(s.skin === 'seeds' ? 'round' : 'broad', pos, [pos[0], pos[1] - R * 0.2, pos[2]], 0.05 * sz + 0.015); }
+      for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + 0.3; fruits.push([Math.cos(a) * R * 1.0, R * (0.55 + (k % 2) * 0.3), Math.sin(a) * R * 1.0, 1]); if (flowers) addFlower([Math.cos(a) * R * 1.05, R * (0.7 + (k % 2) * 0.3), Math.sin(a) * R * 1.05]); }
+    } else if (style === 'vine') {
+      if (s.ground) { // runners along the soil with big leaves; the fruit rests on the soil
+        for (let k = 0; k < 3; k++) { const a = k / 3 * TAU + r(), L = 0.55 * sz; const pts = []; for (let j = 0; j <= 5; j++) { const t = j / 5; pts.push([Math.cos(a + Math.sin(t * 4) * 0.3) * L * t, 0.02 + Math.sin(t * PI) * 0.04, Math.sin(a + Math.sin(t * 4) * 0.3) * L * t]); } tube(pts, 0.012, 0.006, m.stem);
+          for (let j = 1; j <= 5; j++) { const t = j / 5, q = pts[j]; addLeaf('round', [q[0], 0.03, q[2]], [Math.cos(a + 1.2), 1.4, Math.sin(a + 1.2)], 0.08 * sz + 0.02); if (flowers && j === 3) addFlower([q[0], 0.08, q[2]]); }
+          if (k < 2) fruits.push([Math.cos(a + 0.5) * L * 0.55, 0, Math.sin(a + 0.5) * L * 0.55, 0]); }
+      } else { // a trellis: two stakes, a bar, the vine twisting up it
+        const H = 1.1, w = 0.5;
+        for (const sx of [-w, w]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.035, H, 0.035), m.stake); st.position.set(sx, H / 2, 0); st.castShadow = true; g.add(st); }
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(w * 2 + 0.1, 0.035, 0.035), m.stake); bar.position.y = H; g.add(bar);
+        const T = H * sz; const pts = []; for (let j = 0; j <= 10; j++) { const t = j / 10; pts.push([Math.sin(t * 9) * 0.04 + (t > 0.85 ? (t - 0.85) * 2.5 : 0), t * T, Math.cos(t * 9) * 0.04]); } tube(pts, 0.012, 0.007, m.stemBrown);
+        if (sz > 0.8) { const pts2 = []; for (let j = 0; j <= 8; j++) { const t = j / 8; pts2.push([-w + t * w * 2, H + Math.sin(t * 12) * 0.025, Math.cos(t * 12) * 0.03]); } tube(pts2, 0.008, 0.006, m.stemBrown); }
+        for (let j = 0; j < 22; j++) { const t = r(); const onBar = j > 9 && sz > 0.8; const pos = onBar ? [-w + r() * w * 2, H + (r() - 0.3) * 0.12, (r() - 0.5) * 0.14] : [Math.sin(t * 9) * 0.06, t * T, Math.cos(t * 9) * 0.06]; addLeaf('round', pos, [r() - 0.5, 0.4, 1], 0.06 * sz + 0.02); }
+        for (let k = 0; k < 3; k++) { const x = -w * 0.7 + k * w * 0.7; fruits.push([x, H - 0.03, 0.04, 1]); if (flowers) addFlower([x, H - 0.04, 0.06]); }
+      }
+    } else { // stalk: a thick stem with long leaves at the top; fruit hangs beneath them (pineapple sits on its rosette)
+      if (s.crown === 'crown') {
+        for (let k = 0; k < 22; k++) { const a = k * 2.4, t = k / 22; addLeaf('palm', [0, 0.02, 0], [Math.cos(a) * (1.2 - t * 0.6), 1, Math.sin(a) * (1.2 - t * 0.6)], 0.14 * sz + 0.04); }
+        const st = tube([[0, 0, 0], [0, 0.22 * sz, 0]], 0.02, 0.016, m.stem); fruits.push([0, 0.22 * sz, 0, 2]);
+      } else {
+        const H = 1.45 * sz; tube([[0, 0, 0], [0.02, H * 0.5, 0], [0, H, 0.02]], 0.055 * sz + 0.01, 0.035 * sz + 0.006, s.crown === 'flaps' ? m.stem : m.bark);
+        for (let k = 0; k < 9; k++) { const a = k / 9 * TAU + r() * 0.3; addLeaf(s.crown === 'flaps' ? 'long' : 'palm', [0, H, 0], [Math.cos(a), 0.35 + r() * 0.5, Math.sin(a)], 0.24 * sz + 0.05); }
+        const n = s.cl > 1 ? 2 : 3; for (let k = 0; k < n; k++) { const a = k / n * TAU + 0.5; fruits.push([Math.cos(a) * 0.08, H * 0.88, Math.sin(a) * 0.08, 1]); }
+        if (flowers) addFlower([0.06, H * 0.9, 0]);
+      }
+    }
+    if (fruitT > 0) for (const q of fruits) {
+      const o = object(key, { hang: q[3] === 1 }); o.scale.setScalar(0.25 + 0.75 * fruitT);
+      if (q[3] === 2) { o.rotation.z = PI; o.position.set(q[0], q[1] + (o.children[0] ? 0 : 0), q[2]); const b = parts(key).geo.boundingBox; o.position.y = q[1] + (b.max.y - b.min.y) * o.scale.y; }
+      else if (q[3] === 0) { const b = parts(key).geo.boundingBox; o.position.set(q[0], (s.h > 1.4 ? (b.max.x - b.min.x) / 2 : -b.min.y) * o.scale.y, q[2]); if (!(s.h > 1.4)) o.children[0].position.y = 0; }
+      else o.position.set(q[0], q[1], q[2]);
+      o.rotation.y = r() * TAU; g.add(o); g.userData.ripe = p >= 1;
+    }
+    return g;
+  }
+  // a fruit on its own, sitting upright and centred, for pictures and the discovery card
+  function display(key) {
+    const o = object(key, { upright: true }), box = new THREE.Box3().setFromObject(o), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+    o.position.sub(c); const g = new THREE.Group(); g.add(o); g.userData.size = Math.max(sz.x, sz.y, sz.z); return g;
+  }
+  // free a plant's own shapes (the shared leaf and fruit shapes stay)
+  function dispose(g) { g.traverse(o => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); }
+  return { parts, object, plant, display, skin, dispose };
+})();

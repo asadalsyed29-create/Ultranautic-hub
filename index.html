@@ -154,6 +154,11 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
       <p>Play a bot you set up yourself, or break every rule: move anywhere, spawn and transform pieces, grow the board.</p>
       <div class="row"><button class="pri" data-open="chess/" data-name="Chess Multiverse">Play</button></div>
     </section>
+    <section class="app" id="gardenApp" style="display:none">
+      <div class="top"><img src="icons/v2/garden.jpg" alt=""><div><div class="kind">Garden game</div><h2>Space Fruit Garden</h2></div></div>
+      <p>500 free space seeds. Combine up to 10 into a new seed and grow fruits nobody has seen yet on your own plot.</p>
+      <div class="row"><button class="pri" data-open="garden/" data-name="Space Fruit Garden">Play</button></div>
+    </section>
   </div>
   <p class="note">On iPhone, use Safari: tap Share, then “Add to Home Screen”.</p>
   </div>
@@ -352,12 +357,16 @@ showCarrier(); addEventListener('storage', showCarrier); setInterval(showCarrier
 // Chess Multiverse: owner-only beta for now
 function showChess() { let a = null; try { a = JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { } const on = true; $('chessApp').style.display = on ? '' : 'none'; if (on && !APPS.some(x => x[1] === 'chess/')) APPS.push(['chess/sw.js', 'chess/']); }
 showChess(); addEventListener('storage', showChess);
+// Space Fruit Garden: owner-only beta (user, 2026-12-23: "only to me")
+function gardenShown() { let a = null; try { a = JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { } return !!a && String(a.name || '').toLowerCase() === 'outernautica'; }
+function showGarden() { const on = gardenShown(); $('gardenApp').style.display = on ? '' : 'none'; if (on && !APPS.some(x => x[1] === 'garden/')) APPS.push(['garden/sw.js', 'garden/']); }
+showGarden(); addEventListener('storage', showGarden);
 // Nautic Studio (the reworked Nautic Editor): beta for Outernautica only; everyone else keeps Nautic Editor
 function studioShown() { return true; }
 function showStudio() { const on = studioShown(), b = $('nauticOpen'); $('nauticName').textContent = on ? 'Nautic Studio' : 'Nautic Editor'; b.dataset.open = on ? 'studio/' : 'nautic/'; b.dataset.name = on ? 'Nautic Studio' : 'Nautic Editor'; $('nauticDesc').textContent = on ? 'Animate, draw and edit photos: video editing with keyframes, shapes and motion, painting with rulers and symmetry, and pro photo tools, plus 3D models and music.' : 'Edit videos with keyframes and effects, draw with 200 brushes, and edit photos with layers, masks and filters. Export up to 4K.'; if (on && !APPS.some(a => a[1] === 'studio/')) APPS.push(['studio/sw.js', 'studio/']); const mu = $('musicApp'); if (mu) mu.style.display = on ? 'none' : ''; }
 showStudio(); addEventListener('storage', showStudio); setInterval(showStudio, 60000);
 // opening an app: it runs inside the hub, full screen; the phone's back button (or the Hub tab) comes back here
-function openApp(u) { $('run').classList.toggle('own', /^(online\/\?|nauticx\/|studio\/|carrier\/)/.test(u)); HubHome.opened(u); HubChat.app(HubHome.keyOf(u)); const f = document.createElement('iframe'); f.src = u; f.allow = 'fullscreen; autoplay; clipboard-read; clipboard-write; gamepad; camera; microphone; screen-wake-lock'; f.setAttribute('allowfullscreen', ''); $('run').appendChild(f); $('run').classList.add('on'); history.pushState({ app: u }, ''); }
+function openApp(u) { $('run').classList.toggle('own', /^(online\/\?|nauticx\/|studio\/|carrier\/|garden\/)/.test(u)); HubHome.opened(u); HubChat.app(HubHome.keyOf(u)); const f = document.createElement('iframe'); f.src = u; f.allow = 'fullscreen; autoplay; clipboard-read; clipboard-write; gamepad; camera; microphone; screen-wake-lock'; f.setAttribute('allowfullscreen', ''); $('run').appendChild(f); $('run').classList.add('on'); history.pushState({ app: u }, ''); }
 function closeApp() { HubChat.here(''); HubChat.app(''); const r = $('run'); r.querySelectorAll('iframe').forEach(f => f.remove()); r.classList.remove('on'); }
 document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openApp(b.dataset.open));
 
@@ -403,7 +412,7 @@ fetch('online/modmaker/', { method: 'HEAD', cache: 'no-store' }).then(r => { if 
 HubTools.check(); addEventListener('storage', HubTools.check); setInterval(HubTools.check, 60000);
 HubModReview.check(); addEventListener('storage', HubModReview.check); setInterval(HubModReview.check, 60000);
 // the old github.io copy only shows the move screens (move.js): it has no server, so sign-in, YouTube and notifications can't run there
-if (!HubMove.oldSite) HubAccount.init(() => HubChat.gate(() => { HubStanding.start(); showCarrier(); showChess(); showStudio(); showHome(); HubFeedback.check(); HubTools.check(); HubModReview.check(); fromHash(); addEventListener('hashchange', fromHash); HubChat.askPush(); }));
+if (!HubMove.oldSite) HubAccount.init(() => HubChat.gate(() => { HubStanding.start(); showCarrier(); showChess(); showGarden(); showStudio(); showHome(); HubFeedback.check(); HubTools.check(); HubModReview.check(); fromHash(); addEventListener('hashchange', fromHash); HubChat.askPush(); }));
 // an app asks the hub to show one of its tabs
 addEventListener('message', e => { if (e.origin !== location.origin || !e.data || e.data.t !== 'ultranautic') return;
   // Nautic Online says which server you are playing in ('' = left), for your profile's Join button

@@ -1,0 +1,12 @@
+<!doctype html><html><body style="margin:0;background:#222"><canvas id=c width=1600 height=1000></canvas>
+<script src="../js/three.min.js"></script><script src="../js/tex.js"></script><script src="../js/seeds.js"></script><script src="../js/fruit.js"></script>
+<script>
+const R=new THREE.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.physicallyCorrectLights=false;
+const S=new THREE.Scene();S.background=new THREE.Color(0x30343a);
+S.add(new THREE.HemisphereLight(0xdde8ff,0x403020,0.7));const d=new THREE.DirectionalLight(0xffffff,1.4);d.position.set(2,3,4);S.add(d);
+const keys=(location.hash.slice(1)||'0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24').split(',').map(s=>s.replace(/-/g,'.'));
+const cols=Math.ceil(Math.sqrt(keys.length*1.6)),rows=Math.ceil(keys.length/cols);
+const cam=new THREE.OrthographicCamera(-cols/2,cols/2,rows/2,-rows/2,0.1,50);cam.position.set(0,0.3,10);cam.lookAt(0,0,0);
+keys.forEach((k,i)=>{const o=Fruit.display(k);const s=0.8/o.userData.size;o.scale.setScalar(s);o.position.set((i%cols)-cols/2+0.5,rows/2-Math.floor(i/cols)-0.5,0);o.rotation.y=0.5;S.add(o);});
+R.render(S,cam);document.title='done';
+</script></body></html>
