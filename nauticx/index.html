@@ -7387,9 +7387,11 @@ const css=document.createElement('style');css.textContent=`
 `;document.head.appendChild(css);
 /* Properties header: drag to resize, "Full" to give it the whole side */
 function setupProps(){const R=document.getElementById('right');if(!R)return;const ph=[...R.querySelectorAll(':scope>.ph')].find(x=>/Properties/.test(x.textContent));if(!ph||ph.id==='propsh')return;
- ph.id='propsh';ph.innerHTML='<span>⚙️ Properties</span><span class="pgrip"></span><button id="pfullb">Full</button>';
+ ph.id='propsh';const xb0=R.querySelector(':scope>.ph button');ph.innerHTML='<span>⚙️ Properties</span><span class="pgrip"></span><button id="pfullb">Full</button><button id="pcloseb" aria-label="Close">X</button>';
+ {const cb=document.getElementById('pcloseb');cb.onpointerdown=e=>e.stopPropagation();cb.onclick=e=>{e.stopPropagation();const x=[...R.querySelectorAll(':scope>.ph')].find(h=>h!==ph);const b=x&&x.querySelector('button');if(b)b.click();};}
  const fb=document.getElementById('pfullb');const ex=document.getElementById('explorer');
  let st={};try{st=JSON.parse(localStorage.getItem('buildx-split')||'{}');}catch(e){}
+ /* phones start with Properties taking the whole side (Split brings the Explorer list back) */let dv='';try{dv=localStorage.getItem('buildx-device')||'';}catch(e){}if(st.full===undefined&&(dv?dv==='mob':matchMedia('(pointer:coarse)').matches))st.full=true;
  const apply=()=>{R.classList.toggle('pfull',!!st.full);fb.textContent=st.full?'Split':'Full';if(st.h){R.classList.add('psplit');R.style.setProperty('--exh',st.h+'px');}};apply();
  const save=()=>{try{localStorage.setItem('buildx-split',JSON.stringify(st));}catch(e){}};
  fb.onclick=e=>{e.stopPropagation();st.full=!st.full;apply();save();};fb.onpointerdown=e=>e.stopPropagation();
@@ -7398,6 +7400,11 @@ function setupProps(){const R=document.getElementById('right');if(!R)return;cons
   ph.onpointerup=ph.onpointercancel=()=>{ph.onpointermove=null;save();};};}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setupProps);else setupProps();
 })();
+/* phones: a wider side panel, and Properties gets most of its height */
+(function(){const st=document.createElement('style');st.textContent=`body.mob #right{width:min(620px,64vw)!important}
+body.mob #right:not(.psplit) #explorer{flex:0 0 16%!important;min-height:44px}
+body.mob #props .pr{grid-template-columns:110px 1fr}
+#pcloseb{display:none;margin-left:6px}body.mob #right.pfull #pcloseb{display:inline-block}`;document.head.appendChild(st);})();
 
 /* ================= 36. Help: a guide to everything in NauticX (top bar "Help") ================= */
 (function(){
