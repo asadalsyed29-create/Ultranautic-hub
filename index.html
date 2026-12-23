@@ -264,6 +264,9 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
     <label for="acName">Username</label><input id="acName" maxlength="20" autocomplete="username" autocapitalize="off" spellcheck="false">
     <label for="acPass">Password</label><input id="acPass" type="password" maxlength="100" autocomplete="current-password">
     <div class="two"><button class="pri" id="acSignUp">Make account</button><button id="acLogIn">Log in</button></div>
+    <div class="or">or</div>
+    <button id="acGoogle" style="width:100%">Log in with Google</button>
+    <p class="fine" style="margin-top:8px">For accounts that were made with Google or use Google. Forgot your password? Log in with Google, then change it in Settings.</p>
   </div>
   <div id="acPick" style="display:none">
     <p style="margin:0;color:var(--dim)">Pick a username. Other players see this name, and nobody else can have it.</p>
@@ -280,7 +283,7 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
   <div id="ygOne" style="display:none">
     <label for="ygCh">Your channel</label><input id="ygCh" maxlength="120" placeholder="@YourChannel" autocomplete="off" autocapitalize="off" spellcheck="false">
     <div id="ygPassBox" style="display:none"><label for="ygPass">Pick a password</label><input id="ygPass" type="password" maxlength="100" autocomplete="new-password">
-      <p class="fine" style="margin-top:6px">Google sign-in is gone from the hub. Next time, log in with your username and this password.</p></div>
+      <p class="fine" style="margin-top:6px">Next time, log in with your username and this password, or with Google.</p></div>
     <div class="two"><button id="ygCancel">Cancel</button><button class="pri" id="ygNext">Next</button></div>
   </div>
   <div id="ygTwo" style="display:none">
@@ -303,6 +306,10 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
   <input type="file" id="setFile" accept="image/*" hidden>
   <label>YouTube channel</label><div id="setYt"></div>
   <div class="bar" style="margin-top:8px"><button id="setYtChange">Link a different channel</button></div>
+  <label for="setPw">Password</label><input id="setPw" type="password" maxlength="100" autocomplete="new-password" placeholder="New password">
+  <input id="setPwOld" type="password" maxlength="100" autocomplete="current-password" placeholder="Current password" style="display:none;margin-top:8px">
+  <div class="bar" style="margin-top:8px"><button id="setPwGo">Change password</button></div>
+  <p class="check" id="setPwMsg"></p>
   <label>Notifications</label><p class="check" id="setPushT"></p>
   <div class="bar" style="margin-top:8px"><button id="setPush">Turn on</button></div>
   <div class="check bad" id="setMsg"></div>
