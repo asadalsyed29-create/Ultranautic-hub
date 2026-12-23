@@ -57,12 +57,27 @@ const HubSocial = (() => {
   function showPic(p) { $('setPic').innerHTML = ''; $('setPic').append(avatar(p, 96)); }
   async function openSettings() {
     if (!(await ready())) return;
-    newPhoto = null; const ac = HubAccount.get() || {}; showPic(ac.ytid ? { shown: ac.ytname || ac.name, photo: ac.ytpic } : me); $('setMsg').textContent = '';
+    newPhoto = null; $('setPw').value = $('setPwOld').value = ''; $('setPwOld').style.display = 'none'; $('setPwMsg').textContent = ''; const ac = HubAccount.get() || {}; showPic(ac.ytid ? { shown: ac.ytname || ac.name, photo: ac.ytpic } : me); $('setMsg').textContent = '';
     // a linked channel gives your picture and shown name
     $('setPicBar').style.display = ac.ytid ? 'none' : ''; $('setPicNote').style.display = ac.ytid ? '' : 'none';
     $('setGoogle').style.display = /^https:\/\/lh\d\.googleusercontent\.com\//.test(user.photoURL || '') ? '' : 'none';
     $('setOv').classList.add('on'); history.pushState({ ov: 'set' }, '');
     HubChat.pushPaint(); const a = HubAccount.get() || {}; $('setYt').textContent = a.ytname ? a.ytname + (a.yt && a.yt[0] === '@' ? ' (' + a.yt + ')' : '') : 'None';
+  }
+  async function changePw() {
+    const b = $('setPwGo'), m = $('setPwMsg'), pw = $('setPw').value, old = $('setPwOld').value;
+    if (pw.length < 6) { m.className = 'check bad'; m.textContent = 'Passwords need at least 6 letters or numbers.'; return; }
+    b.disabled = true; m.className = 'check'; m.textContent = 'Saving…';
+    try {
+      await HubAccount.changePassword(pw, old);
+      $('setPw').value = $('setPwOld').value = ''; $('setPwOld').style.display = 'none';
+      m.className = 'check good'; m.textContent = 'Password changed. Next time, log in with your username and this password.';
+    } catch (e) {
+      console.warn('[password]', e); m.className = 'check bad';
+      if (e.code === 'auth/requires-recent-login') { $('setPwOld').style.display = ''; $('setPwOld').focus(); m.textContent = 'Type your current password too, then tap Change password.'; }
+      else m.textContent = HubAccount.why(e);
+    }
+    b.disabled = false;
   }
   async function saveSettings() {
     const btn = $('setSave'); btn.disabled = true;
@@ -98,6 +113,7 @@ const HubSocial = (() => {
     $('setGoogle').onclick = () => { newPhoto = user.photoURL; showPic({ photo: newPhoto }); };
     $('setNone').onclick = () => { newPhoto = ''; showPic({ shown: me && me.shown }); };
     $('setOut').onclick = () => HubAccount.signOut();
+    $('setPwGo').onclick = changePw;
     $('setPush').onclick = () => HubChat.pushToggle();
     $('setYtChange').onclick = () => { history.back(); setTimeout(() => HubChat.gate(() => { }, true), 50); };
     addEventListener('popstate', () => { $('setOv').classList.remove('on'); closeMenu(); });

@@ -1,5 +1,6 @@
-// UltraNautic Hub accounts: pick a username nobody else has + a password. (Google sign-in was taken out on 2026-12-18;
-// accounts made with Google before then pick a password when they link their YouTube channel, see chat.js.)
+// UltraNautic Hub accounts: pick a username nobody else has + a password. New accounts can't be made with Google
+// (taken out on 2026-12-18), but accounts that use Google can log in with it, which also gets you back in after a
+// forgotten password (then change it in Settings). Accounts made with Google pick a password when they link their YouTube channel, see chat.js.
 // Runs on Firebase (Auth + Firestore). Paste the project's firebaseConfig below.
 // The signed-in name is saved in localStorage 'ultranautic.account' so every app in the hub can read it.
 const HubAccount = (() => {
@@ -78,6 +79,8 @@ const HubAccount = (() => {
     if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') return '';
     if (c === 'auth/unauthorized-domain') return 'Google sign-in is not switched on for this site yet. Use a username and password for now.';
     if (c === 'not-set-up') return 'Accounts are not connected yet.';
+    if (c === 'no-google-account') return 'No hub account uses this Google account. Log in with your username and password, or make an account.';
+    if (c === 'auth/user-mismatch') return 'Pick the Google account that this hub account uses.';
     return 'Something went wrong. Try again.';
   }
   async function run(fn) { if (busy) return; lock(true); msg(''); try { if (!(await start())) throw { code: 'not-set-up' }; await fn(); } catch (e) { console.warn('[account]', e); msg(why(e)); } lock(false); }
@@ -107,11 +110,34 @@ const HubAccount = (() => {
       const pr = new firebase.auth.GoogleAuthProvider(); pr.setCustomParameters({ prompt: 'select_account' });
       let cred;
       try { cred = await auth.signInWithPopup(pr); } catch (e) { if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') { await auth.signInWithRedirect(pr); return; } throw e; }
-      await afterGoogle(cred.user);
+      await afterGoogle(cred);
     });
   }
-  // a Google sign-in with no username yet picks one first
-  async function afterGoogle(user) { const n = await nameOf(user); if (n) done({ uid: user.uid, name: n }); else { view('acPick'); $('acPickName').focus(); } }
+  // Google only logs in to an account that already uses it; it never makes a new account
+  async function afterGoogle(cred) {
+    const user = cred.user, n = await nameOf(user);
+    if (n) return done({ uid: user.uid, name: n });
+    const fresh = cred.additionalUserInfo && cred.additionalUserInfo.isNewUser;
+    if (fresh) await user.delete().catch(() => auth.signOut()); else await auth.signOut();
+    throw { code: 'no-google-account' };
+  }
+  // Settings: change the password (or add one). Needs a fresh sign-in: Google if the account has it, or the current password.
+  async function changePassword(pw, old) {
+    if (!(await start())) throw { code: 'not-set-up' };
+    const u = await user(); if (!u) throw { code: 'signed-out' };
+    if (pw.length < 6) throw { code: 'auth/weak-password' };
+    const name = String((saved() || {}).name || '').toLowerCase(), has = id => u.providerData.some(p => p.providerId === id);
+    const set = () => has('password') ? u.updatePassword(pw) : u.linkWithCredential(firebase.auth.EmailAuthProvider.credential(name + MAILDOMAIN, pw));
+    try { await set(); }
+    catch (e) {
+      if (e.code !== 'auth/requires-recent-login') throw e;
+      if (old) await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(name + MAILDOMAIN, old));
+      else if (has('google.com')) { const pr = new firebase.auth.GoogleAuthProvider(); pr.setCustomParameters({ prompt: 'select_account' }); await u.reauthenticateWithPopup(pr); }
+      else throw e;
+      await set();
+    }
+    dispatchEvent(new CustomEvent('hubpassword', { detail: pw }));
+  }
   async function pick() {
     const n = $('acPickName').value.trim(), bad = checkName(n);
     if (bad) return msg(bad);
@@ -122,7 +148,7 @@ const HubAccount = (() => {
   // shows the sign-in screen unless already signed in; calls ready(account) once signed in
   async function init(ready) {
     paintBar();
-    $('acSignUp').onclick = signUp; $('acLogIn').onclick = logIn; $('acPickOk').onclick = pick;
+    $('acSignUp').onclick = signUp; $('acLogIn').onclick = logIn; $('acGoogle').onclick = google; $('acPickOk').onclick = pick;
     $('acPickBack').onclick = () => { if (auth) auth.signOut(); view('acMain'); };
     $('acPass').onkeydown = e => { if (e.key === 'Enter') logIn(); };
     $('acPickName').onkeydown = e => { if (e.key === 'Enter') pick(); };
@@ -130,7 +156,7 @@ const HubAccount = (() => {
     if (a) { ready(a); return; } // signed in before: open right away, even offline
     onReady = ready; view('acMain'); $('acct').classList.add('on');
     // coming back from a Google redirect
-    try { if (await start()) { const r = await auth.getRedirectResult(); if (r && r.user) { lock(true); await afterGoogle(r.user); lock(false); } } } catch (e) { lock(false); msg(why(e)); }
+    try { if (await start()) { const r = await auth.getRedirectResult(); if (r && r.user) { lock(true); await afterGoogle(r); lock(false); } } } catch (e) { lock(false); msg(why(e)); }
   }
   // the signed-in Firebase user (waits for Firebase to wake up); null if the sign-in ran out
   async function user() {
@@ -142,6 +168,6 @@ const HubAccount = (() => {
   // (not on the old github.io copy, which only moves people: wiping the account there would leave it out of the move)
   async function needSignIn() { if (window.HubMove && HubMove.oldSite) return; save(null); paintBar(); onReady = () => location.reload(); view('acMain'); $('acct').classList.add('on'); }
   function rename(a) { save(Object.assign(saved() || {}, a)); paintBar(); }
-  return { init, get: saved, signOut, checkName, user, needSignIn, rename, start, get db() { return db; }, get fs() { return firebase.firestore; } };
+  return { init, get: saved, signOut, changePassword, why, checkName, user, needSignIn, rename, start, get db() { return db; }, get fs() { return firebase.firestore; } };
 })();
 window.HubAccount = HubAccount; // apps inside the hub (same site) use it to ask the Worker for things with your sign-in
