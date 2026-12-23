@@ -22,7 +22,7 @@ button,select,input{font:inherit;color:inherit}
 .tb:hover{background:#3d4048}.tb.on{background:var(--ac);border-color:var(--ac);color:#fff}
 .sep{width:1px;height:24px;background:var(--ln);margin:0 3px;flex:none}
 select.tb{padding:5px 6px}
-#playbtn{background:var(--gn);border-color:var(--gn);color:#fff;font-weight:800;padding:6px 14px}#playbtn.stop{background:var(--rd);border-color:var(--rd)}
+#playbtn{background:var(--gn);border-color:var(--gn);color:#fff;font-weight:800;padding:6px 14px}#playmore{background:var(--gn);border-color:var(--gn);color:#fff;font-weight:800;padding:6px 8px;margin-left:-4px}body.playing #playmore{display:none}#playmenu{position:fixed;right:8px;top:56px;z-index:60;display:none;flex-direction:column;background:#23252b;border:1px solid #555a66;min-width:240px}#playmenu.open{display:flex}#playmenu button{background:none;border:none;border-bottom:1px solid #3a3d45;color:#fff;font:inherit;font-weight:700;text-align:left;padding:10px 12px;cursor:pointer}#playmenu button small{display:block;font-weight:500;color:#aab;font-size:12px;margin-top:2px}body.playing.runonly #joyb,body.playing.runonly #jumpb,body.playing.runonly #downb,body.playing.runonly #bxhot{display:none!important}#playbtn.stop{background:var(--rd);border-color:var(--rd)}
 #main{display:flex;min-height:0}#view{flex:1}#left{width:250px;flex:none}#right{width:280px;flex:none}body.hideL #left,body.hideR #right{display:none}
 .grp{display:flex;gap:4px;align-items:center}
 #left,#right{background:var(--pn);display:flex;flex-direction:column;min-height:0}
@@ -314,7 +314,7 @@ body.playing.ctrl.ctrl-seated.mob #jumpb,body.playing.ctrl.ctrl-jumpoff.mob #jum
   <button class="tb" id="b_code" title="Code">📝<span class="lbl"> Code</span></button>
   <button class="tb" id="b_output" title="Output">🖥️<span class="lbl"> Output</span></button>
   <div style="flex:1"></div>
-  <button class="tb" id="playbtn">▶ Play</button>
+  <button class="tb" id="playbtn">▶ Play</button><button class="tb" id="playmore" title="More ways to play">▾</button><div id="playmenu"><button data-pm="here">Play from here<small>Starts you where the camera is looking</small></button><button data-pm="run">Run<small>Runs the game with no character, and you look around freely</small></button></div>
  </div>
  <div id="main">
   <div id="left">
@@ -1588,8 +1588,8 @@ function gameStep(dt0){const dt=dt0*G.ts;G.t+=dt;if(G.titleT>0)G.titleT-=dt0;if(
  G.parts.forEach(P=>{if(!P.alive||!P.fx)return;Object.keys(P.fx).forEach(k=>{if(Math.random()<dt*14)G.particles.push(fxParticle(k,P.st.Position,P.st.Size));});});
  if(p.equipped==='Flashlight')p.light=1;
  if(G.restart){stopPlay();startPlay();return;}if(G.stopReq){stopPlay();return;}
- /* camera */const tg=add(p.dead&&p.limbs?p.limbs[1].st.Position:p.pos,[0,(G.camMode==='first'?4.4:3.4)*p.size,0]);let ft=tg;if(G.camFollow){const t=targets(G.camFollow,{P:p.script});if(t&&t.h&&t.h[0])ft=add(t.h[0].pos,[0,3,0]);else if(t&&t.p&&t.p[0])ft=t.p[0].st.Position;}
- cam.tgt=cam.tgt.map((v,i)=>v+(ft[i]-v)*Math.min(1,10*dt0));if(G.camMode==='first')cam.dist=0.5;}
+ /* camera */if(!G.runOnly){const tg=add(p.dead&&p.limbs?p.limbs[1].st.Position:p.pos,[0,(G.camMode==='first'?4.4:3.4)*p.size,0]);let ft=tg;if(G.camFollow){const t=targets(G.camFollow,{P:p.script});if(t&&t.h&&t.h[0])ft=add(t.h[0].pos,[0,3,0]);else if(t&&t.p&&t.p[0])ft=t.p[0].st.Position;}
+ cam.tgt=cam.tgt.map((v,i)=>v+(ft[i]-v)*Math.min(1,10*dt0));if(G.camMode==='first')cam.dist=0.5;}else{/* Run: no character, it waits far below the world */p.pos=[0,(S.workspace.FallenPartsDestroyHeight||-500)+150,0];p.vel=[0,0,0];}}
 function fxParticle(k,pos,size){let fcol=null;if(k.includes('|')){[k,fcol]=k.split('|');}const r=()=>(Math.random()-0.5);const base=add(pos,[r()*size[0],r()*size[1]+size[1]/2,r()*size[2]]);
  const T={sparkles:['#ffffff',[r()*4,4,r()*4],0.8,4,-0.05],fire:['#ff7a1a',[r()*3,12,r()*3],0.7,9,-0.4],smoke:['#777777',[r()*3,8,r()*3],2,14,-0.2],bubbles:['#bfe6ff',[r()*2,8,r()*2],1.5,6,-0.2],hearts:['#ff5c9a',[r()*4,10,r()*4],1.4,8,-0.1],
   stars:['#ffe14d',[r()*6,8,r()*6],1.2,7,0.1],snow:['#ffffff',[r()*4,-4,r()*4],2.5,5,0.05],rain:['#7fb6ff',[0,-60,0],0.6,3,0.5],leaves:['#4b974b',[r()*6,-3,r()*6],2.5,6,0.05],glitter:['#ffd1f0',[r()*8,6,r()*8],1,3,0.1],
@@ -1998,7 +1998,7 @@ EXAMPLES.forEach(e=>{if(e[0]!=='Kill everyone now')e[1]=touchify(e[1],/^Bot/.tes
 /* ---------- input ---------- */
 const view=$('view');let drag=null,pinch=new Map(),pd0=0,dist0=0;
 function vxy(e){const r=cv.getBoundingClientRect(),d=cv.width/r.width;return [(e.clientX-r.left)*d,(e.clientY-r.top)*d];}
-view.addEventListener('pointerdown',e=>{if(e.target!==ov&&e.target!==cv)return;/* while editing a GUI the 3D camera stays still (a finger that slips off a handle used to turn it) */if(!G&&document.body.classList.contains('guiedit'))return;view.setPointerCapture(e.pointerId);const [x,y]=vxy(e);ac();
+view.addEventListener('pointerdown',e=>{if(e.target!==ov&&e.target!==cv)return;/* Run: look around like while building (no joystick, nothing gets picked) */if(G&&G.runOnly){try{view.setPointerCapture(e.pointerId);}catch(_){}ac();const [x,y]=vxy(e);pinch.set(e.pointerId,[e.clientX,e.clientY]);if(pinch.size===2){const [a,b]=[...pinch.values()];pd0=Math.hypot(a[0]-b[0],a[1]-b[1]);dist0=cam.dist;drag={mode:'pan2',x:(a[0]+b[0])/2,y:(a[1]+b[1])/2};return;}drag={mode:e.button===2||e.button===1?'pan':'orbit',x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:0,id:e.pointerId,px:x,py:y};return;}/* while editing a GUI the 3D camera stays still (a finger that slips off a handle used to turn it) */if(!G&&document.body.classList.contains('guiedit'))return;view.setPointerCapture(e.pointerId);const [x,y]=vxy(e);ac();
  if(G){const r=view.getBoundingClientRect();if(e.pointerType!=='mouse'&&(document.body.classList.contains('ctrl-left')?r.right-e.clientX:e.clientX-r.left)<r.width*0.42&&!joyId){joyId=e.pointerId;joyC=[e.clientX,e.clientY];$('joyb').style.left=(e.clientX-r.left-70)+'px';$('joyb').style.top=(e.clientY-r.top-70)+'px';$('joyb').style.opacity=1;return;}
   pinch.set(e.pointerId,[e.clientX,e.clientY]);if(pinch.size===2){const [a,b]=[...pinch.values()];pd0=Math.hypot(a[0]-b[0],a[1]-b[1]);dist0=cam.dist;drag=null;return;}drag={mode:'orbit',x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:0,id:e.pointerId,px:x,py:y};return;}
  pinch.set(e.pointerId,[e.clientX,e.clientY]);if(pinch.size===2){const [a,b]=[...pinch.values()];pd0=Math.hypot(a[0]-b[0],a[1]-b[1]);dist0=cam.dist;drag={mode:'pan2',x:(a[0]+b[0])/2,y:(a[1]+b[1])/2};return;}
@@ -2037,10 +2037,10 @@ window.addEventListener('keydown',e=>{if(e.target.matches&&e.target.matches('inp
  else if(ctrl&&k==='r'){e.preventDefault();rotateSel(1,90);}else if(ctrl&&k==='t'){e.preventDefault();rotateSel(0,90);}else if(k==='f'&&sel.length){const bb=bboxOf(selMovables());cam.tgt=bb.c;cam.dist=Math.max(10,len(bb.s)*1.6);}});
 window.addEventListener('keyup',e=>{const k=e.key.toLowerCase();keysDown[k]=false;if(G)G.keys[k]=false;});
 function rotateSel(ax,deg){const objs=selMovables();if(!objs.length)return;const bb=bboxOf(objs);const a=[0,0,0];a[ax]=1;const Rr=axisAngleR(a,deg*D2R);objs.forEach(o=>{o.props.Position=add(bb.c,Rapply(Rr,sub(o.props.Position,bb.c)));if(o.cls==='Part')o.props.Orientation=R2euler(Rmul(Rr,eulerR(o.props.Orientation)));});commit();refreshProps();}
-function flyCam(dt){if(G)return;const s=(keysDown.shift?120:45)*dt;const e=camEye(),f=norm(sub(cam.tgt,e)),r=norm(cross(f,[0,1,0]));let d=[0,0,0];if(keysDown.w)d=add(d,f);if(keysDown.s)d=sub(d,f);if(keysDown.d)d=add(d,r);if(keysDown.a)d=sub(d,r);if(keysDown.e)d[1]+=1;if(keysDown.q)d[1]-=1;if(len(d)>0)cam.tgt=add(cam.tgt,mul(norm(d),s));}
+function flyCam(dt){if(G&&!G.runOnly)return;const s=(keysDown.shift?120:45)*dt;const e=camEye(),f=norm(sub(cam.tgt,e)),r=norm(cross(f,[0,1,0]));let d=[0,0,0];if(keysDown.w)d=add(d,f);if(keysDown.s)d=sub(d,f);if(keysDown.d)d=add(d,r);if(keysDown.a)d=sub(d,r);if(keysDown.e)d[1]+=1;if(keysDown.q)d[1]-=1;if(len(d)>0)cam.tgt=add(cam.tgt,mul(norm(d),s));}
 /* ---------- buttons ---------- */
 function togglePlay(){$('pmenu').classList.remove('open');if(G){stopPlay();renderGameMenu();}else{if(codeObj)closeCode();startPlay();}updateToolbar();}
-function bind(){$('playbtn').onclick=togglePlay;document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;updateToolbar();});
+function bind(){$('playbtn').onclick=togglePlay;{const pm=$('playmenu');$('playmore').onclick=e=>{e.stopPropagation();pm.classList.toggle('open');};addEventListener('pointerdown',e=>{if(pm.classList.contains('open')&&!pm.contains(e.target)&&e.target!==$('playmore'))pm.classList.remove('open');},true);pm.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>{pm.classList.remove('open');if(G)return;window.bxPlayMode(b.dataset.pm);togglePlay();});}document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;updateToolbar();});
  $('b_undo').onclick=undo;$('b_redo').onclick=redo;$('b_dup').onclick=duplicateSel;$('b_del').onclick=deleteSel;$('b_group').onclick=groupSel;$('b_ungroup').onclick=ungroupSel;$('b_anchor').onclick=()=>toggleProp('Anchored');$('b_collide').onclick=()=>toggleProp('CanCollide');
  $('b_code').onclick=()=>{const o=byId(sel[0]);if(o&&(o.cls==='Part'||o.cls==='Bot'||o.cls==='Script'||o.cls==='Model'))openCode(o);else{const s=mk('Script',uniqueName('Script'),{},'Scripts','-- game script: runs when you press Play\n');S.items.push(s);expanded.Scripts=true;sel=[s.id];commit();refreshAll();openCode(s);}};
  $('b_multi').onclick=()=>{multiSel=!multiSel;$('b_multi').classList.toggle('on',multiSel);};
@@ -2394,7 +2394,12 @@ const _startPlay=startPlay;startPlay=function(){_startPlay();if(!G)return;G.mode
  /* parts and models ticked Follows the player */(G.models||[]).forEach(M=>{if(M.o&&M.o.props&&M.o.props.FollowOn&&!M.root.beh.follow)M.root.beh.follow={};});G.parts.forEach(P=>{if(!P.model&&P.o&&P.o.props&&P.o.props.FollowOn&&!P.beh.follow)P.beh.follow={};});
  /* a model with Physics before use on drops to the ground as one piece */(G.models||[]).forEach(M=>{if(M.o&&M.o.props&&M.o.props.CtrlTumbleBefore&&M.o.props.CtrlPhysBefore!=='Off'&&M.root){M.tumbleStart=true;return;}if(M.o&&M.o.props&&M.o.props.CtrlPhysBefore==='On'&&M.root){/* its parts move with it (even if anchored), and unanchored parts don't fall apart on their own */M.rigid=true;M.parts.forEach(Q=>{if(Q.dyn&&!Q.weld)Q.dyn=false;});(G.ctrlFall=G.ctrlFall||[]).push({C:{P:M,mode:'fly'},vy:0,R:eulerR(M.root.st.Orientation),t:0});}});
  /* a part or model set to Start controlling at play */const first=[...(G.models||[]).filter(M=>M.o&&M.o.props&&M.o.props.CtrlOnStart),...G.parts.filter(P=>P.alive&&P.o&&P.o.props&&P.o.props.CtrlOnStart)][0];if(first)setTimeout(()=>{if(G)startControl(first.kind==='part'&&first.model?first.model:first,'');},0);};
-const _stopPlay=stopPlay;stopPlay=function(){if(G&&G.ctrl)stopControl();guiStop();_stopPlay();};
+/* Play from here / Run */
+let playMode=null;window.bxPlayMode=m=>{playMode=m;};
+{const _sp2=startPlay;startPlay=function(){const m=playMode;playMode=null;const camKeep={tgt:cam.tgt.slice(),dist:cam.dist,pitch:cam.pitch,yaw:cam.yaw};_sp2();if(!G)return;
+ if(m==='here'){const p=G.player;if(p){const t=camKeep.tgt;p.pos=[t[0],t[1]+2,t[2]];p.vel=[0,0,0];if(p.roll)p.roll.last=p.pos.slice();cam.tgt=add(p.pos,[0,3.4*(p.size||1),0]);}showMsg&&showMsg('Started from where the camera was looking');}
+ if(m==='run'){G.runOnly=true;document.body.classList.add('runonly');if(G.gui)G.gui.health=0;const p=G.player;if(p){p.invis=true;p.noChar=true;p.ext=true;p.god=true;p.ghost=1e9;p.vel=[0,0,0];p.pos=[0,(S.workspace.FallenPartsDestroyHeight||-500)+150,0];}cam.tgt=camKeep.tgt;cam.dist=camKeep.dist;cam.pitch=camKeep.pitch;cam.yaw=camKeep.yaw;try{showMsg('Running. Drag to look around, pinch to zoom, two fingers to move. Stop ends it.');}catch(e){}}};}
+const _stopPlay=stopPlay;stopPlay=function(){document.body.classList.remove('runonly');if(G&&G.ctrl)stopControl();guiStop();_stopPlay();};
 
 /* expose for the rest of the module */
 window.bxCmd={deleteThing,startControl,stopControl,ctrlGetOff,partFwd,ctrlArgs,CTRL_WORDS,CTRL_CAMS};
