@@ -100,6 +100,8 @@ export class ModStore extends DurableObject {
     this.last = new Map();
   }
   rows(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
+  // a player banned from the hub (worker/social.js keeps the bans) can't send mods or games, like or comment
+  async banned(uid) { try { return await this.env.SOCIAL.get(this.env.SOCIAL.idFromName('social')).isBanned(uid); } catch (e) { return false; } }
   // kept here for SocialStore's one-time friend-chat rescue (2026-12-18); only callable from the Worker's own code
   rescueGet() { this.sql.exec(`CREATE TABLE IF NOT EXISTS rescue (k TEXT PRIMARY KEY, v TEXT)`); const r = this.rows(`SELECT v FROM rescue WHERE k = 'state'`)[0]; return r ? JSON.parse(r.v) : {}; }
   rescueSet(st) { this.sql.exec(`CREATE TABLE IF NOT EXISTS rescue (k TEXT PRIMARY KEY, v TEXT)`); this.sql.exec(`INSERT OR REPLACE INTO rescue VALUES ('state', ?)`, JSON.stringify(st)); }
@@ -123,6 +125,7 @@ export class ModStore extends DurableObject {
     if (req.method === 'GET' && what === 'one' && id) { const r = this.rows(`SELECT ${G} FROM games WHERE id = ?`, id)[0]; return r ? json(Object.assign(r, { data: this.getData('g:' + id) })) : json({ error: 'That game is not in the hub any more.' }, 404); }
     if (req.method === 'POST' && what === 'play') { this.sql.exec(`UPDATE games SET plays = plays + 1 WHERE id = ?`, String(b.id || '')); return json({ ok: true }); }
     if (!uid) return json({ error: 'Sign in first.' }, 401);
+    if (req.method === 'POST' && ['send', 'like', 'comment'].includes(what) && await this.banned(uid)) return json({ error: 'You are banned from UltraNautic Hub.' }, 403);
     if (req.method === 'POST' && what === 'send') {
       const gameId = String(b.id || '').slice(0, 40), name = String(b.name || '').trim().slice(0, 60), about = String(b.about || '').trim().slice(0, 500);
       const data = typeof b.data === 'string' ? b.data : '', icon = typeof b.icon === 'string' && /^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(b.icon) ? b.icon : '';
@@ -145,9 +148,6 @@ export class ModStore extends DurableObject {
       }
       const raw = String(b.text || '').replace(/\r/g, '').trim();
       if (!raw) return json({ error: 'Write something first.' }, 400);
-      // players banned from the hub chat can't comment either
-      let banned = false; try { banned = await this.env.SOCIAL.get(this.env.SOCIAL.idFromName('social')).isBanned(uid); } catch (e) { }
-      if (banned) return json({ error: 'You are banned, so you can\'t comment.' }, 403);
       const c = { cid: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), uid, by, text: filterText(raw).text, at: Date.now() };
       this.sql.exec(`INSERT INTO gcomments VALUES (?, ?, ?, ?, ?, ?)`, c.cid, gid, c.uid, c.by, c.text, c.at);
       return json({ ok: true, comment: c });
@@ -201,6 +201,7 @@ export class ModStore extends DurableObject {
     if (!uid) return json({ error: 'Sign in first.' }, 401);
 
     // a player sends a mod to review
+    if (req.method === 'POST' && what === 'send' && await this.banned(uid)) return json({ error: 'You are banned from UltraNautic Hub.' }, 403);
     if (req.method === 'POST' && what === 'send') {
       const modId = String(b.id || '').slice(0, 40), name = String(b.name || '').trim().slice(0, 60), about = String(b.about || '').trim().slice(0, 300);
       const data = typeof b.data === 'string' ? b.data : '', thumb = typeof b.thumb === 'string' && b.thumb.startsWith('data:image/') && b.thumb.length <= MAX_THUMB ? b.thumb : '';

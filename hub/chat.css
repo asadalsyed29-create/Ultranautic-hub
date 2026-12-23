@@ -111,3 +111,7 @@ button.bad{border-color:#a33;color:#ffb3b3}
 .gTabs button.on{background:#3fd6c1;color:#04202a;border-color:#3fd6c1}
 .gSteps{padding-left:22px;line-height:1.55}
 .gSteps li{margin:6px 0}
+.pwarns{margin:10px 0 0;padding:10px 12px;border:1px solid var(--line);background:rgba(0,0,0,.18)}
+.pwarns b{display:block;margin-bottom:6px}
+.pwarn{padding:6px 0;border-top:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.pwarn span{display:block;color:var(--dim);font-size:12.5px;margin-bottom:2px}

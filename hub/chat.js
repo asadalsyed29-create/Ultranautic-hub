@@ -79,7 +79,8 @@ const HubChat = (() => {
     // your channel was linked to another account by its owner: link one again
     if (m.t === 'unlinked') { HubAccount.rename({ ytid: '', yt: '', ytname: '' }); gate(() => { }); return; }
     if (m.t === 'news') { toast(m.text); return; }
-    if (m.t === 'banned') { toast('You were banned from chat and friend requests.'); return; }
+    // banned, unbanned, a warning, or an answer to a ban appeal (hub/standing.js shows them)
+    if (['banned', 'unbanned', 'warned', 'appeal'].includes(m.t)) { dispatchEvent(new CustomEvent('hubstanding', { detail: m.t })); return; }
     if (m.t === 'report') { dispatchEvent(new CustomEvent('hubfeedback', { detail: 'report' })); return; }
     if (m.t === 'friends') { if (m.news) toast(m.news); if (onPage === 'friends') paintFriends(); if (onPage === 'chat') paintList(); }
   }
@@ -374,7 +375,7 @@ const HubChat = (() => {
   async function msgMenu(m, el) {
     const mod = me && (me.admin || me.owner);
     const opts = [{ k: 'report', label: 'Report this message', cls: 'pri' }, { k: 'block', label: 'Block ' + m.name }, { k: 'profile', label: 'See profile' }];
-    if (mod && open && open.to === 'all') opts.push({ k: 'delete', label: 'Delete for everyone', cls: 'bad' }, { k: 'ban', label: 'Ban ' + m.name, cls: 'bad' });
+    if (mod && open && open.to === 'all') opts.push({ k: 'delete', label: 'Delete for everyone', cls: 'bad' }, { k: 'warn', label: 'Warn ' + m.name }, { k: 'ban', label: 'Ban ' + m.name, cls: 'bad' });
     const k = await sheet(m.name, m.text.length > 300 ? m.text.slice(0, 300) + '…' : m.text, opts);
     if (k === 'profile') return profile(m.uid);
     if (k === 'delete') { try { await ask('delete', { id: m.id }); el.remove(); } catch (e) { toast(e.message); } return; }
@@ -394,8 +395,15 @@ const HubChat = (() => {
         await ask('report', { uid: p.uid, to: m ? (open ? open.to : 'all') : '', id: m ? m.id : 0, why: r.text });
         toast('Report sent. Thank you.');
       }
+      if (a === 'warn') {
+        const r = await sheet('Warn ' + p.name, 'They see this warning the next time they open the hub, and have to tap I understand. Warnings are listed on their profile for you and the admins.', [{ k: 'warn', label: 'Send warning', cls: 'bad' }], 'Why are you warning them? They will see this.');
+        if (!r || !r.k) return;
+        if (!r.text) { toast('Write why you are warning them.'); return; }
+        await ask('warn', { uid: p.uid, why: r.text });
+        toast(p.name + ' got your warning.');
+      }
       if (a === 'ban') {
-        const r = await sheet('Ban ' + p.name + '?', 'They won\'t be able to chat, send friend requests or report. You can unban them from their profile.', [{ k: 'ban', label: 'Ban', cls: 'bad' }, { k: 'wipe', label: 'Ban and delete all their Everyone messages', cls: 'bad' }], 'Why? (only admins see this)');
+        const r = await sheet('Ban ' + p.name + '?', 'They won\'t be able to use the hub or its apps, chat, comment or send anything. They can send you a ban appeal, which shows in your Inbox. You can unban them from their profile.', [{ k: 'ban', label: 'Ban', cls: 'bad' }, { k: 'wipe', label: 'Ban and delete all their Everyone messages', cls: 'bad' }], 'Why? (only admins see this)');
         if (!r || !r.k) return;
         const x = await ask('ban', { uid: p.uid, wipe: r.k === 'wipe', why: r.text });
         toast(p.name + ' is banned.' + (x.removed ? ' ' + x.removed + ' messages deleted.' : ''));
@@ -550,7 +558,7 @@ const HubChat = (() => {
         ${!mine ? `<button data-x="watch">${p.watching ? 'Stop telling me when they play Nautic Online' : 'Tell me when they play Nautic Online'}</button>` : ''}
         ${mine ? '<button data-x="link">Copy my profile link</button>' : ''}
         ${mine && !p.owner && !p.supporter ? `<button data-x="banner">${p.banner ? 'Change banner' : 'Add a banner'}</button>${p.banner ? '<button data-x="unbanner">Remove banner</button>' : ''}` : ''}</div>
-      ${p.state === 'me' ? '' : `<div class="bar safe">${p.blocked ? `<button data-act="unblock">Unblock</button>` : `<button data-act="block">Block</button>`}<button data-act="report">Report</button>${me && (me.admin || me.owner) && !p.admin && !p.owner ? (p.banned ? `<button data-act="unban">Unban</button>` : `<button class="bad" data-act="ban">Ban</button>`) : ''}</div>${p.banned ? '<p class="check bad">Banned from chat and friend requests.</p>' : ''}${p.blocked ? '<p class="check">You blocked this player.</p>' : ''}`}
+      ${p.state === 'me' ? '' : `<div class="bar safe">${p.blocked ? `<button data-act="unblock">Unblock</button>` : `<button data-act="block">Block</button>`}<button data-act="report">Report</button>${me && (me.admin || me.owner) && !p.admin && !p.owner ? `<button data-act="warn">Warn</button>` + (p.banned ? `<button data-act="unban">Unban</button>` : `<button class="bad" data-act="ban">Ban</button>`) : ''}</div>${p.banned ? '<p class="check bad">Banned from the hub.</p>' : ''}${p.warns && p.warns.length ? `<div class="pwarns"><b>Warnings (${p.warns.length})</b>${p.warns.map(w => `<div class="pwarn"><span>${esc(new Date(w.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }))} by ${esc(w.by)}${w.seen ? '' : ' (not seen yet)'}</span>${esc(w.why)}</div>`).join('')}</div>` : ''}${p.blocked ? '<p class="check">You blocked this player.</p>' : ''}`}
       <h3 class="sub">Badges <small>${bg.n + (p.owner ? 1 : 0) + (p.supporter ? 1 : 0)}</small></h3><div class="pbadges">${bg.html}</div><p class="pbinfo" id="pbInfo"></p>
       <h3 class="sub">Accepted mods</h3><div id="profMods"><p class="note">Loading…</p></div>`;
     // the banner
@@ -561,7 +569,7 @@ const HubChat = (() => {
     else ban.classList.add('none');
     $('profBody').querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
       if (b.dataset.act === 'chat') { history.back(); setTimeout(() => openChat(p.uid, p.name, p), 50); return; }
-      if (['block', 'unblock', 'report', 'ban', 'unban'].includes(b.dataset.act)) return safety(b.dataset.act, p).then(() => profile(p.uid, true));
+      if (['block', 'unblock', 'report', 'warn', 'ban', 'unban'].includes(b.dataset.act)) return safety(b.dataset.act, p).then(() => profile(p.uid, true));
       act(b.dataset.act, p.uid, p, b);
     });
     $('profBody').querySelectorAll('[data-b]').forEach(b => b.onclick = () => {
@@ -711,5 +719,5 @@ const HubChat = (() => {
   const home = () => ask('home');
   const person = uid => ask('profile', { uid }).then(r => r.person);
   const find = q => ask('search', { q }).then(r => r.people);
-  return { rpc: ask, ban: p => safety('ban', p), init, shown, profile, profileByName, gate, pushToggle, pushPaint, askPush, here, app, home, person, find, avatar, connect, openChat: (uid, name) => ask('profile', { uid }).then(r => openChat(uid, name, r.person)) };
+  return { rpc: ask, ban: p => safety('ban', p), warn: p => safety('warn', p), init, shown, profile, profileByName, gate, pushToggle, pushPaint, askPush, here, app, home, person, find, avatar, connect, openChat: (uid, name) => ask('profile', { uid }).then(r => openChat(uid, name, r.person)) };
 })();

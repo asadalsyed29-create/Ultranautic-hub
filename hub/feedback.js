@@ -8,7 +8,7 @@ const HubFeedback = (() => {
   const owner = () => { const a = HubAccount.get(); return !!a && String(a.name || '').toLowerCase() === 'outernautica'; };
   const rpc = (t, o) => HubChat.rpc(t, o);
   const APPS = ['The hub', 'Nautic Online', 'Nautic Studio', 'NauticX', 'Nautic Music', 'Carrier Night', 'Something else'];
-  const KIND = { bug: 'Bug report', idea: 'App idea', report: 'Player report', chat: 'Chat report' };
+  const KIND = { bug: 'Bug report', idea: 'App idea', report: 'Player report', chat: 'Chat report', appeal: 'Ban appeal' };
   let kind = 'bug', app = 'The hub', pic = '', view = 'send', filter = 'open', reportWho = '';
 
   function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 2600); }
@@ -148,8 +148,8 @@ const HubFeedback = (() => {
     document.querySelectorAll('.inboxTab').forEach(b => b.style.display = own ? '' : 'none');
     if (!own) return;
     try {
-      const [f, r, w] = await Promise.all([rpc('feedback-list', { peek: 1 }), rpc('reports'), waiting()]);
-      const n = f.list.filter(x => x.status === 'new').length + r.reports.length + w.mods + w.games;
+      const [f, r, w, ap] = await Promise.all([rpc('feedback-list', { peek: 1 }), rpc('reports'), waiting(), rpc('appeal-list').catch(() => ({ list: [] }))]);
+      const n = f.list.filter(x => x.status === 'new').length + r.reports.length + w.mods + w.games + ap.list.filter(x => x.status === 'wait').length;
       document.querySelectorAll('.inboxTab').forEach(b => b.classList.toggle('has', n > 0));
       const d = document.querySelector('#bnav .inboxTab .dot'); if (d) d.style.display = n ? 'block' : 'none';
     } catch (e) { }
@@ -162,21 +162,23 @@ const HubFeedback = (() => {
     if (!owner()) { box.innerHTML = '<p class="note">Only Outernautica has an Inbox.</p>'; return; }
     build(); box.classList.add('fbWrap');
     if (!box.firstChild) box.innerHTML = '<p class="note">Loading…</p>';
-    let f, r, w;
-    try { [f, r, w] = await Promise.all([rpc('feedback-list'), rpc('reports'), waiting()]); } catch (e) { box.innerHTML = `<p class="note">${esc(e.message)}</p>`; return; }
+    let f, r, w, ap;
+    try { [f, r, w, ap] = await Promise.all([rpc('feedback-list'), rpc('reports'), waiting(), rpc('appeal-list')]); } catch (e) { box.innerHTML = `<p class="note">${esc(e.message)}</p>`; return; }
     check();
     const chat = r.reports.map(x => Object.assign({}, x, { kind: 'chat', status: 'new', chat: true }));
-    const all = chat.concat(f.list).sort((a, b) => b.at - a.at);
+    // ban appeals: waiting ones are open, answered ones are done
+    const appeals = ap.list.map(x => Object.assign({}, x, { kind: 'appeal', appeal: true, ast: x.status, status: x.status === 'wait' ? 'new' : 'done' }));
+    const all = chat.concat(f.list, appeals).sort((a, b) => b.at - a.at);
     const open = x => x.status !== 'done', rep = x => x.kind === 'report' || x.kind === 'chat';
     const pick = k => all.filter(x => k === 'all' ? true : k === 'done' ? !open(x) : open(x) && (k === 'open' || (k === 'report' ? rep(x) : x.kind === k)));
-    const F = [['open', 'Open'], ['bug', 'Bugs'], ['idea', 'Ideas'], ['report', 'Reports'], ['done', 'Done'], ['all', 'All']].map(([k, t]) => [k, `${t} (${pick(k).length})`]);
+    const F = [['open', 'Open'], ['bug', 'Bugs'], ['idea', 'Ideas'], ['report', 'Reports'], ['appeal', 'Appeals'], ['done', 'Done'], ['all', 'All']].map(([k, t]) => [k, `${t} (${pick(k).length})`]);
     const L = pick(filter);
     box.innerHTML = `<div class="fbTop"><h2>Inbox</h2><span>Only you can see this.</span></div>
       <div class="fbWait">
         <button data-go="mods"><b>${w.mods}</b><span>Mod request${w.mods === 1 ? '' : 's'}</span></button>
         <button data-go="games"><b>${w.games}</b><span>Game request${w.games === 1 ? '' : 's'}</span></button>
         <button data-go="chat"><b>Chat</b><span>Your messages</span></button>
-      </div><div id="fbModReq" class="apps"${modsOpen ? '' : ' style="display:none"'}></div>` + seg('fbF', F, filter) + (L.length ? L.map(x => x.chat ? chatCard(x) : card(x)).join('') : '<p class="note">Nothing here.</p>');
+      </div><div id="fbModReq" class="apps"${modsOpen ? '' : ' style="display:none"'}></div>` + seg('fbF', F, filter) + (L.length ? L.map(x => x.chat ? chatCard(x) : x.appeal ? appealCard(x) : card(x)).join('') : '<p class="note">Nothing here.</p>');
     // mod requests open right here in the Inbox
     const mr = $('fbModReq');
     if (modsOpen) HubModReview.requests(mr);
@@ -186,7 +188,7 @@ const HubFeedback = (() => {
     });
     $('fbF').querySelectorAll('button').forEach(b => b.onclick = () => { filter = b.dataset.k; page(); });
     box.querySelectorAll('.fbItem').forEach(el => {
-      const x = all.find(y => (y.chat ? 'c' : 'f') + y.id === el.dataset.id);
+      const x = all.find(y => (y.chat ? 'c' : y.appeal ? 'a' : 'f') + y.id === el.dataset.id);
       if (x.haspic) rpc('feedback-pic', { id: x.id }).then(p => { if (/^data:image\/(jpeg|png|webp);base64,/.test(p.pic)) { const i = new Image(); i.src = p.pic; i.alt = ''; el.querySelector('.fp').append(i); } }).catch(() => { });
       el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => act(x, b.dataset.k, b, el));
     });
@@ -206,7 +208,17 @@ const HubFeedback = (() => {
       <div class="fh"><span class="fk">Chat report</span><b>${esc(x.who ? x.who.name : '?')}</b><span>reported by ${esc(x.by ? x.by.name : '?')}${x.room === 'dm' ? ', in a friend chat' : x.room === 'all' ? ', in Everyone' : ''}</span><span style="margin-left:auto">${esc(when(x.at))}</span></div>
       ${x.why ? `<div class="fx">“${esc(x.why)}”</div>` : ''}
       <div class="fc"${x.context.length || x.text ? '' : ' style="display:none"'}>${x.context.map(c => `<div><b>${esc(c.name)}:</b> ${esc(c.text)}</div>`).join('')}${x.text ? `<div class="rt"><b>${esc(x.who ? x.who.name : '')}:</b> ${esc(x.text)}</div>` : ''}</div>
-      <div class="bar">${x.who ? '<button data-k="cprof">Profile</button>' : ''}${x.room === 'all' && x.msgid ? '<button data-k="cdel">Delete message</button>' : ''}<button class="bad" data-k="ban">Ban</button><button data-k="dismiss">Dismiss</button></div></div>`;
+      <div class="bar">${x.who ? '<button data-k="cprof">Profile</button>' : ''}${x.room === 'all' && x.msgid ? '<button data-k="cdel">Delete message</button>' : ''}<button data-k="cwarn">Warn</button><button class="bad" data-k="ban">Ban</button><button data-k="dismiss">Dismiss</button></div></div>`;
+  }
+  function appealCard(x) {
+    const from = x.from, wait = x.ast === 'wait';
+    return `<div class="fbItem${wait ? ' new' : ''}" data-id="a${x.id}">
+      <div class="fh"><span class="fk">Ban appeal</span><b>${esc(from ? from.name : 'A player who left')}</b>${from && from.user && from.user !== from.name ? `<span>${esc(from.user)}</span>` : ''}<span style="margin-left:auto">${esc(when(x.at))}</span></div>
+      ${x.bat ? `<div class="fd">Banned ${esc(when(x.bat))}${x.bwhy ? ', your reason: ' + esc(x.bwhy) : ''}</div>` : ''}
+      <div class="fx">${esc(x.text)}</div>
+      ${wait ? '' : `<div class="fr"><b>${x.ast === 'yes' ? 'You unbanned them.' : 'You kept the ban.'}</b>${x.reply ? ' ' + esc(x.reply) : ''}</div>`}
+      ${wait ? '<textarea class="apReply" placeholder="An answer (if you want). They see it on their ban screen."></textarea>' : ''}
+      <div class="bar">${from ? '<button data-k="prof">Profile</button>' : ''}${wait ? '<button class="pri" data-k="aok">Unban</button><button class="bad" data-k="ano">Keep ban</button>' : ''}</div></div>`;
   }
   async function act(x, k, b, el) {
     try {
@@ -214,6 +226,13 @@ const HubFeedback = (() => {
       if (k === 'cprof') return HubChat.profile(x.who.uid);
       if (k === 'cdel') { await rpc('delete', { id: x.msgid }); b.remove(); toast('Deleted.'); return; }
       if (k === 'ban') { await HubChat.ban(x.who); return page(); }
+      if (k === 'cwarn') { await HubChat.warn(x.who); return; }
+      if (k === 'aok' || k === 'ano') {
+        const t = el.querySelector('.apReply');
+        await rpc('appeal-decide', { id: x.id, yes: k === 'aok', reply: t ? t.value : '' });
+        toast(k === 'aok' ? (x.from ? x.from.name : 'They') + ' is unbanned.' : 'The ban stays.');
+        return page();
+      }
       if (k === 'dismiss') { await rpc('report-done', { id: x.id }); return page(); }
       if (k === 'reply') {
         if (el.querySelector('textarea')) return;
