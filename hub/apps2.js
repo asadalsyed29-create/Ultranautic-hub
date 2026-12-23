@@ -34,8 +34,6 @@ const HubApps2 = (() => {
       <div class="ap2Head"><h2>Apps and games</h2><span class="hmLive" id="ap2Live"></span></div>
       <div class="ap2Seg" id="ap2Seg"><button data-g="all" class="on">All</button><button data-g="games">Games</button><button data-g="make">Create</button></div>
       <div id="ap2List"></div>
-      <div class="hmHead"><h3>Games by players</h3><button class="hmLink" data-go="games">Browse all</button></div>
-      <div class="h2Games" id="ap2Games"><p class="note">Loading…</p></div>
       <div class="hmHead"><h3>Mods for Nautic Online</h3><button class="hmLink" data-go="mods">Mod Gallery</button></div>
       <div class="ap2Mods" id="ap2Mods"><p class="note">Loading…</p></div>
     </div>`);
@@ -74,6 +72,7 @@ const HubApps2 = (() => {
       </div>`; }).join('');
   }
   function paintGames() {
+    if (!$('ap2Games')) return; // games by players are only on the Games tab
     $('ap2Games').innerHTML = games.length ? games.slice(0, 12).map(HubGames.tile).join('') + `<button class="gmTile gmMake" data-open="nauticx/index.html?library=1"><div class="im"><b>+</b></div><b>Publish yours</b><i>Make it in NauticX</i></button>`
       : `<p class="note" style="margin:0">No games yet. Make one in NauticX and tap Publish to the hub in My Games.</p>`;
   }

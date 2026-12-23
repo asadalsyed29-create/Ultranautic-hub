@@ -27,12 +27,10 @@ const HubHome2 = (() => {
       <div class="h2Ban" id="h2Ban"></div>
       <div class="h2Who"><div id="h2Pic"></div><div class="t"><b id="h2Name"></b><span id="h2Tag"></span></div><button id="h2Prof">Profile</button></div>
       <div class="h2Lvl"><div class="row"><b id="h2Level"></b><span id="h2Count"></span></div><div class="bar"><i id="h2Bar"></i></div><div class="bdg" id="h2Bdg"></div></div>
-      <button class="h2Search" id="h2Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg>Search players, games, mods and apps</button>
+      <button class="h2Search" id="h2Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg>Search players, mods and apps</button>
       <div id="h2Cont"></div>
       <div class="hmHead"><h3>Play and make</h3><span class="hmLive" id="h2Hub"></span></div>
       <div class="h2Posters" id="h2Posters"></div>
-      <div class="hmHead"><h3>Games by players</h3><button class="hmLink" data-go="games">Browse all</button></div>
-      <div class="h2Games" id="h2Games"><p class="note">Loading…</p></div>
       <div id="h2Events"></div>
       <div class="hmHead"><h3>Today in the hub</h3></div>
       <div class="h2Today" id="h2Today"></div>
@@ -74,6 +72,7 @@ const HubHome2 = (() => {
       return `<button class="h2P" data-app="${a.key}"><div class="im" style="background-image:url('${esc(a.poster)}')">${n ? `<span><i class="dot"></i>${num(n)} ${a.verb}</span>` : ''}</div><b>${esc(a.name)}</b><i>${esc(a.kind)}</i></button>`; }).join('');
   }
   function paintGames() {
+    if (!$('h2Games')) return; // games by players are only on the Games tab
     $('h2Games').innerHTML = games.length ? games.slice(0, 12).map(HubGames.tile).join('') + `<button class="gmTile gmMake" data-open="nauticx/index.html?library=1"><div class="im"><b>+</b></div><b>Publish yours</b><i>Make it in NauticX</i></button>`
       : `<p class="note" style="margin:0">No games yet. Make one in NauticX and tap Publish to the hub in My Games.</p>`;
   }
@@ -121,7 +120,7 @@ const HubHome2 = (() => {
     let d = $('h2SearchOv');
     if (!d) {
       d = document.createElement('div'); d.id = 'h2SearchOv'; d.className = 'ov';
-      d.innerHTML = `<div class="hd"><button data-x="close">Back</button><input id="h2Q" placeholder="Search players, games, mods and apps" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="bd" id="h2Res"></div>`;
+      d.innerHTML = `<div class="hd"><button data-x="close">Back</button><input id="h2Q" placeholder="Search players, mods and apps" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="bd" id="h2Res"></div>`;
       document.body.append(d);
       d.addEventListener('click', e => { const t = e.target.closest('[data-x],[data-app],[data-play],[data-uid],[data-mod]'); if (!t) return;
         if (t.dataset.x === 'close') return history.back();
@@ -140,13 +139,11 @@ const HubHome2 = (() => {
   async function search() {
     const q = $('h2Q').value.trim().toLowerCase(), my = ++sN, has = s => String(s || '').toLowerCase().includes(q);
     const A = APPS.filter(a => (!a.when || a.when()) && (!q || has(a.name) || has(a.kind)));
-    const Gm = games.filter(g => !q || has(g.name) || has(g.by) || has(g.about));
     const M = mods.filter(m => !q || has(m.name) || has(m.by) || has(m.about));
     const sec = (t, h) => h ? `<div class="hmHead"><h3>${t}</h3></div><div class="hmFeed">${h}</div>` : '';
     const row = (attr, img, title, sub) => `<div class="hmAct" ${attr}>${img}<div class="t"><b>${esc(title)}</b><div>${esc(sub)}</div></div></div>`;
     const html = pl => sec('Apps', A.map(a => row(`data-app="${a.key}"`, `<img class="r" src="${esc(a.icon)}" alt="">`, a.name, a.kind)).join(''))
       + sec('Players', pl)
-      + sec('Games by players', Gm.slice(0, 30).map(g => row(`data-play="${esc(g.id)}"`, HubGames.okIcon(g.icon) ? `<img class="r" src="${esc(g.icon)}" alt="">` : '', g.name, 'by ' + g.by + ' · ' + HubGames.plays(g.plays))).join(''))
       + sec('Mods', M.slice(0, 30).map(m => row(`data-mod="${esc(m.id)}"`, /^data:image\//.test(m.thumb || '') ? `<img class="r" src="${esc(m.thumb)}" alt="">` : '', m.name, 'Mod by ' + (m.by || 'a player'))).join(''));
     $('h2Res').innerHTML = html(q ? '<p class="note" style="margin:0;padding:12px">Looking for players…</p>' : '') || '<p class="note">Nothing found.</p>';
     if (!q) return;
