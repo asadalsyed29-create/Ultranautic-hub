@@ -5,6 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import TEST_MOD from './testmod.json';
 export { SocialStore } from './social.js';
 import { verifiedName } from './names.js';
+import { filterText } from './filter.js';
 
 const PROJECT = 'ultranautic-a5f48';
 const OWNER = 'outernautica';
@@ -84,6 +85,10 @@ export class ModStore extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS greqs (rid TEXT PRIMARY KEY, uid TEXT, by TEXT, game_id TEXT, name TEXT, about TEXT, icon TEXT, parts INTEGER, bots INTEGER, at INTEGER, status TEXT)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS games (id TEXT PRIMARY KEY, uid TEXT, by TEXT, name TEXT, about TEXT, icon TEXT, parts INTEGER, bots INTEGER, at INTEGER, plays INTEGER DEFAULT 0)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS gdata (k TEXT, n INTEGER, part TEXT, PRIMARY KEY (k, n)) WITHOUT ROWID`);
+    // likes (one per player per game) and comments on published games
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS glikes (gid TEXT, uid TEXT, at INTEGER, PRIMARY KEY (gid, uid)) WITHOUT ROWID`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS gcomments (cid TEXT PRIMARY KEY, gid TEXT, uid TEXT, by TEXT, text TEXT, at INTEGER)`);
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS gcomments_gid ON gcomments (gid, at)`);
     // one test request, made once, so Outernautica can try accepting a mod
     // (bump SEED to send the test request again)
     const SEED = 'seeded2';
@@ -107,7 +112,14 @@ export class ModStore extends DurableObject {
   // everything about published games: /api/mods/games/...
   async games(req, u, path, b, uid, by, owner) {
     const [, what, id] = path, G = 'id, uid, by, name, about, icon, parts, bots, at, plays';
-    if (req.method === 'GET' && !what) return json({ games: this.rows(`SELECT ${G} FROM games ORDER BY at DESC`) });
+    const LC = `(SELECT COUNT(*) FROM glikes WHERE gid = games.id) AS likes, (SELECT COUNT(*) FROM gcomments WHERE gid = games.id) AS comments`;
+    if (req.method === 'GET' && !what) return json({ games: this.rows(`SELECT ${G}, ${LC} FROM games ORDER BY at DESC`) });
+    // a game's likes and comments (newest first); signed in, it also says if you liked it
+    if (req.method === 'GET' && what === 'talk' && id) {
+      if (!this.rows(`SELECT 1 FROM games WHERE id = ?`, id).length) return json({ error: 'That game is not in the hub any more.' }, 404);
+      return json({ likes: this.rows(`SELECT COUNT(*) AS n FROM glikes WHERE gid = ?`, id)[0].n, liked: !!uid && this.rows(`SELECT 1 FROM glikes WHERE gid = ? AND uid = ?`, id, uid).length > 0,
+        comments: this.rows(`SELECT cid, uid, by, text, at FROM gcomments WHERE gid = ? ORDER BY at DESC`, id) });
+    }
     if (req.method === 'GET' && what === 'one' && id) { const r = this.rows(`SELECT ${G} FROM games WHERE id = ?`, id)[0]; return r ? json(Object.assign(r, { data: this.getData('g:' + id) })) : json({ error: 'That game is not in the hub any more.' }, 404); }
     if (req.method === 'POST' && what === 'play') { this.sql.exec(`UPDATE games SET plays = plays + 1 WHERE id = ?`, String(b.id || '')); return json({ ok: true }); }
     if (!uid) return json({ error: 'Sign in first.' }, 401);
@@ -124,6 +136,30 @@ export class ModStore extends DurableObject {
       return json({ ok: true, rid, again: !!old });
     }
     if (req.method === 'GET' && what === 'mine') return json({ sent: this.rows(`SELECT game_id, status, at FROM greqs WHERE uid = ? ORDER BY at`, uid) });
+    if (req.method === 'POST' && (what === 'like' || what === 'comment')) {
+      const gid = String(b.id || ''), g = this.rows(`SELECT uid FROM games WHERE id = ?`, gid)[0];
+      if (!g) return json({ error: 'That game is not in the hub any more.' }, 404);
+      if (what === 'like') {
+        if (b.on) this.sql.exec(`INSERT OR IGNORE INTO glikes VALUES (?, ?, ?)`, gid, uid, Date.now()); else this.sql.exec(`DELETE FROM glikes WHERE gid = ? AND uid = ?`, gid, uid);
+        return json({ ok: true, liked: !!b.on, likes: this.rows(`SELECT COUNT(*) AS n FROM glikes WHERE gid = ?`, gid)[0].n });
+      }
+      const raw = String(b.text || '').replace(/\r/g, '').trim();
+      if (!raw) return json({ error: 'Write something first.' }, 400);
+      // players banned from the hub chat can't comment either
+      let banned = false; try { banned = await this.env.SOCIAL.get(this.env.SOCIAL.idFromName('social')).isBanned(uid); } catch (e) { }
+      if (banned) return json({ error: 'You are banned, so you can\'t comment.' }, 403);
+      const c = { cid: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), uid, by, text: filterText(raw).text, at: Date.now() };
+      this.sql.exec(`INSERT INTO gcomments VALUES (?, ?, ?, ?, ?, ?)`, c.cid, gid, c.uid, c.by, c.text, c.at);
+      return json({ ok: true, comment: c });
+    }
+    // a comment can be taken down by the one who wrote it, the game's maker, or Outernautica
+    if (req.method === 'POST' && what === 'uncomment') {
+      const c = this.rows(`SELECT gcomments.uid, games.uid AS maker FROM gcomments LEFT JOIN games ON games.id = gcomments.gid WHERE cid = ?`, String(b.cid || ''))[0];
+      if (!c) return json({ ok: true });
+      if (!owner && c.uid !== uid && c.maker !== uid) return json({ error: 'You can only delete your own comments, or comments on your game.' }, 403);
+      this.sql.exec(`DELETE FROM gcomments WHERE cid = ?`, String(b.cid));
+      return json({ ok: true });
+    }
     if (!owner) return json({ error: 'Only Outernautica can do that.' }, 403);
     if (req.method === 'GET' && what === 'requests' && !id) return json({ requests: this.rows(`SELECT rid, by, game_id, name, about, icon, parts, bots, at FROM greqs WHERE status = 'wait' ORDER BY at`) });
     // Outernautica's Open in editor: a published game's data for a look-only copy in NauticX (no play counted)
@@ -144,7 +180,7 @@ export class ModStore extends DurableObject {
       this.sql.exec(`UPDATE greqs SET status = 'no', icon = '' WHERE rid = ?`, r.rid);
       return json({ ok: true });
     }
-    if (req.method === 'POST' && what === 'remove') { const g = String(b.id || ''); this.sql.exec(`DELETE FROM games WHERE id = ?`, g); this.sql.exec(`DELETE FROM gdata WHERE k = ?`, 'g:' + g); return json({ ok: true }); }
+    if (req.method === 'POST' && what === 'remove') { const g = String(b.id || ''); this.sql.exec(`DELETE FROM games WHERE id = ?`, g); this.sql.exec(`DELETE FROM gdata WHERE k = ?`, 'g:' + g); this.sql.exec(`DELETE FROM glikes WHERE gid = ?`, g); this.sql.exec(`DELETE FROM gcomments WHERE gid = ?`, g); return json({ ok: true }); }
     return json({ error: 'Not found' }, 404);
   }
 
