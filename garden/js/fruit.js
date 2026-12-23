@@ -287,7 +287,7 @@ const Fruit = (() => {
 
   // ---------- plants ----------
   // stage from progress p (0..1): 0 seed, then sprout, young, flowering, fruit growing, ripe at 1
-  function plant(key, p, rnd) {
+  function plant(key, p, rnd, took = 0) { // took = how many fruits were already picked off it
     const f = Seeds.fruit(key), s = f.shape, m = mats(), g = new THREE.Group(), r = Seeds.rng(Seeds.hash('plant:' + key + rnd));
     const grow = clamp(p / 0.6, 0, 1), sz = 0.15 + 0.85 * sm(0, 1, grow);
     const leafC = f.leaf.map(v => v * 0.82), lmat = k => leafMat(k, mix(leafC, [50, 80, 34], 0.15 + r() * 0.3));
@@ -331,14 +331,18 @@ const Fruit = (() => {
         for (let k = 0; k < 3; k++) { const a = k / 3 * TAU + r(), L = 0.55 * sz; const pts = []; for (let j = 0; j <= 5; j++) { const t = j / 5; pts.push([Math.cos(a + Math.sin(t * 4) * 0.3) * L * t, 0.02 + Math.sin(t * PI) * 0.04, Math.sin(a + Math.sin(t * 4) * 0.3) * L * t]); } tube(pts, 0.012, 0.006, m.stem);
           for (let j = 1; j <= 5; j++) { const t = j / 5, q = pts[j]; addLeaf('round', [q[0], 0.03, q[2]], [Math.cos(a + 1.2), 1.4, Math.sin(a + 1.2)], 0.08 * sz + 0.02); if (flowers && j === 3) addFlower([q[0], 0.08, q[2]]); }
           if (k < 2) fruits.push([Math.cos(a + 0.5) * L * 0.55, 0, Math.sin(a + 0.5) * L * 0.55, 0]); }
-      } else { // a trellis: two stakes, a bar, the vine twisting up it
-        const H = 1.1, w = 0.5;
-        for (const sx of [-w, w]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.035, H, 0.035), m.stake); st.position.set(sx, H / 2, 0); st.castShadow = true; g.add(st); }
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(w * 2 + 0.1, 0.035, 0.035), m.stake); bar.position.y = H; g.add(bar);
-        const T = H * sz; const pts = []; for (let j = 0; j <= 10; j++) { const t = j / 10; pts.push([Math.sin(t * 9) * 0.04 + (t > 0.85 ? (t - 0.85) * 2.5 : 0), t * T, Math.cos(t * 9) * 0.04]); } tube(pts, 0.012, 0.007, m.stemBrown);
-        if (sz > 0.8) { const pts2 = []; for (let j = 0; j <= 8; j++) { const t = j / 8; pts2.push([-w + t * w * 2, H + Math.sin(t * 12) * 0.025, Math.cos(t * 12) * 0.03]); } tube(pts2, 0.008, 0.006, m.stemBrown); }
-        for (let j = 0; j < 22; j++) { const t = r(); const onBar = j > 9 && sz > 0.8; const pos = onBar ? [-w + r() * w * 2, H + (r() - 0.3) * 0.12, (r() - 0.5) * 0.14] : [Math.sin(t * 9) * 0.06, t * T, Math.cos(t * 9) * 0.06]; addLeaf('round', pos, [r() - 0.5, 0.4, 1], 0.06 * sz + 0.02); }
-        for (let k = 0; k < 3; k++) { const x = -w * 0.7 + k * w * 0.7; fruits.push([x, H - 0.03, 0.04, 1]); if (flowers) addFlower([x, H - 0.04, 0.06]); }
+      } else { // a climbing vine on its own: a few curling stems that hold each other up, fruit hanging off their tips
+        const H = 0.95 * sz, ns = 3;
+        for (let k = 0; k < ns; k++) {
+          const a0 = k / ns * TAU + r() * 0.5, pts = [];
+          for (let j = 0; j <= 12; j++) { const t = j / 12, a = a0 + t * 5.5; pts.push([Math.cos(a) * (0.05 + t * 0.07) + Math.cos(a0) * t * 0.12, t * H * (0.85 + k * 0.08), Math.sin(a) * (0.05 + t * 0.07) + Math.sin(a0) * t * 0.12]); }
+          tube(pts, 0.014, 0.006, m.stemBrown);
+          // little coiled tendrils off the stem
+          for (let j = 0; j < 3; j++) { const q = pts[3 + j * 3], tp = []; for (let i = 0; i <= 8; i++) { const t = i / 8, a = t * 9 + j; tp.push([q[0] + Math.cos(a) * 0.025 * (1 - t) + Math.cos(a0) * t * 0.06, q[1] + t * 0.05, q[2] + Math.sin(a) * 0.025 * (1 - t) + Math.sin(a0) * t * 0.06]); } tube(tp, 0.003, 0.0015, m.stem); }
+          for (let j = 0; j < 9; j++) { const q = pts[2 + Math.floor(r() * 10)]; addLeaf('round', [q[0] + (r() - 0.5) * 0.05, q[1], q[2] + (r() - 0.5) * 0.05], [Math.cos(a0) + r() - 0.5, 0.6 + r() * 0.5, Math.sin(a0) + r() - 0.5], 0.07 * sz + 0.02); }
+          const tip = pts[12]; fruits.push([tip[0] * 1.15, tip[1] - 0.04, tip[2] * 1.15, 1]);
+          if (flowers) addFlower([tip[0], tip[1] + 0.02, tip[2]]);
+        }
       }
     } else { // stalk: a thick stem with long leaves at the top; fruit hangs beneath them (pineapple sits on its rosette)
       if (s.crown === 'crown') {
@@ -351,7 +355,8 @@ const Fruit = (() => {
         if (flowers) addFlower([0.06, H * 0.9, 0]);
       }
     }
-    if (fruitT > 0) for (const q of fruits) {
+    g.userData.nFruit = fruits.length;
+    if (fruitT > 0) for (const q of fruits.slice(Math.min(took, fruits.length))) {
       const o = object(key, { hang: q[3] === 1 }); o.scale.setScalar(0.25 + 0.75 * fruitT);
       if (q[3] === 2) { o.rotation.z = PI; o.position.set(q[0], q[1] + (o.children[0] ? 0 : 0), q[2]); const b = parts(key).geo.boundingBox; o.position.y = q[1] + (b.max.y - b.min.y) * o.scale.y; }
       else if (q[3] === 0) { const b = parts(key).geo.boundingBox; o.position.set(q[0], (s.h > 1.4 ? (b.max.x - b.min.x) / 2 : -b.min.y) * o.scale.y, q[2]); if (!(s.h > 1.4)) o.children[0].position.y = 0; }
@@ -360,6 +365,18 @@ const Fruit = (() => {
     }
     return g;
   }
+  // a statue of a fruit: the fruit carved big in marble, on a stone plinth with a brass plate
+  let marble = null;
+  function statue(key) {
+    if (!marble) { const nz = Tex.makeNoise(7, 8), nz2 = Tex.makeNoise(8, 16); const t = Tex.tex(Tex.paint(256, 256, (x, y) => { const v = Math.pow(Math.abs(Math.sin(x / 256 * 6.28 * 2 + nz(x / 32, y / 32) * 5)), 0.25), c = 196 + v * 44 + (nz2(x / 16, y / 16) - 0.5) * 14; return [c, c - 3, c - 9]; })); marble = { stone: new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.32, clearcoat: 0.4, clearcoatRoughness: 0.3 }), plinth: new THREE.MeshStandardMaterial({ map: t, color: 0x6e6a64, roughness: 0.85 }), brass: new THREE.MeshStandardMaterial({ color: 0xc8a050, roughness: 0.3, metalness: 0.9 }) }; }
+    const g = new THREE.Group(), o = display(key);
+    const sp = []; o.traverse(c => { if (c.isSprite || c.isPoints) sp.push(c); if (c.isMesh) { c.material = marble.stone; c.castShadow = true; } }); sp.forEach(c => c.parent.remove(c));
+    g.add(o); { const bx = new THREE.Box3().setFromObject(o), sz = bx.getSize(new THREE.Vector3()), k = Math.min(1.15 / sz.y, 0.95 / Math.max(sz.x, sz.z)); o.scale.setScalar(k); o.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(o); o.position.y = 0.63 - b2.min.y; o.position.x -= (b2.min.x + b2.max.x) / 2; o.position.z -= (b2.min.z + b2.max.z) / 2; }
+    const pl = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.9), marble.plinth); pl.position.y = 0.275; pl.castShadow = pl.receiveShadow = true; g.add(pl);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.08, 1.0), marble.plinth); cap.position.y = 0.59; g.add(cap);
+    const pt = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.14, 0.02), marble.brass); pt.position.set(0, 0.3, 0.455); g.add(pt);
+    g.userData.statue = true; return g;
+  }
   // a fruit on its own, sitting upright and centred, for pictures and the discovery card
   function display(key) {
     const o = object(key, { upright: true }), box = new THREE.Box3().setFromObject(o), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
@@ -367,5 +384,5 @@ const Fruit = (() => {
   }
   // free a plant's own shapes (the shared leaf and fruit shapes stay)
   function dispose(g) { g.traverse(o => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); }
-  return { parts, object, plant, display, skin, dispose };
+  return { parts, object, plant, display, statue, skin, dispose };
 })();

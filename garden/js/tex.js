@@ -114,25 +114,45 @@ const Tex = (() => {
     return { map: tex(col) };
   }
   // the night sky: nebula clouds and stars, an equirectangular picture for a big sphere
-  function sky(seed = 61) {
-    const W = 2048, H = 1024, c = canvas(W, H), x = c.getContext('2d'), r = rng(seed);
-    const w = 512, h = 256, a = fbm(w, h, seed, 3, 6, 0.55), b = fbm(w, h, seed + 9, 5, 5, 0.55), d = fbm(w, h, seed + 21, 8, 4, 0.5);
+  // the space sky: a wide river of glowing nebula (violet, rose, teal and gold, with bright cores and dark dust
+  // lanes), a far spiral galaxy, and thousands of stars, the bright ones with soft halos and little spikes
+  function sky(seed = 61, big = false) {
+    const W = big ? 4096 : 2048, H = W / 2, c = canvas(W, H), x = c.getContext('2d'), r = rng(seed);
+    const w = 768, h = 384, a = fbm(w, h, seed, 3, 7, 0.55), b = fbm(w, h, seed + 9, 5, 6, 0.55), d = fbm(w, h, seed + 21, 9, 5, 0.55), e = fbm(w, h, seed + 33, 4, 6, 0.6), f2 = fbm(w, h, seed + 47, 14, 4, 0.5);
+    const S = W / 2048;
     const small = paint(w, h, (X, Y, i) => {
-      const lat = Y / h; const band = Math.exp(-Math.pow((lat - 0.5 + Math.sin(X / w * 6.283) * 0.12) / 0.16, 2));
-      const neb = clamp((a[i] - 0.42) * 2.4, 0, 1) * (0.25 + band * 0.9), neb2 = clamp((b[i] - 0.5) * 2.6, 0, 1) * band;
-      let col = [4, 6, 14];
-      col = mix(col, [70, 30, 90], neb * 0.8); col = mix(col, [30, 90, 120], neb2 * 0.55); col = mix(col, [200, 120, 150], clamp(neb * neb2 * 2.2, 0, 0.5));
-      const dust = clamp((d[i] - 0.55) * 3, 0, 1) * band; col = col.map(v => v * (1 - dust * 0.65));
+      const lat = Y / h, wav = Math.sin(X / w * 6.283) * 0.12 + Math.sin(X / w * 6.283 * 2 + 1) * 0.04;
+      const band = Math.exp(-Math.pow((lat - 0.5 + wav) / 0.17, 2)), wide = Math.exp(-Math.pow((lat - 0.5 + wav) / 0.32, 2));
+      const neb = clamp((a[i] - 0.4) * 2.3, 0, 1) * (0.2 + band * 0.95), neb2 = clamp((b[i] - 0.48) * 2.6, 0, 1) * (0.15 + band), neb3 = clamp((e[i] - 0.52) * 3, 0, 1) * wide;
+      let col = mix([3, 4, 12], [10, 8, 26], wide);
+      col = mix(col, [96, 34, 120], neb * 0.85);           // violet
+      col = mix(col, [26, 110, 140], neb2 * 0.6);          // teal
+      col = mix(col, [210, 90, 140], clamp(neb * neb2 * 2.4, 0, 0.6)); // rose where they meet
+      col = mix(col, [40, 60, 150], neb3 * 0.45);          // a faint blue veil further out
+      const core = clamp((a[i] + b[i] - 1.18) * 4, 0, 1) * band; col = mix(col, [255, 214, 170], core * 0.7); // glowing cores
+      const dust = clamp((d[i] - 0.53) * 3.2, 0, 1) * band * (0.6 + f2[i] * 0.6); col = col.map(v => v * (1 - dust * 0.75));
       return col;
     });
     x.imageSmoothingEnabled = true; x.drawImage(small, 0, 0, W, H);
-    for (let k = 0; k < 5200; k++) { // stars, more along the band
-      const px = r() * W; let py = r() * H; if (r() < 0.45) py = H * (0.5 + (r() + r() + r() - 1.5) * 0.18 + Math.sin(px / W * 6.283) * 0.12);
-      const m = Math.pow(r(), 6), s = 0.35 + m * 1.6, t = r();
-      const cc = t < 0.15 ? [255, 210, 170] : t < 0.3 ? [180, 200, 255] : [255, 255, 255];
-      x.fillStyle = `rgba(${cc},${0.35 + m * 0.65})`; x.beginPath(); x.arc(px, py, s, 0, 6.283); x.fill();
-      if (m > 0.5) { const g = x.createRadialGradient(px, py, 0, px, py, s * 6); g.addColorStop(0, `rgba(${cc},0.35)`); g.addColorStop(1, `rgba(${cc},0)`); x.fillStyle = g; x.fillRect(px - s * 6, py - s * 6, s * 12, s * 12); }
+    // a far spiral galaxy, drawn arm by arm out of tiny dots
+    { const gx = W * 0.72, gy = H * 0.3, R = 70 * S, tilt = 0.45;
+      const g0 = x.createRadialGradient(gx, gy, 0, gx, gy, R * 0.5); g0.addColorStop(0, 'rgba(255,236,200,0.9)'); g0.addColorStop(1, 'rgba(255,200,160,0)'); x.fillStyle = g0; x.beginPath(); x.ellipse(gx, gy, R * 0.5, R * 0.5 * tilt, 0.4, 0, 6.283); x.fill();
+      for (let k = 0; k < 2600; k++) { const arm = k % 2, t = r(), ang = t * 9 + arm * Math.PI + (r() - 0.5) * 0.5, rad = t * R; const px = Math.cos(ang) * rad, py = Math.sin(ang) * rad * tilt; const ca = Math.cos(0.4), sa = Math.sin(0.4);
+        x.fillStyle = t < 0.3 ? `rgba(255,230,200,${0.5 * (1 - t)})` : `rgba(${150 + r() * 60},${170 + r() * 60},255,${0.45 * (1 - t)})`; x.fillRect(gx + px * ca - py * sa, gy + px * sa + py * ca, S * (0.8 + r()), S * (0.8 + r())); } }
+    for (let k = 0; k < 11000 * S * S; k++) { // stars, more along the band
+      const px = r() * W; let py = r() * H; if (r() < 0.5) py = H * (0.5 + (r() + r() + r() - 1.5) * 0.17 + Math.sin(px / W * 6.283) * 0.12);
+      const m = Math.pow(r(), 7), sz = (0.3 + m * 1.8) * S, t = r();
+      const cc = t < 0.14 ? [255, 206, 160] : t < 0.3 ? [170, 196, 255] : t < 0.34 ? [255, 160, 150] : [255, 255, 255];
+      x.fillStyle = `rgba(${cc},${0.3 + m * 0.7})`; x.beginPath(); x.arc(px, py, sz, 0, 6.283); x.fill();
+      if (m > 0.4) { const g = x.createRadialGradient(px, py, 0, px, py, sz * 7); g.addColorStop(0, `rgba(${cc},0.4)`); g.addColorStop(1, `rgba(${cc},0)`); x.fillStyle = g; x.fillRect(px - sz * 7, py - sz * 7, sz * 14, sz * 14); }
+      if (m > 0.75) { x.strokeStyle = `rgba(${cc},0.35)`; x.lineWidth = 0.7 * S; x.beginPath(); x.moveTo(px - sz * 9, py); x.lineTo(px + sz * 9, py); x.moveTo(px, py - sz * 9); x.lineTo(px, py + sz * 9); x.stroke(); }
     }
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
+  }
+  // a grey cratered moon
+  function moon(seed = 81) {
+    const W = 512, H = 256, n = fbm(W, H, seed, 8, 5, 0.55), r = rng(seed), c = paint(W, H, (X, Y, i) => { const v = 120 + n[i] * 90; return [v, v - 4, v - 10]; }), x = c.getContext('2d');
+    for (let k = 0; k < 90; k++) { const px = r() * W, py = 20 + r() * (H - 40), rr = 2 + Math.pow(r(), 3) * 22; const g = x.createRadialGradient(px - rr * 0.2, py - rr * 0.2, 0, px, py, rr); g.addColorStop(0, 'rgba(40,36,34,0.45)'); g.addColorStop(0.75, 'rgba(60,56,50,0.25)'); g.addColorStop(0.9, 'rgba(230,224,210,0.35)'); g.addColorStop(1, 'rgba(230,224,210,0)'); x.fillStyle = g; x.beginPath(); x.ellipse(px, py, rr, rr * 0.9, 0, 0, 6.283); x.fill(); }
     const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
   }
   // a banded gas giant and its ring
@@ -203,5 +223,5 @@ const Tex = (() => {
     }
     return tex(c);
   }
-  return { rng, fbm, makeNoise, canvas, paint, grey, tex, clamp, soil, wood, bark, stones, moss, rock, metal, sky, planet, sign, leaf, glow, drawers };
+  return { rng, fbm, makeNoise, canvas, paint, grey, tex, clamp, soil, wood, bark, stones, moss, rock, metal, sky, moon, planet, sign, leaf, glow, drawers };
 })();
