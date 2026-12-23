@@ -210,7 +210,7 @@ const Fruit = (() => {
     const top = geo.boundingBox.max.y, bot = geo.boundingBox.min.y, len = top - bot;
     const n = opts.single ? 1 : s.cl;
     if (n <= 1 || opts.single) {
-      const me = one(); me.position.y = -top; g.add(me); addCrown(g, f, 0, top);
+      const me = one(); me.position.y = -top; g.add(me); addCrown(g, f, 0, top); for (const x of f.kx || []) kindExtra(g, f, geo, top, x);
       if (s.skin === 'jelly') { const core = new THREE.Mesh(new THREE.SphereGeometry(s.size * 0.4, 14, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(`rgb(${f.pal[2].map(Math.round).join(',')})`) })); core.position.y = -top; g.add(core); }
       if (s.ground && !opts.hang && !opts.upright) { g.rotation.x = s.h > 1.4 ? PI / 2 : 0; g.position.y = 0; }
     } else if (s.bend > 0.25 && s.facets) { // a hand of bananas fanned out, curving up
@@ -232,6 +232,79 @@ const Fruit = (() => {
       }
     }
     return g;
+  }
+  // ---------- living kinds: things that grow on the fruit itself ----------
+  const live = new Set(); // blinking eyes and beating hearts that move while you play
+  const cmat = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: new THREE.Color(`rgb(${c.map(Math.round).join(',')})`), roughness: 0.55 }, o || {}));
+  let furTex = null;
+  function kindExtra(g, f, geo, top, kx) {
+    const bb = geo.boundingBox, R = Math.max(bb.max.x, bb.max.z), H = bb.max.y - bb.min.y, yc = -top + (bb.max.y + bb.min.y) / 2, fz = bb.max.z;
+    const add = (geom, mat, x, y, z) => { const m = new THREE.Mesh(geom, mat); m.position.set(x, y, z); m.castShadow = true; m.userData.fx = 1; g.add(m); return m; };
+    if (kx === 'teeth') { // a wide grin full of teeth, hugging the front of the fruit
+      const my = yc - H * 0.04, rr = Math.max(fz, R) * 1.004, ang = (x, h) => [Math.sin(x) * Math.cos(h) * rr, my + Math.sin(h) * rr, Math.cos(x) * Math.cos(h) * rr];
+      const pg = new THREE.PlaneGeometry(2, 2, 28, 8), pp = pg.attributes.position; // a lens-shaped mouth patch on the skin
+      for (let i = 0; i < pp.count; i++) { const u = pp.getX(i), v = pp.getY(i), w = 0.85 * u, hh = 0.3 * Math.sqrt(Math.max(0, 1 - u * u)) * (v > 0 ? 0.55 : 1); const p = ang(w, v * hh); pp.setXYZ(i, p[0], p[1], p[2]); }
+      pg.computeVertexNormals(); add(pg, cmat([50, 8, 14], { roughness: 0.35, side: THREE.DoubleSide }), 0, 0, 0);
+      const tm = cmat([252, 246, 230], { roughness: 0.22 }), tg = new THREE.ConeGeometry(R * 0.07, R * 0.17, 10); tg.translate(0, -R * 0.085, 0);
+      for (const row of [1, -1]) for (let k = 0; k < 8; k++) { const u = (k - 3.5) / 4.2, w = 0.85 * u, hh = 0.3 * Math.sqrt(1 - u * u) * (row > 0 ? 0.55 : 1), p = ang(w, row * hh * 0.92);
+        const t = add(tg, tm, p[0] * 0.985, p[1], p[2] * 0.985); t.rotation.set(row > 0 ? 0 : PI, 0, 0); t.rotation.y = w; t.scale.y = (k === 1 || k === 6) ? 0.95 : 0.6; }
+    } else if (kx === 'tentacles') { // curling tentacles with suckers, hanging from the bottom half
+      const tmat = cmat(f.pal[0].map(v => v * 0.9), { roughness: 0.35 }), smat = cmat(f.pal[2], { roughness: 0.5 }), sg = new THREE.CylinderGeometry(R * 0.035, R * 0.035, R * 0.015, 10);
+      for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + 0.3, pts = [];
+        for (let j = 0; j <= 10; j++) { const t = j / 10, c = a + Math.sin(t * 3 + k) * 0.6; pts.push(new THREE.Vector3(Math.cos(c) * R * (0.55 + t * 0.9), yc - H * 0.15 - t * R * 1.4 + Math.sin(t * PI * 1.5) * R * 0.35 * t, Math.sin(c) * R * (0.55 + t * 0.9))); }
+        const cv = new THREE.CatmullRomCurve3(pts), tg = new THREE.TubeGeometry(cv, 24, R * 0.13, 8); const pp = tg.attributes.position; // taper to a point
+        for (let i = 0; i < pp.count; i++) { const t = Math.floor(i / 9) / 24, cp = cv.getPointAt(Math.min(1, t)), q = 1 - t * 0.85; pp.setXYZ(i, cp.x + (pp.getX(i) - cp.x) * q, cp.y + (pp.getY(i) - cp.y) * q, cp.z + (pp.getZ(i) - cp.z) * q); } tg.computeVertexNormals();
+        add(tg, tmat, 0, 0, 0);
+        for (let j = 2; j < 9; j++) { const t = j / 10, p = cv.getPointAt(t), tn = cv.getTangentAt(t); const su = add(sg, smat, p.x, p.y - R * 0.12 * (1 - t * 0.85), p.z); su.scale.setScalar(1 - t * 0.7); su.lookAt(su.position.clone().add(new THREE.Vector3(0, -1, 0).add(tn.multiplyScalar(0.2)))); su.rotateX(PI / 2); } }
+    } else if (kx === 'blink') { // one big eye that opens when someone rolls close
+      const eye = new THREE.Group(); eye.position.set(0, yc + H * 0.08, fz * 0.62); eye.userData.fx = 1; g.add(eye); const er = R * 0.5;
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(er, 24, 16), cmat([246, 242, 232], { roughness: 0.2 })); eye.add(ball);
+      const cap = (a, m) => { const c = new THREE.Mesh(new THREE.SphereGeometry(er * 1.004, 24, 6, 0, TAU, 0, a), m); c.rotation.x = PI / 2; eye.add(c); return c; };
+      cap(0.5, cmat(f.pal[2], { roughness: 0.3 })); const pup = cap(0.22, cmat([10, 8, 10], { roughness: 0.2 })); pup.scale.set(1, 1.003, 1); pup.scale.x = 0.7;
+      const sh = new THREE.Mesh(new THREE.SphereGeometry(er * 0.07, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })); sh.position.set(er * 0.18, er * 0.2, er * 0.97); eye.add(sh);
+      const lm = cmat(f.pal[0].map(v => v * 0.72), { roughness: 0.6, side: THREE.DoubleSide }), lg = new THREE.SphereGeometry(er * 1.1, 24, 12, 0, TAU, 0, PI / 2);
+      const up = new THREE.Mesh(lg, lm), lo = new THREE.Mesh(lg, lm); { const sm = new THREE.Mesh(new THREE.TorusGeometry(er * 1.1, er * 0.04, 6, 32), cmat([30, 20, 20], { roughness: 0.5 })); sm.rotation.x = PI / 2; up.add(sm); } lo.rotation.x = PI; eye.add(up); eye.add(lo);
+      eye.userData.live = { kind: 'blink', up, lo, open: 0, want: 0, next: 2 + Math.random() * 3 }; setLids(eye.userData.live, 0);
+    } else if (kx === 'fur') { // a cute cartoon-animal fruit: fur, cat ears, tail, little paws and a face
+      if (!furTex) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), im = x.createImageData(128, 128); for (let i = 0; i < 128 * 128; i++) { const v = Math.random(); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v > 0.55 ? 255 : 0; im.data[i * 4 + 3] = 255; } x.putImageData(im, 0, 0); furTex = new THREE.CanvasTexture(c); furTex.wrapS = furTex.wrapT = THREE.RepeatWrapping; furTex.repeat.set(10, 5); furTex.magFilter = THREE.NearestFilter; }
+      const body = g.children.find(c => c.isMesh && c.geometry === geo);
+      if (body) for (let k = 1; k <= 5; k++) { const t = k / 5, sm2 = new THREE.Mesh(geo, cmat(mix(f.pal[0], f.pal[1], t * 0.25), { alphaMap: furTex, alphaTest: 0.45 + t * 0.15, roughness: 1 })); sm2.scale.setScalar(1 + t * 0.035); sm2.position.y = (bb.max.y + bb.min.y) / 2 * -t * 0.035; sm2.userData.fx = 1; body.add(sm2); }
+      const fur = cmat(f.pal[0], { roughness: 0.95 }), pink = cmat(f.pal[2], { roughness: 0.7 }), dark = cmat([26, 20, 22], { roughness: 0.15 }), white = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      for (const sx of [-1, 1]) { // ears
+        const ear = add(new THREE.ConeGeometry(R * 0.3, R * 0.6, 4), fur, sx * R * 0.45, -top + bb.max.y * 0.92 + R * 0.05, 0); ear.rotation.set(0, PI / 4, -sx * 0.35); ear.position.y = yc + H * 0.42;
+        const inner = add(new THREE.ConeGeometry(R * 0.17, R * 0.4, 3), pink, sx * R * 0.45, yc + H * 0.41, R * 0.1); inner.rotation.set(0.15, 0, -sx * 0.35);
+        // eyes, with a shine
+        const ey = add(new THREE.SphereGeometry(R * 0.11, 14, 10), dark, sx * R * 0.27, yc + H * 0.1, fz * 1.0); ey.scale.set(1, 1.25, 0.6);
+        add(new THREE.SphereGeometry(R * 0.035, 8, 6), white, sx * R * 0.27 + R * 0.03, yc + H * 0.1 + R * 0.05, fz * 1.06);
+        // whiskers
+        for (const w of [-1, 1]) { const wh = add(new THREE.CylinderGeometry(R * 0.006, R * 0.006, R * 0.5, 4), dark, sx * R * 0.48, yc - H * 0.02 + w * R * 0.05, fz * 0.97); wh.rotation.z = PI / 2 + sx * w * 0.15; wh.rotation.y = -sx * 0.4; }
+        // paws with pink toe beans
+        const paw = add(new THREE.SphereGeometry(R * 0.2, 14, 10), cmat(f.pal[1], { roughness: 0.9 }), sx * R * 0.35, -top + bb.min.y + R * 0.08, fz * 0.75); paw.scale.set(1, 0.6, 1.2);
+        for (let k = -1; k <= 1; k++) add(new THREE.SphereGeometry(R * 0.045, 8, 6), pink, sx * R * 0.35 + k * R * 0.08, -top + bb.min.y + R * 0.13, fz * 0.75 + R * 0.2);
+      }
+      add(new THREE.SphereGeometry(R * 0.06, 10, 8), pink, 0, yc - H * 0.02, fz * 1.05).scale.set(1.3, 0.8, 0.8); // nose
+      { const mc = new THREE.CatmullRomCurve3([[-0.12, 0.02], [-0.06, -0.05], [0, 0], [0.06, -0.05], [0.12, 0.02]].map(([x, y]) => new THREE.Vector3(x * R, y * R + yc - H * 0.08, fz * 1.04))); add(new THREE.TubeGeometry(mc, 16, R * 0.012, 5), dark, 0, 0, 0); } // a little w mouth
+      { const tp = []; for (let j = 0; j <= 12; j++) { const t = j / 12; tp.push(new THREE.Vector3(Math.sin(t * 2.2) * R * 0.5 * t, yc - H * 0.25 + t * R * 1.1 + Math.sin(t * PI) * R * 0.2, -fz * 0.9 - t * R * 0.55)); } // tail
+        const tc = new THREE.CatmullRomCurve3(tp); add(new THREE.TubeGeometry(tc, 20, R * 0.09, 8), fur, 0, 0, 0); const tip = add(new THREE.SphereGeometry(R * 0.11, 10, 8), cmat(f.pal[1]), 0, 0, 0); tip.position.copy(tp[12]); }
+    } else if (kx === 'beat') { // the fruit beats like a heart: lub-dub
+      g.userData.live = { kind: 'beat', ph: Math.random() * 2 };
+    }
+  }
+  function setLids(L, o) { L.up.rotation.x = -o * 1.25; L.lo.rotation.x = PI + o * 0.7; }
+  const _wp = new THREE.Vector3();
+  // move the living fruits: called every frame with where you are
+  function tickLive(t, dt, you) {
+    for (const o of live) {
+      if (!o.parent) { live.delete(o); continue; } const L = o.userData.live;
+      if (L.kind === 'beat') { const p = ((t + L.ph) % 1.1) / 1.1, b = Math.exp(-Math.pow((p - 0.08) / 0.05, 2)) + 0.6 * Math.exp(-Math.pow((p - 0.28) / 0.06, 2)); o.scale.setScalar((o.userData.s0 || (o.userData.s0 = o.scale.x)) * (1 + 0.08 * b)); continue; }
+      if (L.kind === 'blink') {
+        o.getWorldPosition(_wp); L.want = you && _wp.distanceTo(you) < 4.5 ? 1 : 0;
+        if (L.want) { L.next -= dt; if (L.next < 0) { L.next = 2 + Math.random() * 3; L.shut = 0.18; } }
+        if (L.shut > 0) L.shut -= dt; const target = L.want && !(L.shut > 0) ? 1 : 0;
+        L.open += (target - L.open) * Math.min(1, dt * (target ? 6 : 14)); setLids(L, L.open);
+        if (you && L.open > 0.3) { o.lookAt(you); o.rotation.x *= 0.5; o.rotation.y = Math.max(-0.6, Math.min(0.6, o.rotation.y)); }
+      }
+    }
   }
   function addCrown(g, f, x, top) {
     const s = f.shape; for (const c of (s.crowns || [s.crown])) addCrownOne(g, Object.assign({}, f, { shape: Object.assign({}, s, { crown: c }) }), x, top);
@@ -361,7 +434,7 @@ const Fruit = (() => {
       if (q[3] === 2) { o.rotation.z = PI; o.position.set(q[0], q[1] + (o.children[0] ? 0 : 0), q[2]); const b = parts(key).geo.boundingBox; o.position.y = q[1] + (b.max.y - b.min.y) * o.scale.y; }
       else if (q[3] === 0) { const b = parts(key).geo.boundingBox; o.position.set(q[0], (s.h > 1.4 ? (b.max.x - b.min.x) / 2 : -b.min.y) * o.scale.y, q[2]); if (!(s.h > 1.4)) o.children[0].position.y = 0; }
       else o.position.set(q[0], q[1], q[2]);
-      o.rotation.y = r() * TAU; g.add(o); g.userData.ripe = p >= 1;
+      o.rotation.y = r() * TAU; g.add(o); g.userData.ripe = p >= 1; o.traverse(c => { if (c.userData.live) live.add(c); });
     }
     return g;
   }
@@ -370,7 +443,7 @@ const Fruit = (() => {
   function statue(key) {
     if (!marble) { const nz = Tex.makeNoise(7, 8), nz2 = Tex.makeNoise(8, 16); const t = Tex.tex(Tex.paint(256, 256, (x, y) => { const v = Math.pow(Math.abs(Math.sin(x / 256 * 6.28 * 2 + nz(x / 32, y / 32) * 5)), 0.25), c = 196 + v * 44 + (nz2(x / 16, y / 16) - 0.5) * 14; return [c, c - 3, c - 9]; })); marble = { stone: new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.32, clearcoat: 0.4, clearcoatRoughness: 0.3 }), plinth: new THREE.MeshStandardMaterial({ map: t, color: 0x6e6a64, roughness: 0.85 }), brass: new THREE.MeshStandardMaterial({ color: 0xc8a050, roughness: 0.3, metalness: 0.9 }) }; }
     const g = new THREE.Group(), o = display(key);
-    const sp = []; o.traverse(c => { if (c.isSprite || c.isPoints) sp.push(c); if (c.isMesh) { c.material = marble.stone; c.castShadow = true; } }); sp.forEach(c => c.parent.remove(c));
+    const sp = []; o.traverse(c => { if (c.isSprite || c.isPoints || (c.material && c.material.alphaMap)) sp.push(c); if (c.isMesh) { c.material = marble.stone; c.castShadow = true; } }); sp.forEach(c => c.parent.remove(c));
     g.add(o); { const bx = new THREE.Box3().setFromObject(o), sz = bx.getSize(new THREE.Vector3()), k = Math.min(1.15 / sz.y, 0.95 / Math.max(sz.x, sz.z)); o.scale.setScalar(k); o.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(o); o.position.y = 0.63 - b2.min.y; o.position.x -= (b2.min.x + b2.max.x) / 2; o.position.z -= (b2.min.z + b2.max.z) / 2; }
     const pl = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.9), marble.plinth); pl.position.y = 0.275; pl.castShadow = pl.receiveShadow = true; g.add(pl);
     const cap = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.08, 1.0), marble.plinth); cap.position.y = 0.59; g.add(cap);
@@ -383,6 +456,6 @@ const Fruit = (() => {
     o.position.sub(c); const g = new THREE.Group(); g.add(o); g.userData.size = Math.max(sz.x, sz.y, sz.z); return g;
   }
   // free a plant's own shapes (the shared leaf and fruit shapes stay)
-  function dispose(g) { g.traverse(o => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); }
-  return { parts, object, plant, display, statue, skin, dispose };
+  function dispose(g) { g.traverse(o => { if (o.userData.live) live.delete(o); if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); }
+  return { parts, object, plant, display, statue, skin, dispose, tickLive };
 })();

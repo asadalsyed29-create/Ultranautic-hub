@@ -46,7 +46,7 @@ const World = (() => {
     };
     Phys.setGround((x, z) => onIsland(x, z) ? 0 : -1000);
     // ---------- sky, sun and the ringed planet ----------
-    const skyM = new THREE.MeshBasicMaterial({ map: Tex.sky(61, q === 'high'), side: THREE.BackSide, depthWrite: false, fog: false });
+    const skyM = new THREE.MeshBasicMaterial({ map: Tex.sky(61, q === 'high' && !matchMedia('(pointer: coarse)').matches), side: THREE.BackSide, depthWrite: false, fog: false });
     const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), skyM); sky.rotation.set(0.35, 0.6, 0.2); scene.add(sky);
     const pl = Tex.planet(71), planet = new THREE.Group();
     const ps = new THREE.Mesh(new THREE.SphereGeometry(130, 64, 32), new THREE.MeshStandardMaterial({ map: pl.map, roughness: 1, fog: false })); planet.add(ps);
