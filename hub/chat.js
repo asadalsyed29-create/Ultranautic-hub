@@ -177,7 +177,10 @@ const HubChat = (() => {
     d.querySelector('.pa-skip').onclick = () => d.remove();
     const on = d.querySelector('.pa-on'); if (!on) return;
     const m = d.querySelector('.pa-m');
-    let busy = false, blocked = false;
+    let busy = false, blocked = false, fails = 0;
+    // the phone keeps saying no (Chrome can stop asking, or block it with no way to allow it): after 3 tries let them in;
+    // the hub asks again the next time it opens
+    const letIn = () => { if (++fails >= 3) d.querySelector('.pa-skip').style.display = ''; };
     const done = () => { d.remove(); removeEventListener('focus', recheck); document.removeEventListener('visibilitychange', recheck); };
     async function turnOn() {
       if (busy) return; busy = true; on.disabled = true; m.className = 'check pa-m'; m.textContent = blocked ? 'Checking…' : 'Turning on…';
@@ -188,6 +191,7 @@ const HubChat = (() => {
         else { on.textContent = 'Try again'; m.textContent = 'Your phone didn\'t let the hub turn them on yet. Follow the steps below, then tap Try again.'; }
         // the phone's push service itself failed after several tries: let them in, the hub can't fix that phone
         if (ios || Notification.permission === 'granted') d.querySelector('.pa-skip').style.display = '';
+        letIn();
       }
       busy = false;
     }
@@ -207,7 +211,7 @@ const HubChat = (() => {
     }
     addEventListener('focus', recheck); document.addEventListener('visibilitychange', recheck);
     try { navigator.permissions.query({ name: 'notifications' }).then(st => { st.onchange = () => { if (d.isConnected && st.state === 'granted') turnOn(); }; }).catch(() => { }); } catch (e) { }
-    on.onclick = () => { if (blocked && Notification.permission === 'denied') { m.className = 'check bad pa-m'; m.textContent = 'Still blocked. Follow the steps below to allow notifications, then come back.'; return; } turnOn(); };
+    on.onclick = () => { if (blocked && Notification.permission === 'denied') { m.className = 'check bad pa-m'; m.textContent = 'Still blocked. Follow the steps below to allow notifications, then come back.'; letIn(); return; } turnOn(); };
     if (Notification.permission === 'denied') showBlocked();
   }
   const BLOCKED = [
