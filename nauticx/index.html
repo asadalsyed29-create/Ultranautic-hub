@@ -765,6 +765,8 @@ function breakApart(h){const pose=humanoidPose(h);pose.joints=pose.joints||{};co
   const st={Position:c,Size:rest.s.map(v=>v*h.size*0.94),Orientation:R2euler(ax),Shape:'Block',Density:0.7,Friction:0.5,Elasticity:0.2,Transparency:0};
   const L={limb:k,hum:h,st,dyn:true,alive:true,collide:true,f:{},vel:[h.vel[0]*0.25,Math.min(0,h.vel[1]),h.vel[2]*0.25],w:(()=>{const r=Math.random,sg=r()<0.5?-1:1;if(k==='Torso')return [sg*(2.2+r()),0,(r()-0.5)*0.8];if(k==='Head')return [(r()-0.5)*2,0,(r()-0.5)*2];const side=k.includes('Left')?-1:1;return [(r()-0.5)*1.5,0,side*(2.4+r()*1.2)];})()};
   makeBody(L);{const wl=len(L.w);L.R=wl>1e-3?orthoR(Rmul(axisAngleR(L.w,(k==='Head'?0.1:0.45)+Math.random()*0.15),ax)):ax;L.st.Orientation=R2euler(L.R);}L.brad=len(st.Size)/2;h.limbs.push(L);G.bodies.push(L);});}
+/* teleporting someone who sits: they stand up first (and stop driving), else the seat pulls them back */
+function leaveSeat(h){if(!h||!h.seat)return;if(h===G.player&&G.ctrl&&window.bxStopControl0)bxStopControl0();h.seat=null;h.seatCtlQ=null;h.unseatT=Math.max(h.unseatT||0,1.2);h.frozen=0;if(h===G.player)document.body.classList.remove('ctrl-seated','ctrl-jumpoff');}
 function killHumanoid(h,why){if(!h||h.dead||h.god||h.inf||h.ff>0||h.shield>0)return;h.hp=0;h.dead=0.0001;h.seat=null;breakApart(h);h.deaths=(h.deaths||0)+1;G.deaths++;sfx('oof');fireAll('on_death',null,h);if(h.kind==='bot')fireAll('on_bot_death',null,h);
  if(G.killer&&G.killer!==h){G.killer.kills=(G.killer.kills||0)+1;}}
 function hurtHumanoid(h,n){if(!h||h.dead||h.god||h.inf||h.ff>0||h.shield>0)return;h.hp-=n;sfx('hurt');h.hurtT=0.3;if(h.hp<=0)killHumanoid(h);}
@@ -904,6 +906,8 @@ function lexLine(l,ln){l=l.replace(/\s+$/,'');const t=l.trim();if(!t||t.startsWi
  /* #on = click = explode   /   #on = touch = kill = toucher  -> a one-line event */
  if(name==='on'&&rest){const T=eqSplit(rest);const ev=(T[0]||'').toLowerCase().replace(/\s+/g,'_').replace(/^on_/,'');const cn='on_'+({touched:'touch',clicked:'click',tap:'click',tapped:'click'}[ev]||ev);
   if(CONNS.includes(cn)&&!EVARG.includes(cn)&&T.length>=2){const inner=lexLine('#'+T.slice(1).join(' = ').replace(/^#\s*/,''),ln);if(!inner||inner.err)return inner||{err:'nothing to do (line '+ln+')',ln};if(inner.name==='__oneif'||inner.name==='__line'||inner.conn)return {err:`put just one command after #on = ${ev} (line ${ln})`,ln};return Object.assign({},inner,{conn:cn,carg:'',ln});}
+  /* #on = click  (then lines, then #end) -> same as an #if = click block */
+  if(T.length===1&&(cn==='on_click'||cn==='on_touch'))return lexLine('#if = '+(cn==='on_click'?'click':'touch'),ln);
   return {err:`I don't know the event "${T[0]||''}" — try #on = click = explode or #on = touch = kill = toucher (line ${ln})`,ln};}
  if(name==='when')name='if';rest=rest.replace(/\s*=\s*(except|but)\s*=\s*/gi,' except ');for(let q=0;q<4;q++)rest=rest.replace(/(except [^=]+?)\s*=\s*(and|,)\s*=\s*/i,'$1 and ');
  /* friendly one-line if without # : #if = player_main.touch = kill = player_main */
@@ -1021,8 +1025,8 @@ TB('kill','kills — on its own it kills EVERYONE right now. Kill whoever touche
 TB('damage','hurts','#damage = 25',(c,h,a)=>hurtHumanoid(h,num(a,10)));TB('heal','heals','#heal = 25',(c,h,a)=>{if(!h.dead)h.hp=Math.min(h.max,h.hp+num(a,25));});
 TB('bounce','jump pad','#bounce = 120',(c,h,a)=>{h.vel[1]=num(a,120);h.ground=false;sfx('boing');});TB('launch','fling (x,y,z)','#launch = 0,80,60',(c,h,a)=>{h.vel=parseVec(a,[0,80,0]);h.ground=false;});
 TB('speed','run at this speed','#speed = 40',(c,h,a)=>{h.walk=num(a,30);});TB('jump','jump this high','#jump = 90',(c,h,a)=>{if(c.direct&&!a){if(h.ground){h.vel[1]=(h.jp*1.063);h.ground=false;}return;}h.jp=num(a,80);});
-TB('teleport','teleport to x,y,z or a part','#teleport = 0,10,0',(c,h,a)=>{const CT=window.bxCamTp&&bxCamTp(a);if(CT){h.pos=CT.pos;h.yaw=CT.yaw;h.vel=[0,0,0];return;}const P=findPart(a);h.pos=P?add(P.st.Position,[0,P.st.Size[1]/2+0.1,0]):parseVec(a,[0,10,0]);h.vel=[0,0,0];});
-TB('tp','same as teleport','#tp = 0,10,0',(c,h,a)=>{const CT=window.bxCamTp&&bxCamTp(a);if(CT){h.pos=CT.pos;h.yaw=CT.yaw;h.vel=[0,0,0];return;}const P=findPart(a);h.pos=P?add(P.st.Position,[0,P.st.Size[1]/2+0.1,0]):parseVec(a,[0,10,0]);h.vel=[0,0,0];});
+TB('teleport','teleport to x,y,z or a part','#teleport = 0,10,0',(c,h,a)=>{leaveSeat(h);const CT=window.bxCamTp&&bxCamTp(a);if(CT){h.pos=CT.pos;h.yaw=CT.yaw;h.vel=[0,0,0];return;}const P=findPart(a);h.pos=P?add(P.st.Position,[0,P.st.Size[1]/2+0.1,0]):parseVec(a,[0,10,0]);h.vel=[0,0,0];});
+TB('tp','same as teleport','#tp = 0,10,0',(c,h,a)=>{leaveSeat(h);const CT=window.bxCamTp&&bxCamTp(a);if(CT){h.pos=CT.pos;h.yaw=CT.yaw;h.vel=[0,0,0];return;}const P=findPart(a);h.pos=P?add(P.st.Position,[0,P.st.Size[1]/2+0.1,0]):parseVec(a,[0,10,0]);h.vel=[0,0,0];});
 TB('freeze','freeze in place (seconds)','#freeze = 3s',(c,h,a)=>{h.frozen=parseTime(a||'3');});TB('unfreeze','unfreeze','#unfreeze',(c,h)=>{h.frozen=0;});
 TB('slow','slow for a while','#slow = 3s',(c,h,a)=>{h.slowT=parseTime(a||'3');});TB('fast','fast for a while','#fast = 3s',(c,h,a)=>{h.fastT=parseTime(a||'3');});
 TB('tiny','shrink to half size','#tiny',(c,h)=>{h.size=0.5;});TB('giant','grow 2x','#giant',(c,h)=>{h.size=2;});TB('normal_size','back to normal size','#normal_size',(c,h)=>{h.size=h.baseSize||1;});
@@ -2258,7 +2262,7 @@ window.bxCtrlButtonsEditor=cbEditor;
 function ctrlStyleButtons(O){document.body.classList.toggle('ctrl-left',!!(O&&O.btnSide==='Left'));const u=$('ctrlup'),d=$('ctrldn');[u,d].forEach((b,i)=>{if(!b)return;b.removeAttribute('style');if(!O)return;const z=clamp(O.btnSize,40,160);b.textContent=i?O.downText:O.upText;b.style.width=b.style.height=z+'px';b.style.bottom=(i?40:40+z+10)+'px';
   if(O.btnSide==='Left'){b.style.left='30px';b.style.right='auto';}if(O.btnColor){b.style.background=O.btnColor;b.style.opacity='.85';}b.style.borderRadius=O.btnShape==='Square'?'10px':'50%';b.classList.toggle('ctrlhide',!O.showUpDown);});
  {const ex=$('ctrlexit');if(ex){ex.removeAttribute('style');}}if(O&&O.layout){document.body.classList.remove('ctrl-left');cbApply(O.layout);}}
-window.bxStopControl=()=>ctrlGetOff();
+window.bxStopControl=()=>ctrlGetOff();window.bxStopControl0=()=>stopControl();
 /* stop controlling and get off the seat (Stop button, jump on a seat, #stop_control, #control = off, #release) */
 function seatControl(Q){const parts=String(Q.seatCtl||'').split(/\s*[=:]\s*/).map(x=>x.trim()).filter(Boolean);let T=null;
  if(parts.length&&!CTRL_WORDS[parts[0].toLowerCase()]&&isNaN(parseFloat(parts[0]))){const n=parts.shift();const M=(G.models||[]).find(M=>nrmName(M.o.name)===nrmName(n));T=M||findPart(n);if(!T){showMsg('No part or model called '+n);return;}}
@@ -3298,6 +3302,8 @@ const HUMANWORDS=/^(player|player_main|me|you|toucher|clicker|everyone|all|playe
 function innermost(L){while(L&&(L.name==='__line'||L.name==='__oneif'))L=L.inner;return L;}
 function argCheck(L,push){const n=L.name;const C=CMDS[n];if(!C||C.event||OPENERS.includes(n)||n==='end'||n==='else'||n==='elseif')return;
  const ex=String(C.ex||'');const wantsVal=/=/.test(ex);let a=String(L.args||'').trim();let tgt=L.tgt||null;
+ /* #stop_control = teleport = ... : the second command is ignored, say so */
+ if(!wantsVal&&(a||L.tgt)){const w0=String(L.tgt||a).split(/[\s=:]+/)[0].toLowerCase();if(w0&&w0!==n&&CMDS[(resolveName(w0)||{}).name||'']&&!targetOk(w0)){push('warn',`#${n} doesn't take anything after it, so "${w0}" won't run. Put #${w0} on its own line`);return;}}
  /* split off who it's aimed at: "toucher : 25", "toucher = 25" or a lone name */
  if(!tgt&&(C.tg||C.hum)&&a){let k=a.indexOf(':');const k2=a.indexOf('=');if(k<0||(k2>=0&&k2<k))k=k2;
   const exColons=(exArg(n).match(/:/g)||[]).length,colons=(a.match(/:/g)||[]).length;if(k>=0&&a[k]===':'&&colons<=exColons)k=-1;
@@ -3309,7 +3315,7 @@ function argCheck(L,push){const n=L.name;const C=CMDS[n];if(!C||C.event||OPENERS
  if(tgt){const ww=String(tgt).toLowerCase().trim().replace(/\s+/g,'_');if(!targetOk(ww)&&!HUMANWORDS.test(ww))push('err',`"${tgt}" — there is no part, bot or player called that. Use a name from the Explorer, or toucher, player_main, bots, all`);}
  const exv=exArg(n);
  const exIsWho=(()=>{const e=exArg(n).split(':')[0].trim().toLowerCase();return !!e&&HUMANWORDS.test(e);})();
- if(!a){if(wantsVal&&!OPTIONAL.has(n)&&!(C.subj&&tgt)&&!(exIsWho&&tgt))push(tgt&&!['teleport','tp','move_to','weld','damage','set_health'].includes(n)?'warn':'err',tgt?`#${n} = ${tgt} needs a value too, like ${ex.replace(/=\s*/,'= '+tgt+' : ')}`:`#${n} needs a value after =, like ${ex}`);return;}
+ if(!a){if(wantsVal&&!OPTIONAL.has(n)&&!(C.subj&&tgt)&&!(exIsWho&&tgt))push(tgt&&!['teleport','tp','move_to','weld','damage','set_health'].includes(n)?'warn':'err',tgt?`#${n} = ${tgt} needs a value too, like ${ex.replace(/=\s*/,'= '+tgt+' = ')}`:`#${n} needs a value after =, like ${ex}`);return;}
  const v=a.split(':')[0].trim();const lo=v.toLowerCase();
  /* things that must exist in your game */
  if(n==='portal'||n==='view_camera'){if(!/^(off|none|player|me|normal)$/i.test(v)&&!camNames().has(nm(v)))push('err',`there is no camera called "${v}". Give a part the code #camera = ${v}`);return;}
