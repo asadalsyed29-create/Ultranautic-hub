@@ -332,6 +332,7 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
 <script src="hub/galaxy.js"></script>
 <script src="hub/chat.js"></script>
 <script src="hub/games.js"></script>
+<script src="hub/mygames.js"></script>
 <script src="hub/feedback.js"></script>
 <script src="hub/standing.js"></script>
 <script src="hub/apps2.js"></script>
@@ -403,7 +404,7 @@ fetch('online/modmaker/', { method: 'HEAD', cache: 'no-store' }).then(r => { if 
 HubTools.check(); addEventListener('storage', HubTools.check); setInterval(HubTools.check, 60000);
 HubModReview.check(); addEventListener('storage', HubModReview.check); setInterval(HubModReview.check, 60000);
 // the old github.io copy only shows the move screens (move.js): it has no server, so sign-in, YouTube and notifications can't run there
-if (!HubMove.oldSite) HubAccount.init(() => HubChat.gate(() => { HubStanding.start(); showCarrier(); showChess(); showStudio(); showHome(); HubFeedback.check(); HubTools.check(); HubModReview.check(); fromHash(); addEventListener('hashchange', fromHash); HubChat.askPush(); }));
+if (!HubMove.oldSite) HubAccount.init(() => HubChat.gate(() => { HubStanding.start(); showCarrier(); showChess(); showStudio(); showHome(); HubFeedback.check(); HubTools.check(); HubModReview.check(); HubMyGames.sync(); fromHash(); addEventListener('hashchange', fromHash); HubChat.askPush(); }));
 // an app asks the hub to show one of its tabs
 addEventListener('message', e => { if (e.origin !== location.origin || !e.data || e.data.t !== 'ultranautic') return;
   // Nautic Online says which server you are playing in ('' = left), for your profile's Join button
