@@ -71,7 +71,7 @@
   const others = new Map(); // id -> { name, c1, c2, plot, beds, mesh, tp }
   // what is growing on each plot: for your plot it's your save, for others what they sent
   const plotBeds = World.plots.map(() => Array(BEDS).fill(null)); // [{ k, at }]
-  const shown = World.plots.map(() => Array.from({ length: BEDS }, () => ({ group: null, step: -1, key: null }))); // what's drawn
+  const shown = World.plots.map(() => Array.from({ length: BEDS }, () => ({ group: null, step: -1, key: null, took: 0 }))); // what's drawn
   const total = () => Object.values(S.pack).reduce((a, b) => a + b, 0);
   function give(key, n = 1) { S.pack[key] = (S.pack[key] || 0) + n; }
   function take(key, n = 1) { if (!S.pack[key]) return false; S.pack[key] -= n; if (S.pack[key] <= 0) delete S.pack[key]; return true; }
@@ -81,11 +81,12 @@
   function syncBed(pi, i) {
     const b = plotBeds[pi][i], P = shown[pi][i], bed = World.plots[pi].beds[i];
     const step = b ? Math.min(10, Math.floor(progress(b) * 10)) : -1;
-    if (P.key === (b && b.k) && P.step === step) return;
+    const took = b ? b.took || 0 : 0;
+    if (P.key === (b && b.k) && P.step === step && P.took === took) return;
     if (P.group) { bed.group.remove(P.group); Fruit.dispose(P.group); P.group = null; }
-    P.key = b ? b.k : null; P.step = step;
+    P.key = b ? b.k : null; P.step = step; P.took = took;
     if (!b) return;
-    const g = Fruit.plant(b.k, step / 10, pi * 100 + i); g.position.y = bed.top; bed.group.add(g); P.group = g;
+    const g = Fruit.plant(b.k, step / 10, pi * 100 + i, took); g.position.y = bed.top; bed.group.add(g); P.group = g; P.n = g.userData.nFruit || 1;
     if (pi === me.plot && step === 10 && P.wasGrowing) { Sound.play('grown', 0.6); P.wasGrowing = false; } if (step < 10) P.wasGrowing = true;
   }
   function myBedsChanged() { plotBeds[me.plot] = S.beds.slice(0, BEDS); sendBeds(); }
@@ -93,15 +94,22 @@
     if (S.beds[i] || !take(key)) return false;
     S.beds[i] = { k: key, at: Date.now() }; shown[me.plot][i].wasGrowing = true; Sound.play('plant', 0.9); Save.changed(); myBedsChanged(); syncBed(me.plot, i); return true;
   }
-  function harvest(i) {
-    const b = S.beds[i]; if (!b) return; const f = Seeds.fruit(b.k), P = shown[me.plot][i];
-    let n = 0; if (P.group) P.group.traverse(o => { if (o.isMesh && o.geometry === Fruit.parts(b.k).geo) n++; }); n = Math.max(1, n);
-    const isNew = !S.book[b.k]; S.book[b.k] = S.book[b.k] || { n: 0, t: Date.now() }; S.book[b.k].n += n;
-    give(b.k, 1); // a plant gives its seed back, so you can grow it again
-    S.beds[i] = null;
-    if (P.group) { fly.push({ g: P.group, t0: performance.now(), bed: World.plots[me.plot].beds[i] }); P.group = null; } P.key = null; P.step = -1;
+  // pick one fruit off a grown plant; the plant stays and grows new fruit once every fruit is picked
+  function pickFruit(i) {
+    const b = S.beds[i]; if (!b || progress(b) < 1) return; const f = Seeds.fruit(b.k), P = shown[me.plot][i];
+    const n = P.n || 1; b.took = (b.took || 0) + 1;
+    S.fruits[b.k] = (S.fruits[b.k] || 0) + 1;
+    const isNew = !S.book[b.k]; S.book[b.k] = S.book[b.k] || { n: 0, t: Date.now() }; S.book[b.k].n++;
+    if (b.took >= n) { b.took = 0; b.at = Date.now() - Seeds.fruit(b.k).grow * 0.6; } // all picked: flowers, then new fruit
     Sound.play('harvest', 0.9); Save.changed(); myBedsChanged(); paintTop();
-    if (isNew) discover(b.k, n); else toast('Picked ' + n + ' ' + f.name + (n > 1 ? ' fruits' : '') + '. You got its seed back too.');
+    if (isNew) discover(b.k, 1); else toast('Picked a ' + f.name + '. ' + (b.took ? (n - b.took) + ' left on the plant.' : 'It will grow more.'));
+  }
+  // dig a plant up: its seed comes back
+  function digUp(i) {
+    const b = S.beds[i]; if (!b) return; const P = shown[me.plot][i];
+    give(b.k, 1); S.beds[i] = null;
+    if (P.group) { fly.push({ g: P.group, t0: performance.now(), bed: World.plots[me.plot].beds[i] }); P.group = null; } P.key = null; P.step = -1;
+    Sound.play('plant', 0.7); Save.changed(); myBedsChanged(); toast('Dug up the ' + Seeds.fruit(b.k).name + '. Its seed is back in your seeds.');
   }
   const fly = []; // picked plants shrinking away
   function tickFly(now) { for (let k = fly.length - 1; k >= 0; k--) { const o = fly[k], t = (now - o.t0) / 450; if (t >= 1) { o.bed.group.remove(o.g); Fruit.dispose(o.g); fly.splice(k, 1); continue; } o.g.scale.setScalar(1 - t * t); o.g.position.y = o.bed.top + t * 0.6; } }
@@ -142,39 +150,47 @@
   $('jumpBtn').addEventListener('pointerdown', e => { jumpReq = true; e.preventDefault(); });
 
   // ---------- things you walk up to ----------
-  const actionBtn = $('actionBtn'); let action = null;
+  const actionBtn = $('actionBtn'), actionBtn2 = $('actionBtn2'); let action = null, action2 = null;
   const near = (s, r) => Math.hypot(me.p.x - s.x, me.p.z - s.z) < r;
   function findAction() {
+    action2 = null;
     if (panel || !me.mesh) return null;
-    const tray = World.traySpot();
+    const tray = World.traySpot(me.plot);
     if (S.out && near(tray, 1.6)) return { label: 'Take the new seed', run: takeOut };
     if (near(World.boothSpot(), 2.2)) return { label: 'Seed Storage', run: () => openPanel('booth') };
-    if (near(World.combSpot(), 2.9)) return { label: S.out ? 'Combiner (your new seed is on the tray)' : 'Seed Combiner', run: () => openPanel('comb') };
+    if (near(World.carveSpot(), 2.2)) return { label: 'Statue Maker', run: () => openPanel('carve') };
+    if (near(World.combSpot(me.plot), 2.9)) return { label: S.out ? 'Combiner (your new seed is on the tray)' : 'Seed Combiner', run: () => openPanel('comb') };
     // the nearest bed on your own plot
     const beds = World.plots[me.plot].beds; let best = -1, bd = 1.75;
     for (let i = 0; i < beds.length; i++) { const d = Math.hypot(me.p.x - beds[i].x, me.p.z - beds[i].z); if (d < bd) { bd = d; best = i; } }
+    // a statue you put up
+    const st = nearStatue(); if (st >= 0 && (best < 0 || Math.hypot(me.p.x - decoWorld(S.deco[st])[0], me.p.z - decoWorld(S.deco[st])[1]) < bd)) return { label: 'Pick up the statue', run: () => liftStatue(st) };
     if (best < 0) {
       for (let pi = 0; pi < World.plots.length; pi++) if (pi !== me.plot) for (const b of World.plots[pi].beds) if (Math.hypot(me.p.x - b.x, me.p.z - b.z) < 1.75) return { label: 'Not your garden', off: true };
       return null;
     }
     const b = S.beds[best];
-    if (!b) return { label: 'Plant', run: () => { planting = best; openPanel('pack'); } };
+    if (!b) return { label: 'Plant', run: () => { planting = best; openPanel('pack', 'seeds'); } };
+    action2 = { label: 'Dig up', run: () => digUp(best) };
     const p = progress(b);
     if (p < 1) return { label: 'Growing, ' + Math.ceil((1 - p) * Seeds.fruit(b.k).grow / 1000) + ' s', off: true };
-    return { label: 'Pick ' + Seeds.fruit(b.k).name, run: () => harvest(best) };
+    return { label: 'Pick a ' + Seeds.fruit(b.k).name, run: () => pickFruit(best) };
   }
   actionBtn.addEventListener('click', () => { if (action && action.run) { Sound.play('click', 0.6); action.run(); action = null; } });
+  actionBtn2.addEventListener('click', () => { if (action2 && action2.run) { Sound.play('click', 0.6); action2.run(); action2 = null; } });
 
   // ---------- panels ----------
   let panel = null, planting = null, boothQ = '', boothPage = 0, bookSel = null;
-  function openPanel(name) {
-    closePanels(true); panel = name; Sound.play('open', 0.5); actionBtn.classList.add('hidden');
+  let packTab = 'seeds';
+  function openPanel(name, tab) {
+    if (tab) packTab = tab;
+    closePanels(true); panel = name; Sound.play('open', 0.5); actionBtn.classList.add('hidden'); actionBtn2.classList.add('hidden');
     $(name + 'Panel').classList.remove('hidden');
-    if (name === 'booth') paintBooth(); if (name === 'pack') paintPack(); if (name === 'comb') paintComb(); if (name === 'book') paintBook(); if (name === 'set') paintSet();
+    if (name === 'booth') paintBooth(); if (name === 'pack') paintPack(); if (name === 'carve') paintCarve(); if (name === 'comb') paintComb(); if (name === 'book') paintBook(); if (name === 'set') paintSet();
   }
   function closePanels(keep) { document.querySelectorAll('.panel').forEach(p => p.classList.add('hidden')); if (!keep) planting = null; panel = null; }
   document.querySelectorAll('.closeX').forEach(b => b.onclick = () => { Sound.play('click', 0.5); closePanels(); });
-  $('packBtn').onclick = () => { planting = null; openPanel('pack'); }; $('bookBtn').onclick = () => openPanel('book'); $('setBtn').onclick = () => openPanel('set');
+  $('packBtn').onclick = () => { planting = null; openPanel('pack', 'seeds'); }; $('bookBtn').onclick = () => openPanel('book'); $('setBtn').onclick = () => openPanel('set');
   const back = () => { try { if (inHub && window.parent.history) window.parent.history.back(); } catch (e) { } };
   $('hubBtn').onclick = back; $('menuHub').onclick = back;
 
@@ -192,23 +208,88 @@
   $('boothSearch').oninput = e => { boothQ = e.target.value; boothPage = 0; paintBooth(); };
   $('boothGrid').onclick = e => { const b = e.target.closest('button[data-take]'); if (!b) return; const k = b.closest('.item').dataset.k, n = +b.dataset.take; give(k, n); Sound.play('take', 0.8); Save.changed(); b.closest('.item').querySelector('small').textContent = 'You have ' + S.pack[k]; toast('Took ' + n + ' ' + Seeds.baseName(+k) + ' seed' + (n > 1 ? 's' : '') + '.'); };
 
-  // your seeds (Plant only shows when you opened it at an empty bed)
+  // your bag: seeds (plant them, or throw them away), fruits you picked, and statues to put up on your plot
+  const byName = o => Object.keys(o).sort((a, b) => Seeds.fruit(a).name.localeCompare(Seeds.fruit(b).name));
+  let sureK = null;
   function paintPack() {
-    const L = Object.keys(S.pack).sort((a, b) => Seeds.fruit(a).name.localeCompare(Seeds.fruit(b).name));
-    $('packHint').textContent = planting != null ? 'Pick a seed to plant in this bed.' : 'Your seeds. Roll up to an empty bed on your plot to plant one, or to the Seed Combiner to mix them.';
-    $('packCount').textContent = total() ? total() + ' seeds' : '';
-    $('packGrid').innerHTML = L.length ? L.map(k => { const f = Seeds.fruit(k); return `<div class="item" data-k="${esc(k)}">${pic(k)}<b>${esc(f.name)}</b><small>${f.gen ? 'Mix ' + f.gen + ' of ' + Seeds.MAX_MIX : 'Base seed'} &middot; x${S.pack[k]}</small>${planting != null ? '<span class="two"><button data-a="plant" class="pri">Plant</button></span>' : ''}</div>`; }).join('')
-      : '<p class="empty">No seeds yet. Roll over to the Seed Storage booth in the middle of the island. They are all free.</p>';
-    fillPics($('packGrid'));
+    if (planting != null) packTab = 'seeds';
+    document.querySelectorAll('#packTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === packTab));
+    const n = o => Object.values(o).reduce((a, b) => a + b, 0);
+    $('packCount').textContent = packTab === 'seeds' ? (total() ? total() + ' seeds' : '') : packTab === 'fruits' ? (n(S.fruits) ? n(S.fruits) + ' fruits' : '') : (n(S.statues) ? n(S.statues) + ' statues' : '');
+    let html = '', hint = '';
+    if (packTab === 'seeds') {
+      hint = planting != null ? 'Pick a seed to plant in this bed.' : 'Your seeds. Roll up to an empty bed on your plot to plant one, or to your combiner to mix them.';
+      const L = byName(S.pack);
+      html = L.length ? L.map(k => { const f = Seeds.fruit(k); return `<div class="item" data-k="${esc(k)}">${pic(k)}<b>${esc(f.name)}</b><small>${f.gen ? 'Mix ' + f.gen + ' of ' + Seeds.MAX_MIX : 'Base seed'} &middot; x${S.pack[k]}</small>${planting != null ? '<span class="two"><button data-a="plant" class="pri">Plant</button></span>' : `<span class="two"><button data-a="throw1">Throw 1 away</button><button data-a="throwAll"${sureK === k ? ' class="warn"' : ''}>${sureK === k ? 'Sure? Tap again' : 'Throw all'}</button></span>`}</div>`; }).join('')
+        : '<p class="empty">No seeds yet. Roll over to the Seed Storage booth on the middle island. They are all free.</p>';
+    } else if (packTab === 'fruits') {
+      hint = 'Fruits you picked. Take them to the Statue Maker on the middle island to turn one into a statue.';
+      const L = byName(S.fruits);
+      html = L.length ? L.map(k => `<div class="item" data-k="${esc(k)}">${pic(k)}<b>${esc(Seeds.fruit(k).name)}</b><small>x${S.fruits[k]}</small><span class="two"><button data-a="eat">Throw 1 away</button></span></div>`).join('') : '<p class="empty">No fruits yet. Grow a plant and pick its fruits.</p>';
+    } else {
+      const here = onMyPlot();
+      hint = here ? 'Put a statue up where you are standing.' : 'Go to your own plot to put a statue up.';
+      const L = byName(S.statues);
+      html = L.length ? L.map(k => `<div class="item" data-k="${esc(k)}">${pic(k)}<b>${esc(Seeds.fruit(k).name)} statue</b><small>x${S.statues[k]}</small><span class="two"><button data-a="place" class="pri"${here ? '' : ' disabled'}>Put up here</button></span></div>`).join('') : '<p class="empty">No statues yet. Make one at the Statue Maker from a fruit you picked.</p>';
+    }
+    $('packHint').textContent = hint; $('packGrid').innerHTML = html; fillPics($('packGrid'));
   }
+  document.querySelectorAll('#packTabs button').forEach(b => b.onclick = () => { if (planting != null && b.dataset.t !== 'seeds') planting = null; packTab = b.dataset.t; sureK = null; Sound.play('click', 0.4); paintPack(); $('packGrid').scrollTop = 0; });
   $('packGrid').onclick = e => {
-    const b = e.target.closest('button[data-a]'); if (!b) return; const k = b.closest('.item').dataset.k;
-    if (b.dataset.a === 'plant' && planting != null) { if (plant(planting, k)) { closePanels(); toast('Planted ' + Seeds.fruit(k).name + '.'); } }
+    const b = e.target.closest('button[data-a]'); if (!b) return; const k = b.closest('.item').dataset.k, a = b.dataset.a;
+    if (a === 'plant' && planting != null) { if (plant(planting, k)) { closePanels(); toast('Planted ' + Seeds.fruit(k).name + '.'); } return; }
+    if (a === 'throw1') { take(k); sureK = null; Sound.play('click', 0.5); Save.changed(); paintPack(); return; }
+    if (a === 'throwAll') { if (sureK !== k) { sureK = k; paintPack(); return; } delete S.pack[k]; sureK = null; Sound.play('click', 0.5); Save.changed(); paintPack(); toast('Threw away every ' + Seeds.fruit(k).name + ' seed.'); return; }
+    if (a === 'eat') { if (S.fruits[k] && --S.fruits[k] <= 0) delete S.fruits[k]; Save.changed(); paintPack(); return; }
+    if (a === 'place') { placeStatue(k); }
   };
+
+  // the Statue Maker: one picked fruit in, a marble statue of it out
+  function paintCarve() {
+    const L = byName(S.fruits);
+    $('carveGrid').innerHTML = L.length ? L.map(k => `<div class="item" data-k="${esc(k)}">${pic(k)}<b>${esc(Seeds.fruit(k).name)}</b><small>You have ${S.fruits[k]}</small><span class="two"><button data-a="carve" class="pri">Make a statue</button></span></div>`).join('') : '<p class="empty">Pick some fruits from your plants first. Each statue takes one fruit.</p>';
+    fillPics($('carveGrid'));
+  }
+  $('carveGrid').onclick = e => {
+    const b = e.target.closest('button[data-a=carve]'); if (!b) return; const k = b.closest('.item').dataset.k; if (!S.fruits[k]) return;
+    if (--S.fruits[k] <= 0) delete S.fruits[k]; S.statues[k] = (S.statues[k] || 0) + 1; Save.changed();
+    World.carveGo(Seeds.fruit(k).pal[0]); Sound.play('combine', 0.7); closePanels();
+    toast('Carving a ' + Seeds.fruit(k).name + ' statue. It is in your bag under Statues.');
+  };
+
+  // ---------- statues on the plots ----------
+  // a statue's spot is kept in its plot's own frame (so it stays put whichever plot you get in a server)
+  const decoShown = World.plots.map(() => []); // per plot: [{ obj, box, d }]
+  const plotDeco = World.plots.map(() => []);
+  function decoWorld(d, pi = me.plot) { return World.toWorld(World.plots[pi], d.x, d.z); }
+  function onMyPlot() { return !!me.mesh && World.onPlot(me.plot, me.p.x, me.p.z); }
+  function showDeco(pi) {
+    for (const o of decoShown[pi]) { scene.remove(o.obj); Phys.remove(o.box); Fruit.dispose(o.obj); } decoShown[pi] = [];
+    for (const d of plotDeco[pi]) {
+      const obj = Fruit.statue(d.k), [x, z] = decoWorld(d, pi); obj.position.set(x, 0, z); obj.rotation.y = World.plots[pi].a + d.r; scene.add(obj);
+      decoShown[pi].push({ obj, d, box: Phys.add({ x, y: 0.8, z, hx: 0.5, hy: 0.8, hz: 0.5, r: World.plots[pi].a + d.r }) });
+    }
+  }
+  function myDecoChanged() { plotDeco[me.plot] = S.deco.slice(); showDeco(me.plot); sendBeds(); }
+  function placeStatue(k) {
+    if (!S.statues[k] || !onMyPlot()) return;
+    if (S.deco.length >= 40) { toast('Your plot has 40 statues. Pick one up first.'); return; }
+    // in front of you, not on a bed or another statue
+    const f = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw)), wx = me.p.x + f.x * 1.3, wz = me.p.z + f.z * 1.3, P = World.plots[me.plot];
+    const dx = wx - P.x, dz = wz - P.z, lx = dx * Math.cos(P.a) - dz * Math.sin(P.a), lz = dx * Math.sin(P.a) + dz * Math.cos(P.a);
+    if (!World.onPlot(me.plot, wx, wz)) { toast('There is no room there. Face the middle of your island.'); return; }
+    if (P.beds.some(b => Math.hypot(wx - b.x, wz - b.z) < 1.5) || S.deco.some(d => { const [x, z] = decoWorld(d); return Math.hypot(wx - x, wz - z) < 1.1; }) || Math.hypot(wx - World.combSpot(me.plot).x, wz - World.combSpot(me.plot).z) < 2.2) { toast('Too close to something. Find a clear spot.'); return; }
+    if (--S.statues[k] <= 0) delete S.statues[k];
+    S.deco.push({ k, x: +lx.toFixed(2), z: +lz.toFixed(2), r: +(camYaw - P.a).toFixed(2) });
+    Save.changed(); myDecoChanged(); Sound.play('plant', 0.9); closePanels(); toast('Put up a ' + Seeds.fruit(k).name + ' statue.');
+  }
+  function nearStatue() { let best = -1, bd = 1.6; S.deco.forEach((d, i) => { const [x, z] = decoWorld(d), dd = Math.hypot(me.p.x - x, me.p.z - z); if (dd < bd) { bd = dd; best = i; } }); return best; }
+  function liftStatue(i) { const d = S.deco[i]; if (!d) return; S.deco.splice(i, 1); S.statues[d.k] = (S.statues[d.k] || 0) + 1; Save.changed(); myDecoChanged(); Sound.play('take', 0.8); toast('The ' + Seeds.fruit(d.k).name + ' statue is back in your bag.'); }
+  const cleanDeco = a => Array.isArray(a) ? a.filter(d => d && Seeds.isKey(d.k) && isFinite(d.x) && isFinite(d.z)).slice(0, 40).map(d => ({ k: d.k, x: Math.max(-14, Math.min(14, +d.x)), z: Math.max(-14, Math.min(14, +d.z)), r: +d.r || 0 })) : [];
 
   // the combiner: 2 to 10 seeds in, one new seed rolls out onto the tray
   const combKey = () => S.comb.length ? Seeds.combine(S.comb) : null;
-  const showComb = () => World.setCombSeeds(S.comb.map(k => Seeds.fruit(k).pal[0]));
+  const showComb = () => World.setCombSeeds(me.plot, S.comb.map(k => Seeds.fruit(k).pal[0]));
   function addComb(k) {
     if (S.comb.length >= 10) { toast('The combiner holds 10 seeds.'); return false; }
     if (Seeds.depth(k) + 1 > Seeds.MAX_MIX) { toast('That seed was already mixed ' + Seeds.MAX_MIX + ' times. It can\'t be mixed again.'); return false; }
@@ -229,11 +310,11 @@
   $('combPack').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; if (addComb(b.dataset.k)) paintComb(); };
   $('combGo').onclick = () => {
     const key = combKey(); if (!key || !Seeds.isKey(key) || S.comb.length < 2 || S.out) return; const f = Seeds.fruit(key);
-    S.comb = []; S.out = key; Sound.play('combine', 0.9); World.burst(f.pal[1]); showComb(); Save.changed(); closePanels();
-    setTimeout(() => { if (S.out === key) World.showOutSeed(f.pal[0]); }, 900);
+    S.comb = []; S.out = key; Sound.play('combine', 0.9); World.burst(me.plot, f.pal[1]); showComb(); Save.changed(); closePanels();
+    const pl = me.plot; setTimeout(() => { if (S.out === key) World.showOutSeed(pl, f.pal[0]); }, 900);
     toast('The combiner is making a ' + f.name + ' seed. Take it from the tray.');
   };
-  function takeOut() { if (!S.out) return; const k = S.out; give(k); S.out = null; World.showOutSeed(null); Sound.play('take', 0.9); Save.changed(); toast('Took the ' + Seeds.fruit(k).name + ' seed. It is in your seeds.'); }
+  function takeOut() { if (!S.out) return; const k = S.out; give(k); S.out = null; World.showOutSeed(me.plot, null); Sound.play('take', 0.9); Save.changed(); toast('Took the ' + Seeds.fruit(k).name + ' seed. It is in your seeds.'); }
   $('combClear').onclick = () => { for (const k of S.comb) give(k); S.comb = []; Save.changed(); paintComb(); };
 
   // the fruit book: every fruit you have grown
@@ -272,18 +353,18 @@
   // ---------- players ----------
   function spawnAtHome() { const P = World.plots[me.plot]; const [x, z] = World.toWorld(P, 0, -7.6); me.p.set(x, 1.2, z); me.v.set(0, 0, 0); camYaw = Math.atan2(-(P.x - x), -(P.z - z)); camTarget.copy(me.p); }
   function setOwner(pi, name) { World.setPlotName(pi, name); }
-  function cleanBeds(a) { const out = Array(BEDS).fill(null); if (!Array.isArray(a)) return out; const now = Date.now(); for (let i = 0; i < BEDS; i++) { const b = a[i]; if (Array.isArray(b) && Seeds.isKey(b[0])) out[i] = { k: b[0], at: now - Math.max(0, Math.min(1e9, +b[1] || 0)) }; } return out; }
-  const bedsMsg = () => S.beds.slice(0, BEDS).map(b => b ? [b.k, Date.now() - b.at] : null);
+  function cleanBeds(a) { const out = Array(BEDS).fill(null); if (!Array.isArray(a)) return out; const now = Date.now(); for (let i = 0; i < BEDS; i++) { const b = a[i]; if (Array.isArray(b) && Seeds.isKey(b[0])) out[i] = { k: b[0], at: now - Math.max(0, Math.min(1e9, +b[1] || 0)), took: Math.max(0, Math.min(99, +b[2] || 0)) }; } return out; }
+  const bedsMsg = () => S.beds.slice(0, BEDS).map(b => b ? [b.k, Date.now() - b.at, b.took || 0] : null);
   function addOther(id, d) {
     let o = others.get(id); if (o) scene.remove(o.mesh);
     o = { name: String(d.name || 'Player').replace(/[<>]/g, '').slice(0, 16), c1: d.c1, c2: d.c2, plot: d.plot, tp: null };
     o.mesh = ball(o.c1, o.c2); o.mesh.add(nameTag(o.name)); o.mesh.visible = false; scene.add(o.mesh); others.set(id, o);
-    if (o.plot >= 0 && o.plot < World.NPLOT) { setOwner(o.plot, o.name); plotBeds[o.plot] = cleanBeds(d.beds); }
+    if (o.plot >= 0 && o.plot < World.NPLOT) { setOwner(o.plot, o.name); plotBeds[o.plot] = cleanBeds(d.beds); plotDeco[o.plot] = cleanDeco(d.deco); showDeco(o.plot); }
     paintOnline();
   }
   function dropOther(id) {
     const o = others.get(id); if (!o) return; scene.remove(o.mesh); others.delete(id);
-    if (o.plot >= 0 && o.plot < World.NPLOT && o.plot !== me.plot) { setOwner(o.plot, null); plotBeds[o.plot] = Array(BEDS).fill(null); }
+    if (o.plot >= 0 && o.plot < World.NPLOT && o.plot !== me.plot) { setOwner(o.plot, null); plotBeds[o.plot] = Array(BEDS).fill(null); plotDeco[o.plot] = []; showDeco(o.plot); }
     paintOnline();
   }
 
@@ -291,8 +372,8 @@
   Net.role = 'off';
   const plotOf = new Map(); // keeper: id -> plot ('host' is the keeper)
   function freePlot() { const used = new Set(plotOf.values()); for (let i = 0; i < World.NPLOT; i++) if (!used.has(i)) return i; return -1; }
-  function sendBeds() { if (Net.role === 'guest') Net.toKeeper({ t: 'beds', beds: bedsMsg() }); else if (Net.role === 'keeper') Net.toAll({ t: 'beds', id: 'host', beds: bedsMsg() }); }
-  const hello = () => ({ name: myName(), c1: look.c1, c2: look.c2, beds: bedsMsg() });
+  function sendBeds() { if (Net.role === 'guest') Net.toKeeper({ t: 'beds', beds: bedsMsg(), deco: S.deco }); else if (Net.role === 'keeper') Net.toAll({ t: 'beds', id: 'host', beds: bedsMsg(), deco: S.deco }); }
+  const hello = () => ({ name: myName(), c1: look.c1, c2: look.c2, beds: bedsMsg(), deco: S.deco });
   Net.on({
     join() { },
     leave(id) { plotOf.delete(id); dropOther(id); Net.toAll({ t: 'leave', id }); },
@@ -305,12 +386,12 @@
           if (pl < 0) { Net.toOne(from, { t: 'full' }); Net.drop(from); return; }
           plotOf.set(from, pl);
           const players = { host: { ...hello(), plot: me.plot } };
-          for (const [id, o] of others) players[id] = { name: o.name, c1: o.c1, c2: o.c2, plot: o.plot, beds: plotBeds[o.plot].map(b => b ? [b.k, Date.now() - b.at] : null) };
+          for (const [id, o] of others) players[id] = { name: o.name, c1: o.c1, c2: o.c2, plot: o.plot, beds: plotBeds[o.plot].map(b => b ? [b.k, Date.now() - b.at, b.took || 0] : null), deco: plotDeco[o.plot] };
           Net.toOne(from, { t: 'welcome', you: pl, id: from, players });
-          const d = { name: m.name, c1: m.c1, c2: m.c2, plot: pl, beds: m.beds };
+          const d = { name: m.name, c1: m.c1, c2: m.c2, plot: pl, beds: m.beds, deco: cleanDeco(m.deco) };
           addOther(from, d); Net.toAll({ t: 'join', id: from, d }, from);
         } else if (m.t === 'st') { const o = others.get(from); if (o && Array.isArray(m.p)) o.tp = (o.tp || new THREE.Vector3()).set(+m.p[0] || 0, +m.p[1] || 0, +m.p[2] || 0); }
-        else if (m.t === 'beds') { const o = others.get(from); if (o) { plotBeds[o.plot] = cleanBeds(m.beds); Net.toAll({ t: 'beds', id: from, beds: m.beds }, from); } }
+        else if (m.t === 'beds') { const o = others.get(from); if (o) { plotBeds[o.plot] = cleanBeds(m.beds); const dc = cleanDeco(m.deco); if (JSON.stringify(dc) !== JSON.stringify(plotDeco[o.plot])) { plotDeco[o.plot] = dc; showDeco(o.plot); } Net.toAll({ t: 'beds', id: from, beds: m.beds, deco: dc }, from); } }
         return;
       }
       if (m.t === 'welcome') {
@@ -321,7 +402,7 @@
       else if (m.t === 'join') { if (m.id !== Net.myId) addOther(m.id, m.d); }
       else if (m.t === 'leave') dropOther(m.id);
       else if (m.t === 'st') { for (const a of m.all || []) { if (a[0] === Net.myId) continue; const o = others.get(a[0]); if (o) o.tp = (o.tp || new THREE.Vector3()).set(a[1], a[2], a[3]); } }
-      else if (m.t === 'beds') { const o = others.get(m.id); if (o) plotBeds[o.plot] = cleanBeds(m.beds); }
+      else if (m.t === 'beds') { const o = others.get(m.id); if (o) { plotBeds[o.plot] = cleanBeds(m.beds); const dc = cleanDeco(m.deco); if (JSON.stringify(dc) !== JSON.stringify(plotDeco[o.plot])) { plotDeco[o.plot] = dc; showDeco(o.plot); } } }
     },
   });
   let netTimer = 0;
@@ -362,7 +443,7 @@
     } catch (e) { solo(); toast("Couldn't reach the servers. Playing on your own for now."); }
   }
   function solo() { Net.role = 'solo'; me.plot = 0; setOwner(0, myName()); plotBeds[0] = S.beds.slice(0, BEDS); spawnAtHome(); entered(); }
-  function entered() { $('menu').classList.add('hidden'); $('srvPanel').classList.add('hidden'); $('hud').classList.remove('hidden'); entering = false; paintOnline(); showComb(); World.showOutSeed(S.out ? Seeds.fruit(S.out).pal[0] : null); }
+  function entered() { for (let i = 0; i < World.NPLOT; i++) { World.setCombSeeds(i, []); World.showOutSeed(i, null); } $('menu').classList.add('hidden'); $('srvPanel').classList.add('hidden'); $('hud').classList.remove('hidden'); entering = false; paintOnline(); showComb(); World.showOutSeed(me.plot, S.out ? Seeds.fruit(S.out).pal[0] : null); plotDeco[me.plot] = S.deco.slice(); showDeco(me.plot); }
   function play(srv) {
     if (entering) return; entering = true; server = srv || null; Sound.start();
     if (me.mesh) scene.remove(me.mesh); me.mesh = ball(look.c1, look.c2); scene.add(me.mesh);
@@ -371,7 +452,7 @@
   }
   function leaveWorld() {
     Net.leave(); Net.role = 'off'; for (const id of [...others.keys()]) dropOther(id);
-    for (let i = 0; i < World.NPLOT; i++) { setOwner(i, null); plotBeds[i] = Array(BEDS).fill(null); }
+    for (let i = 0; i < World.NPLOT; i++) { setOwner(i, null); plotBeds[i] = Array(BEDS).fill(null); plotDeco[i] = []; showDeco(i); World.setCombSeeds(i, []); World.showOutSeed(i, null); }
     if (me.mesh) { scene.remove(me.mesh); me.mesh = null; }
     $('hud').classList.add('hidden'); $('menu').classList.remove('hidden'); $('menuMsg').textContent = '';
   }
@@ -439,7 +520,7 @@
       if (me.grounded && hv > 0.01) { axis.set(me.v.z, 0, -me.v.x).normalize(); q.setFromAxisAngle(axis, hv * dt / 0.5); me.mesh.quaternion.premultiply(q); }
       Sound.loop('roll', me.grounded ? Math.min(0.6, hv / 12) : 0, 0.75 + hv / 18);
       updateCamera(dt);
-      if ((frames & 7) === 0) { action = findAction(); actionBtn.classList.toggle('hidden', !action); if (action) { actionBtn.textContent = action.label; actionBtn.disabled = !!action.off; } }
+      if ((frames & 7) === 0) { action = findAction(); actionBtn.classList.toggle('hidden', !action); if (action) { actionBtn.textContent = action.label; actionBtn.disabled = !!action.off; } actionBtn2.classList.toggle('hidden', !action2); if (action2) actionBtn2.textContent = action2.label; }
       netTick(dt);
     } else { // menu: a slow turn over the island
       const t = now / 1000 * 0.05; camera.position.set(Math.cos(t) * 62, 30, Math.sin(t) * 62); camera.lookAt(0, -2, 0); Sound.loop('roll', 0);
@@ -457,7 +538,7 @@
   Save.load().then(s => {
     S = s; if (!Seeds.isKey(S.out || '')) S.out = null; paintTop(); paintSwatches(); showComb();
     requestAnimationFrame(loop);
-    if (TEST) window.__g = { S: () => S, me, plant, harvest, openPanel, give, addComb, takeOut, Save, play, others, cam: v => { if (v) { camYaw = v[0]; camPitch = v[1]; camDist = v[2]; } return [camYaw, camPitch, camDist]; }, action: () => action, World };
+    if (TEST) window.__g = { S: () => S, me, plant, pickFruit, digUp, placeStatue, liftStatue, openPanel, give, addComb, takeOut, Save, play, others, cam: v => { if (v) { camYaw = v[0]; camPitch = v[1]; camDist = v[2]; } return [camYaw, camPitch, camDist]; }, action: () => action, World };
   });
   addEventListener('pointerdown', () => Sound.start(), { once: true });
 })();

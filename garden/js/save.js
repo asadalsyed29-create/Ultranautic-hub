@@ -2,13 +2,15 @@
 // (worker/social.js garden-get / garden-put, only ever your own), so any device you sign in on gets your garden.
 const Save = (() => {
   const KEY = 'garden.save.v1', BEDS = 12; // 12 beds on your plot
-  const fresh = () => ({ v: 1, t: 0, pack: {}, beds: Array(BEDS).fill(null), comb: [], out: null, book: {}, uid: '' });
+  const fresh = () => ({ v: 1, t: 0, pack: {}, beds: Array(BEDS).fill(null), comb: [], out: null, book: {}, fruits: {}, statues: {}, deco: [], uid: '' });
   function clean(o) { // only keep what makes sense (a save from the server is checked the same way)
     const s = fresh(); if (!o || typeof o !== 'object') return s;
     s.t = +o.t || 0; s.uid = typeof o.uid === 'string' ? o.uid : '';
     if (o.pack && typeof o.pack === 'object') for (const [k, n] of Object.entries(o.pack)) if (Seeds.isKey(k) && n > 0) s.pack[k] = Math.min(1e6, Math.floor(n));
     if (Array.isArray(o.beds)) for (let i = BEDS; i < o.beds.length; i++) { const b = o.beds[i]; if (b && Seeds.isKey(b.k)) s.pack[b.k] = (s.pack[b.k] || 0) + 1; }
-    if (Array.isArray(o.beds)) for (let i = 0; i < BEDS; i++) { const b = o.beds[i]; if (b && Seeds.isKey(b.k) && +b.at > 0) s.beds[i] = { k: b.k, at: +b.at }; }
+    if (Array.isArray(o.beds)) for (let i = 0; i < BEDS; i++) { const b = o.beds[i]; if (b && Seeds.isKey(b.k) && +b.at > 0) s.beds[i] = { k: b.k, at: +b.at, took: Math.max(0, Math.min(99, Math.floor(+b.took || 0))) }; }
+    for (const f of ['fruits', 'statues']) if (o[f] && typeof o[f] === 'object') for (const [k, n] of Object.entries(o[f])) if (Seeds.isKey(k) && n > 0) s[f][k] = Math.min(1e6, Math.floor(n));
+    if (Array.isArray(o.deco)) s.deco = o.deco.filter(d => d && Seeds.isKey(d.k) && isFinite(d.x) && isFinite(d.z)).slice(0, 40).map(d => ({ k: d.k, x: Math.max(-14, Math.min(14, +d.x)), z: Math.max(-14, Math.min(14, +d.z)), r: +d.r || 0 }));
     if (typeof o.out === 'string' && Seeds.isKey(o.out)) s.out = o.out;
     if (Array.isArray(o.comb)) s.comb = o.comb.filter(Seeds.isKey).slice(0, 10);
     if (o.book && typeof o.book === 'object') for (const [k, b] of Object.entries(o.book)) if (Seeds.isKey(k) && b) s.book[k] = { n: Math.max(1, Math.floor(+b.n || 1)), t: +b.t || 0 };

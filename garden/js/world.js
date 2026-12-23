@@ -4,11 +4,11 @@
 // Also the sky with its nebula and ringed planet, lanterns, grass and other islands drifting by.
 const World = (() => {
   const PI = Math.PI, TAU = PI * 2;
-  const NPLOT = 6, PLOT_R = 32, CEN_R = 13.5, PISL_R = 10.8, BW = 1.25, PLAZA_R = 9.5, FW = 6.6, FD = 5.6; // plot fence half sizes
+  const NPLOT = 6, PLOT_R = 32, CEN_R = 13.5, PISL_R = 12.5, BW = 1.25, PLAZA_R = 9.5, FW = 6.6, FD = 5.6; // plot fence half sizes
   const BED_W = 1.8, BED_D = 1.25, BCOLS = [-3.4, 0, 3.4], BROWS = [-3.2, -1.05, 1.1, 3.25];
-  const BOOTH = { x: 0, z: -4.6, r: 0 }, COMB = { x: 0, z: 4.6, r: PI };
+  const BOOTH = { x: 0, z: -4.6, r: 0 }, CARVE = { x: 0, z: 4.6, r: PI }, COMB_L = { x: -4.0, z: -8.0 }; // each plot's combiner sits by its gate
   const plots = []; // { a, x, z, group, sign, beds: [{ group, top, x, z }] }
-  let scene, mats, sun, comb = {}, booth = {}, drift = [], lanterns = [];
+  let scene, mats, sun, twinkle = null, shoots = [], moonG = null, combs = [], booth = {}, carve = {}, drift = [], lanterns = [];
   // the islands: the middle one, then one under each plot
   const plotA = i => i / NPLOT * TAU + PI / NPLOT;
   const isles = [{ x: 0, z: 0, R: CEN_R, ph: 1 }]; for (let i = 0; i < NPLOT; i++) isles.push({ x: Math.sin(plotA(i)) * PLOT_R, z: Math.cos(plotA(i)) * PLOT_R, R: PISL_R, ph: 2 + i * 1.7 });
@@ -46,7 +46,7 @@ const World = (() => {
     };
     Phys.setGround((x, z) => onIsland(x, z) ? 0 : -1000);
     // ---------- sky, sun and the ringed planet ----------
-    const skyM = new THREE.MeshBasicMaterial({ map: Tex.sky(61), side: THREE.BackSide, depthWrite: false, fog: false });
+    const skyM = new THREE.MeshBasicMaterial({ map: Tex.sky(61, q === 'high'), side: THREE.BackSide, depthWrite: false, fog: false });
     const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), skyM); sky.rotation.set(0.35, 0.6, 0.2); scene.add(sky);
     const pl = Tex.planet(71), planet = new THREE.Group();
     const ps = new THREE.Mesh(new THREE.SphereGeometry(130, 64, 32), new THREE.MeshStandardMaterial({ map: pl.map, roughness: 1, fog: false })); planet.add(ps);
@@ -61,6 +61,15 @@ const World = (() => {
     const glowT = Tex.glow('255,236,200'), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: 0xfff4e0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
     sp.position.copy(sunDir).multiplyScalar(820); sp.scale.setScalar(150); scene.add(sp);
     const sp2 = sp.clone(); sp2.scale.setScalar(36); sp2.material = sp.material.clone(); sp2.material.color.set(0xffffff); sp2.position.copy(sp.position); scene.add(sp2);
+    // a cratered moon, a far blue star and a lilac one, twinkling stars and the odd shooting star
+    moonG = new THREE.Mesh(new THREE.SphereGeometry(34, 48, 24), new THREE.MeshStandardMaterial({ map: Tex.moon(81), roughness: 1, fog: false })); moonG.position.set(480, 120, 420); scene.add(moonG);
+    for (const [pos, col, sc] of [[[-300, 260, 640], 0x9ec8ff, 90], [[620, 40, -380], 0xe0a8ff, 70]]) { const st = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); st.position.set(...pos); st.scale.setScalar(sc); scene.add(st); const c2 = st.clone(); c2.material = st.material.clone(); c2.material.color.set(0xffffff); c2.scale.setScalar(sc * 0.18); scene.add(c2); }
+    { const N = q === 'low' ? 250 : 600, pos = [], col = [], r = Tex.rng(55), cl = new THREE.Color();
+      for (let k = 0; k < N; k++) { const u = r() * 2 - 1, a = r() * TAU, rr = Math.sqrt(1 - u * u); pos.push(Math.cos(a) * rr * 850, u * 850, Math.sin(a) * rr * 850); cl.setHSL([0.6, 0.08, 0.0, 0.75][k % 4], 0.5, 0.85); col.push(cl.r, cl.g, cl.b); }
+      const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      twinkle = new THREE.Points(gg, new THREE.PointsMaterial({ size: 2.2, sizeAttenuation: false, map: glowT, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); scene.add(twinkle); }
+    { const sg = new THREE.PlaneGeometry(1, 1); sg.translate(-0.5, 0, 0); const c = document.createElement('canvas'); c.width = 256; c.height = 16; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.85, 'rgba(220,235,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,1)'); x.fillStyle = gr; x.fillRect(0, 5, 256, 6); const tt = new THREE.CanvasTexture(c);
+      for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ map: tt, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })); m.visible = false; scene.add(m); shoots.push({ m, t: -2 - k * 4, v: new THREE.Vector3() }); } }
 
     // ---------- the islands ----------
     const isl = new THREE.Group(); scene.add(isl);
@@ -147,7 +156,8 @@ const World = (() => {
       while (f2 < 400 && tries++ < 4000) { const [x, z, I] = spot(); if (!inIsle(I, x, z, 0.8) || !free(x, z)) continue; M4.makeTranslation(x, 0.18 + r() * 0.1, z); fl.setMatrixAt(f2, M4); col.set([0xf0e6ff, 0xffe680, 0xff9ac8, 0xa8d8ff][f2 % 4]); fl.setColorAt(f2, col); f2++; }
       fl.count = f2; isl.add(fl); }
 
-    buildBooth(isl); buildCombiner(isl);
+    buildBooth(isl); buildCarver(isl);
+    for (const P of plots) { const [x, z] = toWorld(P, COMB_L.x, COMB_L.z); P.comb = { x, z, r: P.a + PI / 2 }; combs.push(buildCombiner(isl, P.comb)); }
     { const r = Tex.rng(5); for (let k = 0; k < 6; k++) { const g = new THREE.Group(), a = k / 6 * TAU + 0.5, d = 110 + r() * 60, s = 0.35 + r() * 0.25; g.position.set(Math.cos(a) * d, -14 + r() * 30, Math.sin(a) * d); g.scale.setScalar(s);
         g.add(mesh(new THREE.CylinderGeometry(15, 15, 0.6, 40), mats.moss, 0, -0.3, 0, false, false));
         const under = mesh(new THREE.ConeGeometry(15, 16, 40, 4), mats.rock, 0, -8.6, 0, false, false); under.rotation.x = PI; g.add(under);
@@ -212,8 +222,8 @@ const World = (() => {
   }
 
   // ---------- the Seed Combiner: ten brass funnels round a glass dome on a stone base ----------
-  function buildCombiner(isl) {
-    const g = new THREE.Group(); g.position.set(COMB.x, 0, COMB.z); g.rotation.y = COMB.r; isl.add(g);
+  function buildCombiner(isl, F) {
+    const comb = {}; const g = new THREE.Group(); g.position.set(F.x, 0, F.z); g.rotation.y = F.r; isl.add(g);
     const base = mesh(new THREE.CylinderGeometry(1.5, 1.7, 0.5, 40), mats.stone, 0, 0.25, 0); g.add(base);
     const plinth = mesh(new THREE.CylinderGeometry(1.15, 1.3, 0.6, 40), mats.iron, 0, 0.8, 0); g.add(plinth);
     { const t = mesh(new THREE.TorusGeometry(1.18, 0.05, 8, 48), mats.brass, 0, 1.1, 0); t.rotation.x = PI / 2; g.add(t); }
@@ -241,7 +251,7 @@ const World = (() => {
     // sign on a post
     const post = box(0.1, 1.6, 0.1, mats.woodDark); post.position.set(-1.0, 0.8, 1.55); g.add(post);
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.42), new THREE.MeshStandardMaterial({ map: Tex.sign('Seed Combiner'), roughness: 0.8 })); sg.position.set(-1.0, 1.55, 1.61); g.add(sg);
-    solid(COMB, 0, 1, 0, 1.45, 1, 1.45); solid(COMB, -1.0, 0.8, 1.55, 0.1, 0.8, 0.1);
+    solid(F, 0, 1, 0, 1.45, 1, 1.45); solid(F, -1.0, 0.8, 1.55, 0.1, 0.8, 0.1);
     // a brass tray at the front where the new seed rolls out
     const tray = mesh(new THREE.CylinderGeometry(0.42, 0.36, 0.08, 24), mats.brass, 0, 0.56, 1.75); g.add(tray);
     g.add(mesh(new THREE.BoxGeometry(0.12, 0.5, 0.12), mats.iron, 0, 0.27, 1.75));
@@ -250,15 +260,57 @@ const World = (() => {
     const seedG = new THREE.SphereGeometry(0.07, 14, 10), inSeeds = [];
     for (let k = 0; k < 10; k++) { const a = k / 10 * TAU, sm = mesh(seedG, std({ color: 0xffffff, roughness: 0.4 }), Math.cos(a) * 1.0, 1.42, Math.sin(a) * 1.0); sm.scale.set(1, 0.75, 0.85); sm.visible = false; g.add(sm); inSeeds.push(sm); }
     const outSeed = mesh(new THREE.SphereGeometry(0.11, 18, 12), std({ color: 0xffffff, roughness: 0.35, emissive: 0x000000 }), 0, 0.7, 1.75); outSeed.scale.set(1, 0.75, 0.85); outSeed.visible = false; g.add(outSeed);
-    Object.assign(comb, { group: g, heart, heartM, hs, lamps, wheel, spin: 0, burst: 0, inSeeds, outSeed });
+    return Object.assign(comb, { group: g, heart, heartM, hs, lamps, wheel, spin: 0, burst: 0, inSeeds, outSeed });
+  }
+
+  // ---------- the Statue Maker: a stone block on a turntable, carved by an iron arm with a chisel ----------
+  function buildCarver(isl) {
+    const g = new THREE.Group(); g.position.set(CARVE.x, 0, CARVE.z); g.rotation.y = CARVE.r; isl.add(g);
+    const base = box(2.4, 0.5, 1.8, mats.stone); base.position.set(0, 0.25, 0); g.add(base);
+    const top = box(2.5, 0.08, 1.9, mats.woodDark); top.position.set(0, 0.54, 0); g.add(top);
+    // turntable with the block being carved
+    const tt = new THREE.Group(); tt.position.set(0.25, 0.58, 0.1); g.add(tt);
+    tt.add(mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.1, 32), mats.iron, 0, 0.05, 0));
+    { const t = mesh(new THREE.TorusGeometry(0.56, 0.025, 6, 32), mats.brass, 0, 0.1, 0); t.rotation.x = PI / 2; tt.add(t); }
+    const blockM = std({ color: 0xe2ddd2, roughness: 0.6 }); const block = mesh(new THREE.DodecahedronGeometry(0.38, 1), blockM, 0, 0.45, 0); block.scale.set(1, 1.15, 1); tt.add(block);
+    // the arm: a post, two arms and a chisel head
+    const post = mesh(new THREE.CylinderGeometry(0.09, 0.12, 1.5, 12), mats.iron, -0.85, 0.58 + 0.75, -0.55); g.add(post);
+    const j1 = new THREE.Group(); j1.position.set(-0.85, 2.05, -0.55); g.add(j1);
+    j1.add(mesh(new THREE.SphereGeometry(0.12, 14, 10), mats.brass));
+    const a1 = box(0.12, 0.12, 0.95, mats.iron); a1.position.set(0, 0, 0.47); const arm1 = new THREE.Group(); arm1.add(a1); arm1.rotation.y = 0.9; j1.add(arm1);
+    const j2 = new THREE.Group(); j2.position.set(0, 0, 0.95); arm1.add(j2); j2.add(mesh(new THREE.SphereGeometry(0.09, 12, 8), mats.brass));
+    const a2 = box(0.08, 0.7, 0.08, mats.iron); a2.position.set(0, -0.35, 0); j2.add(a2);
+    const chisel = mesh(new THREE.ConeGeometry(0.05, 0.22, 8), mats.brass, 0, -0.78, 0); chisel.rotation.x = PI; j2.add(chisel);
+    // chips of stone flying off while it works
+    const chips = []; for (let k = 0; k < 14; k++) { const c = mesh(new THREE.TetrahedronGeometry(0.035), blockM, 0, 0, 0, false, false); c.visible = false; g.add(c); chips.push({ m: c, v: new THREE.Vector3(), t: 0 }); }
+    // finished statues stand on the shelf beside it
+    const shelf = box(0.9, 0.06, 1.2, mats.wood); shelf.position.set(-0.75, 0.62, 0.35); g.add(shelf);
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.42), new THREE.MeshStandardMaterial({ map: Tex.sign('Statue Maker'), roughness: 0.8 })); sg.position.set(0, 1.35, 0.97); g.add(sg);
+    for (const x of [-0.8, 0.8]) { const p = box(0.08, 0.8, 0.08, mats.woodDark); p.position.set(x, 0.95, 0.96); g.add(p); }
+    solid(CARVE, 0, 1, 0, 1.25, 1, 0.95);
+    Object.assign(carve, { g, tt, block, blockM, arm1, j2, chips, work: 0, t: 0 });
+  }
+  function carveGo(rgb) { carve.work = 2.2; if (rgb) carve.blockM.color.setRGB(0.88 + rgb[0] / 2550, 0.87 + rgb[1] / 2550, 0.84 + rgb[2] / 2550); }
+  function carveTick(t, dt) {
+    if (!carve.tt) return; const w = carve.work = Math.max(0, carve.work - dt), on = w > 0;
+    carve.tt.rotation.y += dt * (on ? 3 : 0.2);
+    carve.arm1.rotation.y = 0.9 + (on ? Math.sin(t * 9) * 0.12 : 0); carve.j2.rotation.x = on ? -0.2 + Math.abs(Math.sin(t * 22)) * 0.25 : 0;
+    carve.block.scale.y = 1.15 - (on ? (1 - w / 2.2) * 0.25 : 0);
+    for (const c of carve.chips) { if (c.t > 0) { c.t -= dt; c.v.y -= 9 * dt; c.m.position.addScaledVector(c.v, dt); c.m.rotation.x += dt * 8; if (c.t <= 0) c.m.visible = false; } else if (on && Math.random() < dt * 14) { c.t = 0.7; c.m.visible = true; c.m.position.set(0.25 + (Math.random() - 0.5) * 0.3, 1.2, 0.1 + (Math.random() - 0.5) * 0.3); c.v.set((Math.random() - 0.5) * 2, 1.5 + Math.random() * 1.5, (Math.random() - 0.5) * 2); } }
   }
 
   // ---------- per frame ----------
   function tick(t, dt, focus) {
+    carveTick(t, dt);
+    if (twinkle) twinkle.material.opacity = 0.75 + Math.sin(t * 3.1) * 0.15 + Math.sin(t * 7.3) * 0.1;
+    if (moonG) moonG.rotation.y += dt * 0.01;
+    for (const S of shoots) { S.t -= dt; if (S.t < -6 - Math.random() * 10) { // start a new one somewhere high in the sky
+        const a = Math.random() * TAU, el = 0.35 + Math.random() * 0.5, d = 600; S.m.position.set(Math.cos(a) * Math.cos(el) * d, Math.sin(el) * d, Math.sin(a) * Math.cos(el) * d); S.v.set(-Math.sin(a), -0.35, Math.cos(a)).normalize().multiplyScalar(420); S.t = 0.9; S.m.visible = true; S.m.scale.set(90, 2.2, 1); S.m.lookAt(S.m.position.clone().add(S.v)); S.m.rotateY(-PI / 2); }
+      if (S.t > 0) { S.m.position.addScaledVector(S.v, dt); S.m.material.opacity = Math.min(1, S.t * 3) * 0.9; } else S.m.visible = false; }
     for (const d of drift) { d.position.y = d.userData.y + Math.sin(t * 0.25 + d.userData.bob) * 1.2; d.rotation.y += d.userData.spin * dt; }
     for (let k = 0; k < lanterns.length; k++) lanterns[k].material.opacity = 0.85 + Math.sin(t * 7 + k * 3) * 0.05 + Math.sin(t * 13 + k) * 0.04;
     if (focus) { const d = sun.userData.dir; sun.position.set(focus.x + d.x * 40, d.y * 40, focus.z + d.z * 40); sun.target.position.set(focus.x, 0, focus.z); }
-    if (comb.heart) {
+    for (const comb of combs) {
       comb.burst = Math.max(0, comb.burst - dt * 0.8); const b = comb.burst;
       comb.heart.rotation.y += dt * (0.4 + b * 8); comb.heart.rotation.x += dt * 0.25; comb.heart.position.y = 1.45 + Math.sin(t * 1.6) * 0.04;
       comb.heartM.emissiveIntensity = 0.55 + Math.sin(t * 2.2) * 0.15 + b * 3; comb.hs.scale.setScalar(1.3 + Math.sin(t * 2.2) * 0.1 + b * 2.4);
@@ -268,12 +320,14 @@ const World = (() => {
     }
   }
   const rgbHex = c => (Math.round(c[0]) << 16) | (Math.round(c[1]) << 8) | Math.round(c[2]);
-  function setCombSeeds(list) { if (!comb.inSeeds) return; comb.inSeeds.forEach((s, k) => { const c = list[k]; s.visible = !!c; if (c) s.material.color.setHex(rgbHex(c)); }); comb.lamps.forEach((m, k) => { m.emissive.set(k < list.length ? 0xffc864 : 0x000000); m.emissiveIntensity = k < list.length ? 2 : 0; }); }
-  function burst(rgb) { comb.burst = 1; if (rgb) { comb.heartM.emissive.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255); comb.hs.material.color.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255); } }
-  function showOutSeed(rgb) { const s = comb.outSeed; if (!rgb) { s.visible = false; return; } s.visible = true; comb.outT = 0; s.material.color.setHex(rgbHex(rgb)); s.material.emissive.setHex(rgbHex(rgb)); s.material.emissiveIntensity = 0.25; }
+  function setCombSeeds(pi, list) { const comb = combs[pi]; if (!comb) return; comb.inSeeds.forEach((s, k) => { const c = list[k]; s.visible = !!c; if (c) s.material.color.setHex(rgbHex(c)); }); comb.lamps.forEach((m, k) => { m.emissive.set(k < list.length ? 0xffc864 : 0x000000); m.emissiveIntensity = k < list.length ? 2 : 0; }); }
+  function burst(pi, rgb) { const comb = combs[pi]; if (!comb) return; comb.burst = 1; if (rgb) { comb.heartM.emissive.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255); comb.hs.material.color.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255); } }
+  function showOutSeed(pi, rgb) { const comb = combs[pi]; if (!comb) return; const s = comb.outSeed; if (!rgb) { s.visible = false; return; } s.visible = true; comb.outT = 0; s.material.color.setHex(rgbHex(rgb)); s.material.emissive.setHex(rgbHex(rgb)); s.material.emissiveIntensity = 0.25; }
   // where the player stands to use things
   const boothSpot = () => { const [x, z] = toWorld(BOOTH, 0, 2.2); return { x, z }; };
-  const combSpot = () => ({ x: COMB.x, z: COMB.z });
-  const traySpot = () => { const [x, z] = toWorld(COMB, 0, 1.75); return { x, z }; };
-  return { build, tick, plots, NPLOT, BOOTH, COMB, BED_W, BED_D, setCombSeeds, burst, showOutSeed, setPlotName, boothSpot, combSpot, traySpot, toWorld, onIsland, comb: () => comb };
+  const combSpot = pi => ({ x: plots[pi].comb.x, z: plots[pi].comb.z });
+  const carveSpot = () => { const [x, z] = toWorld(CARVE, 0, 1.8); return { x, z }; };
+  const onPlot = (i, x, z) => inIsle(isles[i + 1], x, z, 1.0);
+  const traySpot = pi => { const [x, z] = toWorld(plots[pi].comb, 0, 1.75); return { x, z }; };
+  return { build, tick, plots, NPLOT, CARVE, carveSpot, carveGo, onPlot, BOOTH, BED_W, BED_D, setCombSeeds, burst, showOutSeed, setPlotName, boothSpot, combSpot, traySpot, toWorld, onIsland, combs };
 })();
