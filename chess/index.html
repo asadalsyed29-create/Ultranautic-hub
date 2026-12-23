@@ -111,10 +111,17 @@ input[type=range]{flex:1;accent-color:#81b64c}
 #warn{position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);width:max-content;max-width:94%;background:#c93a2f;color:#fff;font-weight:700;font-size:13px;line-height:1.3;padding:7px 8px 7px 12px;border-radius:6px;z-index:60;display:none;align-items:center;gap:8px}
 #warn button{background:#fff;color:#b3332a;border:0;border-radius:4px;padding:5px 9px;font:inherit;font-weight:800;flex:none}
 .thr{position:absolute;background:rgba(220,50,40,.5);pointer-events:none}
+
+#pinfo{position:absolute;left:50%;top:calc(100% + 6px);transform:translateX(-50%);width:94%;max-width:520px;box-sizing:border-box;background:#262421;border:1px solid #3c3a36;color:#e8e6e3;border-radius:6px;padding:8px 6px 8px 8px;z-index:55;display:none;align-items:flex-start;gap:10px}
+#pinfo img{width:48px;height:48px;flex:none;background:#3c3a36;border-radius:4px}
+#pinfo b{font-size:15px;margin-right:6px}
+#pinfo span{color:#9e9c98;font-size:12px;font-weight:700}
+#pinfo p{margin:3px 0 0;font-size:13px;line-height:1.35;color:#c9c7c3}
+#pinfo button{background:none;border:0;color:#9e9c98;font-size:22px;line-height:1;padding:0 6px;margin-left:auto;font-family:inherit}
 </style></head><body>
 <div id="app">
   <div class="pbar"><div class="av" id="topAv"></div><div class="pinfo"><div style="display:flex;align-items:center"><div class="pname" id="topName"></div><span class="think" id="topThink">thinking…</span></div><div class="caps" id="topCaps"></div></div></div>
-  <div id="mid"><div id="wrap"><div id="evalbar"><div id="evalw"></div><div id="evalnum">0.0</div></div><div id="board"></div></div><div id="promo"></div><div id="banner"></div><div id="warn"></div></div>
+  <div id="mid"><div id="wrap"><div id="evalbar"><div id="evalw"></div><div id="evalnum">0.0</div></div><div id="board"></div></div><div id="promo"></div><div id="banner"></div><div id="warn"></div><div id="pinfo"></div></div>
   <div class="pbar"><div class="av" id="botAv"></div><div class="pinfo"><div style="display:flex;align-items:center"><div class="pname" id="botName"></div><span class="think" id="botThink">thinking…</span></div><div class="caps" id="botCaps"></div></div></div>
   <div id="moves"></div>
   <div id="pal"></div>
@@ -373,7 +380,7 @@ var BOTS=[{name:'Marlo',elo:1200,pic:{p:'knight'}},{name:'Pip',elo:250,pic:{p:'b
 var DEF={bot:{on:true,side:'b',name:'Marlo',elo:1200,pic:{p:'knight'},defPic:{p:'knight'},speed:500,anywhere:false,anyChance:25,capOwn:false,capOwnChance:25,moveYours:false,moveYoursChance:15},
   you:{name:'Outernautica',elo:400,pic:{p:'pawn'},anywhere:false,capOwn:false,moveBot:true,ignoreTurns:false},
   rules:{check:true,castle:true,ep:true,double:true,autoQueen:false,promo:[5,4,3,2],kingCapture:false,endCard:false},
-  board:{w:12,h:12,start:'universe',coords:true,dots:true,last:true,evalBar:true,help:true,anim:true,flip:false,sound:true,vol:80,custom:null},
+  board:{w:12,h:12,start:'universe',coords:true,dots:true,last:true,evalBar:true,help:true,info:true,anim:true,flip:false,sound:true,vol:80,custom:null},
   promo:{you:{from:[1],to:[5,4,3,2],sq:null},bot:{from:[1],to:[5,4,3,2],sq:null}},moves:{},off:[],safe:{you:[],bot:[]},ruleText:'',nocap:{},
   events:[],pics:[],eventNotes:false};
 var S;
@@ -382,7 +389,8 @@ S=merge(JSON.parse(JSON.stringify(DEF)),S||{});if(!S.badgeV){S.badgeV=1;S.rules.
 if((S.uniV||0)<3){S.uniV=3;S.board.start='universe';S.board.w=Math.max(S.board.w,12);S.board.h=Math.max(S.board.h,12);try{localStorage.removeItem('chess-sandbox.game')}catch(e){}}
 var OWNER=(function(){try{var a=JSON.parse(localStorage.getItem('ultranautic.account')||'null');return !!a&&String(a.name||'').toLowerCase()==='outernautica'}catch(e){return false}})();
 TNAME[39]='Cosmo';TCH[39]='Co';TKEY[39]='guest';TNAME[40]='Caramel';TCH[40]='Cr';TKEY[40]='caramel';TNAME[41]='Sprout';TCH[41]='Sp';TKEY[41]='sprout';TNAME[42]='Strawberry pawn';TCH[42]='Sw';TKEY[42]='berry';TYPES.push(39,40,41,42);
-var PDESC={41:'Moves like a rook and can hop over up to 2 pieces. Plant: tap Sprout twice, then tap an empty square next to them to plant a seed (uses your turn). After 3 of your turns it grows into a Strawberry pawn. Starts next to Cosmo, below the board',42:'Grown from Sprout\'s seeds. Moves like a bishop, but only 3 squares',39:'Moves like a queen and flies over pieces. Bake: tap Cosmo twice, then tap an empty square next to it to bake a Caramel pawn there (uses your turn). Starts on her own square, sticking out below the middle of the board',40:'Baked by Cosmo. Moves like a rook, but only 2 squares',29:'Tap it twice to drill under the board. It hides for 5 of your moves, then comes back up and takes whatever enemy is on top',30:'Flies straight forward over any pieces. Takes one square diagonally forward, and steps one square sideways or back',32:'When it takes a piece it explodes, wiping out everything around it (not kings)',33:'Swaps places with any of your pieces up to 2 squares away',34:'Teleports to any square 2 or 3 away, even onto an enemy',36:'Moves like a rook. Takes by jumping over exactly one piece'};
+var PDESC={1:'Moves 1 square forward, or 2 on its first move. Takes 1 square diagonally forward. Turns into a better piece at the far end',2:'Jumps in an L shape: 2 squares one way, then 1 to the side. Jumps over pieces',3:'Moves and takes diagonally, any distance',4:'Moves and takes in straight lines, any distance',5:'Moves and takes in any straight or diagonal line, any distance',6:'Steps 1 square in any direction. Keep it safe: if it is checkmated, you lose',7:'Moves like a bishop or jumps like a knight',8:'Moves like a rook or jumps like a knight',9:'Moves like a queen or jumps like a knight',10:'Moves up to 2 squares forward or 1 square sideways without taking. Moves or takes 1 square diagonally forward',11:'Moves diagonally up to 2 squares, or jumps like a knight',12:'Moves like a rook, but only 1 square backward',13:'Moves 1 or 2 squares in any direction',14:'Moves 1 to 3 squares in any direction',15:'Flies straight forward any distance, or steps 1 square sideways',16:'Steps 1 square straight, or jumps like a knight',17:'Moves like a bishop, or steps 1 square straight',18:'Moves up to 2 squares sideways or diagonally forward',19:'Moves 1 square diagonally without taking. Takes 1 square straight',21:'Moves up to 3 squares forward or diagonally forward, or jumps like a knight',22:'Steps 1 square straight',23:'Moves straight up and down any distance, or 1 square diagonally',24:'Moves up to 2 squares straight. Takes diagonally, any distance, like a bishop',25:'Moves like a rook, but never forward',26:'Steps 1 square in any direction but can never take. It can never be taken either',27:'Moves up to 2 squares forward, or jumps like a knight',28:'The main piece. Moves like a queen or jumps like a knight'};
+Object.assign(PDESC,{41:'Moves like a rook and can hop over up to 2 pieces. Plant: tap Sprout twice, then tap an empty square next to them to plant a seed (uses your turn). After 3 of your turns it grows into a Strawberry pawn. Starts next to Cosmo',42:'Grown from Sprout\'s seeds. Moves like a bishop, but only 3 squares',39:'Moves like a queen and can hop over 1 piece. Bake: tap Cosmo twice, then tap an empty square next to it to bake a Caramel pawn there (uses your turn). Starts on her own square that sticks out from the middle of the board',40:'Baked by Cosmo. Moves like a rook, but only 2 squares',29:'Tap it twice to drill under the board. It hides for 5 of your moves, then comes back up and takes whatever enemy is on top',30:'Flies straight forward over any pieces. Takes one square diagonally forward, and steps one square sideways or back',32:'When it takes a piece it explodes, wiping out everything around it (not kings)',33:'Swaps places with any of your pieces up to 2 squares away',34:'Teleports to any square 2 or 3 away, even onto an enemy',36:'Moves like a rook. Takes by jumping over exactly one piece'});
 var EXO=[10,11,12,13,14,15,16,17,18,19,21,22,23,24,25,26,27,28,29,30,32,33,34,36,39,40,41,42];
 function merge(a,b){for(var k in b){if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object'&&!Array.isArray(a[k]))merge(a[k],b[k]);else a[k]=b[k]}return a}
 function save(){try{localStorage.setItem('chess-sandbox.settings',JSON.stringify(S))}catch(e){toast('Storage is full: remove some uploaded pictures')}saveGame()}
@@ -513,6 +521,10 @@ function ask(kind,extra,cb){var w=getWorker(),id=++wid;var msg={id:id,kind:kind,
   if(!w){setTimeout(function(){var g=clone(G);cb(kind==='think'?think(g,extra.opt):{score:evalPos(g,extra.ms)})},20);return}
   wcb[id]=cb;w.postMessage(msg)}
 var threat=null;
+function hideInfo(){var w=$('pinfo');if(w)w.style.display='none'}
+function showInfo(q){var v=G.b[q],t=typ(v),w=$('pinfo');if(!w||S.board.info===false||!v||v===WALL||v===-WALL||!TNAME[t]){hideInfo();return}
+  var d=(G.rules.mv&&G.rules.mv[t])?'Uses the moves you set for it in Rules.':(PDESC[t]||'');
+  w.innerHTML='<img src="'+img(v)+'"><div><b>'+TNAME[t]+'</b><span>'+(v>0?'White':'Black')+'</span><p>'+d+'</p></div><button data-pinfox="1" aria-label="Close">&times;</button>';w.style.display='flex'}
 function hideWarn(){threat=null;var w=$('warn');if(w)w.style.display='none'}
 function askThreat(){hideWarn();if(S.board.help===false||!G.rules.check||over||demo||isBotTurn()||busy)return;var g=gid,mv=movesMade,s=G.turn;
   ask('threat',{side:-s,ms:1200},function(r){if(g!==gid||mv!==movesMade||!r.res||G.turn!==s)return;threat=r.res;var w=$('warn');
@@ -538,6 +550,7 @@ function san(m,v,cap){if(m.k>=20&&m.k<=25)return TCH[typ(v)]+(m.k===20?'v':m.k==
     if(cap)s+='x'}
   s+=sqName(m.t);if(m.p)s+='='+TCH[m.p];return s}
 function apply(m,who){ // who: 'you'|'bot'
+  hideInfo();
   hideWarn();syncRules();redo=[];hist.push(snapshot());
   var v=G.b[m.f],cap=m.k>=20&&m.k<30?0:m.k===2?G.b[m.t-side(v)*G.W]:G.b[m.t],s=side(v),label=san(m,v,cap&&cap!==WALL),kb={w:kings(G,1).length,b:kings(G,-1).length};
   if(m.k===9){G.b[m.t]=v;G.b[m.f]=0;G.mv[m.t]=1;G.mv[m.f]=0;G.ep=-1;
@@ -630,11 +643,13 @@ function targetsFor(q){syncRules();var v=G.b[q],s=side(v);
   var saveT=G.turn;G.turn=s;var ms=legal(G,s,{capOwn:S.you.capOwn}).filter(function(m){return m.f===q});G.turn=saveT;
   if(!S.rules.double)ms=ms.filter(function(m){return m.k!==1});ms=ms.filter(function(m){var pw=m.k===24||m.k===25;return bakeMode?pw:!pw});return ms}
 function evPos(e){var r=boardEl.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]}
+$('pinfo').addEventListener('click',function(e){if(e.target.closest('[data-pinfox]'))hideInfo()});
+document.addEventListener('pointerdown',function(e){if(!e.target.closest('#pinfo')&&!e.target.closest('#board'))hideInfo()},true);
 boardEl.addEventListener('pointerdown',function(e){var p=evPos(e),q=at(p[0],p[1]);if(q<0||(G.vd&&G.vd[q]===1))return;e.preventDefault();
   if(tool==='spawn'||tool==='erase'||tool==='transform'){if(busy){clearTimeout(botTimer);gid++;busy=false;bars()}paint={done:{},ch:0,t:0};hist.push(snapshot());paintAt(q);try{boardEl.setPointerCapture(e.pointerId)}catch(_){}return}
   if(sel>=0&&q===sel&&(typ(G.b[q])===39||typ(G.b[q])===41)&&!bakeMode&&canTouch(q)){bakeMode=true;targets=targetsFor(q);render();return}
-  if(sel>=0){var m=targets.filter(function(t){return t.t===q});if(m.length){bakeMode=false;tryMove(m);return}}
-  bakeMode=false;
+  if(sel>=0){var m=targets.filter(function(t){return t.t===q});if(m.length){bakeMode=false;hideInfo();tryMove(m);return}}
+  bakeMode=false;if(tool==='play'||tool==='any')showInfo(q);else hideInfo();
   if(canTouch(q)){sel=q;targets=targetsFor(q);render();
     var el=boardEl.querySelector('.pc[data-s="'+q+'"]');if(el){drag={q:q,el:el,moved:false,x0:p[0],y0:p[1]};el.classList.add('drag');boardEl.setPointerCapture(e.pointerId)}}
   else{sel=-1;targets=[];render()}});
@@ -697,7 +712,7 @@ function toolbar(){var h='<button class="tb" id="tbSet">'+ICON.gear+'Settings</b
   h+='<button class="tb" id="tbMates">Checkmates</button><button class="tb" id="tbUndo">'+ICON.undo+'</button><button class="tb" id="tbRedo">'+ICON.redo+'</button><button class="tb" id="tbFlip">'+ICON.flip+'</button><button class="tb" id="tbNew">'+ICON.plus+'New</button>';
   $('tools').innerHTML=h;palette()}
 $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
-  var t=b.getAttribute('data-tool');if(t){tool=t;sel=-1;targets=[];toolbar();render();return}
+  var t=b.getAttribute('data-tool');if(t){hideInfo();tool=t;sel=-1;targets=[];toolbar();render();return}
   switch(b.id){case 'tbSet':openSettings();break;case 'tbMates':openSettings('mates');break;case 'tbUndo':undo();break;case 'tbRedo':redo1();break;
     case 'tbFlip':S.board.flip=!S.board.flip;save();render();askEval();break;
     case 'tbNew':card('New game','<p>Start a new game?</p>',[['New game','',newGame2],['Cancel','g',null]]);break}});
@@ -708,7 +723,7 @@ function palette(){var el=$('pal');if(tool!=='spawn'&&tool!=='transform'){el.cla
 $('pal').addEventListener('click',function(e){if(e.target.closest('#palCol')){palColor=-palColor;palette();return}var p=e.target.closest('[data-t]');if(p){palType=+p.getAttribute('data-t');palette()}});
 function undo(){if(!hist.length)return;clearTimeout(botTimer);gid++;busy=false;
   var steps=1;if(botSide()!==0&&botSide()!==2&&hist.length>=2){var prev=hist[hist.length-1];if(prev.G.turn!==youSide())steps=2}
-  for(var i=0;i<steps&&hist.length;i++){redo.push(snapshot());restore(hist.pop())}sel=-1;targets=[];hideCard();hideWarn();render();saveGame();askEval();askThreat()}
+  for(var i=0;i<steps&&hist.length;i++){redo.push(snapshot());restore(hist.pop())}sel=-1;targets=[];hideCard();hideWarn();hideInfo();render();saveGame();askEval();askThreat()}
 function redo1(){if(!redo.length)return;clearTimeout(botTimer);gid++;busy=false;hist.push(snapshot());restore(redo.pop());sel=-1;targets=[];render();saveGame();askEval();maybeBot()}
 // ---------- settings panel ----------
 var TABS=[['bot','Bot'],['you','You'],['rules','Rules'],['sandbox','Sandbox'],['board','Board'],['pieces','Pieces'],['events','After move…'],['mates','Checkmates']];
@@ -877,7 +892,7 @@ function drawTab(){var h='';
   if(curTab==='board'){h+='<div class="sub">Size: '+G.W+' × '+G.H+'</div>';
     ['top','bottom','left','right'].forEach(function(ed){h+='<div class="row"><div class="l">'+ {top:'Top row',bottom:'Bottom row',left:'Left column',right:'Right column'}[ed]+'</div><button class="btn g" data-grow="'+ed+'" data-d="-1">Remove</button><button class="btn" data-grow="'+ed+'" data-d="1">Add</button></div>'});
     h+=seg('board.start','Starting position',[['universe','Universe (all pieces)'],['standard','Standard'],['960','Random (960)'],['exotic','Exotic army'],['army','Random army'],['empty','Kings only'],['custom','My position']]);
-    h+=sw('board.coords','Coordinates');h+=sw('board.dots','Show legal moves');h+=sw('board.last','Highlight last move');h+=sw('board.evalBar','Evaluation bar');h+=sw('board.help','Checkmate and stalemate warnings');
+    h+=sw('board.coords','Coordinates');h+=sw('board.dots','Show legal moves');h+=sw('board.last','Highlight last move');h+=sw('board.evalBar','Evaluation bar');h+=sw('board.help','Checkmate and stalemate warnings');h+=sw('board.info','Piece info when you tap a piece');
     h+=sw('board.anim','Piece animations');h+=sw('board.flip','Flip board');h+=sw('board.sound','Sounds');h+=range('board.vol','Volume',0,100,'%');
     h+=sw('eventNotes','Show a note when an "After move" change happens');
     h+='<div style="color:#9e9c98;font-size:12px;font-weight:600;padding:14px 0 6px;line-height:1.5">Chess pieces by Cburnett, CC BY-SA 3.0 (commons.wikimedia.org/wiki/User:Cburnett), recoloured. Cosmo and Sprout pictures used with permission. Sounds: CC0 recordings from freesound.org.</div>'}
