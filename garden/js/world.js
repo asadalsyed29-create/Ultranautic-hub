@@ -1,15 +1,22 @@
-// Space Fruit Garden: the garden island floating in space. A stone plaza in the middle holds the Seed Storage booth
-// and the Seed Combiner; round it sit 6 fenced plots (one per player in a server), each with 12 soil beds.
+// Space Fruit Garden: floating islands in space. The middle island's stone plaza holds the Seed Storage booth and
+// the Seed Combiner; round it float 6 garden islands (one per player in a server), each with a fenced plot of
+// 12 soil beds, joined to the middle by a wooden bridge.
 // Also the sky with its nebula and ringed planet, lanterns, grass and other islands drifting by.
 const World = (() => {
   const PI = Math.PI, TAU = PI * 2;
-  const NPLOT = 6, PLOT_R = 25, ISL_R = 40, PLAZA_R = 9.5, FW = 6.6, FD = 5.6; // plot fence half sizes
+  const NPLOT = 6, PLOT_R = 32, CEN_R = 13.5, PISL_R = 10.8, BW = 1.25, PLAZA_R = 9.5, FW = 6.6, FD = 5.6; // plot fence half sizes
   const BED_W = 1.8, BED_D = 1.25, BCOLS = [-3.4, 0, 3.4], BROWS = [-3.2, -1.05, 1.1, 3.25];
   const BOOTH = { x: 0, z: -4.6, r: 0 }, COMB = { x: 0, z: 4.6, r: PI };
   const plots = []; // { a, x, z, group, sign, beds: [{ group, top, x, z }] }
   let scene, mats, sun, comb = {}, booth = {}, drift = [], lanterns = [];
-  const edge = a => ISL_R * (1 + 0.06 * Math.sin(a * 3 + 1) + 0.04 * Math.sin(a * 7 + 2) + 0.025 * Math.sin(a * 13));
-  const onIsland = (x, z) => Math.hypot(x, z) < edge(Math.atan2(z, x)) - 0.4;
+  // the islands: the middle one, then one under each plot
+  const plotA = i => i / NPLOT * TAU + PI / NPLOT;
+  const isles = [{ x: 0, z: 0, R: CEN_R, ph: 1 }]; for (let i = 0; i < NPLOT; i++) isles.push({ x: Math.sin(plotA(i)) * PLOT_R, z: Math.cos(plotA(i)) * PLOT_R, R: PISL_R, ph: 2 + i * 1.7 });
+  const edgeOf = (I, a) => I.R * (1 + 0.06 * Math.sin(a * 3 + I.ph) + 0.04 * Math.sin(a * 7 + I.ph * 2) + 0.025 * Math.sin(a * 13 + I.ph * 3));
+  const inIsle = (I, x, z, m = 0.4) => Math.hypot(x - I.x, z - I.z) < edgeOf(I, Math.atan2(z - I.z, x - I.x)) - m;
+  const BR0 = CEN_R - 2, BR1 = PLOT_R - PISL_R + 1.6; // where the bridges start and end (along the line out from the middle)
+  const onBridge = (x, z) => { for (let i = 0; i < NPLOT; i++) { const a = plotA(i), along = x * Math.sin(a) + z * Math.cos(a), side = x * Math.cos(a) - z * Math.sin(a); if (Math.abs(side) < BW && along > BR0 && along < BR1) return true; } return false; };
+  const onIsland = (x, z) => isles.some(I => inIsle(I, x, z)) || onBridge(x, z);
 
   function std(o) { return new THREE.MeshStandardMaterial(o); }
   function withRep(t, rx, ry) { const m = t.map.clone(), b = t.bump ? t.bump.clone() : null; m.needsUpdate = true; m.repeat.set(rx, ry); if (b) { b.needsUpdate = true; b.repeat.set(rx, ry); } return { map: m, bump: b }; }
@@ -34,6 +41,7 @@ const World = (() => {
       copper: std({ map: Tex.metal([176, 96, 60], 52).map, roughness: 0.35, metalness: 0.85 }),
       iron: std({ map: Tex.metal([52, 58, 60], 53, 0.3).map, roughness: 0.55, metalness: 0.6 }),
       glass: new THREE.MeshPhysicalMaterial({ color: 0xdaf0ff, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.22, depthWrite: false, clearcoat: 1 }),
+      rope: std({ color: 0x9a8058, roughness: 1 }),
       lamp: std({ color: 0xffd08a, emissive: 0xffb050, emissiveIntensity: 2.2, roughness: 0.4 })
     };
     Phys.setGround((x, z) => onIsland(x, z) ? 0 : -1000);
@@ -54,19 +62,25 @@ const World = (() => {
     sp.position.copy(sunDir).multiplyScalar(820); sp.scale.setScalar(150); scene.add(sp);
     const sp2 = sp.clone(); sp2.scale.setScalar(36); sp2.material = sp.material.clone(); sp2.material.color.set(0xffffff); sp2.position.copy(sp.position); scene.add(sp2);
 
-    // ---------- the island ----------
+    // ---------- the islands ----------
     const isl = new THREE.Group(); scene.add(isl);
-    { const N = 160, pos = [0, 0, 0], uv = [0.5, 0.5], idx = [];
-      for (let k = 0; k <= N; k++) { const a = k / N * TAU, r = edge(a); pos.push(Math.cos(a) * r, 0, Math.sin(a) * r); uv.push(0.5 + Math.cos(a) * r / (2 * ISL_R), 0.5 + Math.sin(a) * r / (2 * ISL_R)); if (k) idx.push(0, k + 1, k); }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-      isl.add(mesh(g, mats.moss, 0, 0, 0, false, true)); }
-    { const N = 96, L = 16, pos = [], uv = [], idx = [], nz = Tex.makeNoise(5, 16);
-      for (let j = 0; j <= L; j++) { const t = j / L; for (let k = 0; k <= N; k++) { const a = k / N * TAU; const r = edge(a) * (1 - Math.pow(t, 0.75)) * (0.9 + 0.25 * nz(a * 2.5, t * 6)) + (t > 0.98 ? 0 : 0.2); const y = -t * 30 * (0.85 + 0.3 * nz(a * 1.3 + 7, 2)) - (j === 0 ? 0 : 0.15); pos.push(Math.cos(a) * r, j === 0 ? 0.02 : y, Math.sin(a) * r); uv.push(k / N * 10, t * 4); } }
-      for (let j = 0; j < L; j++) for (let k = 0; k < N; k++) { const a = j * (N + 1) + k, b = a + N + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-      isl.add(mesh(g, mats.rock, 0, 0, 0, false, false));
-      const r = Tex.rng(9); for (let k = 0; k < 22; k++) { const a = r() * TAU, rr = edge(a) * (0.55 + r() * 0.35), s = 1 + r() * 2.4; const ro = mesh(new THREE.DodecahedronGeometry(s, 1), mats.rock, Math.cos(a) * rr, -4 - r() * 14, Math.sin(a) * rr, false, false); ro.scale.y = 1.5; ro.rotation.set(r() * 3, r() * 3, r() * 3); isl.add(ro); } }
-    { const r = Tex.rng(17), g = new THREE.DodecahedronGeometry(0.4, 1); for (let k = 0; k < 150; k++) { const a = k / 150 * TAU + r() * 0.02, rr = edge(a) - 0.3; const s = mesh(g, mats.rock, Math.cos(a) * rr, 0.05, Math.sin(a) * rr); s.scale.set(0.8 + r() * 0.9, 0.45 + r() * 0.5, 0.8 + r() * 0.6); s.rotation.set(r(), r() * 3, r()); isl.add(s); } }
+    isles.forEach((I, n) => {
+      const g = new THREE.Group(); g.position.set(I.x, 0, I.z); isl.add(g); const D = I.R * 2.2;
+      { const N = 120, pos = [0, 0, 0], uv = [0.5, 0.5], idx = [];
+        for (let k = 0; k <= N; k++) { const a = k / N * TAU, r = edgeOf(I, a); pos.push(Math.cos(a) * r, 0, Math.sin(a) * r); uv.push(0.5 + Math.cos(a) * r / 30, 0.5 + Math.sin(a) * r / 30); if (k) idx.push(0, k + 1, k); }
+        const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ge.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); ge.setIndex(idx); ge.computeVertexNormals();
+        g.add(mesh(ge, mats.moss, 0, 0, 0, false, true)); }
+      { const N = 80, L = 14, pos = [], uv = [], idx = [], nz = Tex.makeNoise(5 + n * 7, 16);
+        for (let j = 0; j <= L; j++) { const t = j / L; for (let k = 0; k <= N; k++) { const a = k / N * TAU; const r = edgeOf(I, a) * (1 - Math.pow(t, 0.75)) * (0.9 + 0.25 * nz(a * 2.5, t * 6)) + (t > 0.98 ? 0 : 0.2); const y = -t * D * (0.85 + 0.3 * nz(a * 1.3 + 7, 2)) - (j === 0 ? 0 : 0.15); pos.push(Math.cos(a) * r, j === 0 ? 0.02 : y, Math.sin(a) * r); uv.push(k / N * I.R / 4, t * D / 8); } }
+        for (let j = 0; j < L; j++) for (let k = 0; k < N; k++) { const a = j * (N + 1) + k, b = a + N + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+        const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ge.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); ge.setIndex(idx); ge.computeVertexNormals();
+        g.add(mesh(ge, mats.rock, 0, 0, 0, false, false));
+        const r = Tex.rng(9 + n); for (let k = 0; k < 8; k++) { const a = r() * TAU, rr = edgeOf(I, a) * (0.5 + r() * 0.35), sz = 0.6 + r() * I.R * 0.1; const ro = mesh(new THREE.DodecahedronGeometry(sz, 1), mats.rock, Math.cos(a) * rr, -2 - r() * D * 0.4, Math.sin(a) * rr, false, false); ro.scale.y = 1.5; ro.rotation.set(r() * 3, r() * 3, r() * 3); g.add(ro); } }
+      { const r = Tex.rng(17 + n), ge = new THREE.DodecahedronGeometry(0.4, 1), N = Math.round(I.R * 4); for (let k = 0; k < N; k++) { const a = k / N * TAU + r() * 0.02, rr = edgeOf(I, a) - 0.3;
+        // no stones where a bridge meets the island
+        const wx = I.x + Math.cos(a) * rr, wz = I.z + Math.sin(a) * rr; let gap = false; for (let i = 0; i < NPLOT; i++) { const pa = plotA(i), side = wx * Math.cos(pa) - wz * Math.sin(pa), along = wx * Math.sin(pa) + wz * Math.cos(pa); if (Math.abs(side) < BW + 0.3 && along > BR0 - 1 && along < BR1 + 1) gap = true; } if (gap) continue;
+        const st = mesh(ge, mats.rock, Math.cos(a) * rr, 0.05, Math.sin(a) * rr); st.scale.set(0.8 + r() * 0.9, 0.45 + r() * 0.5, 0.8 + r() * 0.6); st.rotation.set(r(), r() * 3, r()); g.add(st); } }
+    });
 
     // ---------- plaza and paths ----------
     { const g = new THREE.CircleGeometry(PLAZA_R, 64); g.rotateX(-PI / 2); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * PLAZA_R, uv.getY(i) * PLAZA_R); isl.add(mesh(g, mats.stone, 0, 0.012, 0, false, true));
@@ -77,8 +91,11 @@ const World = (() => {
     for (let i = 0; i < NPLOT; i++) {
       const a = i / NPLOT * TAU + PI / NPLOT, P = { i, a, r: a, x: Math.sin(a) * PLOT_R, z: Math.cos(a) * PLOT_R, beds: [] };
       const g = new THREE.Group(); g.position.set(P.x, 0, P.z); g.rotation.y = a; isl.add(g); P.group = g;
-      // path from the plaza to the gate
-      const [gx, gz] = toWorld(P, 0, -FD - 0.6); path(Math.sin(a) * (PLAZA_R - 0.3), Math.cos(a) * (PLAZA_R - 0.3), gx, gz, 1.8);
+      // a stone path from the plaza to the bridge, the bridge over the gap, then a path to the gate
+      const sa = Math.sin(a), ca = Math.cos(a), [gx, gz] = toWorld(P, 0, -FD - 0.6);
+      path(sa * (PLAZA_R - 0.3), ca * (PLAZA_R - 0.3), sa * (BR0 + 0.6), ca * (BR0 + 0.6), 1.8);
+      path(sa * (BR1 - 0.6), ca * (BR1 - 0.6), gx, gz, 1.8);
+      buildBridge(isl, a, i);
       // ground inside the fence: worked soil-and-straw edge with a low grass inside
       BROWS.forEach((bz, ri) => BCOLS.forEach((bx, ci) => {
         const bg = new THREE.Group(); bg.position.set(bx, 0, bz); g.add(bg);
@@ -116,17 +133,18 @@ const World = (() => {
     if (q !== 'low') { const pl1 = new THREE.PointLight(0xffb060, 1.0, 14, 2); pl1.position.set(0, 3, 0); isl.add(pl1); }
 
     // ---------- grass tufts and little flowers on the lawn ----------
-    const free = (x, z) => { const r = Math.hypot(x, z); if (r < PLAZA_R + 0.5) return false; for (const P of plots) { const dx = x - P.x, dz = z - P.z, lx = dx * Math.cos(P.r) - dz * Math.sin(P.r), lz = dx * Math.sin(P.r) + dz * Math.cos(P.r); if (Math.abs(lx) < FW + 0.4 && lz > -FD - 4 && lz < FD + 0.4) return false; if (Math.abs(lx) < 1.3 && lz < 0) { const pr = Math.hypot(x, z); if (pr < PLOT_R) return false; } } return true; };
+    const free = (x, z) => { const r = Math.hypot(x, z); if (r < PLAZA_R + 0.5) return false; for (let i = 0; i < NPLOT; i++) { const pa = plotA(i); if (Math.abs(x * Math.cos(pa) - z * Math.sin(pa)) < 1.3 && x * Math.sin(pa) + z * Math.cos(pa) > 0 && x * Math.sin(pa) + z * Math.cos(pa) < PLOT_R) return false; } for (const P of plots) { const dx = x - P.x, dz = z - P.z, lx = dx * Math.cos(P.r) - dz * Math.sin(P.r), lz = dx * Math.sin(P.r) + dz * Math.cos(P.r); if (Math.abs(lx) < FW + 0.4 && lz > -FD - 4 && lz < FD + 0.4) return false; if (Math.abs(lx) < 1.3 && lz < 0) { const pr = Math.hypot(x, z); if (pr < PLOT_R) return false; } } return true; };
     { const r = Tex.rng(77), blade = new THREE.PlaneGeometry(0.025, 0.2, 1, 3); blade.translate(0, 0.1, 0); const bp = blade.attributes.position; for (let i = 0; i < bp.count; i++) { const y = bp.getY(i); bp.setZ(i, y * y * 1.4); bp.setX(i, bp.getX(i) * (1 - y / 0.21)); }
       const parts = []; for (let k = 0; k < 9; k++) { const b2 = blade.clone(); b2.rotateY(k / 9 * TAU + r()); b2.scale(1, 0.6 + r() * 0.7, 1); b2.translate((r() - 0.5) * 0.08, 0, (r() - 0.5) * 0.08); parts.push(b2); }
       const tuft = mergeGeos(parts); tuft.computeVertexNormals();
       const n = q === 'low' ? 1500 : q === 'high' ? 6000 : 3500, gm = std({ color: 0x4a6e30, roughness: 0.9, side: THREE.DoubleSide });
       const im = new THREE.InstancedMesh(tuft, gm, n), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), col = new THREE.Color(); let c = 0, tries = 0;
-      while (c < n && tries++ < n * 8) { const a = r() * TAU, rr = Math.sqrt(r()) * ISL_R; const x = Math.cos(a) * rr, z = Math.sin(a) * rr; if (!onIsland(x, z) || rr > edge(a) - 1 || !free(x, z)) continue;
+      const spot = () => { const I = isles[Math.floor(r() * isles.length)], a = r() * TAU, rr = Math.sqrt(r()) * I.R * 1.12; return [I.x + Math.cos(a) * rr, I.z + Math.sin(a) * rr, I]; };
+      while (c < n && tries++ < n * 8) { const [x, z, I] = spot(); if (!inIsle(I, x, z, 1) || !free(x, z)) continue;
         E.set(0, r() * TAU, 0); Q.setFromEuler(E); const s = 0.6 + r() * 0.9; M4.compose(new THREE.Vector3(x, 0, z), Q, new THREE.Vector3(s, s, s)); im.setMatrixAt(c, M4); col.setHSL(0.23 + r() * 0.06, 0.4, 0.24 + r() * 0.14); im.setColorAt(c, col); c++; }
       im.count = c; im.receiveShadow = true; isl.add(im);
       const fl = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 6, 4), std({ color: 0xffffff, roughness: 0.6 }), 400); let f2 = 0; tries = 0;
-      while (f2 < 400 && tries++ < 4000) { const a = r() * TAU, rr = 10 + r() * 28; const x = Math.cos(a) * rr, z = Math.sin(a) * rr; if (!onIsland(x, z) || !free(x, z)) continue; M4.makeTranslation(x, 0.18 + r() * 0.1, z); fl.setMatrixAt(f2, M4); col.set([0xf0e6ff, 0xffe680, 0xff9ac8, 0xa8d8ff][f2 % 4]); fl.setColorAt(f2, col); f2++; }
+      while (f2 < 400 && tries++ < 4000) { const [x, z, I] = spot(); if (!inIsle(I, x, z, 0.8) || !free(x, z)) continue; M4.makeTranslation(x, 0.18 + r() * 0.1, z); fl.setMatrixAt(f2, M4); col.set([0xf0e6ff, 0xffe680, 0xff9ac8, 0xa8d8ff][f2 % 4]); fl.setColorAt(f2, col); f2++; }
       fl.count = f2; isl.add(fl); }
 
     buildBooth(isl); buildCombiner(isl);
@@ -150,6 +168,20 @@ const World = (() => {
     const out = new THREE.BufferGeometry(), P = [], U = [], I = []; let off = 0;
     for (const g of list) { const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) { P.push(p.getX(i), p.getY(i), p.getZ(i)); U.push(u.getX(i), u.getY(i)); } for (const v of g.index.array) I.push(v + off); off += p.count; }
     out.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); out.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); out.setIndex(I); return out;
+  }
+  // ---------- a plank bridge with rope rails between the middle island and a garden island ----------
+  function buildBridge(parent, a, i) {
+    const g = new THREE.Group(); g.rotation.y = a; parent.add(g); // local +z = out from the middle
+    const r = Tex.rng(300 + i), L = BR1 - BR0, n = Math.round(L / 0.34);
+    for (let k = 0; k < n; k++) { const z = BR0 + (k + 0.5) * L / n, p = box(BW * 2 + 0.1 + (r() - 0.5) * 0.12, 0.08, L / n - 0.035, r() < 0.5 ? mats.wood : mats.woodDark); p.position.set((r() - 0.5) * 0.05, -0.02 + (r() - 0.5) * 0.015, z); p.rotation.y = (r() - 0.5) * 0.03; g.add(p); }
+    for (const x of [-BW + 0.15, BW - 0.15]) { const be = box(0.16, 0.18, L, mats.woodDark); be.position.set(x, -0.15, BR0 + L / 2); g.add(be); }
+    const postG = new THREE.CylinderGeometry(0.06, 0.07, 1.05, 8), np = Math.round(L / 2.2);
+    for (const sx of [-1, 1]) {
+      const pts = []; for (let k = 0; k <= np; k++) { const z = BR0 + 0.4 + k * (L - 0.8) / np; const p = mesh(postG, mats.woodDark, sx * (BW + 0.02), 0.45, z); g.add(p); pts.push(z); }
+      for (const y of [0.88, 0.5]) for (let k = 0; k < np; k++) { const z0 = pts[k], z1 = pts[k + 1], c = new THREE.CatmullRomCurve3([new THREE.Vector3(sx * (BW + 0.02), y, z0), new THREE.Vector3(sx * (BW + 0.02), y - 0.12, (z0 + z1) / 2), new THREE.Vector3(sx * (BW + 0.02), y, z1)]); g.add(mesh(new THREE.TubeGeometry(c, 8, 0.025, 5), mats.rope, 0, 0, 0, true, false)); }
+      // the rails stop the ball rolling off the side
+      Phys.add({ x: Math.sin(a) * (BR0 + L / 2) + Math.cos(a) * sx * (BW + 0.08), y: 0.6, z: Math.cos(a) * (BR0 + L / 2) - Math.sin(a) * sx * (BW + 0.08), hx: 0.08, hy: 0.6, hz: (L - 0.6) / 2, r: a });
+    }
   }
   function setPlotName(i, name) { const P = plots[i], t = name ? name + "'s garden" : 'Empty plot'; if (P.signText === t) return; P.signText = t; P.sign.material.map.dispose(); P.sign.material.map = Tex.sign(t.length > 18 ? t.slice(0, 18) : t); P.sign.material.needsUpdate = true; }
 

@@ -442,7 +442,7 @@
       if ((frames & 7) === 0) { action = findAction(); actionBtn.classList.toggle('hidden', !action); if (action) { actionBtn.textContent = action.label; actionBtn.disabled = !!action.off; } }
       netTick(dt);
     } else { // menu: a slow turn over the island
-      const t = now / 1000 * 0.05; camera.position.set(Math.cos(t) * 46, 22, Math.sin(t) * 46); camera.lookAt(0, 0, 0); Sound.loop('roll', 0);
+      const t = now / 1000 * 0.05; camera.position.set(Math.cos(t) * 62, 30, Math.sin(t) * 62); camera.lookAt(0, -2, 0); Sound.loop('roll', 0);
     }
     for (const o of others.values()) {
       if (!o.tp) continue; o.mesh.visible = true;
