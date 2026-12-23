@@ -71,3 +71,34 @@ input[type=range] { width: 100%; padding: 0; }
 #card p { margin: 6px 0 8px; color: #cfcbbf; font-size: 14px; }
 #card .row { width: 100%; }
 @media (max-height: 420px) { #card img { width: 110px; height: 110px; } .panel { top: 46px; } .item img { width: 64px; height: 64px; } }
+
+/* walking round: the view catches drags and the joystick; the HUD sits on top of it */
+#view { position: fixed; inset: 0; z-index: 5; touch-action: none; }
+#jumpBtn { position: absolute; right: 28px; bottom: 34px; width: 86px; height: 86px; border-radius: 50%; background: rgba(26,32,32,0.7); font-weight: 600; }
+body:not(.phone) #jumpBtn { display: none; }
+#joy { position: absolute; width: 120px; height: 120px; border: 2px solid rgba(255,255,255,0.25); border-radius: 50%; display: none; pointer-events: none !important; }
+#joy.on { display: block; }
+#joyKnob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,0.35); }
+#actionBtn { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); padding: 12px 22px; font-size: 16px; background: rgba(111,154,60,0.95); border-color: #8ab850; color: #10160a; font-weight: 600; white-space: nowrap; }
+#actionBtn:disabled { background: rgba(26,32,32,0.9); color: #c4c0b4; border-color: #4a5452; opacity: 1; }
+#toast { bottom: 90px; }
+#hud .topL span + span { color: #a8a598; }
+
+#menu { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: flex-start; padding-left: 5vw; }
+#menu .box { width: min(430px, 86vw); background: rgba(14,18,20,0.92); border: 1px solid #3a4442; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+#menu h1 { margin: 0; font-size: 24px; }
+#menu .sub { margin: 0; color: #cfcbbf; font-size: 14px; }
+#menu .who { margin: 0; color: #a8a598; font-size: 13px; }
+#menu .who b { color: #ece8dc; }
+.look { display: flex; gap: 12px; align-items: center; }
+.look canvas { width: 64px; height: 64px; flex: none; }
+.sws { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; margin: 3px 0 5px; }
+.sw { width: 100%; aspect-ratio: 1; padding: 0; border: 2px solid #222; min-width: 20px; }
+.sw.on { border-color: #fff; }
+#srvPanel { z-index: 25; }
+.list { overflow-y: auto; display: flex; flex-direction: column; gap: 4px; flex: 1; touch-action: pan-y; }
+.srv { display: flex; justify-content: space-between; text-align: left; }
+.srv span { color: #a8a598; }
+.make { display: flex; gap: 6px; flex-wrap: wrap; }
+.make input { flex: 1; min-width: 140px; }
+@media (max-height: 420px) { #menu .box { padding: 10px 12px; gap: 5px; } #menu h1 { font-size: 20px; } #menu .sub { font-size: 13px; } }

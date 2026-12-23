@@ -87,6 +87,8 @@ const Fruit = (() => {
         case 'scale': { const cw = W / 16, chh = H / 9, iy = Math.floor(y / chh), ox = (iy % 2) * cw / 2, ix = Math.floor((x + ox) / cw), cx = (x + ox) - (ix + 0.5) * cw, cy = y - (iy + 0.5) * chh; const d = Math.hypot(cx / cw * 2, cy / chh * 2); const q = clamp(1 - d, 0, 1); b = 0.25 + q * 0.75; c = c.map(z => z * (0.62 + q * 0.5)); if (d > 0.82 && d < 1) c = mix(c, [60, 40, 20], 0.35); break; }
         case 'fiber': { const fl = Math.abs(Math.sin(x * 2.1 + Nf[i] * 9 + y * 0.3)); c = mix(c, [150, 110, 70], fl * 0.35); b += (fl - 0.5) * 0.2; break; }
         case 'flaps': b += (Nf[i] - 0.5) * 0.1; break;
+        case 'rock': { const q = Nf[i] * 0.6 + nz * 0.4; b = q; c = mix(c, [60, 54, 50], 0.55 + (0.5 - q) * 0.4); break; }
+        case 'gem': c = c.map(z => z * (0.85 + Nf[i] * 0.3)); break;
         default: b += (Nf[i] - 0.5) * 0.06;
       }
       col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2]; bump[i] = clamp(b, 0, 1); glow[i] = g * f.glow;
@@ -106,9 +108,12 @@ const Fruit = (() => {
   function material(f, sk) {
     const s = f.shape, T = c => { const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
     const map = T(sk.color); map.encoding = THREE.sRGBEncoding;
-    const rough = { gloss: 0.28, smooth: 0.48, bloom: 0.72, pores: 0.5, fuzz: 0.92, drupe: 0.38, seeds: 0.42, net: 0.8, scale: 0.6, fiber: 1, flaps: 0.45 }[s.skin] || 0.5;
+    const rough = { rock: 0.95, gem: 0.12, jelly: 0.08, gloss: 0.28, smooth: 0.48, bloom: 0.72, pores: 0.5, fuzz: 0.92, drupe: 0.38, seeds: 0.42, net: 0.8, scale: 0.6, fiber: 1, flaps: 0.45 }[s.skin] || 0.5;
     const m = new THREE.MeshPhysicalMaterial({ map, bumpMap: T(sk.bump), bumpScale: s.skin === 'drupe' || s.skin === 'scale' ? 0.012 : 0.006, roughness: rough, metalness: 0 });
     if (s.skin === 'gloss') { m.clearcoat = 0.7; m.clearcoatRoughness = 0.18; }
+    if (s.skin === 'gem') { m.flatShading = true; m.roughness = 0.12; m.metalness = 0.15; m.clearcoat = 1; m.clearcoatRoughness = 0.05; }
+    if (s.skin === 'jelly') { m.transparent = true; m.opacity = 0.62; m.roughness = 0.08; m.clearcoat = 1; m.depthWrite = false; if (!m.emissiveMap) { m.emissive = new THREE.Color(`rgb(${f.pal[1].map(v => Math.round(v * 0.25)).join(',')})`); } }
+    if (s.skin === 'rock') { m.roughness = 0.95; m.bumpScale = 0.02; }
     if (s.skin === 'fuzz') { m.sheen = 1; m.sheenRoughness = 0.6; m.sheenColor = new THREE.Color(0xffe8d0); }
     if (sk.glow) { const e = T(sk.glow); e.encoding = THREE.sRGBEncoding; m.emissiveMap = e; m.emissive = new THREE.Color(0xffffff); m.emissiveIntensity = 1.2; }
     return m;
@@ -116,19 +121,26 @@ const Fruit = (() => {
 
   // ---------- shape ----------
   function geometry(f, bumpData, seg) {
-    const s = f.shape, U = seg ? seg[0] : (s.skin === 'drupe' || s.skin === 'scale' ? 44 : 32), V = seg ? seg[1] : (s.skin === 'drupe' || s.skin === 'scale' ? 56 : 40);
+    const s = f.shape, gem = s.skin === 'gem', U = seg ? seg[0] : gem ? 6 : (s.skin === 'drupe' || s.skin === 'scale' || s.lump || s.twist ? 44 : 32), V = seg ? seg[1] : gem ? 8 : (s.skin === 'drupe' || s.skin === 'scale' || s.lump || s.twist ? 56 : 40);
     const disp = { drupe: 0.1, scale: 0.05, fiber: 0.02, net: 0.015, seeds: 0.02 }[s.skin] || 0;
+    if (s.donut) { // a ring-shaped fruit
+      const g = new THREE.TorusGeometry(1, 0.42, 24, 48); g.scale(s.size, s.size, s.size * 0.9); g.computeBoundingBox(); return g; }
+    const lumpN = Tex.makeNoise(f.seed % 997, 6);
     const pos = [], uv = [], idx = [];
     for (let iu = 0; iu <= U; iu++) {
       const u = iu / U, th = PI * (u < s.bulge ? 0.5 * u / s.bulge : 0.5 + 0.5 * (u - s.bulge) / (1 - s.bulge));
       const e = th < PI / 2 ? s.pb : s.pt; let rr = Math.pow(Math.max(0, Math.sin(th)), e);
       let y = -Math.cos(th) * s.h;
+      if (s.square) { const cy = -Math.cos(th); y = (Math.sign(cy) * Math.pow(Math.abs(cy), 1 - 0.75 * s.square)) * s.h; }
       if (s.neck) rr *= 1 - s.neck * Math.exp(-Math.pow((u - 0.66) / 0.13, 2));
       if (s.nip) y *= 1 + s.nip * Math.exp(-Math.pow(rr / 0.22, 2));
       if (s.dt && u > 0.5) y -= s.dt * 2 * Math.exp(-Math.pow(rr / 0.42, 2)) * s.h;
       if (s.db && u < 0.5) y += s.db * 2 * Math.exp(-Math.pow(rr / 0.42, 2)) * s.h;
       for (let iv = 0; iv <= V; iv++) {
-        const vv = iv / V, ph = vv * TAU; let R = rr;
+        const vv = iv / V, ph = vv * TAU + (s.twist ? u * s.twist * TAU : 0); let R = rr;
+        if (s.square) { const p = 2 + 6 * s.square; R *= Math.pow(Math.pow(Math.abs(Math.cos(vv * TAU)), p) + Math.pow(Math.abs(Math.sin(vv * TAU)), p), -1 / p); }
+        if (s.seg) R *= 1 - 0.14 * Math.pow(1 - Math.abs(Math.sin(u * PI * s.seg)), 10);
+        if (s.lump) R *= 1 + s.lump * (lumpN(vv * 6, u * 4) - 0.5);
         if (s.groove && s.rid) R *= 1 - s.groove * Math.pow(1 - Math.abs(Math.sin(s.rid * ph / 2)), 8) * Math.sin(th);
         if (s.star && s.rid) R *= (1 - s.star) + s.star * (1 - Math.pow(Math.abs(Math.sin(s.rid * ph / 2)), 0.8));
         if (s.facets) R *= 1 - 0.07 * (1 - Math.abs(Math.cos(s.facets * ph / 2)));
@@ -199,6 +211,7 @@ const Fruit = (() => {
     const n = opts.single ? 1 : s.cl;
     if (n <= 1 || opts.single) {
       const me = one(); me.position.y = -top; g.add(me); addCrown(g, f, 0, top);
+      if (s.skin === 'jelly') { const core = new THREE.Mesh(new THREE.SphereGeometry(s.size * 0.4, 14, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(`rgb(${f.pal[2].map(Math.round).join(',')})`) })); core.position.y = -top; g.add(core); }
       if (s.ground && !opts.hang && !opts.upright) { g.rotation.x = s.h > 1.4 ? PI / 2 : 0; g.position.y = 0; }
     } else if (s.bend > 0.25 && s.facets) { // a hand of bananas fanned out, curving up
       const st = new THREE.Mesh(new THREE.CylinderGeometry(s.size * 0.4, s.size * 0.5, len * 0.5, 8), m.stem); st.position.y = -len * 0.2; g.add(st);
@@ -221,6 +234,10 @@ const Fruit = (() => {
     return g;
   }
   function addCrown(g, f, x, top) {
+    const s = f.shape; for (const c of (s.crowns || [s.crown])) addCrownOne(g, Object.assign({}, f, { shape: Object.assign({}, s, { crown: c }) }), x, top);
+  }
+  function addCrownOne(g, f, x, top) {
+    top = top || 0;
     const s = f.shape, m = mats(), R = s.size;
     const leafC = f.leaf;
     switch (s.crown) {
@@ -231,6 +248,28 @@ const Fruit = (() => {
         if (s.crown === 'leafstem') { const lf = new THREE.Mesh(leafGeo('broad'), leafMat('broad', leafC)); lf.scale.setScalar(R * 0.55); lf.position.y = L * 0.6; lf.rotation.set(0.2, 0.4, -1.1); g.add(lf); }
         break;
       }
+      case 'ring': { // a planet ring round the middle
+        const rg = new THREE.RingGeometry(R * 1.35, R * 1.95, 48, 1), mt = new THREE.MeshStandardMaterial({ color: new THREE.Color(`rgb(${f.pal[2].map(Math.round).join(',')})`), side: THREE.DoubleSide, roughness: 0.5, transparent: true, opacity: 0.85, emissive: new THREE.Color(`rgb(${f.pal[2].map(v => Math.round(v * f.glow * 0.5)).join(',')})`) });
+        const ring = new THREE.Mesh(rg, mt); ring.position.y = -top; ring.rotation.set(-PI / 2 + 0.45, 0, 0.2); g.add(ring); break; }
+      case 'moons': { const mm = new THREE.MeshStandardMaterial({ color: new THREE.Color(`rgb(${f.pal[1].map(Math.round).join(',')})`), roughness: 0.6 }); const sg = new THREE.SphereGeometry(R * 0.22, 12, 8);
+        for (let k = 0; k < 3; k++) { const a = k / 3 * TAU + 0.5, mo = new THREE.Mesh(sg, mm); mo.position.set(Math.cos(a) * R * 1.7, -top + Math.sin(a * 2) * R * 0.5, Math.sin(a) * R * 1.7); g.add(mo); } g.userData.moons = true; break; }
+      case 'spikes': { const cm = new THREE.MeshStandardMaterial({ color: new THREE.Color(`rgb(${f.pal[2].map(Math.round).join(',')})`), roughness: 0.4, emissive: new THREE.Color(`rgb(${f.pal[2].map(v => Math.round(v * f.glow * 0.6)).join(',')})`) }), cg = new THREE.ConeGeometry(R * 0.12, R * 0.7, 6); cg.translate(0, R * 0.35, 0);
+        const n = 30, ga = PI * (3 - Math.sqrt(5)); for (let k = 0; k < n; k++) { const yy = 1 - (k + 0.5) / n * 2, rr = Math.sqrt(1 - yy * yy), a = k * ga; const d = new THREE.Vector3(Math.cos(a) * rr, yy * s.h, Math.sin(a) * rr); const sp = new THREE.Mesh(cg, cm); sp.position.copy(d).multiplyScalar(R * 0.92); sp.position.y -= top; sp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); g.add(sp); } break; }
+      case 'tendrils': { const tm = new THREE.MeshStandardMaterial({ color: new THREE.Color(`rgb(${f.pal[0].map(v => Math.round(v * 0.8)).join(',')})`), roughness: 0.5 });
+        for (let k = 0; k < 6; k++) { const a = k / 6 * TAU, pts = []; for (let j = 0; j <= 6; j++) { const t = j / 6; pts.push(new THREE.Vector3(Math.cos(a) * R * (0.4 + t * 0.5) + Math.sin(t * 6 + k) * R * 0.15, -top - R * s.h * 0.8 - t * R * 2.2, Math.sin(a) * R * (0.4 + t * 0.5))); }
+          g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, R * 0.05, 5), tm)); } break; }
+      case 'tail': { // a soft glowing comet tail streaming behind it
+        const tg = new THREE.ConeGeometry(R * 0.75, R * 3.4, 20, 6, true); tg.translate(0, -R * 1.7, 0);
+        const pc = f.pal[1], cols = [], pa = tg.attributes.position; for (let k = 0; k < pa.count; k++) { const t = Math.max(0, 1 + pa.getY(k) / (R * 3.4)); cols.push(pc[0] / 255 * t * 0.45, pc[1] / 255 * t * 0.45, pc[2] / 255 * t * 0.45); }
+        tg.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+        const tm = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+        const tl = new THREE.Mesh(tg, tm); tl.position.y = -top - R * s.h * 0.2; tl.rotation.z = 0.5; g.add(tl); break; }
+      case 'saucer': { const dm = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(`rgb(${f.pal[1].map(Math.round).join(',')})`), roughness: 0.05, transparent: true, opacity: 0.55, clearcoat: 1, emissive: new THREE.Color(`rgb(${f.pal[2].map(v => Math.round(v * 0.3)).join(',')})`) });
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(R * 0.45, 20, 10, 0, TAU, 0, PI / 2), dm); dome.position.y = -top + R * s.h * 0.75; g.add(dome);
+        const lm = new THREE.MeshBasicMaterial({ color: new THREE.Color(`rgb(${f.pal[2].map(Math.round).join(',')})`) }); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU, l = new THREE.Mesh(new THREE.SphereGeometry(R * 0.06, 6, 4), lm); l.position.set(Math.cos(a) * R * 0.98, -top, Math.sin(a) * R * 0.98); g.add(l); } break; }
+      case 'corona': { for (let k = 0; k < 10; k++) { const lf = new THREE.Mesh(leafGeo('long'), petalMat(f.pal[2])); const a = k / 10 * TAU; lf.scale.setScalar(R * 0.42); lf.position.set(Math.cos(a) * R * 0.8, -top, Math.sin(a) * R * 0.8); lf.rotation.set(0, -a + PI / 2, 0); lf.rotateX(PI / 2 + 0.15); g.add(lf); } break; }
+      case 'crystals': { const cm = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(`rgb(${f.pal[2].map(Math.round).join(',')})`), roughness: 0.1, flatShading: true, clearcoat: 1, emissive: new THREE.Color(`rgb(${f.pal[2].map(v => Math.round(v * (0.15 + f.glow * 0.5))).join(',')})`) });
+        for (let k = 0; k < 5; k++) { const a = k / 5 * TAU, cg = new THREE.OctahedronGeometry(R * (0.22 + (k % 2) * 0.1), 0); cg.scale(0.6, 1.8, 0.6); const c = new THREE.Mesh(cg, cm); c.position.set(Math.cos(a) * R * 0.35, -top + R * s.h * 0.95, Math.sin(a) * R * 0.35); c.rotation.set(Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4); g.add(c); } break; }
       case 'calyx': case 'flaps': {
         const n = s.crown === 'flaps' ? 6 : 6;
         for (let k = 0; k < n; k++) { const lf = new THREE.Mesh(leafGeo('long'), leafMat('long', s.crown === 'flaps' ? mix(f.pal[1], [120, 200, 80], 0.5) : leafC)); const a = k / n * TAU; lf.scale.setScalar(R * (s.crown === 'flaps' ? 0.28 : 0.45)); lf.position.set(Math.cos(a) * R * 0.15, -R * 0.05, Math.sin(a) * R * 0.15); lf.rotation.set(0, -a + PI / 2, 0); lf.rotateX(s.crown === 'flaps' ? -0.6 : 1.9); g.add(lf); }

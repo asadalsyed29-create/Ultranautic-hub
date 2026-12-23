@@ -1,13 +1,15 @@
 // Space Fruit Garden progress: kept on the phone and on the hub's server with your hub account
 // (worker/social.js garden-get / garden-put, only ever your own), so any device you sign in on gets your garden.
 const Save = (() => {
-  const KEY = 'garden.save.v1', BEDS = 20;
-  const fresh = () => ({ v: 1, t: 0, pack: {}, beds: Array(BEDS).fill(null), comb: [], book: {}, uid: '' });
+  const KEY = 'garden.save.v1', BEDS = 12; // 12 beds on your plot
+  const fresh = () => ({ v: 1, t: 0, pack: {}, beds: Array(BEDS).fill(null), comb: [], out: null, book: {}, uid: '' });
   function clean(o) { // only keep what makes sense (a save from the server is checked the same way)
     const s = fresh(); if (!o || typeof o !== 'object') return s;
     s.t = +o.t || 0; s.uid = typeof o.uid === 'string' ? o.uid : '';
     if (o.pack && typeof o.pack === 'object') for (const [k, n] of Object.entries(o.pack)) if (Seeds.isKey(k) && n > 0) s.pack[k] = Math.min(1e6, Math.floor(n));
+    if (Array.isArray(o.beds)) for (let i = BEDS; i < o.beds.length; i++) { const b = o.beds[i]; if (b && Seeds.isKey(b.k)) s.pack[b.k] = (s.pack[b.k] || 0) + 1; }
     if (Array.isArray(o.beds)) for (let i = 0; i < BEDS; i++) { const b = o.beds[i]; if (b && Seeds.isKey(b.k) && +b.at > 0) s.beds[i] = { k: b.k, at: +b.at }; }
+    if (typeof o.out === 'string' && Seeds.isKey(o.out)) s.out = o.out;
     if (Array.isArray(o.comb)) s.comb = o.comb.filter(Seeds.isKey).slice(0, 10);
     if (o.book && typeof o.book === 'object') for (const [k, b] of Object.entries(o.book)) if (Seeds.isKey(k) && b) s.book[k] = { n: Math.max(1, Math.floor(+b.n || 1)), t: +b.t || 0 };
     return s;

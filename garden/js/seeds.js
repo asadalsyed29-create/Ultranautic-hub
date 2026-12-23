@@ -1,5 +1,5 @@
 // Space Fruit Garden: the 500 base seeds and how seeds combine into fruits.
-// A base seed = one of 25 fruit families x one of 20 space kinds. A combined seed is any 1 to 10 base seeds
+// A base seed = one of 25 alien fruit families (plus space orange, watermelon and banana, the user's picks) x one of 20 space kinds. A combined seed is any 1 to 10 base seeds
 // (repeats allowed); its key is the sorted list of base numbers, e.g. "12.12.305". Everything about the fruit
 // (shape, skin, colours, pattern, glow, plant, name) comes from that key, so the same recipe always grows the same fruit.
 const Seeds = (() => {
@@ -8,32 +8,33 @@ const Seeds = (() => {
   // groove = pumpkin grooves, star = starfruit ridges (count rid), bend = banana curve, cl = fruits per bunch,
   // size = radius in metres, skin, crown = what sits on top, plant = how it grows, col = its own colour
   const F = [
-    ['Apple', 'Ap', 'ple', { h: 0.92, bulge: 0.58, pt: 0.9, pb: 1.15, dt: 0.16, db: 0.1, size: 0.11, skin: 'gloss', crown: 'stem', plant: 'tree', col: '#b8322a' }],
-    ['Pear', 'Pe', 'ar', { h: 1.45, bulge: 0.3, pt: 1.6, pb: 0.9, dt: 0.03, db: 0.05, size: 0.1, skin: 'smooth', crown: 'stem', plant: 'tree', col: '#b8b04a' }],
-    ['Plum', 'Pl', 'um', { h: 1.12, bulge: 0.5, pt: 1.05, pb: 1.05, dt: 0.05, db: 0.02, groove: 0.04, rid: 1, size: 0.07, skin: 'bloom', crown: 'stem', plant: 'tree', col: '#5a2a5c' }],
-    ['Cherry', 'Cher', 'ry', { h: 0.92, bulge: 0.5, pt: 0.95, pb: 1.05, dt: 0.12, db: 0.02, size: 0.045, cl: 2, skin: 'gloss', crown: 'longstem', plant: 'tree', col: '#8e1420' }],
-    ['Lemon', 'Le', 'mon', { h: 1.35, bulge: 0.5, pt: 1.7, pb: 1.7, nip: 0.12, size: 0.07, skin: 'pores', crown: 'none', plant: 'tree', col: '#e8c838' }],
+    ['Ringlo', 'Ring', 'lo', { h: 0.95, bulge: 0.5, pt: 1, pb: 1, size: 0.1, skin: 'gloss', crown: 'ring', plant: 'tree', col: '#c89a5a' }],
     ['Orange', 'Or', 'ange', { h: 0.95, bulge: 0.5, pt: 0.95, pb: 0.95, dt: 0.04, db: 0.03, size: 0.09, skin: 'pores', crown: 'stem', plant: 'tree', col: '#e88420' }],
-    ['Peach', 'Pea', 'ch', { h: 1.0, bulge: 0.48, pt: 1.15, pb: 0.95, dt: 0.06, db: 0.02, groove: 0.07, rid: 1, size: 0.09, skin: 'fuzz', crown: 'leafstem', plant: 'tree', col: '#f0a070' }],
-    ['Grape', 'Gr', 'ape', { h: 1.05, bulge: 0.5, pt: 1, pb: 1, size: 0.032, cl: 16, skin: 'bloom', crown: 'none', plant: 'vine', col: '#4a3a7a' }],
-    ['Berry', 'Ber', 'ry', { h: 1.1, bulge: 0.42, pt: 1.1, pb: 0.9, dt: 0.0, db: 0.08, size: 0.035, cl: 5, skin: 'drupe', crown: 'calyx', plant: 'bush', col: '#c22a4a' }],
-    ['Strawberry', 'Straw', 'berry', { h: 1.2, bulge: 0.72, pt: 0.85, pb: 1.9, size: 0.05, cl: 3, skin: 'seeds', crown: 'calyx', plant: 'bush', col: '#d0202a' }],
-    ['Melon', 'Mel', 'on', { h: 1.0, bulge: 0.5, pt: 1, pb: 1, dt: 0.04, db: 0.04, groove: 0.03, rid: 10, size: 0.2, skin: 'net', crown: 'stem', plant: 'vine', ground: 1, col: '#b8a060' }],
+    ['Moonlet', 'Moon', 'let', { h: 1.0, bulge: 0.5, pt: 1, pb: 1, size: 0.09, skin: 'smooth', crown: 'moons', plant: 'bush', col: '#8a9ab8' }],
+    ['Glimmet', 'Glim', 'met', { h: 1.3, bulge: 0.45, pt: 1.4, pb: 1.2, size: 0.08, skin: 'gem', crown: 'none', plant: 'bush', col: '#6ac8d8' }],
+    ['Urchion', 'Urch', 'ion', { h: 1.0, bulge: 0.5, pt: 1, pb: 1, size: 0.075, skin: 'smooth', crown: 'spikes', plant: 'bush', col: '#8a3a9a' }],
+    ['Starpod', 'Star', 'pod', { h: 1.5, bulge: 0.5, pt: 1.3, pb: 1.3, star: 0.62, rid: 5, size: 0.075, skin: 'gloss', crown: 'none', plant: 'tree', col: '#e8d040' }],
+    ['Cubloom', 'Cub', 'loom', { h: 1.0, bulge: 0.5, pt: 0.35, pb: 0.35, square: 1, size: 0.08, skin: 'smooth', crown: 'stem', plant: 'stalk', col: '#5aa8e0' }],
+    ['Twistel', 'Twis', 'tel', { h: 1.8, bulge: 0.42, pt: 1.6, pb: 1.0, groove: 0.22, rid: 4, twist: 1.4, size: 0.07, skin: 'gloss', crown: 'none', plant: 'vine', col: '#d06ab0' }],
+    ['Crescentine', 'Cres', 'centine', { h: 3.0, bulge: 0.5, pt: 2.4, pb: 2.4, bend: 1.0, size: 0.06, skin: 'smooth', crown: 'none', plant: 'stalk', col: '#f0e8b0' }],
     ['Watermelon', 'Water', 'melon', { h: 1.25, bulge: 0.5, pt: 0.9, pb: 0.9, size: 0.24, skin: 'gloss', crown: 'stem', plant: 'vine', ground: 1, col: '#2e6a2a', stripe: 1 }],
-    ['Pumpkin', 'Pump', 'kin', { h: 0.72, bulge: 0.5, pt: 0.75, pb: 0.8, dt: 0.2, db: 0.12, groove: 0.12, rid: 10, size: 0.22, skin: 'smooth', crown: 'thickstem', plant: 'vine', ground: 1, col: '#e07818' }],
-    ['Gourd', 'Gou', 'rd', { h: 2.0, bulge: 0.25, pt: 1.0, pb: 0.85, neck: 0.45, size: 0.12, skin: 'smooth', crown: 'thickstem', plant: 'vine', ground: 1, col: '#c8b468' }],
+    ['Dangler', 'Dang', 'ler', { h: 0.9, bulge: 0.55, pt: 0.9, pb: 1.1, size: 0.08, skin: 'smooth', crown: 'tendrils', plant: 'tree', col: '#5ab06a' }],
+    ['Jellune', 'Jel', 'lune', { h: 1.0, bulge: 0.5, pt: 1, pb: 1, size: 0.09, skin: 'jelly', crown: 'none', plant: 'bush', col: '#7ae0c8' }],
+    ['Trilob', 'Tri', 'lob', { h: 1.0, bulge: 0.5, pt: 1, pb: 1, groove: 0.38, rid: 3, size: 0.1, skin: 'gloss', crown: 'stem', plant: 'vine', ground: 1, col: '#e06a4a' }],
+    ['Saucerine', 'Sau', 'cerine', { h: 0.32, bulge: 0.5, pt: 0.7, pb: 0.7, size: 0.13, skin: 'gloss', crown: 'saucer', plant: 'vine', ground: 1, col: '#a8b0c0' }],
     ['Banana', 'Ban', 'ana', { h: 3.6, bulge: 0.5, pt: 2.2, pb: 1.8, bend: 0.5, size: 0.042, cl: 5, skin: 'smooth', crown: 'none', plant: 'stalk', facets: 5, col: '#f0d040' }],
-    ['Fig', 'F', 'ig', { h: 1.2, bulge: 0.3, pt: 1.9, pb: 0.9, db: 0.05, size: 0.055, skin: 'bloom', crown: 'stem', plant: 'bush', col: '#5c3a50' }],
-    ['Kiwi', 'Ki', 'wi', { h: 1.3, bulge: 0.5, pt: 1.0, pb: 1.0, size: 0.055, cl: 2, skin: 'fuzz', crown: 'none', plant: 'vine', col: '#8a6a3a' }],
-    ['Mango', 'Man', 'go', { h: 1.4, bulge: 0.55, pt: 1.2, pb: 1.3, bend: 0.12, size: 0.085, skin: 'smooth', crown: 'stem', plant: 'tree', col: '#e8a030' }],
-    ['Starfruit', 'Star', 'fruit', { h: 1.7, bulge: 0.5, pt: 1.3, pb: 1.3, star: 0.42, rid: 5, size: 0.065, skin: 'gloss', crown: 'none', plant: 'tree', col: '#e8d040' }],
-    ['Lychee', 'Ly', 'chee', { h: 1.05, bulge: 0.5, pt: 1.05, pb: 1.0, size: 0.035, cl: 6, skin: 'scale', crown: 'none', plant: 'tree', col: '#c83a40' }],
-    ['Pineapple', 'Pine', 'apple', { h: 1.55, bulge: 0.45, pt: 0.8, pb: 0.8, size: 0.1, skin: 'scale', crown: 'crown', plant: 'stalk', col: '#c89030' }],
-    ['Pod', 'P', 'od', { h: 4.2, bulge: 0.5, pt: 2.0, pb: 2.0, bend: 0.3, flat: 0.55, size: 0.03, cl: 3, skin: 'smooth', crown: 'none', plant: 'vine', col: '#5a9a3a' }],
-    ['Date', 'Da', 'te', { h: 1.8, bulge: 0.5, pt: 1.1, pb: 1.1, size: 0.025, cl: 9, skin: 'gloss', crown: 'none', plant: 'stalk', col: '#7a3a18' }],
-    ['Coconut', 'Coco', 'nut', { h: 1.12, bulge: 0.45, pt: 1.2, pb: 0.9, star: 0.08, rid: 3, size: 0.13, skin: 'fiber', crown: 'none', plant: 'stalk', col: '#6a4a2a' }],
-    ['Dragonfruit', 'Dra', 'gonfruit', { h: 1.3, bulge: 0.5, pt: 1.3, pb: 1.1, size: 0.08, skin: 'flaps', crown: 'flaps', plant: 'stalk', col: '#d82a7a' }]
+    ['Cometail', 'Comet', 'ail', { h: 1.2, bulge: 0.3, pt: 2.4, pb: 0.9, size: 0.07, skin: 'gloss', crown: 'tail', plant: 'tree', col: '#7ab0f0' }],
+    ['Hourgem', 'Hour', 'gem', { h: 1.9, bulge: 0.25, pt: 1.0, pb: 0.9, neck: 0.62, size: 0.08, skin: 'gem', crown: 'none', plant: 'stalk', col: '#e0a0f0' }],
+    ['Donutia', 'Don', 'utia', { h: 1.0, bulge: 0.5, pt: 1, pb: 1, donut: 1, size: 0.1, skin: 'smooth', crown: 'none', plant: 'tree', col: '#e8b070' }],
+    ['Segmo', 'Seg', 'mo', { h: 2.1, bulge: 0.5, pt: 1.3, pb: 1.3, seg: 5, size: 0.06, skin: 'gloss', crown: 'none', plant: 'vine', col: '#5ad0a0' }],
+    ['Blinkberry', 'Blink', 'berry', { h: 1.0, bulge: 0.5, pt: 1, pb: 1, size: 0.035, cl: 10, skin: 'jelly', crown: 'none', plant: 'vine', col: '#f0f080' }],
+    ['Nebulb', 'Neb', 'ulb', { h: 1.05, bulge: 0.5, pt: 1, pb: 1, lump: 0.32, size: 0.1, skin: 'smooth', crown: 'none', plant: 'bush', col: '#b07ad0' }],
+    ['Pulsepod', 'Pulse', 'pod', { h: 3.6, bulge: 0.5, pt: 2.0, pb: 2.0, bend: 0.25, flat: 0.45, seg: 7, size: 0.04, cl: 3, skin: 'smooth', crown: 'none', plant: 'vine', col: '#40e0a0' }],
+    ['Spindle', 'Spin', 'dle', { h: 1.6, bulge: 0.5, pt: 2.6, pb: 2.6, size: 0.08, skin: 'gem', crown: 'none', plant: 'tree', col: '#f06a8a' }],
+    ['Corona', 'Coro', 'na', { h: 0.9, bulge: 0.5, pt: 1, pb: 1, size: 0.08, skin: 'gloss', crown: 'corona', plant: 'stalk', col: '#ffb030' }],
+    ['Geode', 'Ge', 'ode', { h: 1.0, bulge: 0.5, pt: 1, pb: 1, lump: 0.12, size: 0.1, skin: 'rock', crown: 'crystals', plant: 'bush', col: '#6a6058' }]
   ];
+
   // ---------- space kinds: colours, pattern and glow ----------
   // pal = [base, second, pattern colour], glow = how much the pattern shines, leaf = leaf colour
   const K = [
@@ -121,16 +122,41 @@ const Seeds = (() => {
     const I = info(key), W = I.w, L = parse(key), kids = children(key), n = isBase(key) ? 1 : kids.length, gen = I.depth, r = rng(hash('fruit:' + key));
     const fams = counts(W, i => i % F.length), kinds = counts(W, i => Math.floor(i / F.length));
     const F1 = F[fams[0][0]][3], K1 = K[kinds[0][0]][3], K2 = kinds[1] ? K[kinds[1][0]][3] : null, K3 = kinds[2] ? K[kinds[2][0]][3] : null;
-    // shape: the average of every base seed's shape, nudged a little by the recipe itself
+    // shape: the main family gives the body; every other family in the mix passes on its own features
+    // (lobes, star ridges, twist, segments, lumps, bend, crowns...), and each mix adds mutations of its own,
+    // so two different recipes never come out looking the same
     const avg = (p, d) => { let t = 0; for (const [i, x] of W) t += (fam(i)[3][p] != null ? fam(i)[3][p] : d) * x; return t; };
+    const fw = fams[0][1], famsIn = fams.filter(([, x]) => x >= fw * 0.2 - 1e-9).slice(0, 4);
+    const feat = (p) => { let m = 0; for (const [fi, x] of famsIn) { const v = F[fi][3][p] || 0; m = Math.max(m, v * (0.65 + 0.35 * x / fw)); } return m; };
+    const body = (p, d) => { const v = F1[p] != null ? F1[p] : d; return gen ? v + (avg(p, d) - v) * 0.45 : v; };
     const jit = (v, a) => gen ? v * (1 + (r() - 0.5) * a * (1 + gen * 0.4)) : v;
+    const ridOf = () => { let best = 0, rid = 0; for (const [fi] of famsIn) { const d = F[fi][3]; const v = (d.groove || 0) + (d.star || 0); if (v > best && d.rid) { best = v; rid = d.rid; } } return rid; };
     const s = {
-      h: jit(avg('h', 1), 0.12), bulge: avg('bulge', 0.5), pt: jit(avg('pt', 1), 0.1), pb: jit(avg('pb', 1), 0.1),
-      dt: avg('dt', 0), db: avg('db', 0), nip: avg('nip', 0), neck: avg('neck', 0), groove: avg('groove', 0), star: avg('star', 0),
-      bend: avg('bend', 0), flat: avg('flat', 0), facets: F1.facets || 0,
-      rid: F1.rid || Math.round(avg('rid', 0)) || 0, size: avg('size', 0.08) * (1 + 0.045 * (n - 1)) * (1 + 0.08 * Math.max(0, gen - 1)),
-      cl: F1.cl || 1, skin: F1.skin, crown: F1.crown, plant: F1.plant, ground: F1.ground ? 1 : 0, stripe: avg('stripe', 0)
+      h: jit(body('h', 1), 0.12), bulge: body('bulge', 0.5), pt: jit(body('pt', 1), 0.1), pb: jit(body('pb', 1), 0.1),
+      dt: feat('dt'), db: feat('db'), nip: feat('nip'), neck: feat('neck'), groove: feat('groove'), star: feat('star'), square: feat('square'), twist: feat('twist'), seg: Math.round(feat('seg')), lump: feat('lump'), donut: F1.donut ? 1 : 0,
+      bend: feat('bend'), flat: body('flat', 0), facets: F1.facets || 0,
+      rid: ridOf() || F1.rid || 0, size: avg('size', 0.08) * (1 + 0.045 * (n - 1)) * (1 + 0.08 * Math.max(0, gen - 1)),
+      cl: F1.cl || 1, skin: F1.skin, crown: F1.crown, plant: F1.plant, ground: F1.ground ? 1 : 0, stripe: feat('stripe')
     };
+    // crowns: one on top (stem, leaves, crystals, dome...) plus things around it (rings, moons, spikes...) from every family in it
+    const AROUND = ['ring', 'moons', 'spikes', 'tendrils', 'tail', 'corona'];
+    const crowns = []; const addC = c => { if (!c || c === 'none' || crowns.includes(c)) return; if (!AROUND.includes(c) && crowns.some(x => !AROUND.includes(x))) return; if (crowns.length < 3) crowns.push(c); };
+    addC(F1.crown); for (const [fi] of famsIn) addC(F[fi][3].crown);
+    // skins: a strong second family can bring its skin (gem, jelly, rock...)
+    if (gen && famsIn[1] && famsIn[1][1] >= fw * 0.5 && r() < 0.5) s.skin = F[famsIn[1][0]][3].skin;
+    // mutations: every mix gets its own (more each time it is re-mixed), picked from the recipe, so the same recipe always gives the same fruit
+    if (gen) {
+      const MUT = [() => addC(AROUND[Math.floor(r() * AROUND.length)]), () => { s.twist += 0.6 + r() * 0.8; }, () => { s.lump += 0.14 + r() * 0.14; },
+        () => { s.seg = s.seg || 3 + Math.floor(r() * 4); }, () => { s.groove += 0.22 + r() * 0.15; s.rid = s.rid || 3 + Math.floor(r() * 4); },
+        () => { s.star += 0.35 + r() * 0.2; s.rid = s.rid || 5 + Math.floor(r() * 3); }, () => { s.square = Math.max(s.square, 0.55 + r() * 0.4); },
+        () => { s.neck += 0.3 + r() * 0.25; }, () => { s.h *= r() < 0.5 ? 1.45 + r() * 0.4 : 0.62; }, () => { s.bend += 0.35 + r() * 0.4; },
+        () => addC(['crystals', 'leafstem', 'crown', 'saucer'][Math.floor(r() * 4)]), () => { s.stripe = 1; }];
+      const used = new Set(), nm = Math.min(4, gen + (n >= 4 ? 1 : 0));
+      for (let k = 0; k < nm; k++) { let j = Math.floor(r() * MUT.length); while (used.has(j)) j = (j + 1) % MUT.length; used.add(j); MUT[j](); }
+      if (s.donut) { s.seg = 0; s.square = 0; }
+      if (s.cl > 1) { s.twist = Math.min(s.twist, 0.8); }
+    }
+    s.crowns = crowns; s.crown = crowns[0] || 'none';
     if (s.cl > 1 && gen && r() < 0.3) s.cl = Math.max(1, Math.round(s.cl * (0.6 + r() * 0.8)));
     // colours: the main space kind's colours, mixed with the next one's and with the fruit families' own colours
     let p0 = hex2(K1.pal[0]), p1 = hex2(K1.pal[1]), p2 = hex2(K1.pal[2]);
