@@ -587,6 +587,7 @@ class Game {
     // weather here: rain darkens the light and thickens the haze; storms flash with lightning
     // clouds near you (they drift with the wind); rain only falls under rain clouds, lightning only near storm clouds
     const W = windShift(), near = [], CC = CLOUD_CELL, ci = Math.floor((c.target[0] - W) / CC), cj = Math.floor(c.target[2] / CC);
+    if (window.Climate && Climate.on) { const wk = Climate.wetKey(); if (wk !== this.wetKey) { this.wetKey = wk; this.cloudCells.clear(); } } // the season changed how wet it is: new clouds
     if (!this.under && !inSt) {
       for (let i = ci - 2; i <= ci + 2; i++) for (let j = cj - 2; j <= cj + 2; j++) {
         const key = i + ',' + j; let list = this.cloudCells.get(key);
@@ -613,8 +614,12 @@ class Game {
     if (CF) { CF.f -= (o.dt || 0.016) * 1.4; if (CF.f <= 0) this.cloudFlash = null; else { const fl = CF.f * (0.55 + 0.45 * Math.abs(Math.sin(CF.f * 23))); for (const cl of near) { if (!STORM_KINDS[cl.kind] && cl.kind !== 'nimbo') continue; const R = (cl.kind === 'supercell' ? 1600 : 500) * cl.s, d = Math.hypot(cl.x - CF.x, cl.z - CF.z); if (d < R) cl.fl = fl * (1 - d / R * 0.6); } } }
     let rainK = 0, stormNear = null, underStorm = false, stormD = 1e9;
     for (const cl of near) { const SK = STORM_KINDS[cl.kind]; if (cl.kind !== 'nimbo' && !SK) continue; const rx = cl.kind === 'supercell' && !cl.storm ? cl.x + 500 * cl.s : cl.x, d = Math.hypot(rx - c.target[0], cl.z - c.target[2]), R = (SK ? (cl.storm ? SK.rain * (cl.kind === 'supercell' ? 0.35 : 1) : SK.rain) : 400) * cl.s; rainK = Math.max(rainK, Math.min(1, (1 - d / R) * 1.8) * (cl.rk ?? 1)); if (SK && cl.bolt !== false && d < (cl.storm ? STORM_KINDS.cb : SK).near * cl.s && d < stormD) { stormNear = cl; stormD = d; if (d < R) underStorm = true; } }
+    if (window.Climate && Climate.on && !this.under && !inSt && this.wxHere !== 'clear') rainK = Math.max(rainK, Climate.monsoon() * 0.3); // the monsoon: a steady rain nearly everywhere, heavier under the clouds
     if (c.target[1] > 220) rainK = 0;
     this.rain += (rainK - this.rain) * Math.min(1, (o.dt || 0.016) * 0.5); this.weather = this.rain > 0.15 ? (underStorm ? 'Stormy' : 'Rainy') : stormNear ? 'Storm nearby' : null;
+    const CL = window.Climate && Climate.on ? Climate : null; this.snowing = !!(CL && this.tempC != null && this.tempC <= 0.5 && this.rain > 0.02); // below freezing the rain comes down as snow
+    if (CL && this.weather) this.weather = this.snowing ? (underStorm ? 'Snowstorm' : this.rain > 0.15 ? 'Snowing' : this.weather) : this.rain > 0.15 && CL.monsoon() > 0.3 ? (underStorm ? 'Monsoon storm' : 'Monsoon rain') : this.weather;
+    if (window.Climate && Climate.on && !RL && !inSt) { const m = Climate.monsoon() * 0.62; if (m > 0.01) { sunC = sunC.map(v => v * (1 - m * 0.5)); zen = L3(zen, L3([0.5, 0.54, 0.6], [0.04, 0.05, 0.09], k), m); hor = L3(hor, L3([0.66, 0.68, 0.72], [0.07, 0.08, 0.12], k), m); fog = hor; fogD *= 1 + m * 0.6; } } // the monsoon sky: grey and heavy all day
     if (this.rain > 0.01) { const r = this.rain; sunC = sunC.map(v => v * (1 - r * 0.55)); zen = L3(zen, L3([0.36, 0.4, 0.48], [0.03, 0.04, 0.08], k), r * 0.75); hor = L3(hor, L3([0.58, 0.61, 0.67], [0.06, 0.07, 0.12], k), r * 0.75); fog = hor; fogD *= 1 + r * 0.9; amb = amb.map(v => v * (1 - r * 0.2)); }
     // lightning only comes out of a real thunderstorm cloud: a bolt from its base to the ground, then thunder after the sound travels
     if (stormNear && !this.under && !inSt && Math.random() < (o.dt || 0.016) * 0.22) this.strike(stormNear, c.target);
@@ -867,7 +872,8 @@ class Game {
     if (this.sky && !this.under) { this.sky.drawClear(G, t, me); G.mat(0, 0.1, 0.3); }
     if (o.cursor) G.draw(this.cursorM, M4.model(o.cursor.cell), 1, o.cursor.ok ? [1, 1, 1] : [1, 0.3, 0.3], 1);
     // particles
-    if (o.dt && this.rain > 0.02 && !this.under && !inSt) { const n = Math.floor(this.rain * 180 * o.dt + Math.random()); for (let q = 0; q < n; q++) { const a = Math.random() * 6.283, d = 1 + Math.random() * 18; this.fx.emit([c.target[0] + Math.cos(a) * d, c.target[1] + 9 + Math.random() * 4, c.target[2] + Math.sin(a) * d], { v: [-1.2, -24, -0.4], life: 0.7, size: 0.16, col: [0.78, 0.84, 0.95], a: 0.55, shape: 9, drag: 0 }); } }
+    if (o.dt && this.rain > 0.02 && !this.under && !inSt && this.snowing) { const n = Math.floor(this.rain * 130 * o.dt + Math.random()); for (let q = 0; q < n; q++) { const a = Math.random() * 6.283, d = 1 + Math.random() * 16; this.fx.emit([c.target[0] + Math.cos(a) * d, c.target[1] + 7 + Math.random() * 5, c.target[2] + Math.sin(a) * d], { v: [0.5 + Math.random() * 0.4, -1.8 - Math.random() * 0.8, 0.2], life: 6, size: 0.13 + Math.random() * 0.1, col: [1, 1, 1], a: 0.95, shape: 27, drag: 0, wob: 0.9 }); } }
+    else if (o.dt && this.rain > 0.02 && !this.under && !inSt) { const n = Math.floor(this.rain * 180 * (window.Climate && Climate.on ? 1 + Climate.monsoon() * 0.7 : 1) * o.dt + Math.random()); for (let q = 0; q < n; q++) { const a = Math.random() * 6.283, d = 1 + Math.random() * 18; this.fx.emit([c.target[0] + Math.cos(a) * d, c.target[1] + 9 + Math.random() * 4, c.target[2] + Math.sin(a) * d], { v: [-1.2, -24, -0.4], life: 0.7, size: 0.16, col: [0.78, 0.84, 0.95], a: 0.55, shape: 9, drag: 0 }); } }
     if (o.dt) { this.fx.ambient(c.target, this.cave ? -1 : BIOMES[this.T.info(c.target[0], c.target[2]).b] ? this.T.info(c.target[0], c.target[2]).b : -1, k, o.dt, !!this.under, inSt); this.fx.update(o.dt); }
     G.particles(this.fx.data, this.fx.fill());
     G.depthWrite(true); G.blend(false);

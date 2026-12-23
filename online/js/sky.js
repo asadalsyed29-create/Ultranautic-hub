@@ -7,7 +7,7 @@ const CLOUD_KINDS = {
 };
 const STORM_KINDS = { cb: { rain: 230, near: 1000, bolt: 200 }, supercell: { rain: 1100, near: 4200, bolt: 900 } };
 // 0 = clear ... 1 = stormy
-function weatherAt(N, x, z) { const v = N.fbm(x / 2600 + 3.1, z / 2600 - 1.7, 950, 2); return Math.max(0, Math.min(1, (v - 0.5) * 2.1 + 0.46)); }
+function weatherAt(N, x, z) { const v = N.fbm(x / 2600 + 3.1, z / 2600 - 1.7, 950, 2), w = Math.max(0, Math.min(1, (v - 0.5) * 2.1 + 0.46)); return window.Climate && Climate.on ? Climate.wet(w) : w; } // seasons: the monsoon is much wetter (js/climate.js)
 // the weather and the clouds slowly blow east, the same for every player (uses the real clock)
 function windShift() { return ((Date.now() / 1000) % 2592000) * 3; }
 const WEATHER_NAMES = w => w < 0.32 ? 'Clear' : w < 0.5 ? 'Fair' : w < 0.64 ? 'Cloudy' : w < 0.78 ? 'Overcast' : 'Stormy';

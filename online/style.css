@@ -448,3 +448,5 @@ body.baseEd3 #sideBtns,body.baseEd3 #baseBtns,body.baseEd3 #quick,body.baseEd3 #
 #baseLift{position:absolute;left:50%;bottom:calc(96px + var(--sb,0px));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;max-width:calc(100vw - 340px);padding:7px 10px;border-radius:12px;background:rgba(10,14,24,.85);border:1px solid rgba(160,190,230,.25);color:#fff;font:700 13px Georgia,serif;pointer-events:auto;z-index:5}
 #baseLift.hidden{display:none}
 #baseLift button.on{background:#8fd0ff;color:#0a1a2a}
+#clock.tap{cursor:pointer}
+#tempT{font-weight:600}
