@@ -401,7 +401,7 @@ function fromHash() { const h = location.hash.slice(1);
   // a profile link (#p=username) or a notification about a player (#u=id) opens that profile
   const pm = h.match(/^p=(.{1,60})$/), um = h.match(/^u=([A-Za-z0-9_-]{6,64})$/);
   if (pm || um) { history.replaceState(null, '', location.pathname); tab('friends'); if (pm) HubChat.profileByName(decodeURIComponent(pm[1])); else HubChat.profile(um[1]); return; }
-  const m = h.match(/^online=([a-z0-9]{6,16}(?:\.[A-Za-z0-9_-]+)?)$/), c = h.match(/^carrier=([a-z0-9]{6,16})$/); if (m) { history.replaceState(null, '', location.pathname); openApp('online/?app=1&server=' + m[1]); } else if (c && carrierShown()) { history.replaceState(null, '', location.pathname); openApp('carrier/?app=1&server=' + c[1]); } else tab(h); }
+  const m = h.match(/^online=([a-z0-9]{6,16}(?:\.[A-Za-z0-9_-]+)?)$/), c = h.match(/^carrier=([a-z0-9]{6,16})$/), gd = h.match(/^garden=([a-z0-9]{6,16})$/); if (gd && gardenShown()) { history.replaceState(null, '', location.pathname); openApp('garden/?app=1&server=' + gd[1]); } else if (m) { history.replaceState(null, '', location.pathname); openApp('online/?app=1&server=' + m[1]); } else if (c && carrierShown()) { history.replaceState(null, '', location.pathname); openApp('carrier/?app=1&server=' + c[1]); } else tab(h); }
 function goTab(t) { tab(t); history.replaceState(null, '', t === (HubHome.on() ? 'home' : 'apps') ? location.pathname : '#' + t); }
 // the Home screen and the bottom bar (for everyone)
 function showHome() { const on = HubHome.on(); document.body.classList.toggle('homeOn', on); $('homeTab').style.display = on ? '' : 'none'; if (on) HubChat.connect().catch(() => { }); }

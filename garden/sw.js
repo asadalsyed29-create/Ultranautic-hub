@@ -1,8 +1,8 @@
 // Space Fruit Garden: plays offline from a saved copy; a new CACHE name downloads the new version
-const CACHE = 'space-garden-v2';
+const CACHE = 'space-garden-v3';
 const clean = r => r && r.redirected ? r.blob().then(b => new Response(b, { status: r.status, statusText: r.statusText, headers: r.headers })) : Promise.resolve(r);
-const FILES = ['./', './index.html', './style.css?v=1', './js/three.min.js?v=r147', './js/three-post.js?v=r147', ...['tex', 'world', 'sound', 'save', 'game'].map(f => './js/' + f + '.js?v=1'), ...['seeds', 'fruit'].map(f => './js/' + f + '.js?v=2'), './icons/icon-192.png',
-  ...['garden', 'take', 'plant', 'harvest', 'combine', 'discover', 'click', 'open', 'grown'].map(f => './audio/' + f + '.mp3')];
+const FILES = ['./', './index.html', './style.css?v=2', './js/three.min.js?v=r147', './js/three-post.js?v=r147', './js/tex.js?v=1', ...['phys', 'net', 'servers', 'seeds', 'fruit', 'world', 'sound', 'save', 'game'].map(f => './js/' + f + '.js?v=2'), './icons/icon-192.png',
+  ...['garden', 'take', 'plant', 'harvest', 'combine', 'discover', 'click', 'open', 'grown', 'roll', 'jump', 'land'].map(f => './audio/' + f + '.mp3')];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(u => fetch(new Request(u, { cache: 'reload' })).then(r => r.ok && clean(r).then(x => c.put(u, x))).catch(() => {})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('space-garden-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

@@ -1,6 +1,6 @@
 // Space Fruit Garden sound: one looping music track and short sound effects (Web Audio, starts on the first tap).
 const Sound = (() => {
-  const FILES = ['garden', 'take', 'plant', 'harvest', 'combine', 'discover', 'click', 'open', 'grown'];
+  const FILES = ['garden', 'take', 'plant', 'harvest', 'combine', 'discover', 'click', 'open', 'grown', 'roll', 'jump', 'land'];
   let ctx = null, musicG, sfxG, buf = {}, music = null, vol = { music: 0.6, sfx: 0.8 };
   try { Object.assign(vol, JSON.parse(localStorage.getItem('garden.sound') || '{}')); } catch (e) { }
   function start() {
@@ -11,7 +11,14 @@ const Sound = (() => {
   }
   function playMusic() { if (!ctx || !buf.garden || music) return; music = ctx.createBufferSource(); music.buffer = buf.garden; music.loop = true; music.connect(musicG); music.start(); }
   function play(name, v = 1, rate = 1) { if (!ctx || !buf[name]) return; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf[name]; s.playbackRate.value = rate; g.gain.value = v; s.connect(g); g.connect(sfxG); s.start(); }
+  // a looping sound whose volume and speed follow the game (the ball rolling)
+  const loops = {};
+  function loop(name, v, rate = 1) {
+    if (!ctx || !buf[name]) return; let L = loops[name];
+    if (!L) { if (v <= 0.001) return; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf[name]; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(sfxG); s.start(); L = loops[name] = { s, g }; }
+    L.g.gain.setTargetAtTime(Math.max(0, v), ctx.currentTime, 0.06); L.s.playbackRate.setTargetAtTime(rate, ctx.currentTime, 0.06);
+  }
   function set(o) { if (o) Object.assign(vol, o); localStorage.setItem('garden.sound', JSON.stringify(vol)); if (musicG) { musicG.gain.value = vol.music * 0.55; sfxG.gain.value = vol.sfx; } }
   document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });
-  return { start, play, set, get vol() { return vol; } };
+  return { start, play, loop, set, get vol() { return vol; } };
 })();
