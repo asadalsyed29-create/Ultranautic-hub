@@ -176,7 +176,7 @@ function attacked(G,sq,by){
     while(nx>=0&&ny>=0&&nx<W&&ny<H){v=b[ny*W+nx];if(v){if(side(v)===by){t=typ(v);if(!cust(G,t)&&checks(G,t)&&(hasB(t)||(k===1&&(t===6||(t===1&&d[1]===-by)))))return true}break}nx+=d[0];ny+=d[1];k++}}
   for(i=0;i<4;i++){d=OR[i];nx=x+d[0];ny=y+d[1];k=1;
     while(nx>=0&&ny>=0&&nx<W&&ny<H){v=b[ny*W+nx];if(v){if(side(v)===by){t=typ(v);if(!cust(G,t)&&checks(G,t)&&(hasR(t)||(k===1&&t===6)))return true}break}nx+=d[0];ny+=d[1];k++}}
-  for(i=0;i<b.length;i++){v=b[i];if(!G.rules.mv&&typ(v)<10)continue;if(v&&side(v)===by){if(typ(v)===36&&!(G.rules.mv&&G.rules.mv[36])&&cannonHits(G,i,sq))return true;var c=cust(G,typ(v));if(c&&checks(G,typ(v))&&custAttacks(G,i,sq,c))return true}}
+  for(i=0;i<b.length;i++){v=b[i];if(!G.rules.mv&&typ(v)<10)continue;if(v&&side(v)===by){if(typ(v)===36&&!(G.rules.mv&&G.rules.mv[36])&&cannonHits(G,i,sq))return true;if(typ(v)===34&&!(G.rules.mv&&G.rules.mv[34])){var pdx=Math.abs(i%W-x),pdy=Math.abs(((i/W)|0)-y),pc=Math.max(pdx,pdy);if(pc>=2&&pc<=3)return true}var c=cust(G,typ(v));if(c&&checks(G,typ(v))&&custAttacks(G,i,sq,c))return true}}
   return false}
 function cannonHits(G,f,sq){var W=G.W,x=f%W,y=(f/W)|0,tx=sq%W,ty=(sq/W)|0;if(x!==tx&&y!==ty)return false;
   var sx=Math.sign(tx-x),sy=Math.sign(ty-y),n=0,cx=x+sx,cy=y+sy;while(cx!==tx||cy!==ty){if(G.b[cy*W+cx])n++;cx+=sx;cy+=sy}return n===1}
