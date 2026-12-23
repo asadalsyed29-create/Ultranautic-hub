@@ -129,7 +129,7 @@
       try { const t = b64u(await zip(JSON.stringify(await pack(data)))); if (t.length < LINK_MAX) link = t; } catch (e) { }
       if (link) { mark(); location.href = NEW_HUB + '?move=1#d=' + link; return; } // fits in a link: go straight there with it
       // too big: send the saves (games, Nautic Online, sign-in) in the link, and get music and editor projects after
-      try { const small = { t: 'ultranautic-move', part: true, ls: data.ls, dbs: data.dbs.filter(x => x.name === 'firebaseLocalStorageDb') }; const t = b64u(await zip(JSON.stringify(await pack(small)))); if (t.length < LINK_MAX) { location.href = NEW_HUB + '?move=1&pull=1#d=' + t; return; } } catch (e) { }
+      try { const small = { t: 'ultranautic-move', part: true, ls: data.ls, dbs: data.dbs.filter(x => x.name === 'firebaseLocalStorageDb') }; const t = b64u(await zip(JSON.stringify(await pack(small)))); if (t.length < LINK_MAX) { mark(); location.href = NEW_HUB + '?move=1&pull=1#d=' + t; return; } } catch (e) { }
       // still too big for a link (lots of music or editor projects): go to the new hub, which asks this old one for it
       // (a phone app can't keep a link to a page it opens, so the new hub does the asking)
       location.href = NEW_HUB + '?move=1&pull=1';
@@ -191,9 +191,8 @@
     addEventListener('message', e => { if (e.origin === NEW && e.data && e.data.t === 'ultranautic-move-done') { try { localStorage.setItem('ultranautic.moved', String(Date.now())); } catch (er) { } st('All done! You can close this page.'); setTimeout(() => window.close(), 800); } });
     void s;
   }
-  else if (location.origin === OLD) {
-    // only once the new hub is really online (so nobody is sent to a page that isn't there yet)
-    const i = new Image(); i.onload = oldSide; i.src = NEW_HUB + 'icons/hub1-64.png?t=' + Date.now();
-  }
-  window.HubMove = { OLD_HUB, NEW_HUB };
+  // the old website only moves people: the hub's server (sign-in checks, YouTube linking, notifications) is not on it,
+  // so its sign-in, YouTube and notification screens could never finish and sent players round in a loop
+  else if (location.origin === OLD) oldSide();
+  window.HubMove = { OLD_HUB, NEW_HUB, oldSite: location.origin === OLD };
 })();

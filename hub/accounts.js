@@ -139,7 +139,8 @@ const HubAccount = (() => {
     return new Promise(res => { const off = auth.onAuthStateChanged(u => { off(); res(u); }); });
   }
   // the hub saved an account but Firebase forgot it: sign in again
-  async function needSignIn() { save(null); paintBar(); onReady = () => location.reload(); view('acMain'); $('acct').classList.add('on'); }
+  // (not on the old github.io copy, which only moves people: wiping the account there would leave it out of the move)
+  async function needSignIn() { if (window.HubMove && HubMove.oldSite) return; save(null); paintBar(); onReady = () => location.reload(); view('acMain'); $('acct').classList.add('on'); }
   function rename(a) { save(Object.assign(saved() || {}, a)); paintBar(); }
   return { init, get: saved, signOut, checkName, user, needSignIn, rename, start, get db() { return db; }, get fs() { return firebase.firestore; } };
 })();

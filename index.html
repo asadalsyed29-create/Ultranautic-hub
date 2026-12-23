@@ -388,7 +388,8 @@ HubSocial.init({ tab: goTab }); HubChat.init();
 fetch('online/modmaker/', { method: 'HEAD', cache: 'no-store' }).then(r => { if (r.ok) { $('modsTab').style.display = ''; $('bnavMods').style.display = ''; } }).catch(() => { });
 HubTools.check(); addEventListener('storage', HubTools.check); setInterval(HubTools.check, 60000);
 HubModReview.check(); addEventListener('storage', HubModReview.check); setInterval(HubModReview.check, 60000);
-HubAccount.init(() => HubChat.gate(() => { showCarrier(); showChess(); showStudio(); showHome(); HubFeedback.check(); HubTools.check(); HubModReview.check(); fromHash(); addEventListener('hashchange', fromHash); HubChat.askPush(); }));
+// the old github.io copy only shows the move screens (move.js): it has no server, so sign-in, YouTube and notifications can't run there
+if (!HubMove.oldSite) HubAccount.init(() => HubChat.gate(() => { showCarrier(); showChess(); showStudio(); showHome(); HubFeedback.check(); HubTools.check(); HubModReview.check(); fromHash(); addEventListener('hashchange', fromHash); HubChat.askPush(); }));
 // an app asks the hub to show one of its tabs
 addEventListener('message', e => { if (e.origin !== location.origin || !e.data || e.data.t !== 'ultranautic') return;
   // Nautic Online says which server you are playing in ('' = left), for your profile's Join button
