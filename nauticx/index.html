@@ -3066,7 +3066,7 @@ function runEl(el,kind,val){if(window.bxGuiEvent)try{bxGuiEvent(el,kind,val);}ca
 window.guiStart=function(){if(!G)return;G.guiData=clone(guisD());G.guiData.forEach(g=>{g._open=g.show!==false;g.els.forEach(el=>{if(el.code&&el.code.trim()){const C=compile(el.code);C.errs.forEach(e=>out('⚠ '+g.name+'.'+el.name+': '+e));
   const P={kind:'script',o:{name:g.name+'.'+el.name},f:{},beh:{},threads:[],handlers:C.handlers,signals:[],funcs:C.funcs,rules:C.rules.map(r=>Object.assign({},r)),mainOps:C.main,guiEl:el};el._P=P;G.scripts.push(P);}});});guiRender();};
 window.bxGuiRerender=function(){if(G&&G.guiData)guiRender();};window.bxHasCtlGui=function(){return !!(G&&G.guiData&&G.guiData.some(g=>g._open&&g.els.some(e=>e.ctl)));};
-window.guiStop=function(){if(layer)layer.innerHTML='';};
+window.guiStop=function(){if(layer)layer.innerHTML='';};window.bxGuiBuild=(g,mode,host)=>build(g,mode,host);
 function guiRender(){const L=getLayer();L.innerHTML='';L.className='play';L.onpointerdown=null;if(!G)return;G.guiData.forEach(g=>{if(!g._open)return;const host=document.createElement('div');host.className='ggui';host.dataset.g=g.id;L.appendChild(host);build(g,'play',host);if(window.bxGuiHostPlay)bxGuiHostPlay(g,host);});}
 function findEl(w){const s=String(w||'').trim();if(!G||!G.guiData)return null;let gname=null,ename=s;const i=s.indexOf('.');if(i>0){gname=s.slice(0,i);ename=s.slice(i+1);}
  for(const g of G.guiData){if(gname&&nrmName(g.name)!==nrmName(gname))continue;const e=g.els.find(e=>nrmName(e.name)===nrmName(ename));if(e)return {g,e};}return null;}
@@ -7341,7 +7341,7 @@ window.bxGuiKindRows=function(g){const k=kindOf(g);const opt=(v,l,cur)=>`<option
  let h=`<div class="sh">Where it shows</div>`+row('Shows',`<select data-gk="kind">${KINDS.map(([v,l])=>opt(v,l,k)).join('')}</select>`);
  if(k==='surface'){h+=row('Part',`<select data-gk="part">${opt('','Pick a part',g.part)}${partNames().map(n=>opt(n,n,g.part)).join('')}</select>`)+row('Side',`<select data-gk="face">${FACES.map(f=>opt(f,f,g.face||'Front')).join('')}</select>`)
    +row('Sharpness',num('ppu',g.ppu,5,'50'))+row('Lit by the world',`<input type="checkbox" data-gk="lit"${g.lit?' checked':''}>`)+row('Seen through walls',`<input type="checkbox" data-gk="onTop"${g.onTop?' checked':''}>`)
-   +`<div class="hint">It covers the whole side of the part. Sharpness is pixels per stud: higher makes text smaller and crisper.</div>`;}
+   +`<div class="hint">It covers the whole side of the part. Front is the side the part faces (its forward side), so if you can't see it, walk round the part or pick Back. Sharpness is pixels per stud: higher makes text smaller and crisper.</div>`;}
  if(k==='floating'){const f=g.follow||'player';h+=row('Follows',`<select data-gk="follow">${opt('player','The player',f)}${opt('part','A part',f)}${opt('spot','Stays in one place',f)}</select>`);
   if(f==='part')h+=row('Part',`<select data-gk="part">${opt('','Pick a part',g.part)}${partNames().map(n=>opt(n,n,g.part)).join('')}</select>`);
   if(f==='spot')h+=row('Spot (x, y, z)',`<input data-gk="spot" value="${esc((g.spot||[0,5,0]).join(', '))}">`);
@@ -7361,27 +7361,39 @@ window.bxGuiHostPlay=function(g,host){const c=canvasSize(g);if(!c)return;host.da
 function homography(src,dst){/* 3x3 matrix taking 4 src points to 4 dst points */const A=[],b=[];for(let i=0;i<4;i++){const [x,y]=src[i],[u,v]=dst[i];A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v);}
  const n=8;for(let i=0;i<n;i++){let m=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[m][i]))m=r;[A[i],A[m]]=[A[m],A[i]];[b[i],b[m]]=[b[m],b[i]];const p=A[i][i];if(Math.abs(p)<1e-9)return null;
   for(let r=0;r<n;r++){if(r===i)continue;const f=A[r][i]/p;for(let k=i;k<n;k++)A[r][k]-=f*A[i][k];b[r]-=f*b[i];}}const h=b.map((v,i)=>v/A[i][i]);return [h[0],h[1],h[2],h[3],h[4],h[5],h[6],h[7],1];}
-function place(){if(!G)return;const L=$('bxgui');if(!L||!L.classList.contains('play'))return;const hosts=L.querySelectorAll('.ggui[data-kind]');if(!hosts.length)return;const dpr=ov.width/Math.max(1,ov.clientWidth);const eye=EYE||camEye();
+function place(){if(!G)return;const L=$('bxgui');if(!L||!L.classList.contains('play'))return;placeIn(L);}
+/* while building: GUIs on parts show on their part too (not clickable here) */
+let ed=null,edKey='',edT=0;
+function edPreview(){const on=!G&&!document.body.classList.contains('guiedit')&&!document.body.classList.contains('playing')&&window.bxGuiBuild;
+ if(!on){if(ed&&ed.innerHTML){ed.innerHTML='';edKey='';}return;}
+ if(!ed){ed=document.createElement('div');ed.id='bxgui3d';$('view').appendChild(ed);}
+ const now=performance.now();if(now-edT>400){edT=now;const gs=(S.guis||[]).filter(g=>g.kind==='surface'&&g.part);let key='';try{key=JSON.stringify(gs);}catch(e){}
+  if(key!==edKey){edKey=key;ed.innerHTML='';gs.forEach(g=>{const host=document.createElement('div');host.className='ggui';ed.appendChild(host);try{bxGuiBuild(g,'try',host);}catch(e){}bxGuiHostPlay(g,host);});}}
+ if(ed.firstChild)placeIn(ed);}
+function placeIn(L){const hosts=L.querySelectorAll('.ggui[data-kind]');if(!hosts.length)return;const dpr=ov.width/Math.max(1,ov.clientWidth);const eye=EYE||camEye();
  hosts.forEach(host=>{const g=host._g,c=host._c;if(!g||!c)return;let show=false;
   if(g.kind==='surface'){const st=partProps(g.part||'');if(st){const F=FACE[g.face||'Front'];const M=partMatrix(st);const ctr=F.n.map(v=>v*0.5);
     const pt=(a,b)=>M4.xf(M,[ctr[0]+F.r[0]*a+F.u[0]*b,ctr[1]+F.r[1]*a+F.u[1]*b,ctr[2]+F.r[2]*a+F.u[2]*b]);const W=[pt(-0.5,0.5),pt(0.5,0.5),pt(0.5,-0.5),pt(-0.5,-0.5)];
     const cw=M4.xf(M,ctr);const nw=sub(M4.xf(M,F.n),M4.xf(M,[0,0,0]));if(dot(nw,sub(eye,cw))>0){const Q=W.map(project);if(Q.every(Boolean)){const H=homography([[0,0],[c[0],0],[c[0],c[1]],[0,c[1]]],Q.map(q=>[q[0]/dpr,q[1]/dpr]));
      if(H){host.style.transform=`matrix3d(${H[0]},${H[3]},0,${H[6]},${H[1]},${H[4]},0,${H[7]},0,0,1,0,${H[2]},${H[5]},0,${H[8]})`;show=true;}}}}
-   host.style.opacity=g.lit?String(0.55+0.45*Math.max(0,Math.min(1,((G.lighting&&G.lighting.Brightness)||S.lighting.Brightness||1)))):'';}
+   host.style.opacity=g.lit?String(0.55+0.45*Math.max(0,Math.min(1,((G&&G.lighting&&G.lighting.Brightness)||S.lighting.Brightness||1)))):'';}
   else{let at=null;const f=g.follow||'player';const up=g.up==null?(f==='spot'?0:1.5):+g.up;
-   if(f==='player'&&G.player&&!G.player.dead)at=add(G.player.pos,[0,3.4*(G.player.size||1)+up,0]);
+   if(f==='player'&&G&&G.player&&!G.player.dead)at=add(G.player.pos,[0,3.4*(G.player.size||1)+up,0]);
    else if(f==='part'){const st=partProps(g.part||'');if(st)at=add(st.Position,[0,st.Size[1]/2+up,0]);}
    else if(f==='spot'){const s=g.spot||[0,5,0];at=[+s[0]||0,(+s[1]||0)+up,+s[2]||0];}
    if(at&&len(sub(at,eye))<=(+g.maxd||100)){const q=project(at);if(q){let k;if(g.fixed)k=Math.min(1.4,Math.max(0.2,ov.clientHeight*0.22/c[1]));else{const fw=norm(sub(cam.tgt,eye));const rt=norm(cross(fw,[0,1,0]));const upv=cross(rt,fw);const q2=project(add(at,mul(upv,+g.sh||3)));k=q2?Math.abs(q[1]-q2[1])/dpr/c[1]:0;}
      if(k>0.01){const x=q[0]/dpr-c[0]*k/2,y=q[1]/dpr-c[1]*k;host.style.transform=`translate(${x}px,${y}px) scale(${k})`;show=true;}}}}
   const d=show?'block':'none';if(host.style.display!==d)host.style.display=d;});}
-const _hud=hud;hud=function(){_hud.apply(this,arguments);try{place();}catch(e){}};
-(function loop(){try{place();}catch(e){}requestAnimationFrame(loop);})();
+/* placed right after the 3D picture is drawn, with the same camera, so it stays glued to the part (placing it before the draw made it lag a frame and shake) */
+const _rnd=render;render=function(pick){const r=_rnd.apply(this,arguments);if(!pick){try{place();}catch(e){}try{edPreview();}catch(e){}}return r;};
 const css=document.createElement('style');css.textContent=`
 #bxgui .ggui[data-kind]{position:absolute;overflow:hidden}
 #bxgui.edit .ggui[data-kind],#bxgui.try .ggui[data-kind]{outline:1px dashed rgba(255,255,255,.55);background:rgba(0,0,0,.18)}
 #bxgui .gkind-lab{position:absolute;left:0;bottom:100%;margin-bottom:4px;color:#fff;font:600 12px system-ui,sans-serif;background:rgba(20,22,28,.8);padding:3px 6px;white-space:nowrap;pointer-events:none}
-#bxgui .ggui[data-kind]{overflow:visible}`;document.head.appendChild(css);
+#bxgui .ggui[data-kind]{overflow:visible}
+#bxgui3d{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:hidden}#bxgui3d .ggui[data-kind]{position:absolute;overflow:visible;pointer-events:none}#bxgui3d .gx,#bxgui3d .gi{pointer-events:none!important}
+#bxgui.play .ggui[data-kind],#bxgui.play .ggui[data-kind] .gx,#bxgui.play .ggui[data-kind] .gi{pointer-events:none}
+#bxgui.play .ggui[data-kind] .gi.gt-Button,#bxgui.play .ggui[data-kind] .gi.gt-TextBox,#bxgui.play .ggui[data-kind] .gi.gt-Toggle,#bxgui.play .ggui[data-kind] .gi.gt-Dropdown,#bxgui.play .ggui[data-kind] .gi.gt-Slider{pointer-events:auto}`;document.head.appendChild(css);
 window.bxGuiCanvasSize=canvasSize;window.bxGuiFaces=FACE;
 })();
 
