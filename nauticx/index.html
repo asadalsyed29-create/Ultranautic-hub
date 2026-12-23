@@ -817,7 +817,14 @@ function stepHumanoid(h,dt){const hs=h.size;if(h.dead){h.dead+=dt;if(h.respawn&&
 /* which parts is a humanoid touching right now */
 function humanoidTouches(h){const hs=h.size;const box=[h.pos[0],h.pos[1]+2.5*hs,h.pos[2]];const now=new Set();if(h.dead)return now;
  G.parts.forEach(P=>{if(!P.alive||P.st.CanTouch===false)return;if(Math.abs(P.st.Position[0]-box[0])>P.brad+3*hs||Math.abs(P.st.Position[2]-box[2])>P.brad+3*hs||Math.abs(P.st.Position[1]-box[1])>P.brad+4*hs)return;
-  const q=closestOBB(box,P.obb);const d=sub(box,q);if(Math.abs(d[0])<1.15*hs&&Math.abs(d[2])<1.15*hs&&Math.abs(d[1])<2.65*hs)now.add(P);});return now;}
+  const q=closestOBB(box,P.obb);const d=sub(box,q);if(Math.abs(d[0])<1.15*hs&&Math.abs(d[2])<1.15*hs&&Math.abs(d[1])<2.65*hs)now.add(P);});
+ /* while you drive or fly something, what it bumps into counts as you touching it, so #if = player_main = touch = self works on rings and pads */
+ vehTouches(h,now);return now;}
+function obbHit(A,B){if(!A||!B)return false;if(A.sph||B.sph){const S=A.sph?A:B,O=A.sph?B:A;if(O.sph)return len(sub(A.c,B.c))<=A.sph+B.sph;const q=closestOBB(S.c,O);return len(sub(q,S.c))<=S.sph;}
+ const T=sub(B.c,A.c);const axes=[...A.ax,...B.ax];for(let i=0;i<3;i++)for(let j=0;j<3;j++){const a=A.ax[i],b=B.ax[j];const c=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];const L=len(c);if(L>1e-6)axes.push(c.map(x=>x/L));}
+ for(const n of axes){const ra=A.h[0]*Math.abs(dot(A.ax[0],n))+A.h[1]*Math.abs(dot(A.ax[1],n))+A.h[2]*Math.abs(dot(A.ax[2],n));const rb=B.h[0]*Math.abs(dot(B.ax[0],n))+B.h[1]*Math.abs(dot(B.ax[1],n))+B.h[2]*Math.abs(dot(B.ax[2],n));if(Math.abs(dot(T,n))>ra+rb)return false;}return true;}
+function vehTouches(h,now){const C=G.ctrl;if(!C||C.remote||h!==G.player||!C.P)return;const own=C.P.kind==='model'?C.P.parts:[C.P];const mine=new Set(own);
+ own.forEach(Q=>{if(!Q.alive||!Q.obb)return;const qc=Q.obb.c||Q.st.Position,qr=Q.brad||len(Q.st.Size)/2;G.parts.forEach(P=>{if(mine.has(P)||!P.alive||P.st.CanTouch===false||now.has(P)||!P.obb)return;const pc=P.obb.c||P.st.Position;if(len(sub(pc,qc))>qr+(P.brad||len(P.st.Size)/2)+0.5)return;if(obbHit(Q.obb,P.obb))now.add(P);});});}
 
 /* ===================== NauticX code language ===================== */
 const CMDS={};const CAT_ORDER=[];
@@ -876,6 +883,10 @@ function cond(c,str){str=String(str||'').trim();if(!str)return true;
  /* subject = state  (player_main = dead) */const t=(op==='='||op==='=='||op==='!=')?targets(L,c):null;
  if(t&&t.h){const one=h=>{if(!h)return false;{const sx=seatCheck(h,Rl,c);if(sx!=null)return sx;}if(Rl.startsWith('touching ')||Rl.startsWith('touch '))return isTouching(h,Rl.split(' ')[1],c);if(['touching','touch','touches','touched'].includes(Rl))return isTouching(h,'self',c);if(Rl.startsWith('has '))return !!h.items[Rl.slice(4)];const st=HSTATES(h);return Rl in st?st[Rl]:String(h.team||'').toLowerCase()===Rl;};
   const lw=L.replace(/\s+/g,'_');const yes=['all','everyone','everybody','all_humans','bots','all_bots','npcs'].includes(lw)&&!/touch/.test(Rl)?(t.h.length>0&&t.h.every(one)):t.h.some(one);return op==='!='?!yes:yes;}
+ if(t&&t.p&&/^touch(es|ing)? \S/.test(Rl)){/* a part or model touching something: #if = Arrow = touch = self / = Fill / = player_main */const w=Rl.split(' ')[1];let yes=false;const tt=['self','this','it','any','anything','something','part','a_part'].includes(w)?null:targets(w,c);
+  if(tt&&tt.h)yes=tt.h.some(h=>!h.dead&&t.p.some(Q=>h.touchingParts.has(Q)));
+  else{const B=['self','this','it'].includes(w)?(c.P?(c.P.kind==='model'?c.P.parts:[c.P]):[]):tt?(tt.p||[]):G.parts;const own=new Set(t.p);yes=t.p.some(Q=>Q.alive&&Q.obb&&B.some(P=>P!==Q&&!own.has(P)&&P.alive&&P.obb&&P.st.CanTouch!==false&&len(sub(P.obb.c||P.st.Position,Q.obb.c||Q.st.Position))<=(P.brad||9)+(Q.brad||9)+0.5&&obbHit(Q.obb,P.obb)));}
+  return op==='!='?!yes:yes;}
  if(t&&t.p){const Q=t.p[0];const st={destroyed:!Q.alive,alive:Q.alive,visible:Q.st.Transparency<1,invisible:Q.st.Transparency>=1,touched:(Q.touches||0)>0,clicked:(Q.clicks||0)>0,touching:G.humans.some(h=>h.touchingParts.has(Q)),moving:!!(Q.kv||Q.dyn&&len(Q.vel)>1),anchored:!Q.dyn};const yes=Rl in st?st[Rl]:cmpv(Q.st.Color,'=',R);return op==='!='?!yes:yes;}
  if(L==='key')return !!G.keys[Rl];
  return cmpv(getVar(L),op,evalExpr(R));}
