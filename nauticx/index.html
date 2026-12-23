@@ -732,6 +732,17 @@ function resolveContact(a,b,p,n,depth){/* a dynamic, b static or dynamic; n poin
   /* friction */const vt=sub(rv,mul(n,vn));const vtl=len(vt);if(vtl>1e-4){const t=mul(vt,1/vtl);const mu=Math.max(a.st.Friction??0.3,b?(b.st.Friction??0.3):0.3)*(a.f.ice||(b&&b.f&&b.f.ice)?0.05:1);
    const kt=1/a.mass+a.invI*dot(cross(ra,t),cross(ra,t))+(b&&b.dyn?1/b.mass+b.invI*dot(cross(rb,t),cross(rb,t)):0);const jt=Math.min(vtl/kt,mu*jn);const Jt=mul(t,-jt);applyImpulse(a,Jt,ra);if(b&&b.dyn)applyImpulse(b,mul(Jt,-1),rb);}}
  /* positional correction */const corr=Math.max(0,depth-0.01)*0.8;if(b&&b.dyn){a.st.Position=add(a.st.Position,mul(n,corr*0.5));b.st.Position=add(b.st.Position,mul(n,-corr*0.5));}else a.st.Position=add(a.st.Position,mul(n,corr));}
+/* a whole model as one rigid body: it falls, hits things with every part and rolls over (Tumble before/after use) */
+function modelBody(M,vel){if(!G||!M||!M.root)return;if(M.body)M.body.alive=false;M.rigid=true;M.parts.forEach(Q=>{if(Q.dyn&&!Q.weld){if(Q.R)Q.st.Orientation=R2euler(Q.R);Q.dyn=false;Q.vel=[0,0,0];}});
+ const b={mb:true,M,st:M.root.st,dyn:true,alive:true,collide:false,f:{},vel:(vel||[0,0,0]).slice(),w:[0,0,0]};makeBody(b);b.brad=len(M.root.st.Size)/2;b.wake=1;G.bodies.push(b);M.body=b;}
+function collideModelBody(b,others){const M=b.M,R=b.R;let touched=null;
+ M.parts.forEach(Q=>{if(!Q.alive||Q.weld||!Q.mOff)return;const A={c:add(b.st.Position,Rapply(R,Q.mOff)),ax:Rmul(R,eulerR(Q.localOri||[0,0,0])),h:Q.st.Size.map(v=>Math.abs(v)/2)};const br=len(Q.st.Size)/2;
+  others.forEach(o=>{if(!o.alive||!o.collide||!o.obb)return;if(o.st.Transparency>=1&&o.f&&o.f.nocollide)return;const Bs=o.obb;if(len(sub(A.c,o.st.Position))>br+(o.brad||len(o.st.Size)/2)+0.5)return;
+   if(Bs.sph){const q=closestOBB(Bs.c,A);const d=sub(q,Bs.c);const L=len(d);if(L<Bs.sph){const n=L>1e-5?mul(d,1/L):[0,1,0];resolveContact(b,o,q,n,Bs.sph-L);touched=o;}return;}
+   boxCorners(A).forEach(p=>{const pe=penOBB(p,Bs);if(pe){resolveContact(b,o,p,pe.n,pe.depth);touched=o;}});
+   if(!o.dyn)boxCorners(Bs).forEach(p=>{const pe=penOBB(p,A);if(pe){resolveContact(b,o,p,mul(pe.n,-1),pe.depth);touched=o;}});});});
+ return touched;}
+window.bxModelBody=modelBody;
 function collideBody(a,others){const A=bodyShape(a);let touched=null;
  others.forEach(b=>{if(b===a||!b.alive||!b.collide||b.st.Transparency>=1&&b.f.nocollide)return;const Bs=b.obb;if(!Bs)return;const rr=a.brad+b.brad;if(len(sub(a.st.Position,b.st.Position))>rr+0.5)return;
   if(A.sphere){const q=closestOBB(A.c,Bs);const d=sub(A.c,q);const L=len(d);if(L<A.r){const n=L>1e-5?mul(d,1/L):[0,1,0];resolveContact(a,b,sub(A.c,mul(n,A.r)),n,A.r-L);touched=b;}}
@@ -1546,7 +1557,7 @@ function gameStep(dt0){const dt=dt0*G.ts;G.t+=dt;if(G.titleT>0)G.titleT-=dt0;if(
  for(let s=0;s<N;s++){G.bodies.forEach(b=>{if(!b.alive||!b.dyn)return;if(b.sleep>1.2&&!b.wake){b.vel=[0,0,0];b.w=[0,0,0];return;}
    if(!b.f.float)b.vel[1]-=g*(b.gscale??1)*h_;if(G.wind)b.vel=add(b.vel,mul(G.wind,h_*0.5));b.st.Position=add(b.st.Position,mul(b.vel,h_));
    const wl=len(b.w);if(wl>1e-4){b.R=orthoR(Rmul(axisAngleR(b.w,wl*h_),b.R));}b.st.Orientation=R2euler(b.R);b.vel=mul(b.vel,1-0.02*h_);b.w=mul(b.w,1-0.3*h_);
-   const others=G.solids.filter(o=>o!==b&&(!b.limb||!o.limb||o.hum!==b.hum));collideBody(b,others.concat(G.bodies.filter(o=>o!==b&&o.limb&&o.alive&&(!b.limb||o.hum!==b.hum))));if(window.BX_MOD&&BX_MOD.on)BX_MOD.bodyGround(b);
+   const others=G.solids.filter(o=>o!==b&&(!b.limb||!o.limb||o.hum!==b.hum)&&!(b.mb&&(o.model===b.M||b.M.parts.includes(o))));(b.mb?collideModelBody:collideBody)(b,others.concat(G.bodies.filter(o=>o!==b&&o.limb&&o.alive&&(!b.limb||o.hum!==b.hum))));if(window.BX_MOD&&BX_MOD.on)BX_MOD.bodyGround(b);
    if(b.obb){b.obb.c=b.st.Position;b.obb.ax=b.R;}if(b.st.Position[1]<(S.workspace.FallenPartsDestroyHeight||-500))b.alive=false;
    if(b.limb){b.age=(b.age||0)+h_;const sl=len(b.vel),wl2=len(b.w);if(b.age>1.6&&sl<2&&wl2<4){b.sleep=2;b.vel=[0,0,0];b.w=[0,0,0];return;}if(b.age>1.2&&sl<2.5&&wl2<3){b.vel=mul(b.vel,1-6*h_);b.w=mul(b.w,1-6*h_);}if(sl<1.5&&wl2<2)b.sleep+=h_*4;else b.sleep=0;}else if(len(b.vel)<0.6&&len(b.w)<0.6)b.sleep+=h_;else b.sleep=0;});}
  G.bodies.forEach(b=>{if(b.limb){b.obb={c:b.st.Position,ax:b.R,h:b.st.Size.map(v=>v/2)};}});
@@ -2139,7 +2150,7 @@ window.bxBuildModels=function(){G.models=[];S.items.forEach(o=>{if(o.cls!=='Mode
  /* inner models first so a part belongs to its closest model */
  G.models.slice().sort((a,b)=>a.parts.length-b.parts.length).forEach(M=>M.parts.forEach(P=>{if(!P._mset){P.model=M;P._mset=1;}}));
  G.models.forEach(M=>{if(M.o.code&&M.o.code.trim())attachScript(M,M.o.code);});};
-function stepModels(dt){(G.models||[]).forEach(M=>{if(!M.alive)return;partBehaviors(M.root,dt);if(M.root.beh.fwd){const f=partFwd(M.root.st);M.root.st.Position=add(M.root.st.Position,mul(f,M.root.beh.fwd*dt));M.rigid=true;}
+function stepModels(dt){(G.models||[]).forEach(M=>{if(!M.alive)return;if(M.tumbleStart){M.tumbleStart=false;window.bxModelBody(M);}partBehaviors(M.root,dt);if(M.root.beh.fwd){const f=partFwd(M.root.st);M.root.st.Position=add(M.root.st.Position,mul(f,M.root.beh.fwd*dt));M.rigid=true;}
   if(M.root.tw&&M.root.tw.length)M.rigid=true;if(!M.rigid)return;const R=eulerR(M.root.st.Orientation);
   M.parts.forEach(Q=>{if(!Q.alive||Q.dyn||Q.weld)return;if(Q.model!==M&&Q.model&&Q.model.rigid)return;if(Q.beh&&Q.beh.spin)Q.localOri=add(Q.localOri,mul(Q.beh.spin,dt));
    const np=add(M.root.st.Position,Rapply(R,Q.mOff));Q.kv=mul(sub(np,Q.st.Position),1/Math.max(dt,1e-4));Q.st.Position=np;Q.st.Orientation=R2euler(Rmul(R,eulerR(Q.localOri)));});});}
@@ -2160,7 +2171,7 @@ const CTRL_CAMS=['Auto','Free','Left-right only','Behind','Top','Side','Inside']
 function ctrlArgs(a){if(typeof a==='number')return {mode:'fly',speed:a};let mode='fly',speed=0;String(a==null?'':a).toLowerCase().split(/[\s:=,]+/).filter(Boolean).forEach(x=>{if(CTRL_WORDS[x])mode=CTRL_WORDS[x];else if(!isNaN(parseFloat(x)))speed=parseFloat(x);});return {mode,speed};}
 function ctrlOpts(P){const o=P&&P.o;const p=(o&&o.props)||{};const f=p.CtrlFollow&&typeof p.CtrlFollow==='object'?p.CtrlFollow:{};const mv=p.CtrlMove&&typeof p.CtrlMove==='object'?p.CtrlMove:{};const b=p.CtrlBtns&&typeof p.CtrlBtns==='object'?p.CtrlBtns:{};const n=(v,d)=>{v=parseFloat(v);return isFinite(v)&&v>0?v:d;};
  return {cam:CTRL_CAMS.includes(p.CtrlCam)?p.CtrlCam:'Auto',turn:f.Turn!==false,tilt:!!f.Tilt,mode:CTRL_WORDS[String(p.CtrlMode||'').toLowerCase()]||null,speed:n(p.CtrlSpeed,0),turnK:n(p.CtrlTurnSpeed,1),accK:n(p.CtrlAccel,1),camDist:n(p.CtrlCamDist,0),
-  fb:mv.ForwardBack!==false,lr:mv.LeftRight!==false,ud:mv.UpDown!==false,hide:!!p.CtrlHidePlayer,onStart:!!p.CtrlOnStart,remote:!!p.CtrlRemote,jumpOff:p.CtrlJump!==false,animMove:p.CtrlAnimMove||'',animIdle:p.CtrlAnimIdle||'',physAfter:p.CtrlPhysAfter==='On'?'On':p.CtrlPhysAfter==='Off'?'Off':'',range:n(p.RemoteRange,0),
+  fb:mv.ForwardBack!==false,lr:mv.LeftRight!==false,ud:mv.UpDown!==false,hide:!!p.CtrlHidePlayer,tumbleAfter:!!p.CtrlTumbleAfter,onStart:!!p.CtrlOnStart,remote:!!p.CtrlRemote,jumpOff:p.CtrlJump!==false,animMove:p.CtrlAnimMove||'',animIdle:p.CtrlAnimIdle||'',physAfter:p.CtrlPhysAfter==='On'?'On':p.CtrlPhysAfter==='Off'?'Off':'',range:n(p.RemoteRange,0),
   upText:p.CtrlUpText||'UP',downText:p.CtrlDownText||'DOWN',stopText:p.CtrlStopText||'',btnSize:n(p.CtrlBtnSize,84),btnSide:p.CtrlBtnSide==='Left'?'Left':'Right',btnColor:p.CtrlBtnColor||'',btnShape:p.CtrlBtnShape==='Square'?'Square':'Round',showUpDown:b.UpDown!==false,showStop:b.Stop!==false,layout:cbLayout(p)};}
 function rotAxis(ax,a){const [x,y,z]=ax,c=Math.cos(a),s=Math.sin(a),t=1-c;/* columns */return [[t*x*x+c,t*x*y+s*z,t*x*z-s*y],[t*x*y-s*z,t*y*y+c,t*y*z+s*x],[t*x*z+s*y,t*y*z-s*x,t*z*z+c]];}
 const Ryaw=a=>eulerR([0,a/D2R,0]);
@@ -2193,7 +2204,7 @@ function startControl(P,arg,remote){if(!G||!P)return;if(P.kind==='bot'||P.kind==
  const st=ctrlSt(P);let R0=P.kind==='part'&&P.dyn&&P.R?P.R:eulerR(st.Orientation);if(P.kind==='part'&&P.dyn&&P.R)st.Orientation=R2euler(P.R);
  const yaw=headingOf(R0);const base=Rmul(Ryaw(-yaw),R0);
  const C={P,mode,speed:O.speed||A.speed||CTRL_SPEED[mode],tm:O.turnK,am:O.accK,yaw,base,pitch:0,roll:0,vel:[0,0,0],fs:0,tilt:[0,0],spinR:null,grounded:false,t:0,wasDyn:P.kind==='part'&&!!P.dyn,opt:O};
- if(P.kind==='model'){P.rigid=true;P.parts.forEach(Q=>{if(Q.dyn){if(Q.R)Q.st.Orientation=R2euler(Q.R);Q.dyn=false;Q.vel=[0,0,0];}});const Rr=eulerR(st.Orientation);P.parts.forEach(Q=>{Q.mOff=Rapply([Rr[0].slice(),Rr[1].slice(),Rr[2].slice()].map((c,i)=>[Rr[0][i],Rr[1][i],Rr[2][i]]),sub(Q.st.Position,st.Position));Q.localOri=R2euler(Rmul([[Rr[0][0],Rr[1][0],Rr[2][0]],[Rr[0][1],Rr[1][1],Rr[2][1]],[Rr[0][2],Rr[1][2],Rr[2][2]]],eulerR(Q.st.Orientation)));});}
+ if(P.kind==='model'){if(P.body){P.body.alive=false;P.body=null;}P.rigid=true;P.parts.forEach(Q=>{if(Q.dyn){if(Q.R)Q.st.Orientation=R2euler(Q.R);Q.dyn=false;Q.vel=[0,0,0];}});const Rr=eulerR(st.Orientation);P.parts.forEach(Q=>{Q.mOff=Rapply([Rr[0].slice(),Rr[1].slice(),Rr[2].slice()].map((c,i)=>[Rr[0][i],Rr[1][i],Rr[2][i]]),sub(Q.st.Position,st.Position));Q.localOri=R2euler(Rmul([[Rr[0][0],Rr[1][0],Rr[2][0]],[Rr[0][1],Rr[1][1],Rr[2][1]],[Rr[0][2],Rr[1][2],Rr[2][2]]],eulerR(Q.st.Orientation)));});}
  else{if(P.dyn&&P.vel)C.vel=P.vel.slice();P.dyn=false;P.vel=[0,0,0];if(P.w)P.w=[0,0,0];}
  if(mode==='roll')C.spinR=R0;
  if(mode==='hover'){const B=ctrlBox(C,st.Position,R0);const hit=ctrlRayDown(C,st.Position,400,true);C.hoverH=hit?clamp(hit.t-ctrlUpExt(B),3,40):5;}
@@ -2276,6 +2287,7 @@ function stopControl(){if(!G||!G.ctrl)return;const C=G.ctrl;G.ctrlStop={P:C.P,t:
  if(C.mode!=='roll')st.Orientation=R2euler(level);
  const pa=C.opt&&C.opt.physAfter;if(pa==='Off'){}
  else if(P.kind==='part'&&(C.wasDyn||pa==='On')&&P.alive){makeDynamic(P);P.R=eulerR(st.Orientation);P.vel=C.vel.slice();}
+ else if(P.kind==='model'&&C.opt&&C.opt.tumbleAfter&&P.alive!==false&&C.mode!=='sail'){window.bxModelBody(P,C.vel);}
  else if(P.alive!==false&&C.mode!=='sail'){(G.ctrlFall=G.ctrlFall||[]).push({C:Object.assign({},C),vy:Math.min(0,C.vel[1]),R:C.mode==='roll'&&C.spinR?C.spinR:level,t:0});}
  if(!C.remote)cam.tgt=C.camT.slice();}
 /* things you let go of drop to the ground */
@@ -2376,7 +2388,7 @@ gameStep=function(dt0){if(G&&G.ctrl)G.player.frozen=Math.max(G.player.frozen||0,
 const _startPlay=startPlay;startPlay=function(){_startPlay();if(!G)return;G.models=G.models||[];guiStart();
  /* the player's character: Normal, Invisible or None */const ch=(S.avatar&&S.avatar.Character)||'Normal';const p=G.player;if(p&&ch!=='Normal'){p.invis=true;if(ch==='None'){p.noChar=true;p.ext=true;p.god=true;p.ghost=1e9;p.vel=[0,0,0];}}
  /* parts and models ticked Follows the player */(G.models||[]).forEach(M=>{if(M.o&&M.o.props&&M.o.props.FollowOn&&!M.root.beh.follow)M.root.beh.follow={};});G.parts.forEach(P=>{if(!P.model&&P.o&&P.o.props&&P.o.props.FollowOn&&!P.beh.follow)P.beh.follow={};});
- /* a model with Physics before use on drops to the ground as one piece */(G.models||[]).forEach(M=>{if(M.o&&M.o.props&&M.o.props.CtrlPhysBefore==='On'&&M.root){(G.ctrlFall=G.ctrlFall||[]).push({C:{P:M,mode:'fly'},vy:0,R:eulerR(M.root.st.Orientation),t:0});}});
+ /* a model with Physics before use on drops to the ground as one piece */(G.models||[]).forEach(M=>{if(M.o&&M.o.props&&M.o.props.CtrlTumbleBefore&&M.o.props.CtrlPhysBefore!=='Off'&&M.root){M.tumbleStart=true;return;}if(M.o&&M.o.props&&M.o.props.CtrlPhysBefore==='On'&&M.root){/* its parts move with it (even if anchored), and unanchored parts don't fall apart on their own */M.rigid=true;M.parts.forEach(Q=>{if(Q.dyn&&!Q.weld)Q.dyn=false;});(G.ctrlFall=G.ctrlFall||[]).push({C:{P:M,mode:'fly'},vy:0,R:eulerR(M.root.st.Orientation),t:0});}});
  /* a part or model set to Start controlling at play */const first=[...(G.models||[]).filter(M=>M.o&&M.o.props&&M.o.props.CtrlOnStart),...G.parts.filter(P=>P.alive&&P.o&&P.o.props&&P.o.props.CtrlOnStart)][0];if(first)setTimeout(()=>{if(G)startControl(first.kind==='part'&&first.model?first.model:first,'');},0);};
 const _stopPlay=stopPlay;stopPlay=function(){if(G&&G.ctrl)stopControl();guiStop();_stopPlay();};
 
@@ -3044,7 +3056,7 @@ function fill(el,i,mode,g){const t=el.type;const txt=mode==='play'?interp(el.tex
  if(t==='Toggle'){const on=el._val!=null?!!el._val:!!+el.value;i.classList.toggle('on',on);i.innerHTML='<div class="gtg"><div class="gtgk"></div></div>';i.style.background=on?COLOR_HEX(el.color):hexA(el.bg,el.alpha);if(window.bxToggleLook)bxToggleLook(el,i,on);
   if(mode!=='edit')i.onclick=e=>{e.stopPropagation();el._val=on?0:1;const p=i.parentNode;const n2=document.createElement('div');p.replaceChild(n2,i);n2.className=i.className;n2.style.cssText=innerStyle(el);fill(el,n2,mode,g);if(mode==='play'){setVar(el.var||el.name,el._val);runEl(el,'change',el._val);}};}
  if(t==='Progress'){const mx=+el.max||100;const v=mode==='play'&&el.var?num(el.var,0):(el._val!=null?el._val:+el.value||0);i.innerHTML=`<div class="gpf" style="width:${clamp(v/mx,0,1)*100}%;background:${COLOR_HEX(el.color)};border-radius:${el.radius||0}px"></div>${el.text?`<span class="gtx">${esc(mode==='play'?interp(el.text):el.text)}</span>`:''}`;if(mode==='play')i.dataset.prog='1';}
- if(mode!=='edit'&&(t==='Button'||t==='Frame'||t==='Text'||t==='Image'||t==='Shape')){i.addEventListener('click',e=>{if(t!=='Button'&&!el.code&&!(window.bxGuiWatched&&bxGuiWatched(el)))return;e.stopPropagation();if(mode==='play'&&el.ctl==='stop')return;if(mode==='play'){runEl(el,'click');sfx('click');}});}if(window.bxBtnAfter)bxBtnAfter(el,i,mode,g);
+ if(mode!=='edit'&&(t==='Button'||t==='Frame'||t==='Text'||t==='Image'||t==='Shape')){i.addEventListener('click',e=>{if(t!=='Button'&&!el.code&&!(window.bxGuiWatched&&bxGuiWatched(el)))return;e.stopPropagation();if(mode==='play'&&el.ctl==='stop')return;if(mode==='play'){runEl(el,'click');sfx('click');}});}if(window.bxBtnAfter)bxBtnAfter(el,i,mode,g);if(window.bxShapeBorder)bxShapeBorder(el,i);
  /* a GUI button set as a control button: UP and DOWN work while held, Stop stops */
  if(mode==='play'&&el.ctl){const set=v=>{if(el.ctl==='up')ctrlUpHeld=v;else if(el.ctl==='down')ctrlDnHeld=v;};i.style.touchAction='none';
   i.addEventListener('pointerdown',e=>{e.stopPropagation();if(el.ctl==='stop'){if(window.bxStopControl)bxStopControl();/* the button's own code runs too (it disappears once control stops, so its click never comes) */if(el.code&&el.code.trim()){runEl(el,'click');sfx('click');}return;}set(true);try{i.setPointerCapture(e.pointerId);}catch(_){}});['pointerup','pointercancel','lostpointercapture'].forEach(n=>i.addEventListener(n,()=>set(false)));}}
@@ -3054,7 +3066,7 @@ function runEl(el,kind,val){if(window.bxGuiEvent)try{bxGuiEvent(el,kind,val);}ca
 window.guiStart=function(){if(!G)return;G.guiData=clone(guisD());G.guiData.forEach(g=>{g._open=g.show!==false;g.els.forEach(el=>{if(el.code&&el.code.trim()){const C=compile(el.code);C.errs.forEach(e=>out('⚠ '+g.name+'.'+el.name+': '+e));
   const P={kind:'script',o:{name:g.name+'.'+el.name},f:{},beh:{},threads:[],handlers:C.handlers,signals:[],funcs:C.funcs,rules:C.rules.map(r=>Object.assign({},r)),mainOps:C.main,guiEl:el};el._P=P;G.scripts.push(P);}});});guiRender();};
 window.bxGuiRerender=function(){if(G&&G.guiData)guiRender();};window.bxHasCtlGui=function(){return !!(G&&G.guiData&&G.guiData.some(g=>g._open&&g.els.some(e=>e.ctl)));};
-window.guiStop=function(){if(layer)layer.innerHTML='';};
+window.guiStop=function(){if(layer)layer.innerHTML='';};window.bxGuiBuild=(g,mode,host)=>build(g,mode,host);
 function guiRender(){const L=getLayer();L.innerHTML='';L.className='play';L.onpointerdown=null;if(!G)return;G.guiData.forEach(g=>{if(!g._open)return;const host=document.createElement('div');host.className='ggui';host.dataset.g=g.id;L.appendChild(host);build(g,'play',host);if(window.bxGuiHostPlay)bxGuiHostPlay(g,host);});}
 function findEl(w){const s=String(w||'').trim();if(!G||!G.guiData)return null;let gname=null,ename=s;const i=s.indexOf('.');if(i>0){gname=s.slice(0,i);ename=s.slice(i+1);}
  for(const g of G.guiData){if(gname&&nrmName(g.name)!==nrmName(gname))continue;const e=g.els.find(e=>nrmName(e.name)===nrmName(ename));if(e)return {g,e};}return null;}
@@ -3457,6 +3469,8 @@ const _rp=refreshProps;refreshProps=function(){_rp.apply(this,arguments);const p
   rows.push(`<div class="hint">Moving and still animation: pick part animations from the Animations tab (set them to Only from code). They play while it moves or stands still.</div>`);
   rows.push(propRow('Physics before use',sel_('CtrlPhysBefore',['Default','On','Off'],'Default')));
   rows.push(propRow('Physics after use',sel_('CtrlPhysAfter',['Default','On','Off'],'Default')));
+  if(o.cls==='Model'){rows.push(propRow('Tumble before use',chk_('CtrlTumbleBefore')));rows.push(propRow('Tumble after use',chk_('CtrlTumbleAfter')));
+   rows.push(`<div class="hint">Tumble: the whole model falls as one piece and rolls over when it lands, instead of just dropping straight down. Its parts stay together.</div>`);}
   rows.push(`<div class="hint">Physics on: it falls and tumbles. Off: it stays where it is. Before use = before anyone controls it. After use = after they stop. Default: before follows Anchored, after it drops to the ground.</div>`);
   rows.push(propRow('Jump button',`<input type="checkbox" data-cp="CtrlJump"${p.CtrlJump!==false?' checked':''}>`));
   rows.push(`<div class="hint">Jump button: shows the jump button while you control this. Jumping stops controlling and gets you off the seat.</div>`);
@@ -6239,17 +6253,27 @@ const POLY={Triangle:[[50,0],[100,100],[0,100]],'Right triangle':[[0,0],[100,100
  Cross:[[35,0],[65,0],[65,35],[100,35],[100,65],[65,65],[65,100],[35,100],[35,65],[0,65],[0,35],[35,35]],Parallelogram:[[25,0],[100,0],[75,100],[0,100]],Trapezoid:[[20,0],[80,0],[100,100],[0,100]]};
 const SHAPES=['Rectangle','Circle',...Object.keys(POLY),'Custom'];window.bxGuiShapes=SHAPES;
 const ptsOf=el=>Array.isArray(el.pts)&&el.pts.length>=3?el.pts:[[50,0],[100,100],[0,100]];
+/* a border that follows the shape (a CSS border is cut off by the shape, so only one side showed) */
+window.bxShapeBorder=function(el,i){const sh=el.shape||'Rectangle';const w=+el.stroke||0;const old=i.querySelector(':scope>svg.gbd');if(old)old.remove();if(sh==='Rectangle'||w<=0)return;
+ const pts=sh==='Circle'?null:(POLY[sh]||(sh==='Custom'?ptsOf(el):null));if(sh!=='Circle'&&!pts)return;const c=COLOR_HEX(el.strokeColor||'#000');
+ const shp=sh==='Circle'?`<ellipse cx="50" cy="50" rx="50" ry="50"`:`<polygon points="${pts.map(p=>p[0]+','+p[1]).join(' ')}"`;
+ const n=document.createElementNS('http://www.w3.org/2000/svg','svg');n.setAttribute('class','gbd');n.setAttribute('viewBox','0 0 100 100');n.setAttribute('preserveAspectRatio','none');
+ n.innerHTML=shp+` fill="none" stroke="${c}" stroke-width="${w*2}" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;if(getComputedStyle(i).position==='static')i.style.position='relative';i.appendChild(n);};
 window.bxShapeCSS=function(el){const o=[];const sh=el.shape||'Rectangle';
  if(sh==='Circle')o.push('clip-path:ellipse(50% 50% at 50% 50%)');else if(POLY[sh])o.push('clip-path:polygon('+POLY[sh].map(p=>p[0]+'% '+p[1]+'%').join(',')+')');else if(sh==='Custom')o.push('clip-path:polygon('+ptsOf(el).map(p=>p[0]+'% '+p[1]+'%').join(',')+')');
+ if(sh!=='Rectangle'&&+el.stroke>0)o.push('border:none');
  if(el.type==='Slot'){o.push('--held:'+COLOR_HEX(el.heldColor||'#ffffff'),'--box:'+(el.boxColor?COLOR_HEX(el.boxColor):'transparent'),'--cnt:'+COLOR_HEX(el.countColor||'#ffffff'),'--nm:'+(el.showName===false?'none':'block'));}
  return o.join(';');};
 const css=document.createElement('style');css.textContent=`
-.gt-Slot.held{outline:3px solid var(--held,#fff)!important;outline-offset:-3px}.gt-Slot .gsc{color:var(--cnt,#fff)!important}.gt-Slot .gsn{display:var(--nm,block)!important}
+.gt-Slot.held{outline:3px solid var(--held,#fff)!important;outline-offset:-3px}
+svg.gbd{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:2}
+.gi>.gtx{position:relative;left:var(--tx,0%);top:var(--ty,0%);rotate:var(--tr,0deg);scale:var(--tsx,1) var(--tsy,1)}.gt-Slot .gsc{color:var(--cnt,#fff)!important}.gt-Slot .gsn{display:var(--nm,block)!important}
 .gt-Slot .gsi{background:var(--box,transparent)}.gt-Slot .gsi i{box-shadow:none!important;border-radius:0!important}.gt-Slot .gsph{display:none!important}
 #gehand{position:absolute;inset:0;pointer-events:none;z-index:19}#gehand>*{pointer-events:auto;position:absolute;touch-action:none}
 #gehand .ax{height:0;transform-origin:0 50%}#gehand .ax i{position:absolute;left:0;top:-3px;height:6px;right:12px}#gehand .ax b{position:absolute;right:-2px;top:-9px;width:0;height:0;border-top:9px solid transparent;border-bottom:9px solid transparent;border-left:16px solid}
 #gehand .ax.x i{background:#e53935}#gehand .ax.x b{border-left-color:#e53935}#gehand .ax.y i{background:#43a047}#gehand .ax.y b{border-left-color:#43a047}
 #gehand .ax .hit{position:absolute;left:0;right:-6px;top:-14px;height:28px;cursor:grab}
+#gehand .tbox{border:2px dashed #ffd23f;background:rgba(255,210,63,.12);cursor:move;box-sizing:border-box}
 #gehand .mc{width:18px;height:18px;margin:-9px 0 0 -9px;background:#ffd23f;border:2px solid #1b1c20;cursor:move}
 #gehand .box{pointer-events:none!important;border:1px dashed #ffd23f}#gehand .box>*{pointer-events:auto;position:absolute;touch-action:none}
 #gehand .ball{width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%!important;background:#2f7cf6;border:2px solid #fff;cursor:pointer}
@@ -6261,6 +6285,7 @@ const css=document.createElement('style');css.textContent=`
 .getools{display:inline-flex;gap:4px}.getools button{font:inherit;font-weight:700;padding:6px 10px;background:#2b2d33;color:#fff;border:1px solid #555a66;cursor:pointer}.getools button.on{background:#2f7cf6;border-color:#2f7cf6}`;document.head.appendChild(css);
 let tool='move',ptEdit=false,ptSel=-1;
 const GEo=()=>window.bxGE;const curEl=()=>{const E=GEo();return E&&E.sel&&E.g.els.find(x=>x.id===E.sel);};
+const GEZ={z:1,x:0,y:0};
 const hand=()=>{let h=$('gehand');if(!h){h=document.createElement('div');h.id='gehand';$('view').appendChild(h);}return h;};
 const r1=v=>Math.round(v*10)/10;
 function place(){geFit();const E=GEo();const H=hand();const el=curEl();if(!E||E.preview||!el||document.body.classList.contains('ganim')){if(H.innerHTML)H.innerHTML='';return;}
@@ -6270,6 +6295,11 @@ function place(){geFit();const E=GEo();const H=hand();const el=curEl();if(!E||E.
  if(tool==='size'||ptEdit){html+=`<div class="box" style="left:${cx-w/2}px;top:${cy-h/2}px;width:${w}px;height:${h}px;rotate:${rot}deg">`;
   if(ptEdit&&(el.shape==='Custom'))html+=ptsOf(el).map((p,i)=>`<div class="pt${i===ptSel?' on':''}" data-pt="${i}" style="left:${p[0]}%;top:${p[1]}%"></div>`).join('');
   else[[0,50,'-x'],[100,50,'+x'],[50,0,'-y'],[50,100,'+y'],[0,0,'-x-y'],[100,0,'+x-y'],[0,100,'-x+y'],[100,100,'+x+y']].forEach(([x,y,k])=>{html+=`<div class="ball${k.length>2?' c':''}" data-s="${k}" style="left:${x}%;top:${y}%"></div>`;});html+='</div>';}
+ if(tool==='text'){html='';const sp=node.querySelector('.gi>.gtx');if(sp){const tr=sp.getBoundingClientRect();const tx=tr.left+tr.width/2-vr.left,ty=tr.top+tr.height/2-vr.top;
+  /* the words themselves: measure them with a range so the box hugs the text */let bw=tr.width,bh=tr.height;try{const rg=document.createRange();rg.selectNodeContents(sp);const rr=rg.getBoundingClientRect();if(rr.width>0){bw=rr.width;bh=rr.height;}}catch(_){}
+  const ta=(+el.trot||0);const R=Math.max(bw,bh)/2+18;const a=(ta-90)*Math.PI/180;
+  html=`<div class="box" style="left:${tx-bw/2}px;top:${ty-bh/2}px;width:${bw}px;height:${bh}px;rotate:${ta}deg"><div class="ball" data-ts="1" style="left:calc(100% + 14px);top:calc(100% + 14px)"></div><div class="ball c" data-tsw="1" style="left:calc(100% + 14px);top:50%"></div><div class="ball c" data-tsh="1" style="left:50%;top:calc(100% + 14px)"></div></div><div class="tbox" data-tm="1" style="left:${tx-bw/2-6}px;top:${ty-bh/2-6}px;width:${bw+12}px;height:${bh+12}px;rotate:${ta}deg"></div><div class="knob" data-trt="1" style="left:${tx+Math.cos(a)*R}px;top:${ty+Math.sin(a)*R}px"></div>`;}
+  else html='';}
  if(tool==='turn'&&!ptEdit){const R=Math.max(w,h)/2+22;const a=(rot-90)*Math.PI/180;html=`<div class="ring" data-h="ring" style="left:${cx-R}px;top:${cy-R}px;width:${2*R}px;height:${2*R}px"></div><div class="knob" data-h="ring" style="left:${cx+Math.cos(a)*R}px;top:${cy+Math.sin(a)*R}px"></div>`;}
  if(H.innerHTML!==html)H.innerHTML=html;H.dataset.cx=cx;H.dataset.cy=cy;H.dataset.w=w;H.dataset.h=h;}
 window.bxGEHandles=place;
@@ -6279,15 +6309,37 @@ function geFit(){const g=$('bxgui');if(!g)return;const on=document.body.classLis
  const vr=$('view').getBoundingClientRect();const top=document.querySelector('#geui .stop'),side=$('ge_side');
  const T=top&&top.offsetParent?Math.max(0,top.getBoundingClientRect().bottom-vr.top)+8:8;
  const sr=side&&side.offsetParent?side.getBoundingClientRect():null;const Rw=sr&&sr.width>0?Math.max(0,vr.right-sr.left)+8:8;
- const PS=bxGEPlay(),W=PS[0],H=PS[1];if(g.style.width!==W+'px'){g.style.inset='auto';g.style.left='0px';g.style.top='0px';g.style.width=W+'px';g.style.height=H+'px';g.style.setProperty('--gs',(Math.max(240,H)/720)+'px');}const aw=Math.max(60,vr.width-Rw-8),ah=Math.max(60,vr.height-T-8);const k=Math.min(1,aw/W,ah/H);const L=8+(aw-W*k)/2;
- const tf=`translate(${L.toFixed(1)}px,${T.toFixed(1)}px) scale(${k.toFixed(4)})`;if(g.style.transform!==tf){g.style.transformOrigin='0 0';g.style.transform=tf;}g.classList.add('gefit');window.bxGEk=k;}
-window.bxGEFit=geFit;window.bxGEPlay=()=>{const v=window.visualViewport;return [Math.round(innerWidth),Math.round(innerHeight)];};addEventListener('resize',()=>{geFit();setTimeout(place,50);});setInterval(()=>{if(document.body.classList.contains('guiedit')||$('bxgui')&&$('bxgui').style.transform){const k0=window.bxGEk;geFit();if(k0!==window.bxGEk)place();}},300);
+ const PS=bxGEPlay(),W=PS[0],H=PS[1];if(g.style.width!==W+'px'){g.style.inset='auto';g.style.left='0px';g.style.top='0px';g.style.width=W+'px';g.style.height=H+'px';g.style.setProperty('--gs',(Math.max(240,H)/720)+'px');}const aw=Math.max(60,vr.width-Rw-8),ah=Math.max(60,vr.height-T-8);const Z=GEZ.z;const k=Math.min(1,aw/W,ah/H)*Z;
+ /* zoomed in: keep it centred, and let a drag on an empty spot slide it around */const mx=Math.max(0,(W*k-aw)/2+40),my=Math.max(0,(H*k-ah)/2+40);GEZ.x=Math.max(-mx,Math.min(mx,GEZ.x));GEZ.y=Math.max(-my,Math.min(my,GEZ.y));
+ const L=8+(aw-W*k)/2+(Z>1?GEZ.x:0);const Ty=Z>1?T+(ah-H*k)/2+GEZ.y:T;
+ const tf=`translate(${L.toFixed(1)}px,${Ty.toFixed(1)}px) scale(${k.toFixed(4)})`;if(g.style.transform!==tf){g.style.transformOrigin='0 0';g.style.transform=tf;}g.classList.add('gefit');window.bxGEk=k;}
+window.bxGEFit=geFit;
+/* ---- zoom in the GUI editor: + and - buttons, two-finger pinch, drag an empty spot to look around ---- */
+function geZoom(z){GEZ.z=Math.max(1,Math.min(6,z));if(GEZ.z===1){GEZ.x=0;GEZ.y=0;}geFit();place();const b=document.querySelector('.getools .gez');if(b)b.textContent=Math.round(GEZ.z*100)+'%';}
+window.bxGEZoom=geZoom;
+{let pins=new Map(),p0=null,pan=null;const onGui=()=>document.body.classList.contains('guiedit')&&!document.body.classList.contains('playing');
+ addEventListener('pointerdown',e=>{if(!onGui())return;const L=$('bxgui');if(!L||!L.contains(e.target))return;pins.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pins.size===2){const [a,b]=[...pins.values()];p0={d:Math.hypot(a[0]-b[0],a[1]-b[1]),z:GEZ.z};pan=null;}
+  else if(pins.size===1&&!e.target.closest('.gx')&&GEZ.z>1)pan={x:e.clientX,y:e.clientY,ox:GEZ.x,oy:GEZ.y,moved:false};},true);
+ addEventListener('pointermove',e=>{if(!pins.has(e.pointerId))return;pins.set(e.pointerId,[e.clientX,e.clientY]);
+  if(p0&&pins.size>=2){const [a,b]=[...pins.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);geZoom(p0.z*d/Math.max(20,p0.d));e.preventDefault();return;}
+  if(pan){const dx=e.clientX-pan.x,dy=e.clientY-pan.y;if(!pan.moved&&Math.hypot(dx,dy)<6)return;pan.moved=true;GEZ.x=pan.ox+dx;GEZ.y=pan.oy+dy;geFit();place();}},true);
+ const end=e=>{pins.delete(e.pointerId);if(pins.size<2)p0=null;if(!pins.size){if(pan&&pan.moved){const stop=ev=>{ev.stopPropagation();ev.preventDefault();removeEventListener('click',stop,true);};addEventListener('click',stop,true);setTimeout(()=>removeEventListener('click',stop,true),300);}pan=null;}};
+ addEventListener('pointerup',end,true);addEventListener('pointercancel',end,true);}window.bxGEPlay=()=>{const v=window.visualViewport;return [Math.round(innerWidth),Math.round(innerHeight)];};addEventListener('resize',()=>{geFit();setTimeout(place,50);});setInterval(()=>{if(document.body.classList.contains('guiedit')||$('bxgui')&&$('bxgui').style.transform){const k0=window.bxGEk;geFit();if(k0!==window.bxGEk)place();}},300);
 {const st=document.createElement('style');st.textContent='body.guiedit:not(.playing) #bxgui{outline:2px dashed rgba(255,255,255,.55);background:rgba(0,0,0,.18)}';document.head.appendChild(st);}
 function drag(e,onMove){e.preventDefault();e.stopPropagation();const el=curEl();if(!el)return;/* keep the finger: the handles are redrawn while dragging, so the drag is held by their box, which stays */try{hand().setPointerCapture(e.pointerId);}catch(_){}const node=document.querySelector(`#bxgui .gx[data-id="${el.id}"]`);if(!node)return;const pr=node.parentNode.getBoundingClientRect();
  const st={x:e.clientX,y:e.clientY,el:JSON.parse(JSON.stringify(el)),pr,w:node.offsetWidth*(window.bxGEk||1),h:node.offsetHeight*(window.bxGEk||1),nr:node.getBoundingClientRect()};let moved=false;
  const mv=ev=>{moved=true;onMove(ev,st,el);bxGERedraw();place();};const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);if(moved){commit();bxGEDraw();}place();};
  addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up);}
-hand().addEventListener('pointerdown',e=>{const t=e.target.closest('[data-h],[data-s],[data-pt]');if(!t)return;
+hand().addEventListener('pointerdown',e=>{const t=e.target.closest('[data-h],[data-s],[data-pt],[data-tm],[data-ts],[data-tsw],[data-tsh],[data-trt]');if(!t)return;
+ /* text tool: move, size and turn the words inside the thing */
+ if(t.dataset.tm||t.dataset.ts||t.dataset.tsw||t.dataset.tsh||t.dataset.trt){const el0=curEl();const node=el0&&document.querySelector(`#bxgui .gx[data-id="${el0.id}"] .gi>.gtx`);if(!node)return;const r0=node.getBoundingClientRect();const tcx=r0.left+r0.width/2,tcy=r0.top+r0.height/2;
+  if(t.dataset.tm){drag(e,(ev,st,el)=>{const sn=v=>Math.round(v*2)/2;const cl=v=>Math.max(-60,Math.min(60,v));el.tx=cl(sn((+st.el.tx||0)+(ev.clientX-st.x)/st.nr.width*100));el.ty=cl(sn((+st.el.ty||0)+(ev.clientY-st.y)/st.nr.height*100));});return;}
+  /* stretch: wider or taller, along the text's own turn */
+  if(t.dataset.tsw||t.dataset.tsh){const wide=!!t.dataset.tsw;const a=(+el0.trot||0)*Math.PI/180;const ax=wide?[Math.cos(a),Math.sin(a)]:[-Math.sin(a),Math.cos(a)];const along=(x,y)=>Math.abs((x-tcx)*ax[0]+(y-tcy)*ax[1]);const d0=Math.max(8,along(e.clientX,e.clientY));
+   drag(e,(ev,st,el)=>{const f=Math.max(0.1,Math.min(10,Math.round(((wide?+st.el.tsx:+st.el.tsy)||1)*along(ev.clientX,ev.clientY)/d0*100)/100));if(wide)el.tsx=f;else el.tsy=f;});return;}
+  if(t.dataset.ts){const d0=Math.max(8,Math.hypot(e.clientX-tcx,e.clientY-tcy));drag(e,(ev,st,el)=>{const d=Math.hypot(ev.clientX-tcx,ev.clientY-tcy);el.size=Math.max(4,Math.min(300,Math.round((+st.el.size||18)*d/d0)));});return;}
+  drag(e,(ev,st,el)=>{let a=Math.atan2(ev.clientY-tcy,ev.clientX-tcx)*180/Math.PI+90;a=((a%360)+360)%360;if(a>180)a-=360;const sn=Math.round(a/15)*15;if(Math.abs(a-sn)<4)a=sn;el.trot=Math.round(a);});return;}
  if(t.dataset.pt!=null){ptSel=+t.dataset.pt;place();drag(e,(ev,st,el)=>{const box=hand().querySelector('.box');const r=box.getBoundingClientRect();const cx=r.left+r.width/2,cy=r.top+r.height/2;const a=-(el.rot||0)*Math.PI/180;
    const dx=ev.clientX-cx,dy=ev.clientY-cy;const lx=dx*Math.cos(a)-dy*Math.sin(a),ly=dx*Math.sin(a)+dy*Math.cos(a);el.pts=ptsOf(el).map(p=>p.slice());el.pts[ptSel]=[r1(Math.max(-50,Math.min(150,50+lx/st.w*100))),r1(Math.max(-50,Math.min(150,50+ly/st.h*100)))];});return;}
  const h=t.dataset.h,s=t.dataset.s;
@@ -6299,8 +6351,8 @@ hand().addEventListener('pointerdown',e=>{const t=e.target.closest('[data-h],[da
    const W=st.pr.width,Hh=st.pr.height;const ccx=(st.el.x+st.el.w/2)/100*W+cdx,ccy=(st.el.y+st.el.h/2)/100*Hh+cdy;el.w=r1(nw/W*100);el.h=r1(nh/Hh*100);el.x=r1(ccx/W*100-el.w/2);el.y=r1(ccy/Hh*100-el.h/2);});}});
 /* tool buttons in the GUI editor's top bar + extra rows in its side panel */
 function addTools(){const top=document.querySelector('#geui .stop');if(!top||top.querySelector('.getools'))return;const d=document.createElement('span');d.className='getools';
- d.innerHTML=[['move','Move'],['size','Size'],['turn','Turn']].map(([k,l])=>`<button data-t="${k}" class="${k===tool?'on':''}">${l}</button>`).join('');const ref=top.querySelector('.stt')||top.querySelector('#ge_done');top.insertBefore(d,ref?(ref.id==='ge_done'?ref.nextSibling:ref):null);
- d.querySelectorAll('button').forEach(b=>b.onclick=()=>{tool=b.dataset.t;ptEdit=false;d.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));place();});}
+ d.innerHTML=[['move','Move'],['size','Size'],['turn','Turn'],['text','Text']].map(([k,l])=>`<button data-t="${k}" class="${k===tool?'on':''}">${l}</button>`).join('')+`<button data-z="-1" title="Zoom out">&minus;</button><button class="gez" data-z="0" title="Back to 100%">${Math.round(GEZ.z*100)}%</button><button data-z="1" title="Zoom in">+</button>`;const ref=top.querySelector('.stt')||top.querySelector('#ge_done');top.insertBefore(d,ref?(ref.id==='ge_done'?ref.nextSibling:ref):null);
+ d.querySelectorAll('button[data-z]').forEach(b=>b.onclick=()=>{const z=+b.dataset.z;geZoom(z===0?1:z>0?GEZ.z*1.4:GEZ.z/1.4);});d.querySelectorAll('button[data-t]').forEach(b=>b.onclick=()=>{tool=b.dataset.t;ptEdit=false;d.querySelectorAll('button[data-t]').forEach(x=>x.classList.toggle('on',x===b));place();});}
 function addRows(){const side=$('ge_side');const el=curEl();if(!side||!el||side.querySelector('.bxrows'))return;const heads=[...side.querySelectorAll('.sh')];const place2=heads.find(x=>x.textContent==='Place');if(!place2)return;
  const row=(l,h)=>`<div class="srow"><label>${l}</label>${h}</div>`;const sel=(k,arr,cur)=>`<select data-x="${k}">${arr.map(a=>`<option${a===cur?' selected':''}>${a}</option>`).join('')}</select>`;
  let h=`<div class="sh">Shape</div>`+row('Shape',sel('shape',SHAPES,el.shape||'Rectangle'))+row('Turn (degrees)',`<input type="number" step="15" data-x="rot" value="${el.rot||0}">`);
@@ -7289,7 +7341,7 @@ window.bxGuiKindRows=function(g){const k=kindOf(g);const opt=(v,l,cur)=>`<option
  let h=`<div class="sh">Where it shows</div>`+row('Shows',`<select data-gk="kind">${KINDS.map(([v,l])=>opt(v,l,k)).join('')}</select>`);
  if(k==='surface'){h+=row('Part',`<select data-gk="part">${opt('','Pick a part',g.part)}${partNames().map(n=>opt(n,n,g.part)).join('')}</select>`)+row('Side',`<select data-gk="face">${FACES.map(f=>opt(f,f,g.face||'Front')).join('')}</select>`)
    +row('Sharpness',num('ppu',g.ppu,5,'50'))+row('Lit by the world',`<input type="checkbox" data-gk="lit"${g.lit?' checked':''}>`)+row('Seen through walls',`<input type="checkbox" data-gk="onTop"${g.onTop?' checked':''}>`)
-   +`<div class="hint">It covers the whole side of the part. Sharpness is pixels per stud: higher makes text smaller and crisper.</div>`;}
+   +`<div class="hint">It covers the whole side of the part. Front is the side the part faces (its forward side), so if you can't see it, walk round the part or pick Back. Sharpness is pixels per stud: higher makes text smaller and crisper.</div>`;}
  if(k==='floating'){const f=g.follow||'player';h+=row('Follows',`<select data-gk="follow">${opt('player','The player',f)}${opt('part','A part',f)}${opt('spot','Stays in one place',f)}</select>`);
   if(f==='part')h+=row('Part',`<select data-gk="part">${opt('','Pick a part',g.part)}${partNames().map(n=>opt(n,n,g.part)).join('')}</select>`);
   if(f==='spot')h+=row('Spot (x, y, z)',`<input data-gk="spot" value="${esc((g.spot||[0,5,0]).join(', '))}">`);
@@ -7309,27 +7361,39 @@ window.bxGuiHostPlay=function(g,host){const c=canvasSize(g);if(!c)return;host.da
 function homography(src,dst){/* 3x3 matrix taking 4 src points to 4 dst points */const A=[],b=[];for(let i=0;i<4;i++){const [x,y]=src[i],[u,v]=dst[i];A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v);}
  const n=8;for(let i=0;i<n;i++){let m=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[m][i]))m=r;[A[i],A[m]]=[A[m],A[i]];[b[i],b[m]]=[b[m],b[i]];const p=A[i][i];if(Math.abs(p)<1e-9)return null;
   for(let r=0;r<n;r++){if(r===i)continue;const f=A[r][i]/p;for(let k=i;k<n;k++)A[r][k]-=f*A[i][k];b[r]-=f*b[i];}}const h=b.map((v,i)=>v/A[i][i]);return [h[0],h[1],h[2],h[3],h[4],h[5],h[6],h[7],1];}
-function place(){if(!G)return;const L=$('bxgui');if(!L||!L.classList.contains('play'))return;const hosts=L.querySelectorAll('.ggui[data-kind]');if(!hosts.length)return;const dpr=ov.width/Math.max(1,ov.clientWidth);const eye=EYE||camEye();
+function place(){if(!G)return;const L=$('bxgui');if(!L||!L.classList.contains('play'))return;placeIn(L);}
+/* while building: GUIs on parts show on their part too (not clickable here) */
+let ed=null,edKey='',edT=0;
+function edPreview(){const on=!G&&!document.body.classList.contains('guiedit')&&!document.body.classList.contains('playing')&&window.bxGuiBuild;
+ if(!on){if(ed&&ed.innerHTML){ed.innerHTML='';edKey='';}return;}
+ if(!ed){ed=document.createElement('div');ed.id='bxgui3d';$('view').appendChild(ed);}
+ const now=performance.now();if(now-edT>400){edT=now;const gs=(S.guis||[]).filter(g=>g.kind==='surface'&&g.part);let key='';try{key=JSON.stringify(gs);}catch(e){}
+  if(key!==edKey){edKey=key;ed.innerHTML='';gs.forEach(g=>{const host=document.createElement('div');host.className='ggui';ed.appendChild(host);try{bxGuiBuild(g,'try',host);}catch(e){}bxGuiHostPlay(g,host);});}}
+ if(ed.firstChild)placeIn(ed);}
+function placeIn(L){const hosts=L.querySelectorAll('.ggui[data-kind]');if(!hosts.length)return;const dpr=ov.width/Math.max(1,ov.clientWidth);const eye=EYE||camEye();
  hosts.forEach(host=>{const g=host._g,c=host._c;if(!g||!c)return;let show=false;
   if(g.kind==='surface'){const st=partProps(g.part||'');if(st){const F=FACE[g.face||'Front'];const M=partMatrix(st);const ctr=F.n.map(v=>v*0.5);
     const pt=(a,b)=>M4.xf(M,[ctr[0]+F.r[0]*a+F.u[0]*b,ctr[1]+F.r[1]*a+F.u[1]*b,ctr[2]+F.r[2]*a+F.u[2]*b]);const W=[pt(-0.5,0.5),pt(0.5,0.5),pt(0.5,-0.5),pt(-0.5,-0.5)];
     const cw=M4.xf(M,ctr);const nw=sub(M4.xf(M,F.n),M4.xf(M,[0,0,0]));if(dot(nw,sub(eye,cw))>0){const Q=W.map(project);if(Q.every(Boolean)){const H=homography([[0,0],[c[0],0],[c[0],c[1]],[0,c[1]]],Q.map(q=>[q[0]/dpr,q[1]/dpr]));
      if(H){host.style.transform=`matrix3d(${H[0]},${H[3]},0,${H[6]},${H[1]},${H[4]},0,${H[7]},0,0,1,0,${H[2]},${H[5]},0,${H[8]})`;show=true;}}}}
-   host.style.opacity=g.lit?String(0.55+0.45*Math.max(0,Math.min(1,((G.lighting&&G.lighting.Brightness)||S.lighting.Brightness||1)))):'';}
+   host.style.opacity=g.lit?String(0.55+0.45*Math.max(0,Math.min(1,((G&&G.lighting&&G.lighting.Brightness)||S.lighting.Brightness||1)))):'';}
   else{let at=null;const f=g.follow||'player';const up=g.up==null?(f==='spot'?0:1.5):+g.up;
-   if(f==='player'&&G.player&&!G.player.dead)at=add(G.player.pos,[0,3.4*(G.player.size||1)+up,0]);
+   if(f==='player'&&G&&G.player&&!G.player.dead)at=add(G.player.pos,[0,3.4*(G.player.size||1)+up,0]);
    else if(f==='part'){const st=partProps(g.part||'');if(st)at=add(st.Position,[0,st.Size[1]/2+up,0]);}
    else if(f==='spot'){const s=g.spot||[0,5,0];at=[+s[0]||0,(+s[1]||0)+up,+s[2]||0];}
    if(at&&len(sub(at,eye))<=(+g.maxd||100)){const q=project(at);if(q){let k;if(g.fixed)k=Math.min(1.4,Math.max(0.2,ov.clientHeight*0.22/c[1]));else{const fw=norm(sub(cam.tgt,eye));const rt=norm(cross(fw,[0,1,0]));const upv=cross(rt,fw);const q2=project(add(at,mul(upv,+g.sh||3)));k=q2?Math.abs(q[1]-q2[1])/dpr/c[1]:0;}
      if(k>0.01){const x=q[0]/dpr-c[0]*k/2,y=q[1]/dpr-c[1]*k;host.style.transform=`translate(${x}px,${y}px) scale(${k})`;show=true;}}}}
   const d=show?'block':'none';if(host.style.display!==d)host.style.display=d;});}
-const _hud=hud;hud=function(){_hud.apply(this,arguments);try{place();}catch(e){}};
-(function loop(){try{place();}catch(e){}requestAnimationFrame(loop);})();
+/* placed right after the 3D picture is drawn, with the same camera, so it stays glued to the part (placing it before the draw made it lag a frame and shake) */
+const _rnd=render;render=function(pick){const r=_rnd.apply(this,arguments);if(!pick){try{place();}catch(e){}try{edPreview();}catch(e){}}return r;};
 const css=document.createElement('style');css.textContent=`
 #bxgui .ggui[data-kind]{position:absolute;overflow:hidden}
 #bxgui.edit .ggui[data-kind],#bxgui.try .ggui[data-kind]{outline:1px dashed rgba(255,255,255,.55);background:rgba(0,0,0,.18)}
 #bxgui .gkind-lab{position:absolute;left:0;bottom:100%;margin-bottom:4px;color:#fff;font:600 12px system-ui,sans-serif;background:rgba(20,22,28,.8);padding:3px 6px;white-space:nowrap;pointer-events:none}
-#bxgui .ggui[data-kind]{overflow:visible}`;document.head.appendChild(css);
+#bxgui .ggui[data-kind]{overflow:visible}
+#bxgui3d{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:hidden}#bxgui3d .ggui[data-kind]{position:absolute;overflow:visible;pointer-events:none}#bxgui3d .gx,#bxgui3d .gi{pointer-events:none!important}
+#bxgui.play .ggui[data-kind],#bxgui.play .ggui[data-kind] .gx,#bxgui.play .ggui[data-kind] .gi{pointer-events:none}
+#bxgui.play .ggui[data-kind] .gi.gt-Button,#bxgui.play .ggui[data-kind] .gi.gt-TextBox,#bxgui.play .ggui[data-kind] .gi.gt-Toggle,#bxgui.play .ggui[data-kind] .gi.gt-Dropdown,#bxgui.play .ggui[data-kind] .gi.gt-Slider{pointer-events:auto}`;document.head.appendChild(css);
 window.bxGuiCanvasSize=canvasSize;window.bxGuiFaces=FACE;
 })();
 
@@ -7443,7 +7507,7 @@ window.bxToggleLook=function(el,i,on){const st=el.tstyle||'Switch';const k=i.que
  else if(st==='Button'){if(k)k.remove();const t=document.createElement('div');t.style.cssText=`position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:${tc};font-weight:800;font-size:calc(var(--gs) * ${el.size||18})`;t.textContent=label||(on?'ON':'OFF');i.appendChild(t);}
  else if(label){const t=document.createElement('div');t.style.cssText=`position:absolute;top:0;bottom:0;${on?'left:8%':'right:8%'};display:flex;align-items:center;color:${tc};font-weight:800;font-size:calc(var(--gs) * ${el.size||16})`;t.textContent=label;i.appendChild(t);}};
 /* ---------- more style options on every GUI thing ---------- */
-window.bxGuiStyleX=function(el){const s=[];if(el._disabled||el.disabled)s.push('pointer-events:none;opacity:.5');
+window.bxGuiStyleX=function(el){const s=[];if(+el.tx)s.push(`--tx:${+el.tx}%`);if(+el.ty)s.push(`--ty:${+el.ty}%`);if(+el.trot)s.push(`--tr:${+el.trot}deg`);if(el.tsx!=null&&+el.tsx!==1)s.push(`--tsx:${+el.tsx}`);if(el.tsy!=null&&+el.tsy!==1)s.push(`--tsy:${+el.tsy}`);if(el._disabled||el.disabled)s.push('pointer-events:none;opacity:.5');
  if(el.textStroke){const c=COLOR_HEX(el.textStrokeColor||'#000000'),w='calc(var(--gs) * 2)';s.push(`text-shadow:-1px -1px 0 ${c},1px -1px 0 ${c},-1px 1px 0 ${c},1px 1px 0 ${c},0 0 2px ${c}`);}
  if(el.textAlpha!=null&&el.textAlpha!==''&&+el.textAlpha<1){const c=COLOR_HEX(el.color||'#ffffff');const x=parseInt(c.slice(1),16);s.push(`color:rgba(${x>>16&255},${x>>8&255},${x&255},${Math.max(0,+el.textAlpha)})`);}
  return s.join(';');};
