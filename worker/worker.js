@@ -4,6 +4,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import TEST_MOD from './testmod.json';
 export { SocialStore } from './social.js';
+export { GameStore } from './mygames.js';
 import { verifiedName } from './names.js';
 import { filterText } from './filter.js';
 
@@ -56,6 +57,12 @@ export default {
       const h = new Headers(req.headers); h.set('x-uid', t.sub); h.set('x-admin', (await isAdmin(t)) ? '1' : '0');
       u.searchParams.delete('t');
       return env.SOCIAL.get(env.SOCIAL.idFromName('social')).fetch(new Request(u.toString(), { method: req.method, headers: h, body: req.method === 'POST' ? await req.text() : undefined }));
+    }
+    // NauticX's My Games, kept with each account (worker/mygames.js): one store per account, only ever your own
+    if (u.pathname.startsWith('/api/mygames/')) {
+      let t = null; try { t = await checkToken((req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')); } catch (e) { }
+      if (!t) return json({ error: 'Your sign-in ran out. Sign in again.' }, 401);
+      return env.GAMES.get(env.GAMES.idFromName('u:' + t.sub)).fetch(new Request(u.origin + u.pathname, { method: req.method, headers: { 'x-uid': t.sub }, body: req.method === 'POST' ? await req.text() : undefined }));
     }
     if (!u.pathname.startsWith('/api/mods/')) return env.ASSETS.fetch(req);
     const h = new Headers();

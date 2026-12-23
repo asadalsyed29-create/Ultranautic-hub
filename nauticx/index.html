@@ -360,7 +360,7 @@ body.playing.ctrl.ctrl-seated.mob #jumpb,body.playing.ctrl.ctrl-jumpoff.mob #jum
 <div class="modal" id="devpick"><div class="mbox"><h2>👋 Welcome to NauticX!</h2><div style="color:var(--mu)">What are you building on? (You can change this later in ⚙️ Settings.)</div>
  <div class="devs"><div class="dev" data-dev="mob"><big>📱</big>Mobile / Tablet<small>touch controls, big buttons, tools at the bottom</small></div><div class="dev" data-dev="pc"><big>💻</big>PC / Laptop<small>mouse + keyboard, panels on the sides</small></div></div></div></div>
 <div id="library"><div id="libtop"><button class="tb" id="libclose">← Back to Editor</button><div id="libtitle">📚 My Games</div><div style="flex:1"></div><button class="tb" id="lib_save">⭐<span class="lbl"> Save current game</span></button><button class="tb" id="lib_new">🆕<span class="lbl"> New game</span></button></div>
- <div id="libscroll"><div id="libhero"><h1>📚 My Games</h1><div>Everything you've saved on this device. ▶ Play it or ✏️ keep building!</div><input id="libsearch" placeholder="🔍 Search my games…"></div><div id="libbody"></div></div></div>
+ <div id="libscroll"><div id="libhero"><h1>📚 My Games</h1><div>Everything you've saved. ▶ Play it or ✏️ keep building!</div><div id="libcloud" style="margin-top:4px;font-size:13px"></div><input id="libsearch" placeholder="🔍 Search my games…"></div><div id="libbody"></div></div></div>
 <div class="modal" id="settings"><div class="mbox"><button class="mclosebtn" id="setclose">✔ Done</button><h2>⚙️ Settings</h2><div id="setbody"></div></div></div>
 <div id="filemenu"><div id="f_lib">📚 My Games</div><div id="f_save">⭐ Save to My Games</div><div id="f_install" style="display:none">📲 Install NauticX app</div><div id="f_new">🆕 New place</div><div id="f_obby">🧗 New obby template</div><div id="f_export">💾 Save to file</div><div id="f_import">📂 Open file…</div></div>
 <input type="file" id="fileinp" accept=".json" style="display:none">
@@ -1860,7 +1860,13 @@ function renderGameMenu(){const m=$('gmenu');if(!G||!G.menu){m.style.display='no
  m.querySelectorAll('button').forEach(b=>b.onpointerdown=e=>{e.stopPropagation();const o=G.menu.opts[+b.dataset.i],who=G.menu.who;G.menu=null;renderGameMenu();sfx('click');G.vars.choice=o.toLowerCase();fireAll('on_choice',o.toLowerCase(),who);fireAll('on_signal',o.toLowerCase(),who);});}
 /* ---------- My Games library ---------- */
 function libGet(){try{return JSON.parse(localStorage.getItem(window.BX_MODMODE?'nauticx-mod-library':'buildx-library')||'[]');}catch(e){return [];}}
-function libPut(L){try{localStorage.setItem(window.BX_MODMODE?'nauticx-mod-library':'buildx-library',JSON.stringify(L));return true;}catch(e){bxAlert('Not enough space to save — delete an old game from My Games first.');return false;}}
+function libPut(L){try{localStorage.setItem(window.BX_MODMODE?'nauticx-mod-library':'buildx-library',JSON.stringify(L));cloudSync();return true;}catch(e){bxAlert('Not enough space to save — delete an old game from My Games first.');return false;}}
+/* My Games on every device: the hub keeps them with your account (hub/mygames.js); saves, copies and deletes are sent a moment later */
+function hubMyGames(){try{return parent!==window&&parent.HubMyGames||null;}catch(e){return null;}}
+let cloudT=0;function cloudSync(){const H=hubMyGames();if(!H)return;clearTimeout(cloudT);cloudT=setTimeout(()=>H.sync(),700);}
+function libCloudLine(){const H=hubMyGames(),el=$('libcloud');if(!el)return;if(!H){el.textContent='Open NauticX from UltraNautic Hub to keep My Games with your account.';return;}const st=H.status;
+ el.textContent=st.busy?'Syncing with your account…':st.error?'Could not reach your account: '+st.error+' Your games are still on this device.':st.full?'This device is full, so some games from your account are not here. Delete a game to make room.':'Kept with your hub account. Sign in on another device to get them there too.';}
+(()=>{const H=hubMyGames();if(!H)return;let was=false;H.onChange(st=>{libCloudLine();if(was&&!st.busy&&$('library').style.display==='flex')openLibrary();was=st.busy;});H.sync();})();
 function thumbNow(){try{render(false);const c=document.createElement('canvas');c.width=320;c.height=180;const x=c.getContext('2d');const sw=cv.width,sh=cv.height,k=Math.max(320/sw,180/sh);x.drawImage(cv,(320-sw*k)/2,(180-sh*k)/2,sw*k,sh*k);return c.toDataURL('image/jpeg',0.62);}catch(e){return '';}}
 async function saveToLibrary(){if(G){bxAlert('Stop playing first, then save!');return;}const name=await bxPrompt('Name your game:',S.gameName||'My Game');if(!name)return;const L=libGet();
  let g=S.gameId&&L.find(x=>x.id===S.gameId);if(g&&g.name!==name.trim()&&!await bxConfirm('Save as a NEW game called "'+name+'"? (Cancel = rename & overwrite "'+g.name+'")')){}else if(g&&g.name!==name.trim()){g=null;}
@@ -7967,12 +7973,13 @@ const T=[
  '- Inventory, graphics (Low, Medium, High, Ultra), Reset and Stop.',
  'Turn the test options off in Settings if you do not want them.']],
 ['Saving and My Games',[
- '- File > Save to My Games keeps the game in NauticX on this device. My Games opens it again.',
+ '- File > Save to My Games keeps the game in NauticX. My Games opens it again.',
+ '- My Games is kept with your hub account: sign in on another phone or computer and your games are there too. Deleting a game deletes it on every device.',
  '- Settings > Autosave my place saves while you work.',
  '- File > Save to file asks you to name the file, then downloads the game as a .buildx.json file, for a backup or to send to a friend. File > Open file opens one.',
  '- File > New place starts empty. New obby template starts a ready-made obby.',
  '- File > Install NauticX app puts NauticX on your home screen, so it opens like an app.',
- 'My Games lives in this browser. Clearing the browser\'s data removes it, so Save to file now and then.']],
+ 'NauticX needs to be opened from UltraNautic Hub, signed in, to send your games to your account.']],
 ['Export for Roblox',[
  'File > Export for Roblox asks for your game\'s name, then downloads one .rbxlx file with your whole game: parts, models, bots, lighting, GUIs, items, code, meshes and pictures.',
  '## Keep your games in a NauticX folder',
