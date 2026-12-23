@@ -91,8 +91,8 @@ const HubApps2 = (() => {
     if (here) paint();
   }
   function onClick(e) {
-    const t = e.target.closest('#ap2 [data-app],#ap2 [data-go],#ap2 [data-play],#ap2 [data-open]'); if (!t) return;
-    if (t.dataset.play) return HubGames.play(t.dataset.play);
+    const t = e.target.closest('#ap2 [data-app],#ap2 [data-go],#ap2 [data-play],#ap2 [data-game],#ap2 [data-open]'); if (!t) return;
+    if (t.dataset.play || t.dataset.game) return HubGames.show(t.dataset.play || t.dataset.game);
     if (t.dataset.open) return openApp(t.dataset.open);
     if (t.dataset.app) return openApp(APPS.find(a => a.key === t.dataset.app).open);
     if (t.dataset.go) goTab(t.dataset.go);

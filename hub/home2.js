@@ -127,7 +127,7 @@ const HubHome2 = (() => {
         if (t.dataset.x === 'close') return history.back();
         const go = f => { closeSearch(); setTimeout(f, 60); };
         if (t.dataset.app) return go(() => openApp(app(t.dataset.app).open));
-        if (t.dataset.play) return go(() => HubGames.play(t.dataset.play));
+        if (t.dataset.play) return go(() => HubGames.show(t.dataset.play));
         if (t.dataset.uid) return go(() => HubChat.profile(t.dataset.uid));
         if (t.dataset.mod) return go(() => goTab('mods'));
       });
@@ -157,12 +157,12 @@ const HubHome2 = (() => {
   }
 
   function onClick(e) {
-    const t = e.target.closest('[data-app],[data-go],[data-uid],[data-join],[data-play],[data-open],[data-chat],#h2Search,#h2Prof'); if (!t) return;
+    const t = e.target.closest('[data-app],[data-go],[data-uid],[data-join],[data-play],[data-game],[data-open],[data-chat],#h2Search,#h2Prof'); if (!t) return;
     if (t.id === 'h2Search') return openSearch();
     if (t.id === 'h2Prof') { const a = account(); if (a) HubChat.profile(a.uid); return; }
     if (t.dataset.join) return openApp('online/?app=1&server=' + encodeURIComponent(t.dataset.join));
     if (t.dataset.chat) return HubChat.openChat(t.dataset.chat, t.dataset.name);
-    if (t.dataset.play) return HubGames.play(t.dataset.play);
+    if (t.dataset.play || t.dataset.game) return HubGames.show(t.dataset.play || t.dataset.game);
     if (t.dataset.open) return openApp(t.dataset.open);
     if (t.dataset.app) return openApp(app(t.dataset.app).open);
     if (t.dataset.go) return goTab(t.dataset.go);
