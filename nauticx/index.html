@@ -3531,7 +3531,9 @@ Object.keys(DR).forEach(k=>reg('Music','drum_'+k,`plays a drum sound: ${k.replac
 })();
 
 /* ================= 11. code window: always-visible close (X) button, header fits small screens ================= */
-(function(){const st=document.createElement('style');st.textContent=`#codebox>*{min-width:0}body.mob #codebox{grid-template-columns:minmax(0,1fr)!important}#codehead{flex-wrap:wrap;row-gap:6px}#codetitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+(function(){const st=document.createElement('style');st.textContent=`#codebox>*{min-width:0}body.mob #codebox{grid-template-columns:minmax(0,1fr)!important}
+/* phones held sideways: the command list sits beside the code so it has room to scroll */
+@media (orientation:landscape){body.mob #codebox{grid-template-columns:minmax(0,1fr) 46%!important;grid-template-rows:auto 1fr auto auto!important}body.mob #cmdside{grid-row:2/5!important;grid-column:2!important;border-top:none;border-left:1px solid var(--ln)}body.mob #codeta,body.mob #sugbar,body.mob #codeerr{grid-column:1!important}}#codehead{flex-wrap:wrap;row-gap:6px}#codetitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #codex{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:8px;border:1px solid var(--ln);background:var(--pn2);color:var(--tx);cursor:pointer;padding:0;order:99}body.mob #codetitle{flex:1 1 calc(100% - 46px);order:0}body.mob #codex{order:1}body.mob #codehead>button:not(#codex){order:2}#codex:hover{background:#e5484d;border-color:#e5484d;color:#fff}
 #codehead{position:relative}`;document.head.appendChild(st);
 const h=$('codehead');if(h&&!$('codex')){const b=document.createElement('button');b.id='codex';b.title='Close';b.setAttribute('aria-label','Close');
