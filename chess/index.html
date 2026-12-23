@@ -1,6 +1,5 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<script>/* UltraNautic Hub: a banned player goes back to the hub, which shows the ban screen */try{var A=JSON.parse(localStorage.getItem('ultranautic.account')||'null');if(A&&A.banned)(window.top===window?location:top.location).replace('/');}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#2f2e2a">
 <title>Chess Multiverse</title>
@@ -611,23 +610,30 @@ function targetsFor(q){syncRules();var v=G.b[q],s=side(v);
   if(!S.rules.double)ms=ms.filter(function(m){return m.k!==1});ms=ms.filter(function(m){var pw=m.k===24||m.k===25;return bakeMode?pw:!pw});return ms}
 function evPos(e){var r=boardEl.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]}
 boardEl.addEventListener('pointerdown',function(e){var p=evPos(e),q=at(p[0],p[1]);if(q<0||(G.vd&&G.vd[q]===1))return;e.preventDefault();
-  if(tool==='spawn'){redo=[];hist.push(snapshot());G.b[q]=palType===20?WALL:palType*palColor;G.mv[q]=0;play('spawn');render();saveGame();askEval();return}
-  if(tool==='erase'){if(!G.b[q])return;redo=[];hist.push(snapshot());G.b[q]=0;play('spawn');render();saveGame();askEval();return}
-  if(tool==='transform'){if(!G.b[q])return;openTransform(q);return}
+  if(tool==='spawn'||tool==='erase'||tool==='transform'){if(busy){clearTimeout(botTimer);gid++;busy=false;bars()}paint={done:{},ch:0,t:0};hist.push(snapshot());paintAt(q);try{boardEl.setPointerCapture(e.pointerId)}catch(_){}return}
   if(sel>=0&&q===sel&&(typ(G.b[q])===39||typ(G.b[q])===41)&&!bakeMode&&canTouch(q)){bakeMode=true;targets=targetsFor(q);render();return}
   if(sel>=0){var m=targets.filter(function(t){return t.t===q});if(m.length){bakeMode=false;tryMove(m);return}}
   bakeMode=false;
   if(canTouch(q)){sel=q;targets=targetsFor(q);render();
     var el=boardEl.querySelector('.pc[data-s="'+q+'"]');if(el){drag={q:q,el:el,moved:false,x0:p[0],y0:p[1]};el.classList.add('drag');boardEl.setPointerCapture(e.pointerId)}}
   else{sel=-1;targets=[];render()}});
-boardEl.addEventListener('pointermove',function(e){if(!drag)return;var p=evPos(e);if(Math.abs(p[0]-drag.x0)+Math.abs(p[1]-drag.y0)>4)drag.moved=true;
+var paint=null;
+function paintAt(q){if(!paint||q<0||(G.vd&&G.vd[q]===1)||paint.done[q])return;paint.done[q]=1;var v=G.b[q],nv=palType===20?WALL:palType*palColor;
+  if(tool==='spawn'){if(v===nv)return;G.b[q]=nv;G.mv[q]=0}
+  else if(tool==='erase'){if(!v)return;G.b[q]=0}
+  else{if(!v||v===nv)return;G.b[q]=nv}
+  paint.ch++;redo=[];var now=Date.now();if(now-paint.t>70){paint.t=now;play('spawn')}render()}
+function endPaint(){if(!paint)return;var ch=paint.ch;paint=null;if(!ch){hist.pop();maybeBot()}else{if(!demo)over=null;sel=-1;targets=[];render();saveGame();askEval();maybeBot()}}
+boardEl.addEventListener('pointercancel',endPaint);
+boardEl.addEventListener('pointermove',function(e){if(paint){var pp=evPos(e);paintAt(at(pp[0],pp[1]));return}if(!drag)return;var p=evPos(e);if(Math.abs(p[0]-drag.x0)+Math.abs(p[1]-drag.y0)>4)drag.moved=true;
   if(drag.moved){drag.el.style.transform='translate('+(p[0]-SQ/2)+'px,'+(p[1]-SQ/2)+'px) scale(1.08)';var q=at(p[0],p[1]),h=boardEl.querySelector('.hov');
     if(!h){h=document.createElement('div');h.className='hov';boardEl.appendChild(h)}if(q>=0){var pp=pos(q);h.style.cssText='left:'+pp[0]+'px;top:'+pp[1]+'px;width:'+SQ+'px;height:'+SQ+'px'}}});
-boardEl.addEventListener('pointerup',function(e){if(!drag)return;var d=drag;drag=null;var p=evPos(e),q=at(p[0],p[1]);
+boardEl.addEventListener('pointerup',function(e){if(paint){endPaint();return}if(!drag)return;var d=drag;drag=null;var p=evPos(e),q=at(p[0],p[1]);
   if(d.moved&&q>=0&&q!==d.q){var m=targets.filter(function(t){return t.t===q});if(m.length){tryMove(m,true);return}}
   render()});
 function tryMove(ms,dragged){var m=ms.filter(function(x){return !x.p})[0]||ms[0];
-  if(tool==='any'){redo=[];hist.push(snapshot());var v=G.b[m.f];G.b[m.t]=v;G.b[m.f]=0;G.mv[m.t]=1;G.mv[m.f]=0;lastMv=[m.f,m.t];sel=-1;targets=[];play(G.b[m.t]?'move':'move');render(false,dragged?null:[[m.f,m.t]]);saveGame();askEval();return}
+  if(tool==='any'&&G.b[m.f]!==WALL&&G.b[m.f]){G.turn=side(G.b[m.f]);if(!demo)over=null}
+  else if(tool==='any'){redo=[];hist.push(snapshot());var v=G.b[m.f];G.b[m.t]=v;G.b[m.f]=0;G.mv[m.t]=1;G.mv[m.f]=0;lastMv=[m.f,m.t];sel=-1;targets=[];play(G.b[m.t]?'move':'move');render(false,dragged?null:[[m.f,m.t]]);saveGame();askEval();return}
   var v=G.b[m.f],s=side(v),opts=[],keep=false;
   if(m.k===9){var PR=promoRule(G,s);if(PR.from.indexOf(typ(v))>=0&&isPromoSq(G,s,m.t,PR)){opts=PR.to.filter(function(t){return t!==typ(v)});keep=typ(v)!==1}}
   else{ms.forEach(function(x){if(x.p)opts.push(x.p);else keep=true});if(!opts.length)keep=false}
@@ -671,7 +677,7 @@ $('tools').addEventListener('click',function(e){var b=e.target.closest('button')
   switch(b.id){case 'tbSet':openSettings();break;case 'tbMates':openSettings('mates');break;case 'tbUndo':undo();break;case 'tbRedo':redo1();break;
     case 'tbFlip':S.board.flip=!S.board.flip;save();render();askEval();break;
     case 'tbNew':card('New game','<p>Start a new game?</p>',[['New game','',newGame2],['Cancel','g',null]]);break}});
-function palette(){var el=$('pal');if(tool!=='spawn'){el.classList.remove('on');return}el.classList.add('on');
+function palette(){var el=$('pal');if(tool!=='spawn'&&tool!=='transform'){el.classList.remove('on');return}el.classList.add('on');
   var h='<button class="tb" id="palCol">'+(palColor>0?'White':'Black')+'</button>';
   PT().forEach(function(t){h+='<div class="pi'+(palType===t?' on':'')+'" data-t="'+t+'"><img src="'+img(t*palColor)+'"></div>'});
   h+='<div class="pi'+(palType===20?' on':'')+'" data-t="20"><img src="'+IMG.xw+'"></div>';el.innerHTML=h}
