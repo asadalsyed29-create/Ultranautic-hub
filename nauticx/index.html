@@ -200,7 +200,7 @@ body.studio #keyshelp,body.guiedit #keyshelp,body.studio #dock,body.guiedit #doc
 .gx{position:absolute;pointer-events:auto;box-sizing:border-box;animation-duration:var(--d,.5s)}
 .gx.ghide{display:none}.gx.gstart-hidden>.gi{opacity:.45;outline:1px dashed rgba(255,255,255,.5)}
 .gi{position:absolute;inset:0;display:flex;align-items:center;overflow:hidden;box-sizing:border-box;transition:transform .15s,filter .15s,box-shadow .15s;line-height:1.1;--d:.5s}
-.gtx{padding:0 6%;white-space:pre-wrap;word-break:break-word;width:100%}.gtx.small{font-size:11px;color:#666;position:absolute;bottom:4px;left:0;right:0;text-align:center}
+.gtx{padding:0 6%;white-space:pre-wrap;word-break:normal;overflow-wrap:normal;width:100%;box-sizing:border-box}.gtx.small{font-size:11px;color:#666;position:absolute;bottom:4px;left:0;right:0;text-align:center}
 .gt-Button{cursor:pointer}
 .gt-Image img{width:100%;height:100%}.gph{width:60%;height:60%;margin:auto;fill:none;stroke:#888;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .gt-TextBox input{width:100%;height:100%;border:none;background:transparent;font:inherit;color:inherit;text-align:inherit;padding:0 6%;outline:none;user-select:text}
@@ -1998,7 +1998,7 @@ EXAMPLES.forEach(e=>{if(e[0]!=='Kill everyone now')e[1]=touchify(e[1],/^Bot/.tes
 /* ---------- input ---------- */
 const view=$('view');let drag=null,pinch=new Map(),pd0=0,dist0=0;
 function vxy(e){const r=cv.getBoundingClientRect(),d=cv.width/r.width;return [(e.clientX-r.left)*d,(e.clientY-r.top)*d];}
-view.addEventListener('pointerdown',e=>{if(e.target!==ov&&e.target!==cv)return;view.setPointerCapture(e.pointerId);const [x,y]=vxy(e);ac();
+view.addEventListener('pointerdown',e=>{if(e.target!==ov&&e.target!==cv)return;/* while editing a GUI the 3D camera stays still (a finger that slips off a handle used to turn it) */if(!G&&document.body.classList.contains('guiedit'))return;view.setPointerCapture(e.pointerId);const [x,y]=vxy(e);ac();
  if(G){const r=view.getBoundingClientRect();if(e.pointerType!=='mouse'&&(document.body.classList.contains('ctrl-left')?r.right-e.clientX:e.clientX-r.left)<r.width*0.42&&!joyId){joyId=e.pointerId;joyC=[e.clientX,e.clientY];$('joyb').style.left=(e.clientX-r.left-70)+'px';$('joyb').style.top=(e.clientY-r.top-70)+'px';$('joyb').style.opacity=1;return;}
   pinch.set(e.pointerId,[e.clientX,e.clientY]);if(pinch.size===2){const [a,b]=[...pinch.values()];pd0=Math.hypot(a[0]-b[0],a[1]-b[1]);dist0=cam.dist;drag=null;return;}drag={mode:'orbit',x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:0,id:e.pointerId,px:x,py:y};return;}
  pinch.set(e.pointerId,[e.clientX,e.clientY]);if(pinch.size===2){const [a,b]=[...pinch.values()];pd0=Math.hypot(a[0]-b[0],a[1]-b[1]);dist0=cam.dist;drag={mode:'pan2',x:(a[0]+b[0])/2,y:(a[1]+b[1])/2};return;}
@@ -3033,7 +3033,7 @@ function interp(s){return String(s==null?'':s).replace(/\{([a-z_0-9]+)\}/gi,(_,v
 /* ---- layer ---- */
 let layer=null;function getLayer(){if(!layer){layer=document.createElement('div');layer.id='bxgui';$('view').appendChild(layer);}const r=$('view').getBoundingClientRect();layer.style.setProperty('--gs',(Math.max(240,(window.bxGEPlay&&!G&&document.body.classList.contains('guiedit'))?bxGEPlay()[1]:r.height)/720)+'px');return layer;}
 function elStyle(el){const s=[];s.push(`left:${el.x}%;top:${el.y}%;width:${el.w}%;height:${el.h}%;z-index:${el.z||1}`);if(el.rot)s.push(`rotate:${el.rot}deg`);return s.join(';');}
-function innerStyle(el){const s=[`background:${hexA(el.bg,el.alpha)}`,`border-radius:${el.radius||0}px`,`color:${COLOR_HEX(el.color||'#fff')}`,`font-family:${FONTS[el.font]||FONTS.Rounded}`,`font-size:calc(var(--gs) * ${el.size||18})`,`font-weight:${el.bold?800:500}`,`text-align:${el.align||'center'}`,`justify-content:${el.align==='left'?'flex-start':el.align==='right'?'flex-end':'center'}`];
+function innerStyle(el){const s=[`background:${hexA(el.bg,el.alpha)}`,`border-radius:${el.radius||0}px`,`color:${COLOR_HEX(el.color||'#fff')}`,`font-family:${FONTS[el.font]||FONTS.Rounded}`,`font-size:calc(var(--gs) * ${el.size||18} * var(--fit,1))`,`font-weight:${el.bold?800:500}`,`text-align:${el.align||'center'}`,`justify-content:${el.align==='left'?'flex-start':el.align==='right'?'flex-end':'center'}`];
  if(el.stroke)s.push(`border:${el.stroke}px solid ${COLOR_HEX(el.strokeColor||'#000')}`);if(el.shadow)s.push('box-shadow:0 6px 18px rgba(0,0,0,.45)');s.push(`--d:${el.dur||0.5}s`,`--ac:${COLOR_HEX(el.color||'#3d8bff')}`);if(window.bxShapeCSS){const c=bxShapeCSS(el);if(c)s.push(c);}if(window.bxGuiStyleX){const c=bxGuiStyleX(el);if(c)s.push(c);}return s.join(';');}
 function build(g,mode,host){/* mode: 'edit' | 'try' | 'play' */const L=host;const byP={};g.els.forEach(e=>{const k=e.parent&&g.els.some(x=>x.id===e.parent)?e.parent:'_';(byP[k]=byP[k]||[]).push(e);});
  const mk=(el,into)=>{if(mode==='play'&&el.visible===false&&!el._shown)return;if(mode==='play'&&el.ctl&&!(G&&G.ctrl))return;const o=document.createElement('div');o.className='gx'+(el.enter&&el.enter!=='none'?' gxe-'+el.enter:'')+(mode==='edit'&&GE&&GE.sel===el.id?' gsel':'')+(el._hidden?' ghide':'');o.style.cssText=elStyle(el);o.dataset.id=el.id;
@@ -6304,6 +6304,12 @@ function place(){geFit();const E=GEo();const H=hand();const el=curEl();if(!E||E.
  if(tool==='turn'&&!ptEdit){const R=Math.max(w,h)/2+22;const a=(rot-90)*Math.PI/180;html=`<div class="ring" data-h="ring" style="left:${cx-R}px;top:${cy-R}px;width:${2*R}px;height:${2*R}px"></div><div class="knob" data-h="ring" style="left:${cx+Math.cos(a)*R}px;top:${cy+Math.sin(a)*R}px"></div>`;}
  if(H.innerHTML!==html)H.innerHTML=html;H.dataset.cx=cx;H.dataset.cy=cy;H.dataset.w=w;H.dataset.h=h;}
 window.bxGEHandles=place;
+/* words that don't fit their box get smaller until they do (A.R.R.O.W used to break into lines and only the middle line showed) */
+function fitText(gi){const sp=gi.querySelector(':scope>.gtx');if(!sp||!gi.clientWidth||!gi.clientHeight)return;const key=sp.textContent+'|'+gi.style.fontSize+'|'+gi.clientWidth+'x'+gi.clientHeight+'|'+getComputedStyle(gi).getPropertyValue('--gs');if(gi._fk===key)return;gi._fk=key;
+ gi.style.setProperty('--fit','1');let f=1;for(let k=0;k<4;k++){const w=sp.scrollWidth,h=sp.offsetHeight;const r=Math.min(gi.clientWidth/Math.max(1,w),gi.clientHeight/Math.max(1,h));if(r>=0.995)break;f=Math.max(0.05,f*r*0.98);gi.style.setProperty('--fit',f.toFixed(3));}}
+window.bxFitText=(root)=>{(root||document).querySelectorAll('.gi>.gtx').forEach(sp=>{try{fitText(sp.parentNode);}catch(e){}});};
+setInterval(()=>window.bxFitText(),300);
+
 /* while editing a GUI, shrink the screen preview into the free space so the top bar and side panel never cover it */
 function geFit(){const g=$('bxgui');if(!g)return;const on=document.body.classList.contains('guiedit')&&!document.body.classList.contains('playing')&&$('geui');
  if(!on){if(g.style.transform||g.style.width){g.style.transform='';g.style.transformOrigin='';g.style.inset='';g.style.left='';g.style.top='';g.style.width='';g.style.height='';}g.classList.remove('gefit');window.bxGEk=1;return;}
