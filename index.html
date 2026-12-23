@@ -159,6 +159,11 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
   </div>
 
   <div class="page" id="p-updates"><div class="log">
+    <section><div class="d">23 December 2026</div><h3>Chess Sandbox is here!</h3><ul>
+      <li>A new game in the hub: play a bot you set up, from Elo 100 to 3200, with its own name and picture.</li>
+      <li>Break every rule: move anywhere, spawn and transform pieces, grow the board, change how every piece moves, and type your own checkmate rules.</li>
+      <li>18 exotic pieces, from the Winged pawn to the colorful Universe. Every game starts with all of them on a big board, or turn them off for normal chess.</li>
+    </ul></section>
     <section><div class="d">18 December 2026</div><h3>Profiles</h3><ul>
       <li>Open your profile from your picture in the corner. Profiles now have a <b>banner</b> picture and <b>badges</b>: 10 to earn in each app and game.</li>
       <li>See a player's <b>accepted mods</b>, <b>visit their channel</b>, and <b>join them</b> when they're playing Nautic Online.</li>
@@ -331,7 +336,7 @@ function carrierShown() { let a = null; try { a = JSON.parse(localStorage.getIte
 function showCarrier() { const on = carrierShown(); $('carrierApp').style.display = on ? '' : 'none'; if (on && !APPS.some(a => a[1] === 'carrier/')) APPS.push(['carrier/sw.js', 'carrier/']); }
 showCarrier(); addEventListener('storage', showCarrier); setInterval(showCarrier, 60000);
 // Chess Sandbox: owner-only beta for now
-function showChess() { let a = null; try { a = JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { } const on = !!a && String(a.name || '').toLowerCase() === 'outernautica'; $('chessApp').style.display = on ? '' : 'none'; if (on && !APPS.some(x => x[1] === 'chess/')) APPS.push(['chess/sw.js', 'chess/']); }
+function showChess() { let a = null; try { a = JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { } const on = true; $('chessApp').style.display = on ? '' : 'none'; if (on && !APPS.some(x => x[1] === 'chess/')) APPS.push(['chess/sw.js', 'chess/']); }
 showChess(); addEventListener('storage', showChess);
 // Nautic Studio (the reworked Nautic Editor): beta for Outernautica only; everyone else keeps Nautic Editor
 function studioShown() { return true; }
