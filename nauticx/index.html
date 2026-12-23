@@ -1867,7 +1867,7 @@ function refreshProps(){const pp=$('props');const ids=sel;if(!ids.length){pp.inn
  pp.querySelectorAll('input,select').forEach(el=>{const ev=el.type==='range'||el.type==='color'?'input':'change';el.addEventListener(ev,()=>{applyProp(el);if(el.type!=='range'&&el.type!=='color')refreshProps();});if(el.type==='range'||el.type==='color')el.addEventListener('change',()=>{commit();refreshProps();});});
  const cb=$('pcode');if(cb)cb.onclick=()=>openCode(byId(id));}
 function applyProp(el){const v=el.type==='checkbox'?el.checked:el.type==='number'||el.type==='range'?parseFloat(el.value):el.value;
- /* HTML makes data-A into data-a, so read both spellings */const D=el.dataset,dL=D.L||D.l,dW=D.Wk||D.wk,dS=D.SG||D.sg,dA=D.A||D.a;
+ /* HTML makes data-A into data-a, so read both spellings (Character, walk speed and other Players settings) */const D=el.dataset,dL=D.L||D.l,dW=D.Wk||D.wk,dS=D.SG||D.sg,dA=D.A||D.a;
  if(dL){S.lighting[dL]=v;if(el.type!=='range'&&el.type!=='color')commit();return;}if(dW){S.workspace[dW]=v;commit();return;}if(dS){S.startergui[dS]=v;commit();return;}
  if(dA){S.avatar=S.avatar||{};S.avatar[dA]=v;if(el.type!=='color')commit();return;}
  const objs=sel.map(byId).filter(Boolean);if(el.dataset.name){if(objs[0]){objs[0].name=el.value;if(objs[0].cls==='Bot')objs[0].props.DisplayName=el.value;}commit();refreshExplorer();return;}
