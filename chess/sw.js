@@ -1,5 +1,5 @@
 // Chess Multiverse: plays offline from a saved copy; a new CACHE name downloads the new version
-const CACHE = 'hub-chess-v8';
+const CACHE = 'hub-chess-v9';
 const clean = r => r && r.redirected ? r.blob().then(b => new Response(b, { status: r.status, statusText: r.statusText, headers: r.headers })) : Promise.resolve(r);
 const FILES = ['./', './index.html'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(u => fetch(new Request(u, { cache: 'reload' })).then(r => r.ok && clean(r).then(x => c.put(u, x))).catch(() => {})))).then(() => self.skipWaiting())); });
