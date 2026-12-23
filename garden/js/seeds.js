@@ -1,4 +1,4 @@
-// Space Fruit Garden: the 500 base seeds and how seeds combine into fruits.
+// Space Fruit Garden: the 625 base seeds and how seeds combine into fruits.
 // A base seed = one of 25 alien fruit families (plus space orange, watermelon and banana, the user's picks) x one of 20 space kinds. A combined seed is any 1 to 10 base seeds
 // (repeats allowed); its key is the sorted list of base numbers, e.g. "12.12.305". Everything about the fruit
 // (shape, skin, colours, pattern, glow, plant, name) comes from that key, so the same recipe always grows the same fruit.
@@ -48,7 +48,7 @@ const Seeds = (() => {
     ['Aurora', 'Au', 'rora', { pal: ['#1a8a5a', '#8af0a0', '#d050c0'], pat: 'waves', glow: 0.35, leaf: '#3a8a5a' }],
     ['Meteor', 'Me', 'teor', { pal: ['#7a3a1a', '#b8602a', '#3a1a0a'], pat: 'speckle', glow: 0, leaf: '#5a6a2a' }],
     ['Pulsar', 'Pul', 'sar', { pal: ['#d8e4ff', '#8aa8ff', '#ffffff'], pat: 'pulse', glow: 0.55, leaf: '#4a6a8a' }],
-    ['Eyeball', 'Eye', 'ball', { pal: ['#ece6dc', '#f4ece6', '#3a8a5a'], pat: 'eyes', glow: 0, leaf: '#6a5a4a' }], // weird seeds (user, 2026-12-23)
+    ['Eyeball', 'Eye', 'ball', { pal: ['#ece6dc', '#f4ece6', '#3a8a5a'], pat: 'eyes', glow: 0, leaf: '#6a5a4a', line: 'Crunchy on the outside and full of regrets on the inside' }], // weird seeds (user, 2026-12-23)
     ['Orbit', 'Or', 'bit', { pal: ['#1a7a7a', '#5ac8b8', '#f0e8c0'], pat: 'orbits', glow: 0.15, leaf: '#3a7a5a' }],
     ['Nova', 'No', 'va', { pal: ['#e83a6a', '#ffb050', '#fff0a0'], pat: 'blush', glow: 0.4, leaf: '#6a7a3a' }],
     ['Veined', 'Vei', 'ned', { pal: ['#e8a8a0', '#f4c8bc', '#8a1018'], pat: 'bloodveins', glow: 0, leaf: '#7a4a4a' }],
@@ -57,9 +57,15 @@ const Seeds = (() => {
     ['Gravity', 'Gra', 'vity', { pal: ['#2a1a5a', '#5a3aa8', '#a890ff'], pat: 'spiral', glow: 0.3, leaf: '#3a4a6a' }],
     ['Prism', 'Pri', 'sm', { pal: ['#e84a4a', '#4ae8a8', '#4a6ae8'], pat: 'rainbow', glow: 0.2, leaf: '#4a8a6a' }],
     ['Eclipse', 'Ec', 'lipse', { pal: ['#141210', '#e8b030', '#fff0c0'], pat: 'half', glow: 0.45, leaf: '#3a4a3a' }],
-    ['Zenith', 'Ze', 'nith', { pal: ['#3a8ae0', '#e8f4ff', '#ffffff'], pat: 'bands', glow: 0.05, leaf: '#4a8a7a' }]
+    ['Zenith', 'Ze', 'nith', { pal: ['#3a8ae0', '#e8f4ff', '#ffffff'], pat: 'bands', glow: 0.05, leaf: '#4a8a7a' }],
+    // creepy living kinds and their Fruit book lines, both the user's (2026-12-23). x = what grows on the fruit itself
+    ['Toothy', 'Too', 'thy', { pal: ['#d88a8a', '#f2c8bc', '#fff6e4'], pat: 'speckle', glow: 0, leaf: '#6a5a4a', x: 'teeth', line: 'Basically free calcium' }],
+    ['Tentacle', 'Ten', 'tacle', { pal: ['#6a2a7a', '#b070c0', '#f0c0e0'], pat: 'spots', glow: 0.1, leaf: '#4a3a5a', x: 'tentacles', line: "Well that's uh weird" }],
+    ['Blinking', 'Blin', 'king', { pal: ['#6a9a5a', '#c8e0a0', '#d8a020'], pat: 'speckle', glow: 0, leaf: '#4a6a3a', x: 'blink', line: "I think it's alive" }],
+    ['Furry', 'Fur', 'ry', { pal: ['#e8964a', '#fff0e0', '#ff9ab0'], pat: 'blush', glow: 0, leaf: '#5a7a3a', x: 'fur', line: 'Meow' }],
+    ['Heartbeat', 'Heart', 'beat', { pal: ['#a81424', '#e04050', '#5a0610'], pat: 'bloodveins', glow: 0.12, leaf: '#6a2a2a', x: 'beat', line: 'Full of red liquid' }]
   ];
-  const COUNT = F.length * K.length; // 500
+  const COUNT = F.length * K.length; // 625
   const fam = i => F[i % F.length], kind = i => K[Math.floor(i / F.length)];
   const baseName = i => kind(i)[0] + ' ' + fam(i)[0];
 
@@ -161,13 +167,13 @@ const Seeds = (() => {
     // colours: the main space kind's colours, mixed with the next one's and with the fruit families' own colours
     let p0 = hex2(K1.pal[0]), p1 = hex2(K1.pal[1]), p2 = hex2(K1.pal[2]);
     const famCol = mixC(hex2(F1.col), hex2(fams[1] ? F[fams[1][0]][3].col : F1.col), 0.35);
-    const own = K1.pat === 'eyes' || K1.pat === 'bloodveins' ? 0.12 : 1; p0 = mixC(p0, famCol, 0.5 * own); p1 = mixC(p1, famCol, 0.3 * own);
+    const own = K1.pat === 'eyes' || K1.pat === 'bloodveins' || K1.x ? 0.12 : 1; p0 = mixC(p0, famCol, 0.5 * own); p1 = mixC(p1, famCol, 0.3 * own);
     if (K2) { p1 = mixC(p1, hex2(K2.pal[1]), 0.55); p2 = mixC(p2, hex2(K2.pal[2]), 0.35); }
     if (K3) p0 = mixC(p0, hex2(K3.pal[0]), 0.25);
     if (gen) { const d = (r() - 0.5) * (24 + gen * 14); p0 = hueShift(p0, d); p1 = hueShift(p1, d * 0.6); }
     let glow = 0; for (const [i, x] of W) glow += kind(i)[3].glow * x; glow = Math.min(1, glow + Math.max(0, gen - 1) * 0.06);
     const leaf = mixC(hex2(K1.leaf), K2 ? hex2(K2.leaf) : hex2(K1.leaf), 0.4);
-    const f = { key, n, gen, list: L, shape: s, pal: [p0, p1, p2], pat: K1.pat, pat2: K2 && K2.pat !== K1.pat ? K2.pat : null, glow, leaf, seed: hash('skin:' + key), name: nameOf(key, L, gen, fams, kinds, r), grow: growTime(n) };
+    const f = { key, n, gen, list: L, shape: s, pal: [p0, p1, p2], pat: K1.pat, kx: [K1.x, K2 && K2.x !== K1.x ? K2.x : null].filter(Boolean), line: K1.line || (K2 && K2.line) || '', pat2: K2 && K2.pat !== K1.pat ? K2.pat : null, glow, leaf, seed: hash('skin:' + key), name: nameOf(key, L, gen, fams, kinds, r), grow: growTime(n) };
     cache.set(key, f); return f;
   }
   const growTime = n => 5000; // user (2026-12-23): every plant is fully grown 5 seconds after planting

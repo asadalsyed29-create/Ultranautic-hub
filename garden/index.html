@@ -6,7 +6,7 @@
 <title>Space Fruit Garden</title>
 <meta name="theme-color" content="#0c0e18">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -41,7 +41,7 @@
   <div id="toast"></div>
 
   <div id="boothPanel" class="panel hidden">
-    <div class="pHead"><b>Seed Storage</b><span>500 seeds, all free</span><button class="closeX">Close</button></div>
+    <div class="pHead"><b>Seed Storage</b><span>625 seeds, all free</span><button class="closeX">Close</button></div>
     <input id="boothSearch" placeholder="Find a seed, like Comet or Ringlo" autocomplete="off">
     <div id="boothGrid" class="grid"></div>
     <div id="boothPages" class="pages"></div>
@@ -87,6 +87,7 @@
     <img id="cardPic" alt="">
     <b id="cardName"></b>
     <small id="cardRecipe"></small>
+    <em id="cardLine"></em>
     <p id="cardInfo"></p>
     <div class="row"><button id="cardSeed">Get this seed</button><button id="cardClose" class="pri">OK</button></div>
   </div>
@@ -99,12 +100,12 @@
 <script src="js/phys.js?v=2"></script>
 <script src="js/net.js?v=2"></script>
 <script src="js/servers.js?v=2"></script>
-<script src="js/seeds.js?v=2"></script>
-<script src="js/fruit.js?v=3"></script>
-<script src="js/world.js?v=4"></script>
+<script src="js/seeds.js?v=3"></script>
+<script src="js/fruit.js?v=4"></script>
+<script src="js/world.js?v=5"></script>
 <script src="js/sound.js?v=2"></script>
 <script src="js/save.js?v=3"></script>
-<script src="js/game.js?v=4"></script>
+<script src="js/game.js?v=5"></script>
 <script>if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>

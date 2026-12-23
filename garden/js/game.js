@@ -21,13 +21,11 @@
   renderer.shadowMap.enabled = settings.q !== 'low'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x0a0c1a, 0.004);
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 2000);
-  let composer = null;
   function resize() {
     const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, settings.q === 'high' ? 2 : settings.q === 'low' ? 1 : 1.5);
     renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-    if (composer) { composer.setPixelRatio(dpr); composer.setSize(w, h); }
   }
-  if (settings.q === 'high' && THREE.EffectComposer) { composer = new THREE.EffectComposer(renderer); composer.addPass(new THREE.RenderPass(scene, camera)); composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(512, 512), 0.45, 0.5, 0.92)); }
+  // no post effects: the bloom pass drew the scene without tone mapping, which made it nearly black on phones
   resize(); addEventListener('resize', resize);
   World.build(scene, settings.q);
 
@@ -194,7 +192,7 @@
   const back = () => { try { if (inHub && window.parent.history) window.parent.history.back(); } catch (e) { } };
   $('hubBtn').onclick = back; $('menuHub').onclick = back;
 
-  // Seed Storage: all 500 seeds, free, as many as you like
+  // Seed Storage: all 625 seeds, free, as many as you like
   const PER = 60;
   function boothList() { const q = boothQ.trim().toLowerCase(); const L = []; for (let i = 0; i < Seeds.COUNT; i++) if (!q || Seeds.baseName(i).toLowerCase().includes(q)) L.push(i); return L; }
   function paintBooth() {
@@ -328,7 +326,7 @@
   function showFruit(k, isNew, n) {
     const f = Seeds.fruit(k); bookSel = k;
     $('cardTag').textContent = isNew ? 'New fruit' : 'Fruit book';
-    $('cardName').textContent = f.name; $('cardRecipe').textContent = f.gen ? Seeds.recipe(k) : '';
+    $('cardName').textContent = f.name; $('cardLine').textContent = f.line ? '"' + f.line + '"' : ''; $('cardRecipe').textContent = f.gen ? Seeds.recipe(k) : '';
     $('cardInfo').textContent = isNew ? 'You picked ' + n + '. Its seed is back in your seeds.' : 'Picked ' + (S.book[k] ? S.book[k].n : 0) + ' so far.';
     $('cardPic').src = Thumbs.get(k); $('card').classList.remove('hidden');
   }
@@ -531,8 +529,8 @@
       const mx = o.mesh.position.x - bx, mz = o.mesh.position.z - bz, l = Math.hypot(mx, mz); if (l > 0.001) { axis.set(mz, 0, -mx).normalize(); q.setFromAxisAngle(axis, l / 0.5); o.mesh.quaternion.premultiply(q); }
     }
     if (S) { if (playing) plotBeds[me.plot] = S.beds.slice(0, BEDS); for (let pi = 0; pi < World.NPLOT; pi++) for (let i = 0; i < BEDS; i++) syncBed(pi, i); }
-    tickFly(now); World.tick(now / 1000, dt, playing ? me.p : null);
-    if (composer) composer.render(); else renderer.render(scene, camera);
+    tickFly(now); World.tick(now / 1000, dt, playing ? me.p : null); Fruit.tickLive(now / 1000, dt, playing ? me.p : null);
+    renderer.render(scene, camera);
     if (++frames === 3) $('loading').classList.add('hidden');
   }
   Save.load().then(s => {
