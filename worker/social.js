@@ -61,6 +61,9 @@ const NOTE_TEXT = { bug: ' sent you a bug report.', freport: ' reported a player
 // what a banned player can't do (they still read, and can send a ban appeal)
 const BANNED_NO = ['say', 'ask', 'accept', 'report', 'banner', 'watch', 'here', 'feedback-send', 'key-set'];
 
+// players the owner asked to put back on their hub username in Nautic Online (2026-12-23: giggle lost their save)
+const NAME_SWITCH = new Set(['giggle_n5u']);
+
 export class SocialStore extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -273,6 +276,21 @@ export class SocialStore extends DurableObject {
   // sends to every open hub of these people
   push(uids, o) { const s = JSON.stringify(o); for (const u of new Set(uids)) for (const ws of this.ctx.getWebSockets(u)) { try { ws.send(s); } catch (e) { } } }
   // the hub's push key, made once and kept (no secret to set up anywhere)
+  // the hub's name key: it signs "this Nautic Online name is this player's hub username, on this phone".
+  // Made once and kept here; every game checks the notes with the public half (GET /api/social/namekey).
+  async namekey() {
+    if (this.nk) return this.nk;
+    let row = this.rows(`SELECT v FROM pushkey WHERE k = 'names'`)[0], v;
+    if (row) v = JSON.parse(row.v);
+    else {
+      const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+      const j = await crypto.subtle.exportKey('jwk', k.privateKey);
+      v = { priv: j, pub: { x: j.x, y: j.y } };
+      this.sql.exec(`INSERT OR REPLACE INTO pushkey VALUES ('names', ?)`, JSON.stringify(v));
+    }
+    v.key = await crypto.subtle.importKey('jwk', v.priv, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+    this.nk = v; return v;
+  }
   async vapid() {
     if (this.vk) return this.vk;
     let row = this.rows(`SELECT v FROM pushkey WHERE k = 'vapid'`)[0], v;
@@ -351,6 +369,7 @@ export class SocialStore extends DurableObject {
     const path = new URL(req.url).pathname;
     // these two need no sign-in: the phone's notification helper has no sign-in, only its own secret push address
     if (path === '/api/social/vapid') return json({ key: (await this.vapid()).pub });
+    if (path === '/api/social/namekey') return json((await this.namekey()).pub);
     if (path === '/api/social/inbox' && req.method === 'POST') {
       let ep = ''; try { ep = String(JSON.parse(await req.text() || '{}').ep || ''); } catch (e) { }
       const s = this.rows(`SELECT uid, seen FROM subs WHERE ep = ?`, ep)[0];
@@ -374,6 +393,14 @@ export class SocialStore extends DurableObject {
       return new Response(null, { status: 101, webSocket: client });
     }
     let b = {}; if (req.method === 'POST') { try { b = JSON.parse(await req.text() || '{}'); } catch (e) { } }
+    // your hub username is your Nautic Online name too: a signed note says it belongs to the phone you play on
+    // (so a lost save never loses it). NAME_SWITCH: players the owner asked to be moved onto their hub username once.
+    if (what === 'namegrant' && req.method === 'POST') {
+      const fp = String(b.fp || ''); if (!/^[0-9a-f]{16}$/.test(fp)) return json({ error: 'Bad phone key.' }, 400);
+      const k = name.toLowerCase(), t = Date.now(), nk = await this.namekey();
+      const s = b64u(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, nk.key, new TextEncoder().encode('name:' + k + ':' + fp + ':' + t)));
+      return json({ k, f: fp, t, s, n: name, h: 1, use: NAME_SWITCH.has(k) });
+    }
     if (what === 'hello' && req.method === 'POST') { const p = this.meet(uid, name, admin, b.photo); if (p.ytid && Date.now() - (p.ytat || 0) > 86400000) await this.refresh(p); return json({ me: this.card(this.person(uid), uid) }); }
 
     // linking your YouTube channel: get a code, put it in your channel description, then check
