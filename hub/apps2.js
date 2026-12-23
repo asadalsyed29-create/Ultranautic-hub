@@ -15,7 +15,7 @@ const HubApps2 = (() => {
       line: 'Explore a big world and floating islands with your friends.', about: 'A big online world: Berekor, the floating isles of Lorinix and secret places to find. Join any server, or make your own.' },
     { key: 'carrier', group: 'games', name: 'Carrier Night', kind: 'Survival game', open: 'carrier/?app=1', icon: 'icons/v2/carrier.jpg', still: 'hub/home/carrier.jpg', verb: 'playing', btn: 'Play',
       line: 'Build your carrier into a home before the Space Gulper comes.', about: 'Your carrier can\'t fly. Grab supplies by day, build rooms and floors, and be inside before night.', when: () => typeof carrierShown !== 'function' || carrierShown() },
-    { key: 'chess', group: 'games', name: 'Chess Sandbox', kind: 'Board game', open: 'chess/', icon: 'icons/v2/chess.jpg', still: 'hub/home/chess.jpg', verb: 'playing', btn: 'Play',
+    { key: 'chess', group: 'games', name: 'Chess Multiverse', kind: 'Board game', open: 'chess/', icon: 'icons/v2/chess.jpg', still: 'hub/home/chess.jpg', verb: 'playing', btn: 'Play',
       line: 'Play a bot you set up, or break every rule.', about: 'Pick any bot and Elo, move anywhere, spawn and transform pieces, grow the board and watch famous checkmates.' },
     { key: 'nauticx', group: 'make', name: 'NauticX', kind: 'Game maker', open: 'nauticx/index.html', icon: 'icons/v2/nauticx.jpg', still: 'hub/home/poster-nauticx.jpg?v=3', verb: 'building', btn: 'Open',
       line: 'Make your own 3D games and publish them to the hub.', about: 'Parts, bots, one-line code, models, animations and GUIs. Publish a game and everyone in the hub can play it.' },
