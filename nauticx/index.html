@@ -8602,4 +8602,24 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
   try{$('b_games').onclick=openLibrary;$('libsearch').oninput=openLibrary;$('f_lib').onclick=()=>{$('filemenu').style.display='none';openLibrary();};}catch(e){}
 })();
 </script>
+<script>
+/* ---------- models sent from Nautic Studio (3D Model > Send > NauticX): Toolbox > Nautic Studio, tap one to put it in the game ---------- */
+(function(){const SCR=window.bxScripts;if(!SCR||!window.indexedDB)return;const DBN='nauticx-studio-models';
+ const open=()=>new Promise((res,rej)=>{const r=indexedDB.open(DBN,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('models'))r.result.createObjectStore('models',{keyPath:'key'});};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
+ const all=async()=>{const db=await open();const L=await new Promise((res,rej)=>{const q=db.transaction('models').objectStore('models').getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>rej(q.error);});db.close();return L;};
+ const del=async key=>{const db=await open();await new Promise(res=>{const tx=db.transaction('models','readwrite');tx.objectStore('models').delete(key);tx.oncomplete=res;tx.onerror=res;});db.close();};
+ const put=m=>{if(G)return;const ins=insertSpec({spec:[JSON.parse(JSON.stringify(m.spec))]});if(ins&&ins.length){toastEd('Added '+m.name);if(DEVICE==='mob')$('left').classList.remove('open');}};
+ let sig='';
+ async function load(){let L;try{L=await all();}catch(e){return;}L.sort((a,b)=>b.date-a.date);const s=L.map(m=>m.key+m.date).join('|');if(s===sig)return;sig=s;
+  for(let i=SCR.length-1;i>=0;i--)if(SCR[i].nxm)SCR.splice(i,1);
+  L.forEach(m=>SCR.push({c:'Nautic Studio',n:m.name,nxm:m.key,i:m.thumb?'<img src="'+m.thumb+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">':'▣',d:m.parts>1?m.parts+' parts. Tap to add it':'Tap to add it',code:'',kit:()=>put(m)}));
+  try{refreshToolbox();}catch(e){}}
+ /* a Remove button on each model */
+ const _rt=refreshToolbox;refreshToolbox=function(){_rt.apply(this,arguments);let any=false;document.querySelectorAll('#tblist .scr').forEach(b=>{const s=SCR[+b.dataset.s];if(!s||!s.nxm)return;any=true;const x=document.createElement('span');x.className='nxmdel';x.textContent='Remove';x.onpointerdown=e=>e.stopPropagation();
+   x.onclick=async e=>{e.stopPropagation();e.preventDefault();if(!await bxConfirm('Remove "'+s.n+'" from the Toolbox? Copies already in your games stay.'))return;await del(s.nxm);sig='';load();};b.appendChild(x);});if(any&&$('tbcount'))$('tbcount').textContent='Models you sent from Nautic Studio. Tap one to put it in your game';};
+ const st=document.createElement('style');st.textContent='.tbi.scr{position:relative}.tbi.scr .nxmdel{display:block;margin-top:4px;font-size:11px;color:var(--mu,#9aa3b2);text-decoration:underline;cursor:pointer}';document.head.appendChild(st);
+ load();document.addEventListener('visibilitychange',()=>{if(!document.hidden)load();});window.addEventListener('focus',load);
+ try{const bc=new BroadcastChannel(DBN);bc.onmessage=()=>load();}catch(e){}
+})();
+</script>
 </body></html>
