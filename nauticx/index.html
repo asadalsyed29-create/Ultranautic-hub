@@ -1845,7 +1845,7 @@ function refreshProps(){const pp=$('props');const ids=sel;if(!ids.length){pp.inn
   +propRow('Brightness',`<input type="number" step="0.1" data-L="Brightness" value="${L.Brightness}">`)+propRow('Ambient',`<input type="color" data-L="Ambient" value="${COLOR_HEX(L.Ambient)}">`)+propRow('SunColor',`<input type="color" data-L="SunColor" value="${COLOR_HEX(L.SunColor)}">`)
   +propRow('FogStart',`<input type="number" data-L="FogStart" value="${L.FogStart}">`)+propRow('FogEnd',`<input type="number" data-L="FogEnd" value="${L.FogEnd}">`)+propRow('FogColor',`<input type="color" data-L="FogColor" value="${COLOR_HEX(L.FogColor||'#cfe6ff')}">`);}
  else if(id==='Workspace'){const Wk=S.workspace;h+=propRow('Gravity',`<input type="number" data-Wk="Gravity" value="${Wk.Gravity}">`)+propRow('RespawnTime',`<input type="number" data-Wk="RespawnTime" value="${Wk.RespawnTime}">`)+propRow('FallenPartsDestroyHeight',`<input type="number" data-Wk="FallenPartsDestroyHeight" value="${Wk.FallenPartsDestroyHeight}">`);}
- else if(id==='Players'){const A=Object.assign({},BOT_DEF,{DisplayName:'You'},S.avatar||{});h+='<div class="hint">Your avatar:</div>'+['HeadColor','TorsoColor','LeftArmColor','RightArmColor','LeftLegColor','RightLegColor'].map(k=>propRow(k.replace('Color',''),`<input type="color" data-A="${k}" value="${COLOR_HEX(A[k])}">`)).join('')
+ else if(id==='Players'){const A=Object.assign({},BOT_DEF,{DisplayName:'You'},S.avatar||{});h+=propRow('Cube color',`<input type="color" data-A="TorsoColor" value="${COLOR_HEX(A.TorsoColor)}">`)
   +propRow('WalkSpeed',`<input type="number" data-A="WalkSpeed" value="${A.WalkSpeed}">`)+propRow('JumpPower',`<input type="number" data-A="JumpPower" value="${A.JumpPower}">`)+propRow('Health',`<input type="number" data-A="Health" value="${A.Health}">`)+propRow('Scale',`<input type="number" step="0.1" data-A="Scale" value="${A.Scale||1}">`)+propRow('Character',`<select data-A="Character">${['Normal','Invisible','None'].map(x=>`<option${(A.Character||'Normal')===x?' selected':''}>${x}</option>`).join('')}</select>`)+'<div class="hint">Invisible: you are there but nobody sees you. None: there is no character at all, for games where you only control parts (use Start controlling at play on the part).</div>';}
  else if(id==='StarterGui'){h+=propRow('ShowHealth',`<input type="checkbox" data-SG="ShowHealth"${S.startergui.ShowHealth?' checked':''}>`)+propRow('ShowLeaderboard',`<input type="checkbox" data-SG="ShowLeaderboard"${S.startergui.ShowLeaderboard?' checked':''}>`);}
  else if(typeof id==='string'){h='<div class="hint">'+id+' — '+({StarterPack:'tools you start with: use #give_tool in a script',Teams:'make teams with #team_create = Red : red',Scripts:'game scripts run when you press Play. Add one with ＋',Storage:'keep things here that aren\'t in the world'}[id]||'')+'</div>';}
@@ -1860,15 +1860,16 @@ function refreshProps(){const pp=$('props');const ids=sel;if(!ids.length){pp.inn
   if(o.cls==='Bot'){h+=propRow('Position',vecInputs('Position',p.Position))+propRow('Yaw',`<input type="number" data-k="Yaw" value="${p.Yaw}">`)+propRow('Name tag',`<input data-k="DisplayName" value="${esc(p.DisplayName)}">`)
    +propRow('Behavior',`<select data-k="Behavior">${['Static','Idle','Wander','Chase','Follow','Flee','Patrol','Guard','Dance','Circle','Copy'].map(b=>`<option${b===p.Behavior?' selected':''}>${b}</option>`).join('')}</select>`)
    +['Health','WalkSpeed','JumpPower','Scale'].map(k=>propRow(k,`<input type="number" step="any" data-k="${k}" value="${p[k]}">`)).join('')+propRow('Pushable',`<input type="checkbox" data-k="Pushable"${p.Pushable!==false?' checked':''}>`)+propRow('Respawn',`<input type="checkbox" data-k="Respawn"${p.Respawn?' checked':''}>`)+propRow('Face',`<input type="checkbox" data-k="Face"${p.Face!==false?' checked':''}>`)
-   +['HeadColor','TorsoColor','LeftArmColor','RightArmColor','LeftLegColor','RightLegColor'].map(k=>propRow(k.replace('Color',''),`<input type="color" data-k="${k}" value="${COLOR_HEX(p[k])}">`)).join('');}
+   +propRow('Cube color',`<input type="color" data-k="TorsoColor" value="${COLOR_HEX(p.TorsoColor)}">`);}
   if(o.cls==='Model'){const bb=bboxOf(partsOf(o));h+=propRow('Pivot',vecInputs('Pivot',bb.c));}
   if(o.cls==='Part'||o.cls==='Bot'||o.cls==='Script')h+=`<button class="codebtn" id="pcode">📝 Code (${(o.code||'').split('\n').filter(l=>l.trim()).length} lines)</button>`;}
  pp.innerHTML=h;
  pp.querySelectorAll('input,select').forEach(el=>{const ev=el.type==='range'||el.type==='color'?'input':'change';el.addEventListener(ev,()=>{applyProp(el);if(el.type!=='range'&&el.type!=='color')refreshProps();});if(el.type==='range'||el.type==='color')el.addEventListener('change',()=>{commit();refreshProps();});});
  const cb=$('pcode');if(cb)cb.onclick=()=>openCode(byId(id));}
 function applyProp(el){const v=el.type==='checkbox'?el.checked:el.type==='number'||el.type==='range'?parseFloat(el.value):el.value;
- if(el.dataset.L){S.lighting[el.dataset.L]=v;if(el.type!=='range'&&el.type!=='color')commit();return;}if(el.dataset.Wk){S.workspace[el.dataset.Wk]=v;commit();return;}if(el.dataset.SG){S.startergui[el.dataset.SG]=v;commit();return;}
- if(el.dataset.A){S.avatar=S.avatar||{};S.avatar[el.dataset.A]=v;if(el.type!=='color')commit();return;}
+ /* HTML makes data-A into data-a, so read both spellings */const D=el.dataset,dL=D.L||D.l,dW=D.Wk||D.wk,dS=D.SG||D.sg,dA=D.A||D.a;
+ if(dL){S.lighting[dL]=v;if(el.type!=='range'&&el.type!=='color')commit();return;}if(dW){S.workspace[dW]=v;commit();return;}if(dS){S.startergui[dS]=v;commit();return;}
+ if(dA){S.avatar=S.avatar||{};S.avatar[dA]=v;if(el.type!=='color')commit();return;}
  const objs=sel.map(byId).filter(Boolean);if(el.dataset.name){if(objs[0]){objs[0].name=el.value;if(objs[0].cls==='Bot')objs[0].props.DisplayName=el.value;}commit();refreshExplorer();return;}
  const k=el.dataset.k;if(!k)return;
  if(k==='Pivot'){const o=objs[0];const bb=bboxOf(partsOf(o));const nc=bb.c.slice();nc[+el.dataset.i]=v;const d=sub(nc,bb.c);partsOf(o).forEach(q=>q.props.Position=add(q.props.Position,d));descendants(o.id).filter(x=>x.cls==='Bot').forEach(b=>b.props.Position=add(b.props.Position,d));commit();return;}
@@ -2610,7 +2611,7 @@ window.bxPreviewBuild=function(push){if(!AE&&!CE)return false;
  push({m:partMatrix({Position:[0,-0.25,0],Orientation:[0,0,90],Size:[0.4,15.8,15.8]}),mesh:GEO.Cylinder,col:'#2e313a',mat:1,alpha:1,size:[0.4,15.8,15.8]},{pv:1});
  let pose={pos:[0,0,0],yaw:0,scale:1,joints:{}};if(AE){const s=sampleAnim(AE.A,AE.t);pose.joints=s.j;pose.rootY=s.h||0;pose.jp=s.p;pose.js=s.s;}
  const hi=AE?(JUI.find(x=>x[1]===AE.j)||[])[2]:CE&&CE.acc!=null?'acc'+CE.acc:null;bxDrawRig(push,rigMatrices(pose),studioLook(),{pv:1},false,1,hi);return true;};
-const _dov=drawOverlay;drawOverlay=function(){if(AE||CE){if(ov.width!==cv.width||ov.height!==cv.height){ov.width=cv.width;ov.height=cv.height;}oc.clearRect(0,0,ov.width,ov.height);HANDLES=[];if(AE)try{aeGizDraw();}catch(e){}return;}_dov();};
+const _dov=drawOverlay;drawOverlay=function(){if(AE||CE){if(ov.width!==cv.width||ov.height!==cv.height){ov.width=cv.width;ov.height=cv.height;}oc.clearRect(0,0,ov.width,ov.height);HANDLES=[];if(AE)try{aeGizDraw();}catch(e){}if(CE)try{ceGizDraw();}catch(e){}return;}_dov();};
 /* move / rotate / size handles for the picked body part */
 const AXC=['#ff5a5a','#5ad16a','#4d8dff'],AXV=[[1,0,0],[0,1,0],[0,0,1]];let GZ=[];
 function aeGizFrame(){const s=aePose();const pose={pos:[0,0,0],yaw:0,scale:1,joints:s.j,rootY:s.h||0,jp:s.p,js:s.s};const M=rigMatrices(pose);const j=AE.j;const part=(JUI.find(x=>x[1]===j)||[])[2]||'Torso';
@@ -2644,6 +2645,7 @@ vw.addEventListener('pointerdown',e=>{if(!AE&&!CE)return;if(e.target!==ov&&e.tar
  const [x,y]=vxy2(e);const pk=pick(x,y);
  if(AE){const g=aeGizHit(x,y);if(g){const cur=aePose();sdrag={mode:'giz',g,x,y,cx:e.clientX,cy:e.clientY,r:clone(cur.j[AE.j]||[0,0,0]),p:clone(cur.p[AE.j]||[0,0,0]),s:clone(cur.s[AE.j]||[1,1,1]),h:cur.h||0};return;}}
  if(AE&&pk&&pk.pv&&pk.limb){AE.j=LIMB2J[pk.limb];aeSideUI();sdrag={mode:'orbit',x:e.clientX,y:e.clientY};return;}
+ if(CE&&CE.acc!=null){const g=ceGizHit(x,y);if(g){const a=CE.t.Acc[CE.acc];sdrag={mode:'cegiz',g,x,y,a0:{pos:(a.pos||[0,0,0]).slice(),rot:(a.rot||[0,0,0]).slice(),size:(a.size||[1,1,1]).slice()}};return;}}
  if(CE&&pk&&pk.pv&&pk.acc!=null){CE.acc=pk.acc;ceUI();const a=CE.t.Acc[pk.acc];sdrag={mode:'acc',x:e.clientX,y:e.clientY,start:(a.pos||[0,0,0]).slice()};return;}
  sdrag={mode:'orbit',x:e.clientX,y:e.clientY};},true);
 vw.addEventListener('pointermove',e=>{if(!AE&&!CE)return;if(!ptrs.has(e.pointerId))return;e.stopPropagation();ptrs.set(e.pointerId,[e.clientX,e.clientY]);if(!sdrag)return;
@@ -2651,11 +2653,38 @@ vw.addEventListener('pointermove',e=>{if(!AE&&!CE)return;if(!ptrs.has(e.pointerI
  const dx=e.clientX-sdrag.x,dy=e.clientY-sdrag.y;
  if(sdrag.mode==='orbit'){cam.yaw-=dx*0.008;cam.pitch=clamp(cam.pitch+dy*0.006,-0.6,1.3);sdrag.x=e.clientX;sdrag.y=e.clientY;return;}
  if(sdrag.mode==='giz'){aeGizDrag(sdrag,vxy2(e));return;}
+ if(sdrag.mode==='cegiz'){ceGizDrag(sdrag,vxy2(e));return;}
  if(sdrag.mode==='pose'){const s=sdrag.start,k=0.6,fr=Math.cos(cam.yaw)>=0?1:-1;let v;if(AE.j==='Neck'||AE.j==='Root')v=[s[0]+dy*k,s[1]+dx*k*fr,s[2]];else v=[s[0]+dy*k,s[1],s[2]+dx*k*fr];aeSetJoint(AE.j,v.map(q=>Math.round(clamp(q,-180,180))));return;}
  if(sdrag.mode==='acc'){const a=CE.t.Acc[CE.acc];if(!a)return;const sc=cam.dist*0.0016;const r=[Math.cos(cam.yaw),0,-Math.sin(cam.yaw)];const p=add(add(sdrag.start,mul(r,dx*sc)),[0,-dy*sc,0]);a.pos=p.map(v=>Math.round(v*100)/100);ceFieldsSync();}},true);
-const endS=e=>{if(!AE&&!CE)return;if(ptrs.has(e.pointerId)){ptrs.delete(e.pointerId);e.stopPropagation();if(sdrag&&(sdrag.mode==='pose'||sdrag.mode==='acc'||sdrag.mode==='giz'))commit();sdrag=null;}};
+const endS=e=>{if(!AE&&!CE)return;if(ptrs.has(e.pointerId)){ptrs.delete(e.pointerId);e.stopPropagation();if(sdrag&&(sdrag.mode==='pose'||sdrag.mode==='acc'||sdrag.mode==='giz'||sdrag.mode==='cegiz')){commit();if(sdrag.mode==='cegiz')ceUI();}sdrag=null;}};
 vw.addEventListener('pointerup',endS,true);vw.addEventListener('pointercancel',endS,true);
 document.addEventListener('keydown',e=>{if(!AE&&!CE&&!window.bxGE)return;if(e.target.matches&&e.target.matches('input,textarea,select'))return;if(window.bxGE&&window.bxGEKey&&bxGEKey(e)){e.preventDefault();e.stopPropagation();return;}if(AE&&e.key===' '){AE.playing=!AE.playing;aeTimeUI();}e.stopPropagation();},true);
+
+/* ---------- character parts: Move / Turn / Size handles ---------- */
+let CEF=null;window.bxCEAccFrame=(i,frameM,charM,k)=>{if(CE&&i===CE.acc)CEF={frameM,charM,k};};
+const CEC=['#ff5a5a','#5ad16a','#4d8dff'],CEV=[[1,0,0],[0,1,0],[0,0,1]];let CGZ=[];
+function ceFrame(){if(!CE||CE.acc==null||!CEF)return null;const a=CE.t.Acc[CE.acc];if(!a)return null;const c=M4.xf(CEF.frameM,[0,0,0]);const o=M4.xf(CEF.charM,[0,0,0]);
+ const base=[0,1,2].map(i=>norm(sub(M4.xf(CEF.charM,CEV[i]),o)));const RM=M4.mul(CEF.frameM,eulerM(a.rot||[0,0,0]));const rot=[0,1,2].map(i=>norm(sub(M4.xf(RM,CEV[i]),c)));const ext=(a.size||[1,1,1]).map(v=>v/2);return {c,base,rot,ext,a};}
+function ceGizDraw(){CGZ=[];CEF=CEF&&CE&&CE.acc!=null?CEF:null;const F=ceFrame();if(!F)return;const dpr=ov.width/Math.max(1,ov.clientWidth);const tool=CE.tool||'move';const C=project(F.c);if(!C)return;oc.save();oc.lineCap='round';
+ if(tool==='turn'){const R=Math.max(0.8,Math.max(...F.ext)+0.3);[0,1,2].forEach(ax=>{const u=F.base[(ax+1)%3],v=F.base[(ax+2)%3];const pts=[];for(let i=0;i<=56;i++){const t=i/56*Math.PI*2;pts.push(project(add(F.c,add(mul(u,Math.cos(t)*R),mul(v,Math.sin(t)*R)))));}
+  oc.strokeStyle=CEC[ax];oc.lineWidth=3.2*dpr;oc.beginPath();let st=false;pts.forEach(q=>{if(!q){st=false;return;}if(!st){oc.moveTo(q[0],q[1]);st=true;}else oc.lineTo(q[0],q[1]);});oc.stroke();CGZ.push({kind:'ring',ax,pts:pts.filter(Boolean),c:C});});}
+ else{[0,1,2].forEach(ax=>{[1,-1].forEach(sg=>{if(tool==='move'&&sg<0)return;const dir=tool==='size'?F.rot[ax]:F.base[ax];const Lw=tool==='size'?F.ext[ax]+0.45:Math.max(1,Math.max(...F.ext)+0.6);const E=project(add(F.c,mul(dir,Lw*sg)));if(!E)return;
+  oc.strokeStyle=CEC[ax];oc.fillStyle=CEC[ax];oc.lineWidth=3*dpr;oc.beginPath();oc.moveTo(C[0],C[1]);oc.lineTo(E[0],E[1]);oc.stroke();
+  if(tool==='move'){const d=norm([E[0]-C[0],E[1]-C[1],0]);const n=[-d[1],d[0]];const hh=13*dpr;oc.beginPath();oc.moveTo(E[0]+d[0]*hh,E[1]+d[1]*hh);oc.lineTo(E[0]+n[0]*hh*0.55,E[1]+n[1]*hh*0.55);oc.lineTo(E[0]-n[0]*hh*0.55,E[1]-n[1]*hh*0.55);oc.closePath();oc.fill();}
+  else{const hh=7*dpr;oc.fillRect(E[0]-hh,E[1]-hh,hh*2,hh*2);oc.strokeStyle='#fff';oc.lineWidth=1.5*dpr;oc.strokeRect(E[0]-hh,E[1]-hh,hh*2,hh*2);}
+  CGZ.push({kind:tool,ax,sg,c:C,e:E,len:Lw});});});
+  if(tool==='size'){const hh=8*dpr;oc.fillStyle='#fff';oc.fillRect(C[0]-hh,C[1]-hh,hh*2,hh*2);CGZ.push({kind:'all',c:C,e:C});}}
+ oc.restore();}
+function ceGizHit(x,y){const dpr=ov.width/Math.max(1,ov.clientWidth);let best=null,bd=22*dpr;CGZ.forEach(g=>{let d=1e9;if(g.kind==='ring')g.pts.forEach(q=>{d=Math.min(d,Math.hypot(q[0]-x,q[1]-y));});else if(g.kind==='all')d=Math.hypot(g.c[0]-x,g.c[1]-y)-4*dpr;
+  else{d=Math.hypot(g.e[0]-x,g.e[1]-y);const vx=g.e[0]-g.c[0],vy=g.e[1]-g.c[1],l2=vx*vx+vy*vy;if(l2>1){const t=clamp(((x-g.c[0])*vx+(y-g.c[1])*vy)/l2,0.3,1);d=Math.min(d,Math.hypot(g.c[0]+vx*t-x,g.c[1]+vy*t-y)+4*dpr);}}if(d<bd){bd=d;best=g;}});return best;}
+function ceGizDrag(sd,[x,y]){const a=CE&&CE.t.Acc[CE.acc];if(!a)return;const g=sd.g,a0=sd.a0;const r2=v=>Math.round(v*100)/100;
+ if(g.kind==='ring'){const C=g.c;if(Math.hypot(x-C[0],y-C[1])<6)return;const lx=sd.lx==null?sd.x:sd.lx,ly=sd.ly==null?sd.y:sd.ly;let da=(Math.atan2(y-C[1],x-C[0])-Math.atan2(ly-C[1],lx-C[0]))/D2R;if(da>180)da-=360;if(da<-180)da+=360;sd.lx=x;sd.ly=y;
+  if(sd.sgn==null){const F=ceFrame();sd.sgn=F&&dot(sub(EYE||camEye(),F.c),F.base[g.ax])>0?-1:1;}sd.acc=(sd.acc||0)+da;const r=a0.rot.slice();r[g.ax]=Math.round((a0.rot[g.ax]+sd.acc*sd.sgn)/5)*5;a.rot=r;}
+ else if(g.kind==='all'){const k=Math.max(0.05,1-(y-sd.y)/(ov.height*0.4));a.size=a0.size.map(v=>r2(Math.max(0.05,v*k)));}
+ else{const sv=[g.e[0]-g.c[0],g.e[1]-g.c[1]];const sl=Math.hypot(sv[0],sv[1])||1;const pix=((x-sd.x)*sv[0]+(y-sd.y)*sv[1])/sl;const amt=pix*(g.len/sl);
+  if(g.kind==='move'){const p=a0.pos.slice();p[g.ax]=r2(a0.pos[g.ax]+amt/(CEF?CEF.k:1));a.pos=p;}
+  else{const z=a0.size.slice();z[g.ax]=r2(Math.max(0.05,a0.size[g.ax]+amt*g.sg*1));a.size=z;}}
+ document.querySelectorAll('#ce_side [data-v]').forEach(i=>{const k=i.dataset.v;const v=a[k];if(v)i.value=+(+v[+i.dataset.i]).toFixed(2);});}
 
 /* ---------- Animation editor ---------- */
 function aePose(){if(AE.draft&&Math.abs(AE.draft.t-AE.t)<0.021)return fullKey(AE.draft);return sampleAnim(AE.A,AE.t);}
@@ -2795,7 +2824,7 @@ const ACC_PRESETS={
  'Custom part':[{n:'My part',limb:'Head',shape:'Block',size:[0.8,0.8,0.8],pos:[0,1.2,0],color:'#ffcc33',mat:'SmoothPlastic'}]};
 const LOOK_MATS=MATERIALS.filter(m=>m!=='Truss'&&m!=='Grid');
 function openCharEditor(target,label){closeStudios();CE={t:target,label,acc:null,sec:{colors:1,face:1,shirt:0,tex:0,acc:1}};CE.t.Acc=Array.isArray(CE.t.Acc)?CE.t.Acc:[];CE.t.Mats=CE.t.Mats||{};studioCam(true);cam.yaw=0.5;document.body.classList.add('studio');
- const d=document.createElement('div');d.id='ced';d.className='studio-ui';d.innerHTML=`<div class="stop"><span class="stt">🎨 Character</span><span class="stsub">${esc(label)}</span><span style="flex:1"></span><button class="tb sdone" id="ce_done">✔<span class="lbl"> Done</span></button></div><div class="sside wide" id="ce_side"></div><div class="shint">Drag empty space to turn the view. Tap a decoration to pick it, then drag it to move it.</div>`;
+ const d=document.createElement('div');d.id='ced';d.className='studio-ui';d.innerHTML=`<div class="stop"><span class="stt">🎨 Character</span><span class="stsub">${esc(label)}</span><span style="flex:1"></span><button class="tb sdone" id="ce_done">✔<span class="lbl"> Done</span></button></div><div class="sside wide" id="ce_side"></div><div class="shint">Drag empty space to turn the view. Tap a part to pick it, then use the Move, Turn and Size handles.</div>`;
  $('view').appendChild(d);$('ce_done').onclick=closeCharEditor;ceUI();}
 window.openCharEditor=openCharEditor;
 function closeCharEditor(){if(!CE)return;CE=null;const p=$('ced');if(p)p.remove();studioCam(false);document.body.classList.remove('studio');commit();refreshAll();}
@@ -2805,10 +2834,10 @@ function ceUI(){if(!CE)return;const t=CE.t,L=bxLookOf(t),el=$('ce_side');if(!el)
  let h=sec('colors','Color',`<div class="ccols">${colRow('TorsoColor','Cube color',L.colors.Torso)}</div>`);
  h+=sec('tex','Texture',`<div class="srow"><label>Cube</label><select data-mat="Torso">${LOOK_MATS.map(m=>`<option${(t.Mats.Torso||'SmoothPlastic')===m?' selected':''}>${m}</option>`).join('')}</select></div>`);
  const A=t.Acc;const a=CE.acc!=null?A[CE.acc]:null;
- h+=sec('acc','Extra parts & decorations',`<div class="cadd">${Object.keys(ACC_PRESETS).map(k=>`<button class="tb" data-add="${k}">➕ ${k}</button>`).join('')}</div>
-  <div class="clist">${A.length?A.map((p,i)=>`<div class="citem${i===CE.acc?' on':''}" data-acc="${i}"><span class="csw" style="background:${COLOR_HEX(p.color)}"></span>${esc(p.n||'Part')}<small>${esc(p.limb)}</small></div>`).join(''):'<div class="hint">Nothing added yet. Pick one above.</div>'}</div>
-  ${a?`<div class="cedit"><div class="srow"><label>Name</label><input id="ca_n" value="${esc(a.n||'')}"></div>
-   <div class="srow"><label>Stuck to</label><select id="ca_limb">${LIMBS.map(l=>`<option${l===a.limb?' selected':''}>${l}</option>`).join('')}</select></div>
+ h+=sec('acc','Parts',`<div class="cadd"><button class="tb" data-add="Custom part">➕ Add a part</button></div>
+  <div class="clist">${A.length?A.map((p,i)=>`<div class="citem${i===CE.acc?' on':''}" data-acc="${i}"><span class="csw" style="background:${COLOR_HEX(p.color)}"></span>${esc(p.n||'Part')}</div>`).join(''):'<div class="hint">Nothing added yet. Pick one above.</div>'}</div>
+  ${a?`<div class="cedit"><div class="srow"><label>Handles</label><span class="cetools">${[['move','Move'],['turn','Turn'],['size','Size']].map(([k,l])=>`<button class="tb${(CE.tool||'move')===k?' on':''}" data-cet="${k}">${l}</button>`).join('')}</span></div><div class="srow"><label>Name</label><input id="ca_n" value="${esc(a.n||'')}"></div>
+   
    <div class="srow"><label>Shape</label><select id="ca_shape">${['Block','Ball','Cylinder','Wedge','CornerWedge','Cone'].map(s=>`<option${s===a.shape?' selected':''}>${s}</option>`).join('')}</select></div>
    <div class="srow"><label>Color</label><input type="color" id="ca_color" value="${COLOR_HEX(a.color)}"></div>
    <div class="srow"><label>Texture</label><select id="ca_mat">${LOOK_MATS.map(m=>`<option${(a.mat||'SmoothPlastic')===m?' selected':''}>${m}</option>`).join('')}</select></div>
@@ -2819,6 +2848,7 @@ function ceUI(){if(!CE)return;const t=CE.t,L=bxLookOf(t),el=$('ce_side');if(!el)
  el.innerHTML=h;el.scrollTop=st;
  const ch=()=>{commit();};
  el.querySelectorAll('[data-sec]').forEach(b=>b.onclick=()=>{CE.sec[b.dataset.sec]=!CE.sec[b.dataset.sec];ceUI();});
+ el.querySelectorAll('[data-cet]').forEach(b=>b.onclick=()=>{CE.tool=b.dataset.cet;ceUI();});
  el.querySelectorAll('[data-c]').forEach(i=>{i.oninput=()=>{t[i.dataset.c]=i.value;};i.onchange=()=>{ch();ceUI();};});
  const hc=$('ce_hands');if(hc)hc.onchange=()=>{t.NoHands=!hc.checked;ch();};const sc=$('ce_shoes');if(sc)sc.onchange=()=>{t.NoShoes=!sc.checked;ch();};
  el.querySelectorAll('[data-face]').forEach(b=>b.onclick=()=>{const v=b.dataset.face;if(v==='Upload'){$('ce_fimg').click();return;}t.FaceStyle=v;t.Face=v!=='None';ch();ceUI();});
@@ -2828,7 +2858,7 @@ function ceUI(){if(!CE)return;const t=CE.t,L=bxLookOf(t),el=$('ce_side');if(!el)
  el.querySelectorAll('[data-mat]').forEach(s=>s.onchange=()=>{t.Mats[s.dataset.mat]=s.value;ch();});const am=$('ce_allmat');if(am)am.onclick=()=>{const m=t.Mats.Torso||'SmoothPlastic';LIMBS.forEach(k=>t.Mats[k]=m);ch();ceUI();};
  el.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const L2=clone(ACC_PRESETS[b.dataset.add]);L2.forEach(p=>{p.rot=p.rot||[0,0,0];A.push(p);});CE.acc=A.length-1;CE.sec.acc=1;ch();ceUI();});
  el.querySelectorAll('[data-acc]').forEach(r=>r.onclick=()=>{CE.acc=+r.dataset.acc;ceUI();});
- if(a){$('ca_n').oninput=e=>{a.n=e.target.value;};$('ca_n').onchange=()=>{ch();ceUI();};$('ca_limb').onchange=e=>{a.limb=e.target.value;ch();ceUI();};$('ca_shape').onchange=e=>{a.shape=e.target.value;ch();};
+ if(a){$('ca_n').oninput=e=>{a.n=e.target.value;};$('ca_n').onchange=()=>{ch();ceUI();};$('ca_shape').onchange=e=>{a.shape=e.target.value;ch();};
   $('ca_color').oninput=e=>{a.color=e.target.value;};$('ca_color').onchange=()=>{ch();ceUI();};$('ca_mat').onchange=e=>{a.mat=e.target.value;ch();};$('ca_tr').oninput=e=>{a.transp=parseFloat(e.target.value)||0;};$('ca_tr').onchange=ch;
   el.querySelectorAll('[data-v]').forEach(i=>i.oninput=()=>{const k=i.dataset.v;a[k]=(a[k]||(k==='size'?[1,1,1]:[0,0,0])).slice();let v=parseFloat(i.value);if(isNaN(v))return;if(k==='size')v=Math.max(0.05,v);a[k][+i.dataset.i]=v;});
   el.querySelectorAll('[data-v]').forEach(i=>i.onchange=ch);
@@ -2853,7 +2883,7 @@ refreshExplorer=function(){_refEx();const ex=$('explorer');
    el.onclick=e=>{if(e.target.closest&&e.target.closest('[data-tw]')){expanded[id]=!expanded[id];refreshExplorer();return;}if(groupPick.has(id))groupPick.delete(id);else groupPick.add(id);refreshExplorer();};el.ondblclick=null;});}
  if(exTab==='Animations')ex.innerHTML=animTabHTML(),bindAnimTab(ex);
  if(exTab==='GUI'&&window.bxGuiTab)bxGuiTab(ex);
- if(exTab==='Players'){const b=document.createElement('button');b.className='exact';b.innerHTML='🎨 Edit my cube (color, texture, decorations)';b.onclick=()=>{S.avatar=S.avatar||{};openCharEditor(S.avatar,'Your character');};const f=ex.querySelector('.exact');if(f)f.after(b);else ex.prepend(b);}};
+ if(exTab==='Players'){const b=document.createElement('button');b.className='exact';b.innerHTML='🎨 Edit my cube (color, texture, parts)';b.onclick=()=>{S.avatar=S.avatar||{};openCharEditor(S.avatar,'Your character');};const f=ex.querySelector('.exact');if(f)f.after(b);else ex.prepend(b);}};
 function animTabHTML(){const L=anims();const tl=k=>(TRIGS.find(x=>x[0]===k)||[k,k])[1];
  return `${newAnimOpen?`<div class="mkmenu"><b>🎬 New animation</b><input id="na_name" placeholder="Name (e.g. Wave)" value=""><label class="mmw">Plays when <select id="na_trig">${TRIGS.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></label>
   <label class="mmw">Start from <select id="na_pre">${Object.keys(PRESETS).map(p=>`<option>${p}</option>`).join('')}</select></label><div class="exrow"><button class="exact on" data-a="mk">✔ Create and edit</button><button class="exact" data-a="cx">✕ Cancel</button></div></div>`
@@ -3257,6 +3287,7 @@ window.bxCubeDraw=function(push,M,look,ref,selOn,alpha,hi){alpha=alpha==null?1:a
  push({m,mesh:CUBE,inv:!!(ref&&ref.h&&ref.h.inv),col:look.colors.Torso,mat:matIndex(look.mats.Torso||'SmoothPlastic'),alpha,size:[CS,CS,CS],sel:selOn||(hi&&hi==='Torso')},lref);
  look.acc.forEach((a,i)=>{const an=ANCH[a.limb||'Head']||ANCH.Head;const p=a.pos||[0,0,0];const off=(a.limb||'Head')==='Head'?[p[0],p[1]-0.1,p[2]]:(a.limb==='Torso'?p.map(v=>v*1.55):p);const sz=a.size||[1,1,1];
   const mm=M4.mul(m,M4.mul(M4.tr(an[0]+off[0],an[1]+off[1],an[2]+off[2]),M4.mul(eulerM(a.rot||[0,0,0]),M4.sc(...sz))));
+  if(ref&&ref.pv&&window.bxCEAccFrame)bxCEAccFrame(i,M4.mul(m,M4.tr(an[0]+off[0],an[1]+off[1],an[2]+off[2])),m,(a.limb||'Head')==='Torso'?1.55:1);
   push({m:mm,mesh:GEO[a.shape]||GEO.Block,col:COLOR_HEX(a.color||'#888'),mat:matIndex(a.mat||'SmoothPlastic'),alpha:alpha*(1-(a.transp||0)),size:sz,sel:selOn||(hi&&hi==='acc'+i),glow:a.mat==='Neon'?0.3:0},ref&&ref.pv?{pv:1,acc:i}:ref);});};
 /* when it breaks, each piece is a small cube */
 window.bxCubeChunk=function(push,b){const h=b.hum,look=h.look||bxLookOf({});const m=M4.mul(M4.fromR(b.R,b.st.Position),M4.sc(h.size||1,h.size||1,h.size||1));
@@ -7572,7 +7603,7 @@ const T=[
  '- Bot code runs on the bot: `#chase`, `#attack = 20`, `#say = Hello`.',
  'Bots show a name tag and health bar while playing. Turn these off in Settings.']],
 ['Your character',[
- 'Players > Edit my cube changes how you look: cube color, texture and decorations.',
+ 'Players > Edit my cube changes how you look: cube color, texture and parts you add (Move, Turn and Size handles). Character in Properties can be Normal, Invisible or None.',
  '- WalkSpeed, JumpPower, Health and Scale are in Properties on the Players tab.',
  '- Player code runs on you: try `#immortal` or `#walk_fast`.',
  '- Inventory and Hotbar (Players tab) set how many slots, their size, colors and where the bar sits.',
