@@ -235,7 +235,7 @@
   $('shipBtn').onclick = () => { if (window.NAUTIC_GC && !(G && G.ship)) { if (Flight.flying) Flight.getUp(); else if (typeof openHangar === 'function') openHangar(); } else toggleShip(); };
 
   // ---------- new buttons (only on the beta account for now): map, friends, photo mode, settings ----------
-  const Extra = { look: 1, photo: false, closeAll() { ['friendsBox', 'setBox'].forEach(id => { const el = $(id); if (el) el.classList.add('hidden'); }); } };
+  const Extra = { look: 1, photo: false, closeAll() { ['friendsBox', 'setBox', 'climBox'].forEach(id => { const el = $(id); if (el) el.classList.add('hidden'); }); } };
   try { Extra.look = Math.max(0.4, Math.min(2.2, +localStorage.getItem('funz.look') || 1)); } catch (e) {}
   Extra.setPhoto = on => {
     if (!window.NAUTIC_NEW || Extra.photo === on) return; Extra.photo = on;
@@ -1701,6 +1701,13 @@
     const wx = sec('sun', 'Weather');
     for (const [m, n] of [['auto', 'Normal'], ['clear', 'Clear'], ['cloudy', 'Cloudy'], ['rain', 'Rain'], ['storm', 'Storm']]) wx.append(tbtn(n, () => runAdmin({ cmd: 'weather', mode: m }), G.wx === m));
     wx.append(tbtn('Lightning', () => runAdmin({ cmd: 'flash' })));
+    if (window.Climate && Climate.on) { // seasons and climate (beta: only changes them on this device)
+      const se = sec('sun', 'Season (only on your device while in beta)'), ps = Climate.pick.season;
+      se.append(tbtn('Normal', () => { Climate.setSeason(null); renderAdmin(); }, ps == null));
+      Climate.SEASONS.forEach((S, i) => se.append(tbtn(S.name, () => { Climate.setSeason(i); renderAdmin(); }, ps === i)));
+      const cl = sec('sun', 'Climate'), pp = Climate.pick.push || 0;
+      for (const [v, n] of [[-4, 'Much cooler'], [-2, 'Cooler'], [0, 'Normal'], [2, 'Warmer'], [4, 'Much warmer']]) cl.append(tbtn(n, () => { Climate.setPush(v); renderAdmin(); }, pp === v));
+    }
     const tp = sec('go', 'Teleport');
     for (const [w, n] of [['plaza', 'Plaza'], ['station', 'Station'], ['parkour', 'Parkour'], ['up', 'Up high'], ['1', 'Beach'], ['3', 'Forest'], ['4', 'Desert'], ['5', 'Snow'], ['6', 'Mountains'], ['7', 'Swamp'], ['8', 'Glow fields'], ['0', 'Ocean'], ['space', 'Space'], ['sea', 'Coral kingdom'], ['crystal', 'Crystal hollow']]) tp.append(tbtn(n, () => teleportTo(w)));
     tp.append(tbtn('Bring everyone', () => runAdmin({ cmd: 'bringall' })));
@@ -2000,6 +2007,58 @@
   function onResize() { if (G && G.game) G.game.resize(); document.body.classList.toggle('small', innerWidth < 600); }
   addEventListener('resize', onResize);
 
+  // ---------- seasons and temperature (owner beta, js/climate.js) ----------
+  // what the air is like where you are, worked out a few times a second; the clock shows it, the climate panel explains it
+  function climateHere(b) {
+    const g = G.game, R = g.realm;
+    if (insideStation(b.p) || (g.shipHook && g.shipHook.aboard && g.shipHook.aboard())) return { inside: 1 };
+    if (R) return R.space ? { space: 1 } : null; // the secret worlds have no weather
+    if (window.Bases && Bases.inside && Bases.inside(G)) return { cave: 1 };
+    if (g.cave || g.inCavern) return { cave: 1 };
+    const inf = g.T.info(b.p[0], b.p[2]);
+    return { b: inf.b, h: b.p[1] - SEA, water: b.p[1] < SEA - 0.4, dark: G.dark || 0, rain: g.rain || 0, cold: isLorRegion(G.region) ? 1 : 0, hot: VOLCANO.on && (!G.region || G.region === 'berekor') && Math.hypot(b.p[0] - VOLCANO.x, b.p[2] - VOLCANO.z) < VOLCANO.R * 0.35 ? 12 : 0 };
+  }
+  function climateTick(dt, b) {
+    const now = performance.now();
+    if (now - (G.climAt || 0) > 250) { G.climAt = now; G.climO = climateHere(b); G.climC = G.climO ? Climate.temp(G.climO) : null; }
+    const el = $('tempT'); if (!el) return;
+    G.game.tempC = G.climC; // below freezing the rain turns to snow (game.js)
+    if (G.climC == null) { if (!el.classList.contains('hidden')) el.classList.add('hidden'); return; }
+    const c = Climate.step(G.climC, dt), t = Climate.fmt(c);
+    if (el.textContent !== t) { el.textContent = t; el.style.color = Climate.colour(c); }
+    el.classList.remove('hidden');
+    if (G.climPanelOpen && now - (G.climPanelAt || 0) > 1000) { G.climPanelAt = now; renderClimate(); }
+  }
+  // the climate panel: tap the clock
+  function renderClimate() {
+    const box = $('climBox'); if (!box) return; const body = box.querySelector('.xBody'); body.textContent = '';
+    const now = Climate.now(), a = Climate.at(now), S = Climate.SEASONS[a.i], m = Climate.monsoon(now), g = Climate.global(now), tr = Climate.trend(now);
+    const line = (k, v, col) => { const r = document.createElement('div'); r.className = 'xRow'; const n = document.createElement('span'); n.className = 'xName'; n.textContent = k; const d = document.createElement('span'); d.textContent = v; if (col) d.style.color = col; r.append(n, d); body.appendChild(r); return r; };
+    const ttl = s => { const e = document.createElement('div'); e.className = 'aTitle'; e.textContent = s; body.appendChild(e); };
+    ttl('Here');
+    if (G.climC == null) line('Temperature', 'No weather in this world');
+    else { line('Temperature', Climate.fmt(G.climC), Climate.colour(G.climC)); line('Feels', Climate.feel(G.climC));
+      const o = G.climO || {}; line('Why', o.space ? 'Outer space' : o.inside ? 'Indoors' : o.cave ? 'Underground' : o.water ? 'In the water' : [BIOMES[o.b] ? BIOMES[o.b].name : '', (G.dark || 0) > 0.3 ? 'night' : 'day', (o.h || 0) > 60 ? 'high up' : '', (o.rain || 0) > 0.15 ? (G.game.snowing ? 'snowing' : 'raining') : '', o.cold ? 'above the cloud sea' : '', o.hot ? 'near the lava' : ''].filter(Boolean).join(', ')); }
+    const u = document.createElement('div'); u.className = 'xSeg'; for (const [v, n] of [['C', '°C'], ['F', '°F']]) { const bt = document.createElement('button'); bt.textContent = n; bt.classList.toggle('on', Climate.unit === v); bt.onclick = () => { Climate.setUnit(v); Climate.shown = null; renderClimate(); }; u.appendChild(bt); } body.appendChild(u);
+    ttl('Season');
+    const left = a.pinned ? 'Set by the owner' : (() => { const h = (1 - a.f) * 24; return h >= 1 ? Math.floor(h) + ' h ' + Math.floor((h % 1) * 60) + ' min left' : Math.floor(h * 60) + ' min left'; })();
+    line(S.name, left);
+    line('Next', Climate.SEASONS[(a.i + 1) % Climate.SEASONS.length].name);
+    if (a.i === 2) line('Monsoon', m < 0.95 ? (a.f < 0.5 ? 'Setting in' : 'Ending') : 'Full strength: heavy rain and many more storms');
+    else line('Monsoon', a.i === 1 ? 'Comes after summer' : 'Comes every Nautic year after summer');
+    ttl('The planet');
+    line(g > 0.5 ? 'Global warming' : g < -0.5 ? 'Global cooling' : 'Climate', (g > 0 ? '+' : '') + g.toFixed(1) + '° from normal', g > 0 ? '#ff9a5a' : '#7fb8ff');
+    line('Going', tr > 0.05 ? 'Warming up' : tr < -0.05 ? 'Cooling down' : 'Steady');
+    line('Effect', g > 1 ? 'Hotter everywhere, more storms' : g < -1 ? 'Colder everywhere, more snow, fewer storms' : 'About normal');
+    const cv = document.createElement('canvas'); cv.width = 320; cv.height = 120; cv.style.width = '100%'; body.appendChild(cv); Climate.graph(cv);
+  }
+  if (window.Climate && Climate.on) {
+    const box = document.createElement('div'); box.id = 'climBox'; box.className = 'xPanel hidden'; box.innerHTML = '<div class="aHead"><b>Weather and climate</b><button class="iconBtn">' + icon('close', 18) + '</button></div><div class="xBody"></div>';
+    box.querySelector('.iconBtn').onclick = () => { box.classList.add('hidden'); if (G) G.climPanelOpen = false; }; $('hud').appendChild(box);
+    const t = document.createElement('span'); t.id = 'tempT'; t.className = 'hidden'; $('clockT').after(t);
+    $('clock').classList.add('tap'); $('clock').onclick = () => { if (!G) return; const open = box.classList.contains('hidden'); Extra.closeAll(); $('bag').classList.add('hidden'); box.classList.toggle('hidden', !open); G.climPanelOpen = open; if (open) renderClimate(); };
+  }
+
   // ---------- what you've done (for quests) and which music to play ----------
   function track(now, dt) {
     const b = G.body, lp = G.lastP || b.p, d = Math.hypot(b.p[0] - lp[0], b.p[2] - lp[2]); G.lastP = [...b.p];
@@ -2015,7 +2074,7 @@
     game.known = new Set(Object.keys(prog.sets.places || {}));
     const night = G.wasNight; if (night) G.sawNight = true; else if (G.sawNight) { G.sawNight = false; prog.add('nights'); }
     questCheck();
-    Sound.setRain(game.rain || 0);
+    Sound.setRain((game.rain || 0) * (game.snowing ? 0.12 : 1)); // falling snow hardly makes a sound
     if (game.realm) { Sound.setMood(game.realm.mood); return; }
     if (G.modMusic) { Sound.setMood(G.modMusic); return; }
     Sound.setMood(cave ? 'cave' : inSt ? 'station' : G.dark > 0.45 ? 'night' : ({ 0: 'ocean', 1: 'beach', 2: 'meadow', 3: 'forest', 4: 'desert', 5: 'snow', 6: 'mountain', 7: 'swamp', 8: 'glow', 9: 'plaza', 10: 'station', 11: 'volcano', 12: 'desert', 13: 'desert', 14: 'beach', 15: 'desert', 16: 'forest', 17: 'forest', 18: 'snow', 19: 'desert', 20: 'desert' }[info.b] || (BIOMES[info.b] && BIOMES[info.b].mood) || 'meadow'));
@@ -2235,6 +2294,7 @@
     const night = dark > 0.3; if (night !== G.wasNight) { G.wasNight = night; $('clockIc').innerHTML = icon(night ? 'moon' : 'sun', 15); }
     $('clockT').textContent = String(Math.floor(hrs)).padStart(2, '0') + ':' + String(Math.floor((hrs % 1) * 60)).padStart(2, '0');
     if ($('placeT').textContent !== (G.game.place || '')) $('placeT').textContent = G.game.place || '';
+    if (window.Climate && Climate.on) climateTick(dt, b);
     const chips = Object.entries(G.effects).map(([k, t]) => ({ fast: 'Speed', big: 'Big', superJump: 'Super jump', glow: 'Glow' }[k] + ' ' + Math.ceil((t - now) / 1000) + 's'));
     if (G.chase) { const C = G.chase, left = Math.max(0, C.T - (now - C.t0) / 1000); chips.unshift((C.alive > 0.05 ? EF_NAMES[C.ef] + ' tornado ' + Math.round(C.near) + ' m' : 'Storm chase · a tornado is forming…') + ' · ' + Math.floor(C.score) + ' pts · ' + Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0') + (G.nail ? ' · nailed down' : '')); if (C.msg) chips.unshift(C.msg.text); }
     { const pc = G.game.park && G.game.park.chip(); if (pc) chips.unshift(pc); }
