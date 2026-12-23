@@ -6267,7 +6267,7 @@ window.bxShapeCSS=function(el){const o=[];const sh=el.shape||'Rectangle';
 const css=document.createElement('style');css.textContent=`
 .gt-Slot.held{outline:3px solid var(--held,#fff)!important;outline-offset:-3px}
 svg.gbd{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:2}
-.gi>.gtx{position:relative;left:var(--tx,0%);top:var(--ty,0%);rotate:var(--tr,0deg)}.gt-Slot .gsc{color:var(--cnt,#fff)!important}.gt-Slot .gsn{display:var(--nm,block)!important}
+.gi>.gtx{position:relative;left:var(--tx,0%);top:var(--ty,0%);rotate:var(--tr,0deg);scale:var(--tsx,1) var(--tsy,1)}.gt-Slot .gsc{color:var(--cnt,#fff)!important}.gt-Slot .gsn{display:var(--nm,block)!important}
 .gt-Slot .gsi{background:var(--box,transparent)}.gt-Slot .gsi i{box-shadow:none!important;border-radius:0!important}.gt-Slot .gsph{display:none!important}
 #gehand{position:absolute;inset:0;pointer-events:none;z-index:19}#gehand>*{pointer-events:auto;position:absolute;touch-action:none}
 #gehand .ax{height:0;transform-origin:0 50%}#gehand .ax i{position:absolute;left:0;top:-3px;height:6px;right:12px}#gehand .ax b{position:absolute;right:-2px;top:-9px;width:0;height:0;border-top:9px solid transparent;border-bottom:9px solid transparent;border-left:16px solid}
@@ -6285,6 +6285,7 @@ svg.gbd{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;ove
 .getools{display:inline-flex;gap:4px}.getools button{font:inherit;font-weight:700;padding:6px 10px;background:#2b2d33;color:#fff;border:1px solid #555a66;cursor:pointer}.getools button.on{background:#2f7cf6;border-color:#2f7cf6}`;document.head.appendChild(css);
 let tool='move',ptEdit=false,ptSel=-1;
 const GEo=()=>window.bxGE;const curEl=()=>{const E=GEo();return E&&E.sel&&E.g.els.find(x=>x.id===E.sel);};
+const GEZ={z:1,x:0,y:0};
 const hand=()=>{let h=$('gehand');if(!h){h=document.createElement('div');h.id='gehand';$('view').appendChild(h);}return h;};
 const r1=v=>Math.round(v*10)/10;
 function place(){geFit();const E=GEo();const H=hand();const el=curEl();if(!E||E.preview||!el||document.body.classList.contains('ganim')){if(H.innerHTML)H.innerHTML='';return;}
@@ -6297,7 +6298,7 @@ function place(){geFit();const E=GEo();const H=hand();const el=curEl();if(!E||E.
  if(tool==='text'){html='';const sp=node.querySelector('.gi>.gtx');if(sp){const tr=sp.getBoundingClientRect();const tx=tr.left+tr.width/2-vr.left,ty=tr.top+tr.height/2-vr.top;
   /* the words themselves: measure them with a range so the box hugs the text */let bw=tr.width,bh=tr.height;try{const rg=document.createRange();rg.selectNodeContents(sp);const rr=rg.getBoundingClientRect();if(rr.width>0){bw=rr.width;bh=rr.height;}}catch(_){}
   const ta=(+el.trot||0);const R=Math.max(bw,bh)/2+18;const a=(ta-90)*Math.PI/180;
-  html=`<div class="box" style="left:${tx-bw/2}px;top:${ty-bh/2}px;width:${bw}px;height:${bh}px;rotate:${ta}deg"><div class="ball" data-ts="1" style="left:calc(100% + 14px);top:calc(100% + 14px)"></div></div><div class="tbox" data-tm="1" style="left:${tx-bw/2-6}px;top:${ty-bh/2-6}px;width:${bw+12}px;height:${bh+12}px;rotate:${ta}deg"></div><div class="knob" data-trt="1" style="left:${tx+Math.cos(a)*R}px;top:${ty+Math.sin(a)*R}px"></div>`;}
+  html=`<div class="box" style="left:${tx-bw/2}px;top:${ty-bh/2}px;width:${bw}px;height:${bh}px;rotate:${ta}deg"><div class="ball" data-ts="1" style="left:calc(100% + 14px);top:calc(100% + 14px)"></div><div class="ball c" data-tsw="1" style="left:calc(100% + 14px);top:50%"></div><div class="ball c" data-tsh="1" style="left:50%;top:calc(100% + 14px)"></div></div><div class="tbox" data-tm="1" style="left:${tx-bw/2-6}px;top:${ty-bh/2-6}px;width:${bw+12}px;height:${bh+12}px;rotate:${ta}deg"></div><div class="knob" data-trt="1" style="left:${tx+Math.cos(a)*R}px;top:${ty+Math.sin(a)*R}px"></div>`;}
   else html='';}
  if(tool==='turn'&&!ptEdit){const R=Math.max(w,h)/2+22;const a=(rot-90)*Math.PI/180;html=`<div class="ring" data-h="ring" style="left:${cx-R}px;top:${cy-R}px;width:${2*R}px;height:${2*R}px"></div><div class="knob" data-h="ring" style="left:${cx+Math.cos(a)*R}px;top:${cy+Math.sin(a)*R}px"></div>`;}
  if(H.innerHTML!==html)H.innerHTML=html;H.dataset.cx=cx;H.dataset.cy=cy;H.dataset.w=w;H.dataset.h=h;}
@@ -6308,18 +6309,35 @@ function geFit(){const g=$('bxgui');if(!g)return;const on=document.body.classLis
  const vr=$('view').getBoundingClientRect();const top=document.querySelector('#geui .stop'),side=$('ge_side');
  const T=top&&top.offsetParent?Math.max(0,top.getBoundingClientRect().bottom-vr.top)+8:8;
  const sr=side&&side.offsetParent?side.getBoundingClientRect():null;const Rw=sr&&sr.width>0?Math.max(0,vr.right-sr.left)+8:8;
- const PS=bxGEPlay(),W=PS[0],H=PS[1];if(g.style.width!==W+'px'){g.style.inset='auto';g.style.left='0px';g.style.top='0px';g.style.width=W+'px';g.style.height=H+'px';g.style.setProperty('--gs',(Math.max(240,H)/720)+'px');}const aw=Math.max(60,vr.width-Rw-8),ah=Math.max(60,vr.height-T-8);const k=Math.min(1,aw/W,ah/H);const L=8+(aw-W*k)/2;
- const tf=`translate(${L.toFixed(1)}px,${T.toFixed(1)}px) scale(${k.toFixed(4)})`;if(g.style.transform!==tf){g.style.transformOrigin='0 0';g.style.transform=tf;}g.classList.add('gefit');window.bxGEk=k;}
-window.bxGEFit=geFit;window.bxGEPlay=()=>{const v=window.visualViewport;return [Math.round(innerWidth),Math.round(innerHeight)];};addEventListener('resize',()=>{geFit();setTimeout(place,50);});setInterval(()=>{if(document.body.classList.contains('guiedit')||$('bxgui')&&$('bxgui').style.transform){const k0=window.bxGEk;geFit();if(k0!==window.bxGEk)place();}},300);
+ const PS=bxGEPlay(),W=PS[0],H=PS[1];if(g.style.width!==W+'px'){g.style.inset='auto';g.style.left='0px';g.style.top='0px';g.style.width=W+'px';g.style.height=H+'px';g.style.setProperty('--gs',(Math.max(240,H)/720)+'px');}const aw=Math.max(60,vr.width-Rw-8),ah=Math.max(60,vr.height-T-8);const Z=GEZ.z;const k=Math.min(1,aw/W,ah/H)*Z;
+ /* zoomed in: keep it centred, and let a drag on an empty spot slide it around */const mx=Math.max(0,(W*k-aw)/2+40),my=Math.max(0,(H*k-ah)/2+40);GEZ.x=Math.max(-mx,Math.min(mx,GEZ.x));GEZ.y=Math.max(-my,Math.min(my,GEZ.y));
+ const L=8+(aw-W*k)/2+(Z>1?GEZ.x:0);const Ty=Z>1?T+(ah-H*k)/2+GEZ.y:T;
+ const tf=`translate(${L.toFixed(1)}px,${Ty.toFixed(1)}px) scale(${k.toFixed(4)})`;if(g.style.transform!==tf){g.style.transformOrigin='0 0';g.style.transform=tf;}g.classList.add('gefit');window.bxGEk=k;}
+window.bxGEFit=geFit;
+/* ---- zoom in the GUI editor: + and - buttons, two-finger pinch, drag an empty spot to look around ---- */
+function geZoom(z){GEZ.z=Math.max(1,Math.min(6,z));if(GEZ.z===1){GEZ.x=0;GEZ.y=0;}geFit();place();const b=document.querySelector('.getools .gez');if(b)b.textContent=Math.round(GEZ.z*100)+'%';}
+window.bxGEZoom=geZoom;
+{let pins=new Map(),p0=null,pan=null;const onGui=()=>document.body.classList.contains('guiedit')&&!document.body.classList.contains('playing');
+ addEventListener('pointerdown',e=>{if(!onGui())return;const L=$('bxgui');if(!L||!L.contains(e.target))return;pins.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pins.size===2){const [a,b]=[...pins.values()];p0={d:Math.hypot(a[0]-b[0],a[1]-b[1]),z:GEZ.z};pan=null;}
+  else if(pins.size===1&&!e.target.closest('.gx')&&GEZ.z>1)pan={x:e.clientX,y:e.clientY,ox:GEZ.x,oy:GEZ.y,moved:false};},true);
+ addEventListener('pointermove',e=>{if(!pins.has(e.pointerId))return;pins.set(e.pointerId,[e.clientX,e.clientY]);
+  if(p0&&pins.size>=2){const [a,b]=[...pins.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);geZoom(p0.z*d/Math.max(20,p0.d));e.preventDefault();return;}
+  if(pan){const dx=e.clientX-pan.x,dy=e.clientY-pan.y;if(!pan.moved&&Math.hypot(dx,dy)<6)return;pan.moved=true;GEZ.x=pan.ox+dx;GEZ.y=pan.oy+dy;geFit();place();}},true);
+ const end=e=>{pins.delete(e.pointerId);if(pins.size<2)p0=null;if(!pins.size){if(pan&&pan.moved){const stop=ev=>{ev.stopPropagation();ev.preventDefault();removeEventListener('click',stop,true);};addEventListener('click',stop,true);setTimeout(()=>removeEventListener('click',stop,true),300);}pan=null;}};
+ addEventListener('pointerup',end,true);addEventListener('pointercancel',end,true);}window.bxGEPlay=()=>{const v=window.visualViewport;return [Math.round(innerWidth),Math.round(innerHeight)];};addEventListener('resize',()=>{geFit();setTimeout(place,50);});setInterval(()=>{if(document.body.classList.contains('guiedit')||$('bxgui')&&$('bxgui').style.transform){const k0=window.bxGEk;geFit();if(k0!==window.bxGEk)place();}},300);
 {const st=document.createElement('style');st.textContent='body.guiedit:not(.playing) #bxgui{outline:2px dashed rgba(255,255,255,.55);background:rgba(0,0,0,.18)}';document.head.appendChild(st);}
 function drag(e,onMove){e.preventDefault();e.stopPropagation();const el=curEl();if(!el)return;/* keep the finger: the handles are redrawn while dragging, so the drag is held by their box, which stays */try{hand().setPointerCapture(e.pointerId);}catch(_){}const node=document.querySelector(`#bxgui .gx[data-id="${el.id}"]`);if(!node)return;const pr=node.parentNode.getBoundingClientRect();
  const st={x:e.clientX,y:e.clientY,el:JSON.parse(JSON.stringify(el)),pr,w:node.offsetWidth*(window.bxGEk||1),h:node.offsetHeight*(window.bxGEk||1),nr:node.getBoundingClientRect()};let moved=false;
  const mv=ev=>{moved=true;onMove(ev,st,el);bxGERedraw();place();};const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);if(moved){commit();bxGEDraw();}place();};
  addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up);}
-hand().addEventListener('pointerdown',e=>{const t=e.target.closest('[data-h],[data-s],[data-pt],[data-tm],[data-ts],[data-trt]');if(!t)return;
+hand().addEventListener('pointerdown',e=>{const t=e.target.closest('[data-h],[data-s],[data-pt],[data-tm],[data-ts],[data-tsw],[data-tsh],[data-trt]');if(!t)return;
  /* text tool: move, size and turn the words inside the thing */
- if(t.dataset.tm||t.dataset.ts||t.dataset.trt){const el0=curEl();const node=el0&&document.querySelector(`#bxgui .gx[data-id="${el0.id}"] .gi>.gtx`);if(!node)return;const r0=node.getBoundingClientRect();const tcx=r0.left+r0.width/2,tcy=r0.top+r0.height/2;
+ if(t.dataset.tm||t.dataset.ts||t.dataset.tsw||t.dataset.tsh||t.dataset.trt){const el0=curEl();const node=el0&&document.querySelector(`#bxgui .gx[data-id="${el0.id}"] .gi>.gtx`);if(!node)return;const r0=node.getBoundingClientRect();const tcx=r0.left+r0.width/2,tcy=r0.top+r0.height/2;
   if(t.dataset.tm){drag(e,(ev,st,el)=>{const sn=v=>Math.round(v*2)/2;const cl=v=>Math.max(-60,Math.min(60,v));el.tx=cl(sn((+st.el.tx||0)+(ev.clientX-st.x)/st.nr.width*100));el.ty=cl(sn((+st.el.ty||0)+(ev.clientY-st.y)/st.nr.height*100));});return;}
+  /* stretch: wider or taller, along the text's own turn */
+  if(t.dataset.tsw||t.dataset.tsh){const wide=!!t.dataset.tsw;const a=(+el0.trot||0)*Math.PI/180;const ax=wide?[Math.cos(a),Math.sin(a)]:[-Math.sin(a),Math.cos(a)];const along=(x,y)=>Math.abs((x-tcx)*ax[0]+(y-tcy)*ax[1]);const d0=Math.max(8,along(e.clientX,e.clientY));
+   drag(e,(ev,st,el)=>{const f=Math.max(0.1,Math.min(10,Math.round(((wide?+st.el.tsx:+st.el.tsy)||1)*along(ev.clientX,ev.clientY)/d0*100)/100));if(wide)el.tsx=f;else el.tsy=f;});return;}
   if(t.dataset.ts){const d0=Math.max(8,Math.hypot(e.clientX-tcx,e.clientY-tcy));drag(e,(ev,st,el)=>{const d=Math.hypot(ev.clientX-tcx,ev.clientY-tcy);el.size=Math.max(4,Math.min(300,Math.round((+st.el.size||18)*d/d0)));});return;}
   drag(e,(ev,st,el)=>{let a=Math.atan2(ev.clientY-tcy,ev.clientX-tcx)*180/Math.PI+90;a=((a%360)+360)%360;if(a>180)a-=360;const sn=Math.round(a/15)*15;if(Math.abs(a-sn)<4)a=sn;el.trot=Math.round(a);});return;}
  if(t.dataset.pt!=null){ptSel=+t.dataset.pt;place();drag(e,(ev,st,el)=>{const box=hand().querySelector('.box');const r=box.getBoundingClientRect();const cx=r.left+r.width/2,cy=r.top+r.height/2;const a=-(el.rot||0)*Math.PI/180;
@@ -6333,8 +6351,8 @@ hand().addEventListener('pointerdown',e=>{const t=e.target.closest('[data-h],[da
    const W=st.pr.width,Hh=st.pr.height;const ccx=(st.el.x+st.el.w/2)/100*W+cdx,ccy=(st.el.y+st.el.h/2)/100*Hh+cdy;el.w=r1(nw/W*100);el.h=r1(nh/Hh*100);el.x=r1(ccx/W*100-el.w/2);el.y=r1(ccy/Hh*100-el.h/2);});}});
 /* tool buttons in the GUI editor's top bar + extra rows in its side panel */
 function addTools(){const top=document.querySelector('#geui .stop');if(!top||top.querySelector('.getools'))return;const d=document.createElement('span');d.className='getools';
- d.innerHTML=[['move','Move'],['size','Size'],['turn','Turn'],['text','Text']].map(([k,l])=>`<button data-t="${k}" class="${k===tool?'on':''}">${l}</button>`).join('');const ref=top.querySelector('.stt')||top.querySelector('#ge_done');top.insertBefore(d,ref?(ref.id==='ge_done'?ref.nextSibling:ref):null);
- d.querySelectorAll('button').forEach(b=>b.onclick=()=>{tool=b.dataset.t;ptEdit=false;d.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));place();});}
+ d.innerHTML=[['move','Move'],['size','Size'],['turn','Turn'],['text','Text']].map(([k,l])=>`<button data-t="${k}" class="${k===tool?'on':''}">${l}</button>`).join('')+`<button data-z="-1" title="Zoom out">&minus;</button><button class="gez" data-z="0" title="Back to 100%">${Math.round(GEZ.z*100)}%</button><button data-z="1" title="Zoom in">+</button>`;const ref=top.querySelector('.stt')||top.querySelector('#ge_done');top.insertBefore(d,ref?(ref.id==='ge_done'?ref.nextSibling:ref):null);
+ d.querySelectorAll('button[data-z]').forEach(b=>b.onclick=()=>{const z=+b.dataset.z;geZoom(z===0?1:z>0?GEZ.z*1.4:GEZ.z/1.4);});d.querySelectorAll('button[data-t]').forEach(b=>b.onclick=()=>{tool=b.dataset.t;ptEdit=false;d.querySelectorAll('button[data-t]').forEach(x=>x.classList.toggle('on',x===b));place();});}
 function addRows(){const side=$('ge_side');const el=curEl();if(!side||!el||side.querySelector('.bxrows'))return;const heads=[...side.querySelectorAll('.sh')];const place2=heads.find(x=>x.textContent==='Place');if(!place2)return;
  const row=(l,h)=>`<div class="srow"><label>${l}</label>${h}</div>`;const sel=(k,arr,cur)=>`<select data-x="${k}">${arr.map(a=>`<option${a===cur?' selected':''}>${a}</option>`).join('')}</select>`;
  let h=`<div class="sh">Shape</div>`+row('Shape',sel('shape',SHAPES,el.shape||'Rectangle'))+row('Turn (degrees)',`<input type="number" step="15" data-x="rot" value="${el.rot||0}">`);
@@ -7477,7 +7495,7 @@ window.bxToggleLook=function(el,i,on){const st=el.tstyle||'Switch';const k=i.que
  else if(st==='Button'){if(k)k.remove();const t=document.createElement('div');t.style.cssText=`position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:${tc};font-weight:800;font-size:calc(var(--gs) * ${el.size||18})`;t.textContent=label||(on?'ON':'OFF');i.appendChild(t);}
  else if(label){const t=document.createElement('div');t.style.cssText=`position:absolute;top:0;bottom:0;${on?'left:8%':'right:8%'};display:flex;align-items:center;color:${tc};font-weight:800;font-size:calc(var(--gs) * ${el.size||16})`;t.textContent=label;i.appendChild(t);}};
 /* ---------- more style options on every GUI thing ---------- */
-window.bxGuiStyleX=function(el){const s=[];if(+el.tx)s.push(`--tx:${+el.tx}%`);if(+el.ty)s.push(`--ty:${+el.ty}%`);if(+el.trot)s.push(`--tr:${+el.trot}deg`);if(el._disabled||el.disabled)s.push('pointer-events:none;opacity:.5');
+window.bxGuiStyleX=function(el){const s=[];if(+el.tx)s.push(`--tx:${+el.tx}%`);if(+el.ty)s.push(`--ty:${+el.ty}%`);if(+el.trot)s.push(`--tr:${+el.trot}deg`);if(el.tsx!=null&&+el.tsx!==1)s.push(`--tsx:${+el.tsx}`);if(el.tsy!=null&&+el.tsy!==1)s.push(`--tsy:${+el.tsy}`);if(el._disabled||el.disabled)s.push('pointer-events:none;opacity:.5');
  if(el.textStroke){const c=COLOR_HEX(el.textStrokeColor||'#000000'),w='calc(var(--gs) * 2)';s.push(`text-shadow:-1px -1px 0 ${c},1px -1px 0 ${c},-1px 1px 0 ${c},1px 1px 0 ${c},0 0 2px ${c}`);}
  if(el.textAlpha!=null&&el.textAlpha!==''&&+el.textAlpha<1){const c=COLOR_HEX(el.color||'#ffffff');const x=parseInt(c.slice(1),16);s.push(`color:rgba(${x>>16&255},${x>>8&255},${x&255},${Math.max(0,+el.textAlpha)})`);}
  return s.join(';');};
