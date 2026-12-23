@@ -8179,7 +8179,7 @@ function glb(){if(!MESHES.length)return null;const bin=[];let off=0;const views=
 const SH_TOK={Ball:0,Block:1,Cylinder:2};
 function partXML(o,extraKids){const p=o.props||{};let shape=p.Shape||'Block';const names=mainNames(o.code);let cls='Part';
  let size=(p.Size||[4,1,2]).slice(),R=rot(p.Orientation),pos=(p.Position||[0,0,0]).slice();const kids=[];let meshTag=null;
- if(shape==='Spawn'||names.has('spawn'))cls='SpawnLocation';else if(names.has('seat')||names.has('seat_control'))cls='Seat';
+ if(shape==='Spawn'||names.has('spawn')||p.Spawn)cls='SpawnLocation';else if(names.has('seat')||names.has('seat_control'))cls='Seat';
  else if(shape==='Wedge')cls='WedgePart';else if(shape==='CornerWedge'){cls='CornerWedgePart';R=mul3(R,RY_M90);size=[size[2],size[1],size[0]];}
  else if(shape==='Truss')cls='TrussPart';
  if(!BUILTIN[shape]||(shape!=='CornerWedge'&&window.bxSideTex&&bxSideTex.texOfP(p))){const M=addMesh(o);if(M){meshTag=M.name;const off=apply3(R,M.ctr);pos=[pos[0]+off[0],pos[1]+off[1],pos[2]+off[2]];size=M.ext;}}
@@ -8192,7 +8192,7 @@ function partXML(o,extraKids){const p=o.props||{};let shape=p.Shape||'Block';con
  if(cls==='SpawnLocation'){props.push(P_.int('Duration',0),P_.bool('Neutral',true),P_.bool('Enabled',true));}
  const d=+p.Density,fr=+p.Friction,el=+p.Elasticity;if((p.Density!=null&&Math.abs(d-0.7)>1e-3)||(p.Friction!=null&&Math.abs(fr-0.3)>1e-3)||(p.Elasticity!=null&&Math.abs(el-0.5)>1e-3))
   props.push(`<PhysicalProperties name="CustomPhysicalProperties"><CustomPhysics>true</CustomPhysics><Density>${f(isFinite(d)?Math.max(0.01,d):0.7)}</Density><Friction>${f(isFinite(fr)?fr:0.3)}</Friction><Elasticity>${f(isFinite(el)?el:0.5)}</Elasticity><FrictionWeight>1</FrictionWeight><ElasticityWeight>1</ElasticityWeight></PhysicalProperties>`);
- if(cls==='SpawnLocation'||(p.Spawn&&cls==='Part'))kids.push(spawnGui(size,p.Color||'#a3a2a5'));
+ /* the painted pad only shows when the spawn itself is seen (NauticX hides it on an invisible spawn) */if(cls==='SpawnLocation'&&(+p.Transparency||0)<1)kids.push(spawnGui(size,p.Color||'#a3a2a5'));
  if(p.Material==='Grid')(o.name==='Baseplate'?[1]:[0,1,2,3,4,5]).forEach(fc=>kids.push(item('Texture',[P_.str('Name','Grid'),P_.str('Texture','rbxassetid://6372755229'),P_.tok('Face',fc),P_.c3('Color3','#000000'),P_.float('Transparency',0.8),P_.float('StudsPerTileU',8),P_.float('StudsPerTileV',8)])));
  if(meshTag)kids.push(sval('BuildXMesh',meshTag));
  const ck=codeKids(o.code);if(ck.length){kids.push(sval('BuildXKind','part'));kids.push(...ck);}kids.push(...ctrlKids(o));
