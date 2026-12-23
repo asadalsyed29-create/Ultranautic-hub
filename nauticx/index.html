@@ -6307,6 +6307,7 @@ window.bxGEHandles=place;
 function geFit(){const g=$('bxgui');if(!g)return;const on=document.body.classList.contains('guiedit')&&!document.body.classList.contains('playing')&&$('geui');
  if(!on){if(g.style.transform||g.style.width){g.style.transform='';g.style.transformOrigin='';g.style.inset='';g.style.left='';g.style.top='';g.style.width='';g.style.height='';}g.classList.remove('gefit');window.bxGEk=1;return;}
  const vr=$('view').getBoundingClientRect();const top=document.querySelector('#geui .stop'),side=$('ge_side');
+ if(top&&side&&document.body.classList.contains('mob')){const t=(top.offsetTop+top.offsetHeight+6)+'px';if(side.style.top!==t)side.style.setProperty('top',t,'important');}
  const T=top&&top.offsetParent?Math.max(0,top.getBoundingClientRect().bottom-vr.top)+8:8;
  const sr=side&&side.offsetParent?side.getBoundingClientRect():null;const Rw=sr&&sr.width>0?Math.max(0,vr.right-sr.left)+8:8;
  const PS=bxGEPlay(),W=PS[0],H=PS[1];if(g.style.width!==W+'px'){g.style.inset='auto';g.style.left='0px';g.style.top='0px';g.style.width=W+'px';g.style.height=H+'px';g.style.setProperty('--gs',(Math.max(240,H)/720)+'px');}const aw=Math.max(60,vr.width-Rw-8),ah=Math.max(60,vr.height-T-8);const Z=GEZ.z;const k=Math.min(1,aw/W,ah/H)*Z;
@@ -6318,13 +6319,18 @@ window.bxGEFit=geFit;
 function geZoom(z){GEZ.z=Math.max(1,Math.min(6,z));if(GEZ.z===1){GEZ.x=0;GEZ.y=0;}geFit();place();const b=document.querySelector('.getools .gez');if(b)b.textContent=Math.round(GEZ.z*100)+'%';}
 window.bxGEZoom=geZoom;
 {let pins=new Map(),p0=null,pan=null;const onGui=()=>document.body.classList.contains('guiedit')&&!document.body.classList.contains('playing');
- addEventListener('pointerdown',e=>{if(!onGui())return;const L=$('bxgui');if(!L||!L.contains(e.target))return;pins.set(e.pointerId,[e.clientX,e.clientY]);
-  if(pins.size===2){const [a,b]=[...pins.values()];p0={d:Math.hypot(a[0]-b[0],a[1]-b[1]),z:GEZ.z};pan=null;}
+ /* two fingers only zoom: the first finger's edit is undone and nothing gets dragged, picked or resized until both fingers are up */let snap=null,pinched=false;
+ addEventListener('pointerdown',e=>{if(!onGui())return;const L=$('bxgui'),Hd=$('gehand');if(!L||!(L.contains(e.target)||(Hd&&Hd.contains(e.target))))return;pins.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pins.size===1){pinched=false;try{snap=window.bxGE&&bxGE.g?JSON.stringify(bxGE.g.els):null;}catch(_){snap=null;}}
+  if(pins.size>=2){e.stopImmediatePropagation();e.preventDefault();}
+  if(pins.size===2){const [a,b]=[...pins.values()];p0={d:Math.hypot(a[0]-b[0],a[1]-b[1]),z:GEZ.z};pan=null;pinched=true;
+   try{if(snap&&bxGE.g){const was=JSON.parse(snap);bxGE.g.els.splice(0,bxGE.g.els.length,...was);bxGERedraw();place();}}catch(_){}}
   else if(pins.size===1&&!e.target.closest('.gx')&&GEZ.z>1)pan={x:e.clientX,y:e.clientY,ox:GEZ.x,oy:GEZ.y,moved:false};},true);
  addEventListener('pointermove',e=>{if(!pins.has(e.pointerId))return;pins.set(e.pointerId,[e.clientX,e.clientY]);
-  if(p0&&pins.size>=2){const [a,b]=[...pins.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);geZoom(p0.z*d/Math.max(20,p0.d));e.preventDefault();return;}
+  if(pinched){e.stopImmediatePropagation();e.preventDefault();}
+  if(p0&&pins.size>=2){const [a,b]=[...pins.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);geZoom(p0.z*d/Math.max(20,p0.d));return;}
   if(pan){const dx=e.clientX-pan.x,dy=e.clientY-pan.y;if(!pan.moved&&Math.hypot(dx,dy)<6)return;pan.moved=true;GEZ.x=pan.ox+dx;GEZ.y=pan.oy+dy;geFit();place();}},true);
- const end=e=>{pins.delete(e.pointerId);if(pins.size<2)p0=null;if(!pins.size){if(pan&&pan.moved){const stop=ev=>{ev.stopPropagation();ev.preventDefault();removeEventListener('click',stop,true);};addEventListener('click',stop,true);setTimeout(()=>removeEventListener('click',stop,true),300);}pan=null;}};
+ const end=e=>{if(!pins.has(e.pointerId))return;pins.delete(e.pointerId);if(pins.size<2)p0=null;if(pinched){if(!pins.size){pinched=false;pan=null;const stop=ev=>{ev.stopPropagation();ev.preventDefault();removeEventListener('click',stop,true);};addEventListener('click',stop,true);setTimeout(()=>removeEventListener('click',stop,true),300);}return;}if(!pins.size){if(pan&&pan.moved){const stop=ev=>{ev.stopPropagation();ev.preventDefault();removeEventListener('click',stop,true);};addEventListener('click',stop,true);setTimeout(()=>removeEventListener('click',stop,true),300);}pan=null;}};
  addEventListener('pointerup',end,true);addEventListener('pointercancel',end,true);}window.bxGEPlay=()=>{const v=window.visualViewport;return [Math.round(innerWidth),Math.round(innerHeight)];};addEventListener('resize',()=>{geFit();setTimeout(place,50);});setInterval(()=>{if(document.body.classList.contains('guiedit')||$('bxgui')&&$('bxgui').style.transform){const k0=window.bxGEk;geFit();if(k0!==window.bxGEk)place();}},300);
 {const st=document.createElement('style');st.textContent='body.guiedit:not(.playing) #bxgui{outline:2px dashed rgba(255,255,255,.55);background:rgba(0,0,0,.18)}';document.head.appendChild(st);}
 function drag(e,onMove){e.preventDefault();e.stopPropagation();const el=curEl();if(!el)return;/* keep the finger: the handles are redrawn while dragging, so the drag is held by their box, which stays */try{hand().setPointerCapture(e.pointerId);}catch(_){}const node=document.querySelector(`#bxgui .gx[data-id="${el.id}"]`);if(!node)return;const pr=node.parentNode.getBoundingClientRect();
@@ -6348,7 +6354,8 @@ hand().addEventListener('pointerdown',e=>{const t=e.target.closest('[data-h],[da
  if(s){drag(e,(ev,st,el)=>{const a=(st.el.rot||0)*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a);const dx=ev.clientX-st.x,dy=ev.clientY-st.y;const lx=dx*ca+dy*sa,ly=-dx*sa+dy*ca;
    let dw=0,dh=0,sx=0,sy=0;if(s.includes('+x')){dw=lx;sx=1;}if(s.includes('-x')){dw=-lx;sx=-1;}if(s.includes('+y')){dh=ly;sy=1;}if(s.includes('-y')){dh=-ly;sy=-1;}
    const nw=Math.max(6,st.w+dw),nh=Math.max(6,st.h+dh);const ox=sx*(nw-st.w)/2,oy=sy*(nh-st.h)/2;const cdx=ox*ca-oy*sa,cdy=ox*sa+oy*ca;
-   const W=st.pr.width,Hh=st.pr.height;const ccx=(st.el.x+st.el.w/2)/100*W+cdx,ccy=(st.el.y+st.el.h/2)/100*Hh+cdy;el.w=r1(nw/W*100);el.h=r1(nh/Hh*100);el.x=r1(ccx/W*100-el.w/2);el.y=r1(ccy/Hh*100-el.h/2);});}});
+   const W=st.pr.width,Hh=st.pr.height;const ccx=(st.el.x+st.el.w/2)/100*W+cdx,ccy=(st.el.y+st.el.h/2)/100*Hh+cdy;el.w=r1(nw/W*100);el.h=r1(nh/Hh*100);el.x=r1(ccx/W*100-el.w/2);el.y=r1(ccy/Hh*100-el.h/2);
+   /* the words grow and shrink with the box (corners and top/bottom; left/right only make it wider) */if(typeof st.el.text==='string'&&sy){const f=sx?Math.sqrt((nw/st.w)*(nh/st.h)):nh/st.h;el.size=Math.max(4,Math.min(300,Math.round((+st.el.size||18)*f)));}});}});
 /* tool buttons in the GUI editor's top bar + extra rows in its side panel */
 function addTools(){const top=document.querySelector('#geui .stop');if(!top||top.querySelector('.getools'))return;const d=document.createElement('span');d.className='getools';
  d.innerHTML=[['move','Move'],['size','Size'],['turn','Turn'],['text','Text']].map(([k,l])=>`<button data-t="${k}" class="${k===tool?'on':''}">${l}</button>`).join('')+`<button data-z="-1" title="Zoom out">&minus;</button><button class="gez" data-z="0" title="Back to 100%">${Math.round(GEZ.z*100)}%</button><button data-z="1" title="Zoom in">+</button>`;const ref=top.querySelector('.stt')||top.querySelector('#ge_done');top.insertBefore(d,ref?(ref.id==='ge_done'?ref.nextSibling:ref):null);
@@ -6404,7 +6411,8 @@ window.bxAnimDock=dock;})();
 body.mob #geui .stop{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;padding:4px 6px!important;gap:4px!important}body.mob #geui .stop::-webkit-scrollbar{display:none}
 body.mob #geui .stop>*,body.mob #geui .gadd>*{flex:none}body.mob #geui .gadd{display:flex;flex-wrap:nowrap;gap:4px}
 body.mob #geui .stop .tb{padding:3px 7px!important;font-size:11px!important;min-height:0}body.mob #geui .stop .tb svg{width:16px;height:16px}
-body.mob #geui .getools button{padding:4px 8px;font-size:12px}body.mob #geui #ge_name{width:110px}#geui #ge_done{order:-1}`;document.head.appendChild(css);})();
+body.mob #geui .getools button{padding:4px 8px;font-size:12px}body.mob #geui #ge_name{width:110px}#geui #ge_done{order:-1}
+/* phones: the top bar goes full width on two rows so the add buttons are always in sight (they were scrolled off the edge) */body.mob #geui .stop{right:6px!important;flex-wrap:wrap!important;overflow:visible!important}body.mob #geui .gadd{display:contents}`;document.head.appendChild(css);})();
 
 /* ---------- events can name the part they listen to: "#on_touch = Door" works from any code (GUI, scripts, other parts) ----------
    and "#on_touch = Door = visible = self" (the event and its first command on one line) is the same as writing them on two lines */
@@ -7353,7 +7361,7 @@ window.bxGuiKindBind=function(side,g){side.querySelectorAll('[data-gk]').forEach
  if(k==='spot')v=String(v).split(/[ ,]+/).filter(Boolean).map(Number).slice(0,3);if(k==='kind'&&v==='screen')v=undefined;if(v===undefined||v==='')delete g[k];else g[k]=v;commit();redraw();});};
 function redraw(){/* the editor redraws when a side row changes; nudging the "Try it" state twice keeps the current mode */const t=$('ge_try');if(t){t.click();t.click();}}
 /* ---------- in the editor: the GUI is drawn at its own shape ---------- */
-window.bxGuiHostEdit=function(g,host){const c=canvasSize(g);host.removeAttribute('data-kind');if(!c)return;const L=host.parentNode;const r=L.getBoundingClientRect();const mw=r.width*0.8,mh=r.height*0.8;const k=Math.min(mw/c[0],mh/c[1]);const w=c[0]*k,h=c[1]*k;
+window.bxGuiHostEdit=function(g,host){const c=canvasSize(g);host.removeAttribute('data-kind');if(!c)return;const L=host.parentNode;/* its own size, not the zoomed one on screen (that made the words shrink after each change) */const r={width:L.offsetWidth||L.getBoundingClientRect().width,height:L.offsetHeight||L.getBoundingClientRect().height};const mw=r.width*0.8,mh=r.height*0.8;const k=Math.min(mw/c[0],mh/c[1]);const w=c[0]*k,h=c[1]*k;
  host.dataset.kind=kindOf(g);Object.assign(host.style,{left:(r.width-w)/2+'px',top:(r.height-h)/2+'px',width:w+'px',height:h+'px',right:'auto',bottom:'auto'});host.style.setProperty('--gs',(h/720)+'px');
  const lab=document.createElement('div');lab.className='gkind-lab';lab.textContent=kindOf(g)==='surface'?('On '+(g.part||'(pick a part)')+', '+(g.face||'Front')+' side'):('Floating, '+({player:'follows the player',part:'above '+(g.part||'(pick a part)'),spot:'stays in one place'}[g.follow||'player']));host.appendChild(lab);};
 /* ---------- while playing: place each one in the 3D world every frame ---------- */
