@@ -6321,7 +6321,7 @@ function geZoom(z){GEZ.z=Math.max(1,Math.min(6,z));if(GEZ.z===1){GEZ.x=0;GEZ.y=0
 window.bxGEZoom=geZoom;
 {let pins=new Map(),p0=null,pan=null;const onGui=()=>document.body.classList.contains('guiedit')&&!document.body.classList.contains('playing');
  /* two fingers only zoom: the first finger's edit is undone and nothing gets dragged, picked or resized until both fingers are up */let snap=null,pinched=false;
- addEventListener('pointerdown',e=>{if(!onGui())return;const L=$('bxgui'),Hd=$('gehand');if(!L||!(L.contains(e.target)||(Hd&&Hd.contains(e.target))))return;pins.set(e.pointerId,[e.clientX,e.clientY]);
+ addEventListener('pointerdown',e=>{if(!onGui())return;const L=$('bxgui'),Hd=$('gehand');if(e.isPrimary||e.pointerType==='mouse'){/* a first finger: nothing else can be down, so forget any finger whose lift was missed (a stuck one made new things vanish on the next tap) */pins.clear();p0=null;pinched=false;}if(!L||!(L.contains(e.target)||(Hd&&Hd.contains(e.target))))return;pins.set(e.pointerId,[e.clientX,e.clientY]);
   if(pins.size===1){pinched=false;try{snap=window.bxGE&&bxGE.g?JSON.stringify(bxGE.g.els):null;}catch(_){snap=null;}}
   if(pins.size>=2){e.stopImmediatePropagation();e.preventDefault();}
   if(pins.size===2){const [a,b]=[...pins.values()];p0={d:Math.hypot(a[0]-b[0],a[1]-b[1]),z:GEZ.z};pan=null;pinched=true;
