@@ -25,7 +25,7 @@ const Bases = window.Bases = {
   rebuild(G) {
     const gm = G && G.game; if (!gm || !this.data) return; const gx = gm.gfx;
     if (this.M) for (const m of Object.values(this.M)) gx.free(m);
-    const o = this.origin(), K = new BKit(true); K.push(o); bkBuild(this.data.pieces, this.data.stuff, { K }); K.pop();
+    const o = this.origin(), K = new BKit(true); K.push(o); bkBuild(this.data.pieces, this.data.stuff, { K, df: this.data.df }); K.pop();
     this.M = K.build(gx); this.pads = K.pads; this.lights = K.lights;
     let tp = 0; for (const p of this.pads) if (p.kind === 'tp') p.n = tp++;
     const grid = new TriGrid(); grid.add(K.c.tris, { base: true }); this.gr = null; this.shafts(); const Gr = this.grid(); this.low = o[1] + bkFY(Gr.lmax); this.high = o[1] + bkFY(Gr.lmin) + BK.H + 3;
@@ -182,7 +182,7 @@ const Bases = window.Bases = {
     ($('hud') || document.body).appendChild(bb); this.btns = bb;
     // the 3D editor: a layer for looking round and tapping, the list along the top, the buttons along the bottom
     const eb = this.el('div', 'hidden', '<canvas class="ebCv"></canvas><div class="ebTop"><div class="ebTabs"></div><div class="ebStrip"></div></div>' +
-      '<div class="ebBar"><span class="ebInfo"></span><span class="ebRowB"><button class="mini" data-a="fup">Floor up</button><b data-a="fl"></b><button class="mini" data-a="fdn">Floor down</button><i></i><button class="mini" data-a="turn">Turn</button><button class="mini hidden" data-a="vd">Going down</button><button class="mini" data-a="cust">Customize</button><button class="mini" data-a="del">Remove</button><button class="mini go" data-a="done">Done</button></span></div>');
+      '<div class="ebBar"><span class="ebInfo"></span><span class="ebRowB"><button class="mini" data-a="fup">Floor up</button><b data-a="fl"></b><button class="mini" data-a="fdn">Floor down</button><i></i><button class="mini" data-a="turn">Turn</button><button class="mini hidden" data-a="vd">Going down</button><button class="mini" data-a="cust">Customize</button><button class="mini" data-a="del">Remove</button><button class="mini" data-a="delm">Delete things</button><button class="mini go" data-a="done">Done</button></span></div>');
     eb.id = 'baseEd3'; eb.querySelector('.ebBar').onclick = e => { const b = e.target.closest('button[data-a]'); if (b) this.edAct(b.dataset.a); }; ($('hud') || document.body).appendChild(eb); this.eb = eb; this.ecv = eb.querySelector('.ebCv');
     const cv = this.ecv, pts = new Map(); let tap = null, last = null;
     cv.addEventListener('pointerdown', e => { e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) {} pts.set(e.pointerId, [e.clientX, e.clientY]); tap = pts.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now(), moved: false } : null; last = null; });
@@ -312,21 +312,25 @@ const Bases = window.Bases = {
   },
   edSay(t, bad) { const e = this.eb.querySelector('.ebInfo'); e.textContent = t; e.classList.toggle('bad', !!bad); },
   edTabs() { const ed = this.ed3, tb = this.eb.querySelector('.ebTabs'); tb.textContent = '';
-    const list = ed.cust ? [['walls', 'Walls'], ['floor', 'Floor'], ['ceil', 'Ceiling'], ['light', 'Lights'], ['win', 'Windows and doorways']] : BK_CATS;
+    const list = ed.cust ? [['walls', 'Walls'], ['floor', 'Floor'], ['ceil', 'Ceiling'], ['light', 'Lights'], ['win', 'Windows and doorways']] : [...BK_CATS, ['doors', 'Doors']];
     for (const [c, n] of list) { const b = this.el('button', (ed.cust ? ed.cust === c : ed.cat === c) ? 'on' : ''); b.textContent = n; b.onclick = () => { if (ed.cust) ed.cust = c; else ed.cat = this.edCat = c; this.edTabs(); this.edList(); }; tb.appendChild(b); } },
   edList() {
     const ed = this.ed3, list = this.eb.querySelector('.ebStrip'); list.textContent = ''; list.classList.toggle('cust', !!ed.cust);
     if (ed.cust) { this.custList(list); return; }
+    if (ed.cat === 'doors') { // the doorways all over the base: frames and doors on or off
+      const df = Object.assign({ frame: true, door: false }, this.data.df || {}), row = (title, k) => { const r = this.el('div', 'ebRow'), t = this.el('span'); t.textContent = title; r.appendChild(t);
+        for (const [v, n] of [[true, 'On'], [false, 'Off']]) { const b = this.el('button', 'ebOpt' + (df[k] === v ? ' on' : '')); b.textContent = n; b.onclick = () => { this.data.df = Object.assign({}, df, { [k]: v }); this.edChanged(); this.h.Sound.play('place'); this.edList(); this.edSay(title + (v ? ' on.' : ' off.') + ' This is for every doorway in your base.'); }; r.appendChild(b); } list.appendChild(r); };
+      list.classList.add('cust'); row('Door frames', 'frame'); row('Doors', 'door'); return; }
     const stuff = ed.cat === 'stuff' || ed.cat === 'sstuff', src = stuff ? BK_STUFF : BK_PIECES;
     for (const [k, P] of Object.entries(src)) { if (P.cat !== ed.cat) continue;
       const c = this.el('button', 'bbCard' + (ed.tool && ed.tool.k === k ? ' on' : '')), cv = this.el('canvas'); cv.width = 150; cv.height = 100; const n = this.el('b'); n.textContent = P.name; c.append(cv, n); if (P.about) c.title = P.about;
-      c.onclick = () => { if (ed.tool && ed.tool.k === k) ed.tool = null; else { ed.tool = { kind: stuff ? 'stuff' : 'piece', k, r: 0 }; ed.sel = null; } this.edList(); this.edBar();
+      c.onclick = () => { ed.delm = false; if (ed.tool && ed.tool.k === k) ed.tool = null; else { ed.tool = { kind: stuff ? 'stuff' : 'piece', k, r: 0 }; ed.sel = null; } this.edList(); this.edBar();
         if (ed.tool) this.edSay(stuff ? P.name + ': tap a floor to put it down. Turn turns it.' : P.name + '. ' + (P.about ? P.about + ' ' : '') + 'Tap next to a green ring to build it. Turn turns it.'); };
       list.appendChild(c); this.thumbLater(cv, stuff ? 'stuff' : 'piece', k); }
   },
   edBar() { const ed = this.ed3, bar = this.eb.querySelector('.ebBar'), q = a => bar.querySelector('[data-a="' + a + '"]'), P = ed.tool && ed.tool.kind === 'piece' ? BK_PIECES[ed.tool.k] : null, S = ed.sel, Gr = this.grid();
     q('vd').classList.toggle('hidden', !(P && ((P.lv || 1) > 1 || P.stack))); q('vd').textContent = ed.up ? 'Going up' : 'Going down';
-    q('turn').classList.toggle('hidden', !(ed.tool || (S && S.kind === 'stuff'))); q('del').classList.toggle('hidden', !S); q('cust').classList.toggle('hidden', !(S && S.kind === 'piece')); q('cust').textContent = ed.cust ? 'Back to pieces' : 'Customize';
+    q('turn').classList.toggle('hidden', !(ed.tool || (S && S.kind === 'stuff'))); q('del').classList.toggle('hidden', !S); q('cust').classList.toggle('hidden', !(S && S.kind === 'piece' && !BK_PIECES[this.data.pieces[S.n][0]].cave)); q('delm').classList.toggle('on', !!ed.delm); q('delm').textContent = ed.delm ? 'Stop deleting' : 'Delete things'; q('cust').textContent = ed.cust ? 'Back to pieces' : 'Customize';
     q('fl').textContent = this.floorName(ed.lv); q('fup').disabled = ed.lv <= Gr.lmin; q('fdn').disabled = ed.lv >= Gr.lmax; },
   edAct(a) {
     const ed = this.ed3, G = this.h.G(); if (!ed || !G || (ed.glide && ed.glide.out)) return;
@@ -336,6 +340,7 @@ const Bases = window.Bases = {
       const S = ed.sel; if (S && S.kind === 'stuff') { const s = this.data.stuff[S.n]; s[3] = +(((s[3] || 0) + Math.PI / 4) % (Math.PI * 2)).toFixed(3); this.edChanged(); } return; }
     if (a === 'vd') { ed.up = !ed.up; this.edBar(); return; }
     if (a === 'del') this.edRemove(G);
+    if (a === 'delm') { ed.delm = !ed.delm; ed.tool = null; ed.sel = null; ed.cust = null; this.edTabs(); this.edList(); this.edBar(); this.edSay(ed.delm ? 'Tap a thing to delete it. Tap an empty bit of a room to delete the room.' : 'Done deleting.'); return; }
     if (a === 'cust') { if (ed.cust) ed.cust = null; else { const p = this.data.pieces[ed.sel.n]; ed.cust = 'walls'; ed.tool = null; this.edSay('Customizing the ' + BK_PIECES[p[0]].name + '. Every change shows straight away.'); } this.edTabs(); this.edList(); this.edBar(); }
   },
   edChanged(real = true) { this.data.pieces = [...this.data.pieces]; this.save(); this.ed3.dirty = true; if (real) this.ed3.real = true; this.gr = null; },
@@ -343,6 +348,10 @@ const Bases = window.Bases = {
   edTap(sx, sy) {
     const ed = this.ed3, G = this.h.G(); if (!ed || ed.glide || !G) return; const gm = G.game, hit = this.tapAt(gm, sx, sy, ed.lv); if (!hit) return; const [x, z] = hit, l = ed.lv, Gr = this.grid(), [i, j] = this.cellOf(x, z);
     if (ed.cust === 'win' && ed.sel) { const w = this.edWallAt(sx, sy); if (w) this.edWall(w); return; }
+    if (ed.delm) { // delete mode: the thing you tapped, or else the room
+      let si = -1, sd = 1.4; this.data.stuff.forEach((s, k) => { if (bkLvl(s[4] || 0) !== l) return; const d = BK_STUFF[s[0]], dd = Math.hypot(s[1] - x, s[2] - z) - (d ? Math.max(d.b[0], d.b[1]) * 0.6 : 0); if (dd < sd) { sd = dd; si = k; } });
+      if (si >= 0) { const nm = (BK_STUFF[this.data.stuff[si][0]] || {}).name || 'Thing'; this.data.stuff.splice(si, 1); ed.sel = null; this.edChanged(); this.h.Sound.play('break'); this.edSay(nm + ' deleted.'); return; }
+      const n = Gr.at(i, j, l); if (n < 0) { this.edSay('Nothing there to delete.', true); return; } ed.sel = { kind: 'piece', n }; this.edRemove(G); if (ed.sel) ed.sel = null; this.edBar(); return; }
     const T = ed.tool;
     if (T && T.kind === 'piece') { const P = BK_PIECES[T.k];
       if (P.only && this.data.pieces.some(q => q[0] === T.k)) { this.edSay('You can only have one ' + P.name + '.', true); return; }
@@ -415,7 +424,7 @@ const Bases = window.Bases = {
   // each frame: the floor being edited (roofs off), the rings and markers
   edTick(G) {
     const ed = this.ed3; if (!ed) return; const gm = G.game; if (this.cave) this.cave.look = ed.glide ? this.lookN : this.lookE; // brighter while you look down on it
-    if (ed.dirty) { ed.dirty = false; if (ed.M) for (const m of Object.values(ed.M)) gm.gfx.free(m); const K = new BKit(false); K.push(this.origin()); bkBuild(this.data.pieces, this.data.stuff, { K, roofless: true, lv: ed.lv, noCollide: true }); K.pop(); ed.M = K.build(gm.gfx); }
+    if (ed.dirty) { ed.dirty = false; if (ed.M) for (const m of Object.values(ed.M)) gm.gfx.free(m); const K = new BKit(false); K.push(this.origin()); bkBuild(this.data.pieces, this.data.stuff, { K, roofless: true, lv: ed.lv, noCollide: true, df: this.data.df }); K.pop(); ed.M = K.build(gm.gfx); }
     const cv = this.ecv, g = cv.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight; if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); if (ed.glide) return; const o = this.origin(), fy = o[1] + bkFY(ed.lv);
     const P = (x, y, z) => gm.project(x, y, z);

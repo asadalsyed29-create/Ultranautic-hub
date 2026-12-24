@@ -443,6 +443,7 @@ body.menuOpen #baseBtns{visibility:hidden}
 #baseEd3 .ebRowB{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px}
 #baseEd3 .ebRowB b{font:700 13px Georgia,serif;min-width:60px;text-align:center}
 #baseEd3 .ebRowB i{width:10px}
+#baseEd3 .ebRowB button.on{background:#e8584a;color:#fff}
 body.baseEd3 #sideBtns,body.baseEd3 #baseBtns,body.baseEd3 #quick,body.baseEd3 #stick,body.baseEd3 #jumpBtn,body.baseEd3 #people,body.baseEd3 #baseLift{visibility:hidden}
 @media (max-height:440px){#baseEd3 .bbCard{width:84px}#baseEd3 .ebInfo{font-size:11px}#baseEd3 .ebStrip.cust{max-height:30vh}}
 #baseLift{position:absolute;left:50%;bottom:calc(96px + var(--sb,0px));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;max-width:calc(100vw - 340px);padding:7px 10px;border-radius:12px;background:rgba(10,14,24,.85);border:1px solid rgba(160,190,230,.25);color:#fff;font:700 13px Georgia,serif;pointer-events:auto;z-index:5}
