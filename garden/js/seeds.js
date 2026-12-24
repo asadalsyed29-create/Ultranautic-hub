@@ -40,7 +40,7 @@ const Seeds = (() => {
   const K = [
     ['Lunar', 'Lu', 'nar', { pal: ['#b9bcc4', '#e8e8ea', '#7d8088'], pat: 'craters', glow: 0, leaf: '#6c8a74' }],
     ['Solar', 'Sol', 'ar', { pal: ['#f0a020', '#ffd85a', '#ff6a10'], pat: 'flares', glow: 0.25, leaf: '#6a8a2a' }],
-    ['Comet', 'Com', 'et', { pal: ['#3a6ab8', '#d8eaff', '#ffffff'], pat: 'streaks', glow: 0.1, leaf: '#3a7a6a' }],
+    ['Comet', 'Com', 'et', { pal: ['#3a6ab8', '#d8eaff', '#ffffff'], pat: 'streaks', glow: 0.1, leaf: '#3a7a6a', line: "Very icy indeed" }],
     ['Nebula', 'Neb', 'ula', { pal: ['#6a2a8a', '#e06aa8', '#40c8c0'], pat: 'marble', glow: 0.2, leaf: '#4a6a5a' }],
     ['Quasar', 'Qua', 'sar', { pal: ['#1a2a6a', '#3a6ae0', '#f0f8ff'], pat: 'rings', glow: 0.5, leaf: '#2a5a6a' }],
     ['Void', 'Vo', 'id', { pal: ['#0e0c16', '#2a1a3a', '#c8a0ff'], pat: 'stars', glow: 0.7, leaf: '#2a3a3a', line: 'Very dark yes?' }],
