@@ -1,4 +1,4 @@
-// Space Fruit Garden: the 625 base seeds and how seeds combine into fruits.
+// Space Fruit Garden: the 650 base seeds and how seeds combine into fruits.
 // A base seed = one of 25 alien fruit families (plus space orange, watermelon and banana, the user's picks) x one of 20 space kinds. A combined seed is any 1 to 10 base seeds
 // (repeats allowed); its key is the sorted list of base numbers, e.g. "12.12.305". Everything about the fruit
 // (shape, skin, colours, pattern, glow, plant, name) comes from that key, so the same recipe always grows the same fruit.
@@ -63,9 +63,10 @@ const Seeds = (() => {
     ['Tentacle', 'Ten', 'tacle', { pal: ['#6a2a7a', '#b070c0', '#f0c0e0'], pat: 'spots', glow: 0.1, leaf: '#4a3a5a', x: 'tentacles', line: "Well that's uh weird" }],
     ['Blinking', 'Blin', 'king', { pal: ['#6a9a5a', '#c8e0a0', '#d8a020'], pat: 'speckle', glow: 0, leaf: '#4a6a3a', x: 'blink', line: "I think it's alive" }],
     ['Furry', 'Fur', 'ry', { pal: ['#e8964a', '#fff0e0', '#ff9ab0'], pat: 'blush', glow: 0, leaf: '#5a7a3a', x: 'fur', line: 'Meow' }],
-    ['Heartbeat', 'Heart', 'beat', { pal: ['#a81424', '#e04050', '#5a0610'], pat: 'bloodveins', glow: 0.12, leaf: '#6a2a2a', x: 'beat', line: 'Full of red liquid' }]
+    ['Heartbeat', 'Heart', 'beat', { pal: ['#a81424', '#e04050', '#5a0610'], pat: 'bloodveins', glow: 0.12, leaf: '#6a2a2a', x: 'beat', line: 'Full of red liquid' }],
+    ['Uranium', 'Ura', 'nium', { pal: ['#1e3a14', '#58d830', '#b8ff60'], pat: 'cracks', glow: 0.95, leaf: '#4a6a2a', line: 'The sky is very green now' }]
   ];
-  const COUNT = F.length * K.length; // 625
+  const COUNT = F.length * K.length; // 650
   const fam = i => F[i % F.length], kind = i => K[Math.floor(i / F.length)];
   const baseName = i => kind(i)[0] + ' ' + fam(i)[0];
 
