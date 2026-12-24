@@ -158,6 +158,8 @@ input[type=range]{flex:1;accent-color:#81b64c}
 .vcats{display:flex;flex-wrap:wrap;gap:4px 2px;padding:6px 0 2px;margin:0 -6px}
 .vcats button{flex:0 1 auto;background:none;border:0;border-radius:12px;color:#9e9c98;font:600 13px inherit;font-family:inherit;padding:5px 9px;white-space:nowrap}
 .vcats button.on{color:#e7e6e3;background:#3a3835}
+.vic{display:inline-block;width:17px;height:17px;vertical-align:-3px;margin-right:6px;color:#a7c97f}
+.vic svg{width:100%;height:100%;display:block}
 </style></head><body>
 <div id="app">
   <div class="pbar"><div class="av" id="topAv"></div><div class="pinfo"><div style="display:flex;align-items:center"><div class="pname" id="topName"></div><span class="think" id="topThink">thinking…</span></div><div class="caps" id="topCaps"></div></div></div>
@@ -2616,7 +2618,72 @@ function vDesc(id){var P=vParts(id);if(P.h)return P.h.d;if(P.s.real)return 'Ches
 var BCATS=['Your ideas','Storms','Objects','Buildings','Nature','Space','Shapes','Pieces','Letters and numbers','Symbols','Classic shapes','Sizes'];
 var RGROUPS=['Ways to win','Moves','Captures','Upgrades','Start','Special','Events','Bot'];
 var vFilter={tab:'hm',hc:'',iq:'',inn:64,t:1,bq:'',bc:'',bn:48,rq:'',rg:'',rn:40,mq:'',mn:24,ms:'hd-plus',ma:'std',mr:'',pk:'',pq:'',pn:40};
-function vCard(id){return '<button class="mate'+(S.board.start==='variant'&&S.variant===id?' von':'')+'" data-var="'+id+'"><canvas data-vc="'+id+'" width="160" height="160"></canvas><b>'+esc(vName(id))+'</b><small>'+esc(vDesc(id))+'</small></button>'}
+// ---------- variant icons: one small line drawing per kind of variant, picked from what the variant does ----------
+var VIC={
+ crown:'<path d="M4 17 3 8l5 4 4-7 4 7 5-4-1 9z"/><path d="M4 20.5h16"/>',
+ pawn:'<circle cx="12" cy="7" r="3"/><path d="M9.5 10.5h5L16 17H8z"/><path d="M6.5 20.5h11"/>',
+ boom:'<path d="M12 2.5l1.8 5.6 5.6-2-3.4 4.8 5 2.9-5.8.7.9 5.9-4.1-4.3-4.1 4.3.9-5.9-5.8-.7 5-2.9L4.6 6.1l5.6 2z"/>',
+ move:'<path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/>',
+ swap:'<path d="M4 8h15l-3.5-3.5M20 16H5l3.5 3.5"/>',
+ up:'<path d="M12 20.5V5M6 11l6-6 6 6"/><path d="M7 20.5h10"/>',
+ down:'<path d="M12 3.5V19M6 13l6 6 6-6"/><path d="M7 3.5h10"/>',
+ take:'<path d="M5 19 19 5M14.5 5H19v4.5M19 19 5 5M9.5 5H5v4.5"/>',
+ turns:'<path d="M3.5 6l7 6-7 6zM12.5 6l7 6-7 6z"/>',
+ clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
+ dice:'<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="8.5" cy="8.5" r=".9" fill="currentColor"/><circle cx="15.5" cy="15.5" r=".9" fill="currentColor"/><circle cx="12" cy="12" r=".9" fill="currentColor"/><circle cx="15.5" cy="8.5" r=".9" fill="currentColor"/><circle cx="8.5" cy="15.5" r=".9" fill="currentColor"/>',
+ water:'<path d="M3 9c3-3 6 3 9 0s6-3 9 0M3 15c3-3 6 3 9 0s6-3 9 0"/>',
+ lava:'<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4.5 3-6.5 1 2 2 2.5 3 2.5-1-3 0-5 0-7z"/>',
+ board:'<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/>',
+ hole:'<circle cx="12" cy="12" r="8.5" stroke-dasharray="3 2.6"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/>',
+ cloud:'<path d="M7 18.5h10a4 4 0 0 0 .6-8 5.5 5.5 0 0 0-10.6-1A4.5 4.5 0 0 0 7 18.5z"/>',
+ planet:'<circle cx="12" cy="12" r="5"/><path d="M3 15.5c-1.6 2.6 3.4 2.4 9-.6s9.6-6.5 8-9c-.8-1.2-3-1-5.6 0"/>',
+ leaf:'<path d="M5 19C5 9 11 5 19.5 4.5 19.5 13 15 19 5 19z"/><path d="M5 19l8-8"/>',
+ house:'<path d="M4 11l8-7 8 7v9.5H4z"/><path d="M10 20.5v-5h4v5"/>',
+ cube:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12 4 7.5"/>',
+ letter:'<path d="M5 20l7-16 7 16M8 14h8"/>',
+ shapes:'<path d="M3.5 20.5h8.5L7.75 13z"/><circle cx="16.5" cy="7.5" r="4"/><rect x="14" y="14.5" width="6" height="6" rx=".8"/>',
+ idea:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z"/>',
+ bot:'<rect x="5" y="8" width="14" height="11" rx="2.5"/><path d="M12 8V4.5"/><circle cx="12" cy="4" r="1"/><circle cx="9.3" cy="13" r="1.2" fill="currentColor"/><circle cx="14.7" cy="13" r="1.2" fill="currentColor"/>',
+ flag:'<path d="M5.5 21V4h11.5l-2.3 4 2.3 4H5.5"/>',
+ bolt:'<path d="M13 2.5 4.5 14h7l-1 7.5 9-12h-7z"/>',
+ spin:'<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/>',
+ wrap:'<ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13"/>',
+ bounce:'<path d="M3 5l5 13 5-13 5 13 3-6"/>',
+ shield:'<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>',
+ hook:'<path d="M14 3v10.5a5 5 0 1 1-10 0V12"/><path d="M4 12l-1.5 2.5M4 12l2 2"/>',
+ target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5"/>',
+ jump:'<path d="M3.5 18.5C5 8 19 8 20.5 18.5"/><path d="M20.5 18.5 17 16.3M20.5 18.5l1.5-4"/><path d="M8 20.5h8"/>',
+ checker:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.5"/>',
+ merge:'<path d="M6 3.5v4.5a6 6 0 0 0 6 6 6 6 0 0 0 6-6V3.5M12 14v7"/>',
+ gravity:'<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 20.5h16"/>',
+ tiny:'<rect x="8" y="8" width="8" height="8" rx="1"/><path d="M3 3l3.5 3.5M21 3l-3.5 3.5M3 21l3.5-3.5M21 21l-3.5-3.5"/>',
+ big:'<rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M9 9 4.5 4.5M15 9l4.5-4.5M9 15l-4.5 4.5M15 15l4.5 4.5"/>',
+ grow:'<path d="M4 20.5h16M7 20.5V14M12 20.5V9M17 20.5V4"/>',
+ eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+ pause:'<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>'
+};
+// words in a variant's name or text that pick its icon, checked in order; the category is used when none match
+var VIC_WORDS=[
+ [/checker/,'checker'],[/atomic|explod|boom|nuke|bomb/,'boom'],[/lava|fire|burn/,'lava'],[/water|wet|swim/,'water'],[/\bspace|\bstars?\b|planet|\bmoon|comet|\bsun\b/,'planet'],
+ [/cloud|cumul|storm|tornado|nimbus|hail|snow|rain/,'cloud'],[/gravity|fall/,'gravity'],[/bounc/,'bounce'],[/cylinder|wrap|cube/,'wrap'],[/hook|pull/,'hook'],
+ [/shoot|sniper|tank/,'target'],[/merge|combin/,'merge'],[/craft/,'cube'],[/swap|magic|switch/,'swap'],[/upgrad|evolv|evolution|promot|becomes a queen/,'up'],[/weak/,'down'],
+ [/random|lucky|roulette|surprise|shuffl|dice/,'dice'],[/spin|turn.*quarter|rotat/,'spin'],[/hole|missing|vanish|crumbl|void|gone/,'hole'],[/\brest\b|cooldown|tired|\bwait/,'pause'],
+ [/double|triple|two moves|three moves|growing turns|extra move/,'turns'],[/jump|\bhops?\b|\bfl(y|ies)\b|\bjets?\b|wing/,'jump'],[/safe|shield|can't be taken|cannot be taken|never be taken/,'shield'],
+ [/\bgrow|widen|longer|gets a row/,'grow'],[/\bbot\b/,'bot'],[/hidden|fog|blind|invisible/,'eye'],[/castle|wall|tower|house|building/,'house'],
+ [/tiny|micro|small|mini|quarter|third|70%|1d|one row|one column/,'tiny'],[/massive|huge|giant|16x16|big/,'big'],
+ [/king|checkmate|crown|\bwins?\b/,'crown'],[/pawn/,'pawn'],[/captur|\btakes?\b|\btaken\b/,'take'],[/move|step|slide/,'move']
+];
+var VIC_CAT={Specials:'bolt',Pieces:'pawn',Powers:'bolt',Turns:'turns',Squares:'lava',Boards:'board',Setups:'flag',Events:'clock',
+ 'Your ideas':'idea',Storms:'cloud',Objects:'cube',Buildings:'house',Nature:'leaf',Space:'planet',Shapes:'shapes','Letters and numbers':'letter',Symbols:'shapes','Classic shapes':'board',Sizes:'board',
+ 'Ways to win':'crown',Moves:'move',Captures:'take',Upgrades:'up',Start:'flag',Special:'bolt',Bot:'bot'};
+var VICC={};
+function vIconKey(id){if(VICC[id])return VICC[id];var P=vParts(id),txt=(vName(id)+' '+vDesc(id)).toLowerCase(),cat='';
+  if(P.i)cat=P.i.g;else if(P.h)cat='Specials';else if(P.r&&P.r.k)cat=P.r.g;else if(P.s)cat=P.s.c;
+  var k=null;if(P.s&&!P.h&&!(P.r&&P.r.k)&&VIC_CAT[cat])k=VIC_CAT[cat];
+  if(!k)for(var i=0;i<VIC_WORDS.length;i++)if(VIC_WORDS[i][0].test(txt)){k=VIC_WORDS[i][1];break}
+  return VICC[id]=k||VIC_CAT[cat]||'board'}
+function vIcon(id){return '<i class="vic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+VIC[vIconKey(id)]+'</svg></i>'}
+function vCard(id){return '<button class="mate'+(S.board.start==='variant'&&S.variant===id?' von':'')+'" data-var="'+id+'"><canvas data-vc="'+id+'" width="160" height="160"></canvas><b>'+vIcon(id)+esc(vName(id))+'</b><small>'+esc(vDesc(id))+'</small></button>'}
 function vMore(key,left){return left>0?'<button class="btn" data-vmore="'+key+'" style="width:100%;margin:6px 0 14px">Show more ('+left+' left)</button>':''}
 function vChipRow(key,list,cur,all){var c='<div class="vcats"><button data-vf="'+key+':" class="'+(!cur?'on':'')+'">'+all+'</button>';list.forEach(function(x){c+='<button data-vf="'+key+':'+esc(x)+'" class="'+(cur===x?'on':'')+'">'+esc(x)+'</button>'});return c+'</div>'}
 function vMixAt(i){var NS=VSHAPES.length,NR=VRULES.length-1;return VSHAPES[(i*7919+13)%NS].k+'.'+VARMIES[(i*31+5)%VARMIES.length].k+'.'+VRULES[1+(i*104729+7)%NR].k}
@@ -2631,7 +2698,7 @@ function variantsUI(){var nb=VSHAPES.filter(function(s){return s.c!=='Sizes'}).l
   h+='<div style="color:#9e9c98;font-size:12.5px;font-weight:700;margin:4px 0">'+(vFilter.bc==='Sizes'?BL.length+' older boards that only change the size':!vFilter.bc&&!bq?nb+' boards, then '+(BL.length-nb)+' older ones that only change the size':BL.length+' boards')+'</div><div class="mates">';BL.slice(0,vFilter.bn).forEach(function(s){h+=vCard(s.k+'.std.')});h+='</div>'+vMore('b',BL.length-vFilter.bn)}
   if(T==='rules'){var rq=vFilter.rq.toLowerCase(),RL=VRULES.filter(function(r){return r.k&&(!vFilter.rg||r.g===vFilter.rg)&&(!rq||(r.n+' '+r.d+' '+r.g).toLowerCase().indexOf(rq)>=0)});
   h+='<div class="sub">Rules</div><input id="vrSearch" class="vsearch" placeholder="Search rules" value="'+esc(vFilter.rq)+'">'+vChipRow('rg',RGROUPS,vFilter.rg,'All rules');
-  h+='<div style="color:#9e9c98;font-size:12.5px;font-weight:700;margin:4px 0">'+RL.length+' rules, played on the classic board</div><div class="vrules">';RL.slice(0,vFilter.rn).forEach(function(r){var id='classic.std.'+r.k;h+='<button class="vrule'+(S.board.start==='variant'&&S.variant===id?' von':'')+'" data-var="'+id+'"><b>'+esc(r.n)+'</b><small>'+esc(r.g)+': '+esc(r.d)+'</small></button>'});h+='</div>'+vMore('r',RL.length-vFilter.rn)}
+  h+='<div style="color:#9e9c98;font-size:12.5px;font-weight:700;margin:4px 0">'+RL.length+' rules, played on the classic board</div><div class="vrules">';RL.slice(0,vFilter.rn).forEach(function(r){var id='classic.std.'+r.k;h+='<button class="vrule'+(S.board.start==='variant'&&S.variant===id?' von':'')+'" data-var="'+id+'"><b>'+vIcon(id)+esc(r.n)+'</b><small>'+esc(r.g)+': '+esc(r.d)+'</small></button>'});h+='</div>'+vMore('r',RL.length-vFilter.rn)}
   if(T==='mix'){var mid=vFilter.ms+'.'+vFilter.ma+'.'+vFilter.mr,MP=vParts(mid);
   h+='<div class="sub">Mix</div><div style="color:#bdbcb8;font-size:13.5px;margin-bottom:6px">Put any board, army and rule together.</div><div class="vmix"><div class="mates">'+vCard(mid)+'</div><div class="vmixb">';
   [['s','Board',MP.s?MP.s.n:''],['a','Pieces',MP.a?MP.a.n:''],['r','Rule',MP.r&&MP.r.k?MP.r.n:'Normal rules']].forEach(function(x){h+='<button class="btn vpk'+(vFilter.pk===x[0]?' on':'')+'" data-vpk="'+x[0]+'"><span>'+x[1]+'</span>'+esc(x[2])+'</button>'});h+='</div></div>';
