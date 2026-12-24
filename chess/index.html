@@ -155,9 +155,9 @@ input[type=range]{flex:1;accent-color:#81b64c}
 .pc.rest img{opacity:.55;filter:grayscale(.6)}
 .pc .cdn{position:absolute;right:4%;top:3%;min-width:34%;height:34%;border-radius:50%;background:#3d3a35;color:#fff;font:700 calc(var(--sq)*.24)/1 system-ui,sans-serif;display:flex;align-items:center;justify-content:center;pointer-events:none}
 
-.vcats{display:flex;flex-wrap:wrap;gap:6px;padding:8px 0 4px}
-.vcats button{flex:none;background:transparent;border:1.5px solid #4a4844;border-radius:3px;color:#bdbcb8;font:800 11.5px inherit;font-family:inherit;letter-spacing:.06em;text-transform:uppercase;padding:6px 9px}
-.vcats button.on{border-color:#e2a33a;color:#f0c071;background:#3a3224}
+.vcats{display:flex;flex-wrap:wrap;gap:4px 2px;padding:6px 0 2px;margin:0 -6px}
+.vcats button{flex:0 1 auto;background:none;border:0;border-radius:12px;color:#9e9c98;font:600 13px inherit;font-family:inherit;padding:5px 9px;white-space:nowrap}
+.vcats button.on{color:#e7e6e3;background:#3a3835}
 </style></head><body>
 <div id="app">
   <div class="pbar"><div class="av" id="topAv"></div><div class="pinfo"><div style="display:flex;align-items:center"><div class="pname" id="topName"></div><span class="think" id="topThink">thinking…</span></div><div class="caps" id="topCaps"></div></div></div>
@@ -939,13 +939,13 @@ function card(title,body,btns){$('cardT').textContent=title;$('cardBody').innerH
 function hideCard(){$('ovMsg').classList.remove('on')}
 function showEnd(end){card(end.title,'<p>'+esc(end.text)+'</p>',[['New game','',newGame2],['Take back','g',function(){undo()}],['Keep playing','g',function(){over=null;render();maybeBot()}],['Close','g',null]])}
 // ---------- toolbar ----------
-var ICON={gear:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7 7 0 0 0-1.7-1L15 3h-4l-.4 2.9a7 7 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7 7 0 0 0 1.7 1L11 21h4l.4-2.9a7 7 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>',
+var ICON={vars:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7.5" height="7.5" rx="1.2" fill="currentColor"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.2"/><path d="M6.75 14v7M3.25 17.5h7"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.2" fill="currentColor"/></svg>',gear:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7 7 0 0 0-1.7-1L15 3h-4l-.4 2.9a7 7 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7 7 0 0 0 1.7 1L11 21h4l.4-2.9a7 7 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>',
   undo:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.5 8c-2.6 0-5 1-6.9 2.6L2 7v9h9l-3.6-3.6A8 8 0 0 1 20.1 16l2.4-.8A10.5 10.5 0 0 0 12.5 8z"/></svg>',
   redo:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.5 8c2.6 0 5 1 6.9 2.6L22 7v9h-9l3.6-3.6A8 8 0 0 0 3.9 16l-2.4-.8A10.5 10.5 0 0 1 11.5 8z"/></svg>',
   flip:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3 2 8h4v8h2V8h4zm10 18 5-5h-4V8h-2v8h-4z"/></svg>',
   plus:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z"/></svg>'};
 var TOOLS=[['play','Play'],['any','Move anywhere'],['spawn','Spawn'],['transform','Transform'],['erase','Erase']];
-function toolbar(){var h='<button class="tb" id="tbSet">'+ICON.gear+'Settings</button><button class="tb" id="tbVar">Variants</button>';
+function toolbar(){var h='<button class="tb" id="tbSet">'+ICON.gear+'Settings</button><button class="tb" id="tbVar">'+ICON.vars+'Variants</button>';
   TOOLS.forEach(function(t){h+='<button class="tb'+(tool===t[0]?' on':'')+'" data-tool="'+t[0]+'">'+t[1]+'</button>'});
   h+='<button class="tb'+(ON.conn?' on':'')+'" id="tbOnline">Online</button><button class="tb" id="tbMates">Checkmates</button><button class="tb" id="tbUndo">'+ICON.undo+'</button><button class="tb" id="tbRedo">'+ICON.redo+'</button><button class="tb" id="tbFlip">'+ICON.flip+'</button><button class="tb" id="tbNew">'+ICON.plus+'New</button>';
   $('tools').innerHTML=h;palette()}
@@ -970,7 +970,7 @@ var curTab='bot';
 function openSettings(tab){RP=null;if(tab==='variants'){curTab='variants'}else{curTab=tab||(curTab==='variants'?'bot':curTab)}var vm=curTab==='variants';$('ovSet').classList.toggle('vmode',vm);$('setTitle').textContent=vm?'Variants':'Settings';$('ovSet').classList.add('on');drawTabs();drawTab();$('setBody').scrollTop=0}
 function closeSettings(){$('ovSet').classList.remove('on');save();render();askEval();maybeBot()}
 $('setClose').onclick=closeSettings;
-var VTABS=[['hm','Handmade'],['boards','Boards'],['rules','Rules'],['mix','Mix'],['squares','New squares']];
+var VTABS=[['hm','Games'],['boards','Boards'],['rules','Rules'],['mix','Mix'],['squares','New squares']];
 function drawTabs(){var T=$('setTabs');T.innerHTML=curTab==='variants'?VTABS.map(function(t){return '<button data-vtab="'+t[0]+'" class="'+(vFilter.tab===t[0]?'on':'')+'">'+t[1]+'</button>'}).join(''):TABS.map(function(t){return '<button data-tab="'+t[0]+'" class="'+(curTab===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('');var on=T.querySelector('.on');if(on)T.scrollLeft=on.offsetLeft-(T.clientWidth-on.offsetWidth)/2}
 $('setTabs').onclick=function(e){var vb=e.target.closest('[data-vtab]');if(vb){vFilter.tab=vb.getAttribute('data-vtab');vFilter.pk='';drawTabs();drawTab();$('setBody').scrollTop=0;return}var b=e.target.closest('[data-tab]');if(b){RP=null;curTab=b.getAttribute('data-tab');drawTabs();drawTab();$('setBody').scrollTop=0}};
 function sw(key,label,sub){var v=get(key);return '<div class="row"><div class="l">'+label+(sub?'<small>'+sub+'</small>':'')+'</div><button class="sw'+(v?' on':'')+'" data-sw="'+key+'"></button></div>'}
@@ -2623,7 +2623,7 @@ function vMixAt(i){var NS=VSHAPES.length,NR=VRULES.length-1;return VSHAPES[(i*79
 function variantsUI(){var nb=VSHAPES.filter(function(s){return s.c!=='Sizes'}).length,nr=VRULES.length-1,h='<div style="color:#bdbcb8;font-weight:600;font-size:14px;padding:6px 0">'+nb+' boards that all have a different shape, and '+nr+' rules that each change the game in their own way. Pick one to start a new game with it. You can still change anything in the other settings afterwards.</div>';
   var T=vFilter.tab;if(T!=='hm')h='';
   if(T==='hm'){var hc=vFilter.hc,HL=(!hc||hc==='Specials'?HANDMADE.map(function(H){return 'hm.'+H.k}):[]).concat(hc==='Specials'?[]:IDEAS.filter(function(I){return !hc||I.g===hc}).map(function(I){return 'id.'+I.k}));
-  h+='<div class="sub">Handmade variants</div>'+vChipRow('hc',['Specials','Pieces','Powers','Turns','Squares','Boards','Setups','Events'],hc,'All')+'<div style="color:#9e9c98;font-size:12.5px;font-weight:700;margin:4px 0">'+HL.length+' variants</div><div class="mates">';HL.slice(0,vFilter.inn).forEach(function(id){h+=vCard(id)});h+='</div>'+vMore('i',HL.length-vFilter.inn)}
+  h+=vChipRow('hc',['Specials','Pieces','Powers','Turns','Squares','Boards','Setups','Events'],hc,'All')+'<div style="color:#9e9c98;font-size:12.5px;font-weight:700;margin:4px 0">'+HL.length+' variants</div><div class="mates">';HL.slice(0,vFilter.inn).forEach(function(id){h+=vCard(id)});h+='</div>'+vMore('i',HL.length-vFilter.inn)}
   if(T==='squares'){h+='<div class="sub">New kinds of squares</div><div class="mates">';Object.keys(GEO.BOARDS).forEach(function(k){var B=GEO.BOARDS[k];h+='<button class="mate" data-geo="'+k+'"><canvas data-gc="'+k+'" width="160" height="160"></canvas><b>'+B.n+'</b><small>'+B.d+'</small></button>'});h+='</div>';
   h+='<div class="sub">Real boards</div><div class="vchips"><span style="color:#bdbcb8;font-weight:600;align-self:center;padding-right:4px">Thickness</span>';for(var ti=1;ti<=5;ti++)h+='<button data-vt="'+ti+'" class="'+(vFilter.t===ti?'on':'')+'">'+ti+'</button>';h+='</div><div class="mates">'+vCard('rdiag'+vFilter.t+'.std.')+vCard('rx'+vFilter.t+'.std.')+'</div>'}
   if(T==='boards'){var bq=vFilter.bq.toLowerCase(),BL=VSHAPES.slice().sort(function(x,y){return BCATS.indexOf(x.c)-BCATS.indexOf(y.c)}).filter(function(s){return(!vFilter.bc||s.c===vFilter.bc)&&(!bq||(s.n+' '+s.d+' '+s.c).toLowerCase().indexOf(bq)>=0)});
