@@ -1013,6 +1013,7 @@ $('setBody').addEventListener('click',function(e){var t=e.target,b;
   if((b=t.closest('[data-mvreset]'))){delete S.moves[mvPiece];syncRules();save();drawTab();return}
   if((b=t.closest('[data-grow]'))){if(resize(b.getAttribute('data-grow'),+b.getAttribute('data-d'))){hist.push(snapshot());save();render()}drawTab();return}
   if((b=t.closest('[data-var]'))){closeSettings();applyVariant(b.getAttribute('data-var'));return}
+  if((b=t.closest('[data-vt]'))){vFilter.t=+b.getAttribute('data-vt');drawTab();return}
   if((b=t.closest('[data-vf]'))){var kv=b.getAttribute('data-vf').split(':');vFilter[kv[0]]=kv[1]||(kv[0]==='r'?'*':'');vFilter.n=60;drawTab();return}
   if(t.closest('[data-vmore]')){vFilter.n+=60;drawTab();return}
   if(t.closest('[data-vback]')){S.board.start='universe';S.board.w=12;S.board.h=12;S.rules.check=true;S.rules.castle=true;S.rules.double=true;S.rules.kingCapture=false;S.ruleText='';['you','bot'].forEach(function(r){S.promo[r]={from:[1],to:[5,4,3,2],sq:null}});save();closeSettings();newGame2();return}
@@ -1127,9 +1128,17 @@ var VARIANTS=(function(){var all=[],seen={};
   rest.sort(function(p,q){var hp=0,hq=0,i,a=p.join(),b=q.join();for(i=0;i<a.length;i++)hp=(hp*31+a.charCodeAt(i))|0;for(i=0;i<b.length;i++)hq=(hq*31+b.charCodeAt(i))|0;return hp-hq});
   for(var i=0;i<rest.length&&all.length<500;i++)add(rest[i][0],rest[i][1],rest[i][2]);
   return all})();
-function vParts(id){var p=id.split('.');return{s:VSHAPES.filter(function(x){return x.k===p[0]})[0],a:VARMIES.filter(function(x){return x.k===p[1]})[0],r:VRULES.filter(function(x){return x.k===p[2]})[0]}}
-function vName(id){var P=vParts(id),n=P.s.k==='classic'?'':P.s.n+' board';if(P.a.k!=='std')n+=(n?': ':'')+P.a.n;if(P.r.k)n+=(n?', ':'')+P.r.n.toLowerCase();if(!n)n='Classic chess';return n.charAt(0).toUpperCase()+n.slice(1)}
-function vDesc(id){var P=vParts(id),t='Chess, but '+P.s.d;if(P.a.k!=='std')t+=', with '+P.a.n.toLowerCase();if(P.r.k)t+=', and '+P.r.d;return t+'.'}
+function realShape(k){var m=/^r(diag|x)(\d)$/.exec(k);if(!m)return null;var t=+m[2],N=8+2*(t-1),x=m[1]==='x';
+  return{k:k,real:m[1],t:t,n:x?'Real X':'Real diagonal',W:N,H:N,d:x?'the board is only an X':'the board is only one diagonal line',
+    f:function(px,py){return Math.abs(px-py)<=t-1||(x&&Math.abs(px+py-(N-1))<=t-1)}}}
+function realPlace(G,mask,sh){var W=G.W,H=G.H,n=2*sh.t,corners=sh.real==='x'?[[0,[6,3,2,4,2,4,3,1,1,1]],[W-1,[5,3,2,4,2,4,3,1,1,1]]]:[[0,[6,5,3,3,2,2,4,4,1,1]]];
+  corners.forEach(function(c){var cx=c[0],cells=[];for(var y=0;y<H/2;y++)for(var x=0;x<W;x++)if(mask[y*W+x])cells.push([x,y,Math.abs(x-cx)+y,Math.abs(Math.abs(x-cx)-y)]);
+    cells.sort(function(p,q){return p[2]-q[2]||p[3]-q[3]||p[1]-q[1]});
+    for(var i=0;i<n&&i<cells.length;i++){var x=cells[i][0],y=cells[i][1],v=c[1][i]||1;G.b[y*W+x]=v;G.b[(H-1-y)*W+(W-1-x)]=-v}})}
+function vPut(G,m,P){if(P.s.real)realPlace(G,m,P.s);else vPlace(G,m,P.a)}
+function vParts(id){var p=id.split('.'),rs=realShape(p[0]);if(rs)return{s:rs,a:VARMIES[0],r:VRULES.filter(function(x){return x.k===p[2]})[0]};return{s:VSHAPES.filter(function(x){return x.k===p[0]})[0],a:VARMIES.filter(function(x){return x.k===p[1]})[0],r:VRULES.filter(function(x){return x.k===p[2]})[0]}}
+function vName(id){var P=vParts(id);if(P.s.real){var rn=P.s.n+' board'+(P.s.t>1?', thickness '+P.s.t:'');if(P.r.k)rn+=', '+P.r.n.toLowerCase();return rn}var n=P.s.k==='classic'?'':P.s.n+' board';if(P.a.k!=='std')n+=(n?': ':'')+P.a.n;if(P.r.k)n+=(n?', ':'')+P.r.n.toLowerCase();if(!n)n='Classic chess';return n.charAt(0).toUpperCase()+n.slice(1)}
+function vDesc(id){var P=vParts(id);if(P.s.real)return 'Chess, but '+P.s.d+(P.s.t>1?', '+(2*P.s.t-1)+' squares thick':'')+', with '+(P.s.real==='x'?4*P.s.t:2*P.s.t)+' pieces each'+(P.r.k?', and '+P.r.d:'')+'.';var t='Chess, but '+P.s.d;if(P.a.k!=='std')t+=', with '+P.a.n.toLowerCase();if(P.r.k)t+=', and '+P.r.d;return t+'.'}
 function vMask(sh){var W=sh.W,H=sh.H,m=[];for(var y=0;y<H;y++)for(var x=0;x<W;x++)m.push(sh.f(x,y,W,H)?1:0);return m}
 function vRow(a,W){var row=a.row;if(!row){var pool=[2,3,4,5,7,8,9,11,12,13,14,15,16,17,18,19,21,22,23,24,25,26,27,28].filter(function(t){return PT().indexOf(t)>=0});if(!pool.length)pool=[5];row=[0,1,2,3,4,5,6,7].map(function(i){return i===4?6:pool[(Math.random()*pool.length)|0]})}
   var line=[],off=Math.floor((W-8)/2);for(var x=0;x<W;x++){var t=row[((x-off)%8+8)%8];if(t===6&&x-off!==4)t=row===a.row&&a.k==='queens'?5:(a.k==='std'?5:4);line.push(t)}
@@ -1142,7 +1151,7 @@ function vPlace(G,mask,a){var W=G.W,H=G.H,line=vRow(a,W),kx=-1,back=[],pawn=[],t
     if(back[x]>=0)put(back[x],line[x]);if(pawn[x]>=0)put(pawn[x],a.pw);if(a.extra&&third[x]>=0&&H>=8)put(third[x],1)}}
 function setupVariant(id){var P=vParts(id);if(!P.s||!P.a||!P.r)return false;var sh=P.s,W=sh.W,H=sh.H;G=newGame(W,H);syncRules();
   var m=vMask(sh);if(m.indexOf(0)>=0){G.vd=m.map(function(v){return v?0:1});G.ro=0;for(var q=0;q<m.length;q++)if(!m[q])G.b[q]=WALL}
-  vPlace(G,m,P.a);return true}
+  vPut(G,m,P);return true}
 function applyVariant(id){var P=vParts(id);S.variant=id;S.board.start='variant';S.board.w=P.s.W;S.board.h=P.s.H;
   S.rules.check=true;S.rules.castle=true;S.rules.double=true;S.rules.kingCapture=false;S.ruleText='';
   ['you','bot'].forEach(function(r){S.promo[r]={from:[1],to:[5,4,3,2],sq:null}});
@@ -1154,8 +1163,10 @@ function applyVariant(id){var P=vParts(id);S.variant=id;S.board.start='variant';
   if(P.a.k!=='std'&&P.a.row)P.a.row.forEach(function(t){var i=(S.off||[]).indexOf(t);if(i>=0)S.off.splice(i,1)});
   if(P.a.pw!==1){var j=(S.off||[]).indexOf(P.a.pw);if(j>=0)S.off.splice(j,1)}
   save();newGame2();toast(vName(id))}
-var vFilter={q:'',s:'',a:'',r:'*',n:60};
+var vFilter={q:'',s:'',a:'',r:'*',n:60,t:1};
 function variantsUI(){var h='<div style="color:#bdbcb8;font-weight:600;font-size:14px;padding:6px 0">'+VARIANTS.length+' variants. Pick one to start a new game with it. You can still change anything in the other settings afterwards.</div>';
+  var rr=vFilter.r==='*'?'':vFilter.r;h+='<div class="sub">Real boards</div><div class="vchips"><span style="color:#bdbcb8;font-weight:600;align-self:center;padding-right:4px">Thickness</span>';for(var ti=1;ti<=5;ti++)h+='<button data-vt="'+ti+'" class="'+(vFilter.t===ti?'on':'')+'">'+ti+'</button>';h+='</div><div class="mates">';
+  ['rdiag','rx'].forEach(function(k){var id=k+vFilter.t+'.std.'+rr;h+='<button class="mate'+(S.board.start==='variant'&&S.variant===id?' von':'')+'" data-var="'+id+'"><canvas data-vc="'+id+'" width="160" height="160"></canvas><b>'+esc(vName(id))+'</b><small>'+esc(vDesc(id))+'</small></button>'});h+='</div><div class="sub">All variants</div>';
   h+='<input id="vSearch" class="vsearch" placeholder="Search variants" value="'+esc(vFilter.q)+'">';
   function chips(key,list,allLabel){var c='<div class="vchips"><button data-vf="'+key+':" class="'+(!vFilter[key]||vFilter[key]==='*'?'on':'')+'">'+allLabel+'</button>';
     list.forEach(function(x){c+='<button data-vf="'+key+':'+x.k+'" class="'+(vFilter[key]===x.k&&!(key==='r'&&vFilter.r==='*')?'on':'')+'">'+(x.n||'Normal rules')+'</button>'});return c+'</div>'}
@@ -1167,7 +1178,7 @@ function variantsUI(){var h='<div style="color:#bdbcb8;font-weight:600;font-size
   if(S.board.start==='variant')h+='<button class="btn" data-vback="1" style="width:100%;margin:6px 0 14px">Back to the Universe board</button>';
   return h}
 function drawVMini(){$('setBody').querySelectorAll('[data-vc]').forEach(function(c){var id=c.getAttribute('data-vc'),P=vParts(id),sh=P.s,x=c.getContext('2d'),W=sh.W,H=sh.H,z=Math.floor(160/Math.max(W,H)),ox=(160-W*z)/2,oy=(160-H*z)/2;
-    var m=vMask(sh),g={W:W,H:H,b:new Int16Array(W*H)};vPlace(g,m,P.a.row?P.a:VARMIES[0]);x.fillStyle='#262421';x.fillRect(0,0,160,160);
+    var m=vMask(sh),g={W:W,H:H,b:new Int16Array(W*H)};if(P.s.real)realPlace(g,m,P.s);else vPlace(g,m,P.a.row?P.a:VARMIES[0]);x.fillStyle='#262421';x.fillRect(0,0,160,160);
     for(var y=0;y<H;y++)for(var xx=0;xx<W;xx++){var q=y*W+xx;if(!m[q])continue;var px=ox+xx*z,py=oy+(H-1-y)*z;x.fillStyle=(xx+y)%2?LIGHT:DARK;x.fillRect(px,py,z,z);var v=g.b[q];
       if(v){var im=new Image();im.src=img(v);(function(im,px,py){var dr=function(){x.drawImage(im,px,py,z,z)};if(im.complete)dr();else im.onload=dr})(im,px,py)}}})}
 
