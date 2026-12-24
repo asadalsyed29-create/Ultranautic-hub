@@ -407,22 +407,25 @@
     while (parts.size < n) parts.add(String(Math.floor(Math.random() * Seeds.COUNT)));
     const p = [...parts], k = Seeds.combine(p); S.order = { k, p: p.sort((a, b) => +a - +b), h: 0 }; Save.changed(); World.alienWant(Seeds.fruit(k).pal[0]);
   }
+  // Mib takes any fruit mixed once from seeds of the same fruit families (user, 2026-12-24: "just the families"), any space kind
+  const famSig = k => Seeds.isBase(k) || Seeds.depth(k) !== 1 ? null : Seeds.children(k).map(c => Seeds.famOf(+c)).sort().join('|');
+  function orderFruit(o) { if (S.fruits[o.k]) return o.k; const sig = famSig(o.k); return Object.keys(S.fruits).find(k => S.fruits[k] > 0 && famSig(k) === sig) || null; }
   function paintAlien() {
-    if (!S.order) newOrder(); const o = S.order, f = Seeds.fruit(o.k), have = S.fruits[o.k] || 0;
+    if (!S.order) newOrder(); const o = S.order, f = Seeds.fruit(o.k), got = orderFruit(o);
     $('alienDone').textContent = (S.done || 0) + (S.done === 1 ? ' order done' : ' orders done');
-    // the first seed is always shown; every hint shows the next hidden seed's fruit family, then the whole seed
-    const seeds = o.p.map((k, i) => { const step = i === 0 ? 2 : Math.max(0, Math.min(2, o.h - (i - 1) * 2)); const fam = Seeds.famOf(+k);
-      return step >= 2 ? `<div class="chip">${pic(k)}<span>${esc(Seeds.baseName(+k))}</span><small>Seed ${+k + 1}</small></div>` : `<div class="chip unknown"><i>?</i><span>${step ? 'A ' + esc(fam) + ' seed' : 'A secret seed'}</span><small>${step ? 'Which space kind?' : 'Use a hint'}</small></div>`; }).join('');
-    $('orderBox').innerHTML = `<div class="out">${pic(o.k)}<div><b>${esc(f.name)}</b><small>Mib wants this fruit. It is a mix of ${o.p.length} different seeds, one of each.</small>${have ? '<em class="new">You have ' + have + '. Give one to Mib.</em>' : S.book[o.k] ? '<em>You have grown it before. Pick one from your plant.</em>' : '<em>Mix the seeds in your combiner, grow it, and bring one here.</em>'}</div></div><p class="hint">The seeds that make it:</p><div class="chips">${seeds}</div>`;
-    const hidden = (o.p.length - 1) * 2 - o.h; $('orderHint').disabled = hidden <= 0; $('orderHint').textContent = hidden > 0 ? 'Hint' : 'No more hints';
-    $('orderGive').disabled = !have; fillPics($('alienPanel'));
+    // the first seed's family is always shown; every hint shows the next hidden seed's family
+    const seeds = o.p.map((k, i) => { const open = i === 0 || o.h >= i, fam = Seeds.famOf(+k);
+      return open ? `<div class="chip">${pic(k)}<span>Any ${esc(fam)} seed</span><small>Like ${esc(Seeds.baseName(+k))}</small></div>` : `<div class="chip unknown"><i>?</i><span>A secret seed</span><small>Use a hint</small></div>`; }).join('');
+    $('orderBox').innerHTML = `<div class="out">${pic(o.k)}<div><b>${esc(f.name)}</b><small>Mib wants a fruit like this: a mix of ${o.p.length} seeds, one from each of these fruit families. Any space kind counts.</small>${got ? '<em class="new">You have a ' + esc(Seeds.fruit(got).name) + '. Give it to Mib.</em>' : '<em>Mix the seeds in your combiner, grow it, and bring one here.</em>'}</div></div><p class="hint">The seeds that make it:</p><div class="chips">${seeds}</div>`;
+    const hidden = o.p.length - 1 - o.h; $('orderHint').disabled = hidden <= 0; $('orderHint').textContent = hidden > 0 ? 'Hint' : 'No more hints';
+    $('orderGive').disabled = !got; fillPics($('alienPanel'));
   }
   $('orderHint').onclick = () => { if (!S.order) return; S.order.h++; Save.changed(); Sound.play('click', 0.5); paintAlien(); };
   let skipSure = false;
   $('orderSkip').onclick = () => { if (!skipSure) { skipSure = true; $('orderSkip').textContent = 'Sure? Tap again'; return; } skipSure = false; $('orderSkip').textContent = 'Ask for another'; newOrder(); Sound.play('click', 0.5); paintAlien(); };
   $('orderGive').onclick = () => {
-    const o = S.order; if (!o || !S.fruits[o.k]) return; const f = Seeds.fruit(o.k);
-    if (--S.fruits[o.k] <= 0) delete S.fruits[o.k]; S.done = (S.done || 0) + 1;
+    const o = S.order, k = o && orderFruit(o); if (!k) return; const f = Seeds.fruit(k);
+    if (--S.fruits[k] <= 0) delete S.fruits[k]; S.done = (S.done || 0) + 1;
     const d = Drinks.gift(); S.drinks[d] = (S.drinks[d] || 0) + 1; S.order = null; newOrder();
     World.alienHappy(); Sound.play('discover', 0.9); closePanels();
     toast('Mib loved the ' + f.name + ' and gave you a ' + Drinks.name(d) + '. Mib has a new order.');
