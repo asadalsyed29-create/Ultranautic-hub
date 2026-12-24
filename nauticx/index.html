@@ -92,7 +92,7 @@ body.mob #libtop .lbl{display:none}
 #filemenu{top:44px;right:8px}
 /* play HUD */
 .hud{position:absolute;pointer-events:none;display:none}body.playing .hud{display:block}
-body.playing #left,body.playing #right{display:none!important}
+body.playing:not(.inedit) #left,body.playing:not(.inedit) #right{display:none!important}
 #hpw{left:12px;bottom:12px;width:200px;height:16px;background:rgba(0,0,0,.5);border-radius:8px;overflow:hidden;border:2px solid rgba(255,255,255,.5)}#hp{height:100%;width:100%;transition:width .15s}
 #ptitle{left:0;right:0;top:22%;text-align:center;font-size:44px;font-weight:900;color:#fff;text-shadow:0 3px 0 #000,0 0 20px rgba(0,0,0,.6);transition:opacity .3s}
 #pmsg{left:0;right:0;top:12px;text-align:center;font-size:18px;font-weight:700;color:#fff;text-shadow:0 2px 3px #000}
@@ -110,7 +110,7 @@ body.playing #left,body.playing #right{display:none!important}
 #jumpb{right:30px;bottom:40px;width:84px;height:84px;border-radius:50%;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.5);color:#fff;font-weight:900;font-size:15px;pointer-events:auto;display:none}
 
 #stopb{right:12px;top:12px;pointer-events:auto;background:var(--rd);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-weight:800;display:none}
-body.playing #stopb{display:block}body.playing #lb{top:52px}body.playing #top{display:none}body.playing #app{grid-template-rows:1fr auto}
+body.playing #stopb{display:block}body.playing #lb{top:52px}body.playing:not(.inedit) #top{display:none}body.playing:not(.inedit) #app{grid-template-rows:1fr auto}body.playing.inedit #stopb{display:none}
 #keyshelp{position:absolute;left:8px;bottom:8px;color:rgba(255,255,255,.75);font-size:11px;text-shadow:0 1px 2px #000;pointer-events:none}body.playing #keyshelp{display:none}
 /* ---- device modes ---- */
 body.mob #left,body.mob #right{position:fixed;top:48px;bottom:0;width:min(300px,85vw);z-index:40;transform:translateX(-105%);transition:transform .2s;box-shadow:0 0 30px rgba(0,0,0,.6);display:flex!important}
@@ -119,10 +119,10 @@ body.mob #left.open,body.mob #right.open{transform:none}
 body.mob #codebox{grid-template-columns:1fr;grid-template-rows:auto 1fr auto 30% auto!important}body.mob #cmdside{grid-row:4!important;grid-column:1;border-left:none;border-top:1px solid var(--ln)}body.mob #sugbar{grid-row:3}body.mob #codeerr{grid-row:5;max-height:90px}
 body.mob #top .lbl{display:none}body.mob #top{padding:6px}body.mob .tb{padding:8px 11px;font-size:15px}
 #dock{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);max-width:calc(100% - 110px);overflow-x:auto;background:rgba(30,31,36,.92);border:1px solid var(--ln);border-radius:14px;padding:6px;display:none;scrollbar-width:none;z-index:5}
-#dock::-webkit-scrollbar{display:none}body.mob:not(.playing) #dock{display:flex}#dock .grp{gap:5px}#dock .lbl{display:none}#dock .tb{padding:9px 11px;font-size:16px}
+#dock::-webkit-scrollbar{display:none}body.mob:not(.playing) #dock,body.mob.playing.inedit.runonly #dock{display:flex}#dock .grp{gap:5px}#dock .lbl{display:none}#dock .tb{padding:9px 11px;font-size:16px}
 .edge{position:absolute;top:50%;transform:translateY(-50%);z-index:6;background:var(--pn);border:1px solid var(--ln);color:var(--tx);padding:14px 7px;cursor:pointer;writing-mode:vertical-rl;font-weight:800;font-size:12px;letter-spacing:.5px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 #tabL{left:0;border-left:none;border-radius:0 10px 10px 0;transform:translateY(-50%) rotate(180deg);border-radius:10px 0 0 10px}#tabR{right:0;border-right:none;border-radius:10px 0 0 10px}
-body.playing .edge{display:none}
+body.playing:not(.inedit) .edge{display:none}
 #keyshelp{bottom:8px;left:40px}body.mob #keyshelp{display:none}
 /* modals */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;z-index:70;align-items:center;justify-content:center;padding:14px}
@@ -1748,7 +1748,7 @@ let ctrlUpHeld=false,ctrlDnHeld=false,downHeld=false,sel=[],tool='select',snapMo
 const ov=document.getElementById('ov'),oc=ov.getContext('2d');
 /* ---------- undo / save ---------- */
 function snapState(){return JSON.stringify({S,nextId});}
-function commit(){if(G)return;hist.push(lastSnap);if(hist.length>60)hist.shift();fut=[];lastSnap=snapState();save();}
+function commit(){if(G&&!G.inEdit)return;hist.push(lastSnap);if(hist.length>60)hist.shift();fut=[];lastSnap=snapState();save();if(G&&window.bxLiveSync)bxLiveSync();}
 function restore(js){const d=JSON.parse(js);S=d.S;nextId=d.nextId;if(S.workspace&&S.workspace.RespawnTime===5)S.workspace.RespawnTime=3;sel=sel.filter(id=>byId(id));lastSnap=js;refreshAll();}
 function undo(){if(G||!hist.length)return;fut.push(snapState());restore(hist.pop());save();}function redo(){if(G||!fut.length)return;hist.push(snapState());restore(fut.pop());save();}
 function save(){if(!sg('Autosave'))return;try{localStorage.setItem(window.BX_MODMODE?'nauticx-mod-place':'buildx-place-v2',snapState());}catch(e){}}
@@ -1799,7 +1799,7 @@ function bboxOf(objs){let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];objs.forEach(o=>{
 /* ---------- overlay ---------- */
 let HANDLES=[];
 function drawOverlay(){if(ov.width!==cv.width||ov.height!==cv.height){ov.width=cv.width;ov.height=cv.height;}const dpr=ov.width/Math.max(1,ov.clientWidth);oc.clearRect(0,0,ov.width,ov.height);HANDLES=[];
- if(!G){const objs=selMovables();if(objs.length){const bb=bboxOf(objs);const cs=[];for(let i=0;i<8;i++)cs.push(project([i&1?bb.mx[0]:bb.mn[0],i&2?bb.mx[1]:bb.mn[1],i&4?bb.mx[2]:bb.mn[2]]));
+ if(!G||G.inEdit&&G.runOnly){const objs=selMovables();if(objs.length){const bb=bboxOf(objs);const cs=[];for(let i=0;i<8;i++)cs.push(project([i&1?bb.mx[0]:bb.mn[0],i&2?bb.mx[1]:bb.mn[1],i&4?bb.mx[2]:bb.mn[2]]));
    oc.strokeStyle='rgba(60,160,255,0.95)';oc.lineWidth=2*dpr;[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]].forEach(([a,b])=>{if(cs[a]&&cs[b]){oc.beginPath();oc.moveTo(...cs[a]);oc.lineTo(...cs[b]);oc.stroke();}});
    const c=bb.c,C=project(c);if(C){const dist=len(sub(EYE,c));const Lw=Math.max(2,dist*0.12)+len(bb.s)*0.35;const AX=[[1,0,0],[0,1,0],[0,0,1]],COL=['#ff4d4d','#3ddc6b','#3d8bff'];
     if(tool==='move'||tool==='scale'){AX.forEach((a,i)=>[1,-1].forEach(sg=>{if(tool==='move'&&sg<0)return;const end=add(c,mul(a,sg*(tool==='move'?Lw:bb.s[i]/2+Math.max(1,dist*0.04))));const P2=project(end);if(!P2)return;oc.strokeStyle=COL[i];oc.lineWidth=4*dpr;oc.beginPath();oc.moveTo(...C);oc.lineTo(...P2);oc.stroke();
@@ -1878,7 +1878,7 @@ async function saveToLibrary(){if(G){bxAlert('Stop playing first, then save!');r
  if(!g){g={id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)};L.unshift(g);}S.gameId=g.id;S.gameName=name.trim();g.name=S.gameName;g.date=Date.now();g.thumb=thumbNow();g.data=snapState();g.parts=S.items.filter(o=>o.cls==='Part').length;g.bots=S.items.filter(o=>o.cls==='Bot').length;
  if(libPut(L)){commit();toastEd('⭐ Saved "'+g.name+'" to My Games!');}}
 function toastEd(s){out(s);const t=document.createElement('div');t.className='edtoast';t.textContent=s;document.body.appendChild(t);setTimeout(()=>t.remove(),2200);}
-function openLibrary(){const q=($('libsearch').value||'').trim().toLowerCase();const L=libGet().filter(g=>!q||g.name.toLowerCase().includes(q));$('libbody').innerHTML=(L.length?'':`<div class="hint" style="padding:30px 4px;font-size:15px">${q?'No games match that search.':'No saved games yet! Build something, then press <b>⭐ Save current game</b>.'}</div>`)+'<div class="libgrid">'+L.map(g=>`<div class="lgc"><div class="lgt" style="background-image:url('${g.thumb||''}')">${g.thumb?'':'🎮'}</div><div class="lgn">${esc(g.name)}${S.gameId===g.id?' <span class="cur">open</span>':''}</div><div class="lgd">${new Date(g.date).toLocaleDateString()} · ${g.parts||0} parts · ${g.bots||0} bots</div>
+function openLibrary(){const q=($('libsearch').value||'').trim().toLowerCase();const L=libGet().filter(g=>!q||g.name.toLowerCase().includes(q));$('libbody').innerHTML=(window.BX_MODMODE&&window.BX_MOD&&BX_MOD.fromGames?'<div class="lgb" style="margin:0 0 12px"><button id="libfromgame" style="flex:1">Make one of my NauticX games into a mod</button></div>':'')+(L.length?'':`<div class="hint" style="padding:30px 4px;font-size:15px">${q?'No games match that search.':'No saved games yet! Build something, then press <b>⭐ Save current game</b>.'}</div>`)+'<div class="libgrid">'+L.map(g=>`<div class="lgc"><div class="lgt" style="background-image:url('${g.thumb||''}')">${g.thumb?'':'🎮'}</div><div class="lgn">${esc(g.name)}${S.gameId===g.id?' <span class="cur">open</span>':''}</div><div class="lgd">${new Date(g.date).toLocaleDateString()} · ${g.parts||0} parts · ${g.bots||0} bots</div>
   <div class="lgb"><button data-a="play" data-id="${g.id}" class="pl">▶ Play</button><button data-a="edit" data-id="${g.id}">✏️ Edit</button><button data-a="copy" data-id="${g.id}">⧉</button><button data-a="del" data-id="${g.id}">🗑️</button></div>${window.BX_MODMODE&&!/^gal_/.test(g.id)?`<div class="lgb"><button data-a="review" data-id="${g.id}" style="flex:1">Send to review</button></div>`:''}</div>`).join('')+'</div>';
  $('libbody').querySelectorAll('button[data-a]').forEach(b=>b.onclick=async()=>{const L2=libGet();const g=L2.find(x=>x.id===b.dataset.id);if(!g)return;const a=b.dataset.a;
   if(a==='del'){if(await bxConfirm('Delete "'+g.name+'" forever?')){libPut(L2.filter(x=>x!==g));openLibrary();}return;}
@@ -1890,6 +1890,7 @@ function openLibrary(){const q=($('libsearch').value||'').trim().toLowerCase();c
   if(a==='copy'){const n={...g,id:'g'+Date.now().toString(36),name:g.name+' (copy)',date:Date.now()};const d=JSON.parse(g.data);d.S.gameId=n.id;d.S.gameName=n.name;n.data=JSON.stringify(d);L2.unshift(n);libPut(L2);openLibrary();return;}
   const unsaved=!S.gameId&&S.items.length>2;if(S.gameId!==g.id&&unsaved&&!await bxConfirm('Your current place isn\'t saved in My Games and will be replaced. Continue?'))return;
   if(G)stopPlay();restore(g.data);hist=[];fut=[];save();$('library').style.display='none';if(a==='play'){togglePlay();}else toastEd('✏️ Editing "'+g.name+'"');});
+ if($('libfromgame'))$('libfromgame').onclick=()=>BX_MOD.fromGames();
  $('library').style.display='flex';
  if(window.BX_MODMODE&&parent!==window&&parent.HubModReview)parent.HubModReview.mine().then(sent=>{const W={wait:'Waiting for review',yes:'In the Mod Gallery',no:'Not accepted'},last={};for(const r of sent)last[r.mod_id]=r.status;
   $('libbody').querySelectorAll('button[data-a="review"]').forEach(b=>{const st=last[b.dataset.id];if(!st)return;const t=document.createElement('div');t.className='lgd';t.textContent=W[st]||'';b.parentNode.before(t);});}).catch(()=>{});}
@@ -1956,17 +1957,17 @@ function updateToolbar(){document.querySelectorAll('[data-tool]').forEach(b=>b.c
 function placePoint(){/* center of the view on the ground/top of parts */const r=rayAt(cv.width/2,cv.height*0.55);let best=null;S.items.forEach(o=>{if(o.cls!=='Part'||!inWorkspace(o))return;const B=obbOfSt(o.props);const t=rayOBB(r.o,r.d,B,2000);if(t!=null&&(best==null||t<best))best=t;});
  if(window.BX_MOD&&BX_MOD.on){const q=BX_MOD.rayGround(r.o,r.d,best);if(q)return q;}
  if(best!=null)return add(r.o,mul(r.d,best));if(Math.abs(r.d[1])>1e-4){const t=-r.o[1]/r.d[1];if(t>0&&t<1000)return add(r.o,mul(r.d,t));}return [cam.tgt[0],0,cam.tgt[2]];}
-function insertSpec(entry,at){if(G)return;const pt=at||placePoint();const created=[];const snapv=v=>snapMove?Math.round(v/snapMove)*snapMove:v;const base=[snapv(pt[0]),pt[1],snapv(pt[2])];
+function insertSpec(entry,at){if(G&&!G.inEdit)return;const pt=at||placePoint();const created=[];const snapv=v=>snapMove?Math.round(v/snapMove)*snapMove:v;const base=[snapv(pt[0]),pt[1],snapv(pt[2])];
  const mkItem=(spec,parent,off)=>{if(spec.cls==='Model'){const m=mk('Model',uniqueName(spec.name),{},parent,spec.code||'');S.items.push(m);created.push(m);spec.parts.forEach(ps=>mkItem(ps,m.id,off));return m;}
   const o=mk(spec.cls,uniqueName(spec.name),clone(spec.props),parent,spec.code);if(o.props.Position)o.props.Position=add(o.props.Position,off);S.items.push(o);created.push(o);return o;};
  let tops=[];entry.spec.forEach(sp=>tops.push(mkItem(sp,'Workspace',base)));sel=tops.map(o=>o.id);commit();refreshAll();sfx('pop');return tops;}
-function deleteSel(){if(G)return;const ids=new Set();sel.forEach(id=>{if(typeof id!=='number')return;ids.add(id);descendants(id).forEach(d=>ids.add(d.id));});S.items=S.items.filter(o=>!ids.has(o.id));sel=[];commit();refreshAll();}
-function duplicateSel(){if(G)return;const map={};const out=[];const copy=(o,parent)=>{const n=Object.assign(clone(o),{id:nextId++,parent:parent});map[o.id]=n.id;if(n.props&&n.props.Position)n.props.Position=add(n.props.Position,[0,0,0]);S.items.push(n);S.items.filter(x=>x.parent===o.id).forEach(c=>copy(c,n.id));return n;};
+function deleteSel(){if(G&&!G.inEdit)return;const ids=new Set();sel.forEach(id=>{if(typeof id!=='number')return;ids.add(id);descendants(id).forEach(d=>ids.add(d.id));});S.items=S.items.filter(o=>!ids.has(o.id));sel=[];commit();refreshAll();}
+function duplicateSel(){if(G&&!G.inEdit)return;const map={};const out=[];const copy=(o,parent)=>{const n=Object.assign(clone(o),{id:nextId++,parent:parent});map[o.id]=n.id;if(n.props&&n.props.Position)n.props.Position=add(n.props.Position,[0,0,0]);S.items.push(n);S.items.filter(x=>x.parent===o.id).forEach(c=>copy(c,n.id));return n;};
  sel.map(byId).filter(Boolean).forEach(o=>{const n=copy(o,o.parent);n.name=uniqueName(o.name.replace(/\d+$/,''));out.push(n.id);});
  const objs=out.map(byId);const bb=bboxOf(objs.flatMap(o=>o.cls==='Model'?descendants(o.id).filter(x=>x.props&&x.props.Position):[o]));const dy=bb.s[1]||1;objs.forEach(o=>{(o.cls==='Model'?descendants(o.id):[o]).forEach(x=>{if(x.props&&x.props.Position)x.props.Position=add(x.props.Position,[0,dy,0]);});});
  sel=out;commit();refreshAll();}
-function groupSel(){if(G)return;const objs=sel.map(byId).filter(o=>o&&o.parent!=null);if(!objs.length)return;const m=mk('Model',uniqueName('Model'),{},objs[0].parent);S.items.push(m);objs.forEach(o=>o.parent=m.id);sel=[m.id];expanded[m.id]=false;commit();refreshAll();}
-function ungroupSel(){if(G)return;const out=[];sel.map(byId).filter(o=>o&&(o.cls==='Model'||o.cls==='Folder')).forEach(m=>{S.items.filter(x=>x.parent===m.id).forEach(x=>{x.parent=m.parent;out.push(x.id);});S.items=S.items.filter(x=>x!==m);});if(out.length)sel=out;commit();refreshAll();}
+function groupSel(){if(G&&!G.inEdit)return;const objs=sel.map(byId).filter(o=>o&&o.parent!=null);if(!objs.length)return;const m=mk('Model',uniqueName('Model'),{},objs[0].parent);S.items.push(m);objs.forEach(o=>o.parent=m.id);sel=[m.id];expanded[m.id]=false;commit();refreshAll();}
+function ungroupSel(){if(G&&!G.inEdit)return;const out=[];sel.map(byId).filter(o=>o&&(o.cls==='Model'||o.cls==='Folder')).forEach(m=>{S.items.filter(x=>x.parent===m.id).forEach(x=>{x.parent=m.parent;out.push(x.id);});S.items=S.items.filter(x=>x!==m);});if(out.length)sel=out;commit();refreshAll();}
 function toggleProp(k){const ps=selParts();if(!ps.length)return;const v=!ps[0].props[k];ps.forEach(p=>p.props[k]=v);commit();refreshProps();}
 function ctxMenu(x,y){const m=$('ctx');const items=[['Rename','rename'],['Duplicate (Ctrl+D)','dup'],['Delete','del'],['Group (Ctrl+G)','group'],['Ungroup (Ctrl+U)','ungroup'],['Edit code','code'],['Anchor / Unanchor','anchor'],['Insert Script in Scripts','script'],['Move to Storage','storage'],['Move to Workspace','ws']];
  m.innerHTML=items.map(([t,k])=>`<div data-a="${k}">${t}</div>`).join('');m.style.display='block';m.style.left=Math.min(x,innerWidth-200)+'px';m.style.top=Math.min(y,innerHeight-items.length*34-10)+'px';
@@ -2009,14 +2010,14 @@ EXAMPLES.forEach(e=>{if(e[0]!=='Kill everyone now')e[1]=touchify(e[1],/^Bot/.tes
 /* ---------- input ---------- */
 const view=$('view');let drag=null,pinch=new Map(),pd0=0,dist0=0;
 function vxy(e){const r=cv.getBoundingClientRect(),d=cv.width/r.width;return [(e.clientX-r.left)*d,(e.clientY-r.top)*d];}
-view.addEventListener('pointerdown',e=>{if(e.target!==ov&&e.target!==cv)return;/* Run: look around like while building (no joystick, nothing gets picked) */if(G&&G.runOnly){try{view.setPointerCapture(e.pointerId);}catch(_){}ac();const [x,y]=vxy(e);pinch.set(e.pointerId,[e.clientX,e.clientY]);if(pinch.size===2){const [a,b]=[...pinch.values()];pd0=Math.hypot(a[0]-b[0],a[1]-b[1]);dist0=cam.dist;drag={mode:'pan2',x:(a[0]+b[0])/2,y:(a[1]+b[1])/2};return;}drag={mode:e.button===2||e.button===1?'pan':'orbit',x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:0,id:e.pointerId,px:x,py:y};return;}/* while editing a GUI the 3D camera stays still (a finger that slips off a handle used to turn it) */if(!G&&document.body.classList.contains('guiedit'))return;view.setPointerCapture(e.pointerId);const [x,y]=vxy(e);ac();
- if(G){const r=view.getBoundingClientRect();if(e.pointerType!=='mouse'&&(document.body.classList.contains('ctrl-left')?r.right-e.clientX:e.clientX-r.left)<r.width*0.42&&!joyId){joyId=e.pointerId;joyC=[e.clientX,e.clientY];$('joyb').style.left=(e.clientX-r.left-70)+'px';$('joyb').style.top=(e.clientY-r.top-70)+'px';$('joyb').style.opacity=1;return;}
+view.addEventListener('pointerdown',e=>{if(e.target!==ov&&e.target!==cv)return;/* Run: look around like while building; with the editor open, it picks and moves parts like building too */if(G&&G.runOnly&&!G.inEdit){try{view.setPointerCapture(e.pointerId);}catch(_){}ac();const [x,y]=vxy(e);pinch.set(e.pointerId,[e.clientX,e.clientY]);if(pinch.size===2){const [a,b]=[...pinch.values()];pd0=Math.hypot(a[0]-b[0],a[1]-b[1]);dist0=cam.dist;drag={mode:'pan2',x:(a[0]+b[0])/2,y:(a[1]+b[1])/2};return;}drag={mode:e.button===2||e.button===1?'pan':'orbit',x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:0,id:e.pointerId,px:x,py:y};return;}/* while editing a GUI the 3D camera stays still (a finger that slips off a handle used to turn it) */if(!G&&document.body.classList.contains('guiedit'))return;view.setPointerCapture(e.pointerId);const [x,y]=vxy(e);ac();
+ if(G&&!(G.runOnly&&G.inEdit)){const r=view.getBoundingClientRect();if(e.pointerType!=='mouse'&&(document.body.classList.contains('ctrl-left')?r.right-e.clientX:e.clientX-r.left)<r.width*0.42&&!joyId){joyId=e.pointerId;joyC=[e.clientX,e.clientY];$('joyb').style.left=(e.clientX-r.left-70)+'px';$('joyb').style.top=(e.clientY-r.top-70)+'px';$('joyb').style.opacity=1;return;}
   pinch.set(e.pointerId,[e.clientX,e.clientY]);if(pinch.size===2){const [a,b]=[...pinch.values()];pd0=Math.hypot(a[0]-b[0],a[1]-b[1]);dist0=cam.dist;drag=null;return;}drag={mode:'orbit',x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:0,id:e.pointerId,px:x,py:y};return;}
  pinch.set(e.pointerId,[e.clientX,e.clientY]);if(pinch.size===2){const [a,b]=[...pinch.values()];pd0=Math.hypot(a[0]-b[0],a[1]-b[1]);dist0=cam.dist;drag={mode:'pan2',x:(a[0]+b[0])/2,y:(a[1]+b[1])/2};return;}
  const dpr=ov.width/ov.clientWidth;const hnd=HANDLES.find(hh=>Math.hypot(hh.x-x,hh.y-y)<24*dpr);
  if(hnd&&e.button!==2){const objs=selMovables();drag={mode:hnd.rot?'rot':tool==='scale'?'scale':'axis',h:hnd,x,y,start:objs.map(o=>({o,p:clone(o.props)})),bb:bboxOf(objs),acc:0};return;}
  if(e.button===2||e.button===1){drag={mode:e.button===1||e.shiftKey?'pan':'orbit',x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:0};return;}
- const pk=pick(x,y);if(pk&&pk.o&&!(pk.o.cls==='Part'&&pk.o.props.Locked)){const t=topPickable(pk.o);if(e.shiftKey||e.ctrlKey||multiSel){sel=sel.includes(t.id)?sel.filter(i=>i!==t.id):sel.concat([t.id]);}else if(!sel.includes(t.id))sel=[t.id];
+ const pk=pick(x,y);if(pk&&!pk.o&&pk.P&&pk.P.o&&S.items.includes(pk.P.o))pk.o=pk.P.o;if(pk&&pk.o&&!(pk.o.cls==='Part'&&pk.o.props.Locked)){const t=topPickable(pk.o);if(e.shiftKey||e.ctrlKey||multiSel){sel=sel.includes(t.id)?sel.filter(i=>i!==t.id):sel.concat([t.id]);}else if(!sel.includes(t.id))sel=[t.id];
   refreshAll();const objs=selMovables();const bb=bboxOf(objs);drag={mode:'free',x,y,sx:e.clientX,sy:e.clientY,start:objs.map(o=>({o,p:clone(o.props)})),y0:bb.mn[1],hit:null,moved:0};const r=rayAt(x,y);const t2=(bb.mn[1]-r.o[1])/r.d[1];drag.hit=t2>0?add(r.o,mul(r.d,t2)):null;return;}
  drag={mode:'orbit',x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:0,clickEmpty:true};});
 let joyId=null,joyC=[0,0];
@@ -2036,7 +2037,7 @@ view.addEventListener('pointermove',e=>{if(e.pointerId===joyId){let dx=e.clientX
 function panBy(dx,dy){const e=camEye(),f=norm(sub(cam.tgt,e)),r=norm(cross(f,[0,1,0])),u=cross(r,f);const k=cam.dist*0.0018;cam.tgt=add(cam.tgt,add(mul(r,-dx*k),mul(u,dy*k)));}
 function endPtr(e){if(e.pointerId===joyId){joyId=null;joy.x=joy.y=0;$('joyk').style.transform='';$('joyb').style.opacity=0.55;$('joyb').style.left='';$('joyb').style.top='';return;}
  pinch.delete(e.pointerId);if(!drag)return;const d=drag;drag=null;
- if(G){if(d.mode==='orbit'&&!d.moved&&d.px!=null)tapQ.push([d.px,d.py]);return;}
+ if(G&&!(G.runOnly&&G.inEdit)){if(d.mode==='orbit'&&!d.moved&&d.px!=null)tapQ.push([d.px,d.py]);return;}
  if(d.mode==='orbit'&&!d.moved&&d.clickEmpty&&e.button===0){sel=[];refreshAll();}
  if(d.mode==='free'||d.mode==='axis'||d.mode==='scale'||d.mode==='rot'){if(d.mode!=='free'||d.moved){commit();refreshProps();}}}
 view.addEventListener('pointerup',endPtr);view.addEventListener('pointercancel',endPtr);view.addEventListener('contextmenu',e=>e.preventDefault());
@@ -2076,7 +2077,7 @@ function bind(){$('playbtn').onclick=togglePlay;{const pm=$('playmenu');$('playm
 /* ---------- main loop ---------- */
 let last=performance.now();
 function resize(){const r=view.getBoundingClientRect();const d=Math.min(2,window.devicePixelRatio||1);const W=Math.max(2,Math.round(r.width*d)),H=Math.max(2,Math.round(r.height*d));if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}}
-function frame(now){if(window.BX_MOD&&BX_MOD.hold){last=now;requestAnimationFrame(frame);return;}const dt=Math.min(0.05,(now-last)/1000);last=now;resize();try{if(G){applyTests();gameStep(dt);hud();}else flyCam(dt);render(false);drawOverlay();}catch(e){console.error(e);out('⚠ '+e.message);}requestAnimationFrame(frame);}
+function frame(now){if(window.BX_MOD&&BX_MOD.hold){last=now;requestAnimationFrame(frame);return;}const dt=Math.min(0.05,(now-last)/1000);last=now;resize();try{if(G){if(G.inEdit&&drag&&drag.start&&window.bxLiveSync)bxLiveSync(drag.start.map(q=>q.o));applyTests();gameStep(dt);hud();}else flyCam(dt);render(false);drawOverlay();}catch(e){console.error(e);out('⚠ '+e.message);}requestAnimationFrame(frame);}
 /* ===================== NauticX v3: models, cameras & portals, new character, animations, GUI ===================== */
 (function(){
 /* ================= 1. commands ================= */
@@ -2408,9 +2409,19 @@ const _startPlay=startPlay;startPlay=function(){_startPlay();if(!G)return;G.mode
 /* Play from here / Run */
 let playMode=null;window.bxPlayMode=m=>{playMode=m;};
 {const _sp2=startPlay;startPlay=function(){const m=playMode;playMode=null;const camKeep={tgt:cam.tgt.slice(),dist:cam.dist,pitch:cam.pitch,yaw:cam.yaw};_sp2();if(!G)return;
+ if(m==='here'||m==='run'){G.inEdit=true;G.editObjs=new Set(S.items);document.body.classList.add('inedit');refreshAll();}
  if(m==='here'){const p=G.player;if(p){const t=camKeep.tgt;p.pos=[t[0],t[1]+2,t[2]];p.vel=[0,0,0];if(p.roll)p.roll.last=p.pos.slice();cam.tgt=add(p.pos,[0,3.4*(p.size||1),0]);}showMsg&&showMsg('Started from where the camera was looking');}
- if(m==='run'){G.runOnly=true;document.body.classList.add('runonly');if(G.gui)G.gui.health=0;const p=G.player;if(p){p.invis=true;p.noChar=true;p.ext=true;p.god=true;p.ghost=1e9;p.vel=[0,0,0];p.pos=[0,(S.workspace.FallenPartsDestroyHeight||-500)+150,0];}cam.tgt=camKeep.tgt;cam.dist=camKeep.dist;cam.pitch=camKeep.pitch;cam.yaw=camKeep.yaw;try{showMsg('Running. Drag to look around, pinch to zoom, two fingers to move. Stop ends it.');}catch(e){}}};}
-const _stopPlay=stopPlay;stopPlay=function(){document.body.classList.remove('runonly');if(G&&G.ctrl)stopControl();guiStop();_stopPlay();};
+ if(m==='run'){G.runOnly=true;document.body.classList.add('runonly');if(G.gui)G.gui.health=0;const p=G.player;if(p){p.invis=true;p.noChar=true;p.ext=true;p.god=true;p.ghost=1e9;p.vel=[0,0,0];p.pos=[0,(S.workspace.FallenPartsDestroyHeight||-500)+150,0];}cam.tgt=camKeep.tgt;cam.dist=camKeep.dist;cam.pitch=camKeep.pitch;cam.yaw=camKeep.yaw;try{showMsg('Running. You can keep building while it runs. Stop ends it.');}catch(e){}}};}
+/* Run and Play from here keep the editor open (like Roblox Studio): what you change in Explorer, Properties, the Toolbox or with the handles shows in the running game right away and stays after Stop */
+window.bxLiveSync=function(only){if(!G||!G.inEdit)return;const have=new Map();G.parts.forEach(P=>{if(P.o)have.set(P.o,P);});const same=(a,b)=>a===b||JSON.stringify(a)===JSON.stringify(b);
+ const list=only||S.items,isNow=new Set();
+ list.forEach(o=>{if(!o||o.cls!=='Part'||!inWorkspace(o))return;isNow.add(o);let P=have.get(o);
+  if(!P){if(only)return;P=runtimePart(o,o.props);if(o.name==='Baseplate'||o.props.Size[0]*o.props.Size[2]>20000)P.isBase=1;G.parts.push(P);if(P.dyn)G.bodies.push(P);if(o.code){attachScript(P,o.code);fire(P,'on_start');}G.editObjs.add(o);return;}
+  if(!P.alive)return;let moved=false;
+  for(const k in o.props){const v=o.props[k];if(same(v,P.home[k]))continue;P.st[k]=clone(v);P.home[k]=clone(v);if(k==='Position'||k==='Orientation'||k==='Size')moved=true;if(k==='CanCollide')P.collide=v!==false;if(k==='Anchored'&&P.o.props.CtrlPhysBefore==null){P.dyn=!v;if(P.dyn)makeDynamic(P);}}
+  if(moved){if(P.vel)P.vel=[0,0,0];if(P.w)P.w=[0,0,0];P.kv=null;P.sleep=0;P.brad=len(P.st.Size)/2;}});
+ if(!only)G.parts.forEach(P=>{if(P.alive&&P.o&&G.editObjs.has(P.o)&&!isNow.has(P.o))P.alive=false;});};
+const _stopPlay=stopPlay;stopPlay=function(){document.body.classList.remove('runonly','inedit');if(G&&G.ctrl)stopControl();guiStop();_stopPlay();};
 
 /* expose for the rest of the module */
 window.bxCmd={deleteThing,startControl,stopControl,ctrlGetOff,partFwd,ctrlArgs,CTRL_WORDS,CTRL_CAMS};
@@ -2590,7 +2601,7 @@ drawList=function(forPick){const L=[];pickTable=[];const push=(d,ref)=>{pickTabl
  if(window.bxPreviewBuild&&bxPreviewBuild(push))return L;
  const addPart=(st,ref,selOn,extra)=>{if(st.Transparency>=1&&!selOn)return;const m=partMatrix(st);push(Object.assign({m,mesh:GEO[st.Shape]||GEO.Block,col:st.Color,mat:matIndex(st.Shape==='Truss'?'Truss':st.Material),alpha:1-(st.Transparency||0)*(st.Transparency>=1?0.85:1),refl:st.Reflectance||0,size:st.Size,sel:selOn},extra||{}),ref);
   if((st.Camera||(ref&&(ref.o?bxCamNameOf(ref.o):ref.P&&(ref.P.camName||bxCamNameOf(ref.P.o)))))&&!(G&&st.Transparency>=1))camLens(push,st,ref,selOn);};
- if(G){G.parts.forEach(P=>{if(!P.alive)return;addPart(P.st,{P},false,Object.assign({glow:P.glow?(P.glowNow??1):0,flash:P.flashT>0,inv:!!P.inv},bxPX(P.st,P.portal,P.o&&P.o.code)));});
+ if(G){G.parts.forEach(P=>{if(!P.alive)return;addPart(P.st,{P},!!(G.inEdit&&P.o&&sel.includes(P.o.id)),Object.assign({glow:P.glow?(P.glowNow??1):0,flash:P.flashT>0,inv:!!P.inv},bxPX(P.st,P.portal,P.o&&P.o.code)));});
   G.humans.forEach(h=>{if(h.invis)return;if(h.dead&&!h.deadAnim)return;const pose=humanoidPose(h);const M=rigMatrices(pose);drawRig(push,M,h.look||lookOf({}),{h},false,h.ghost>0?0.5:1);
    if(!h.dead&&h.equipped&&h.tools.length){const tm={Sword:[[0.3,4,0.6],'#c0c0c0',4],'Speed Coil':[[1.2,1.2,1.2],'#ff8c00',2],'Gravity Coil':[[1.2,1.2,1.2],'#6225d1',2],Flashlight:[[0.5,0.5,2],'#333333',4],Rocket:[[0.8,0.8,2.4],'#ffffff',4]}[h.equipped]||[[1,1,1],'#888',0];
     const m=M4.mul(M['Right Arm'],M4.mul(M4.tr(-1.5,1.0+(h.equipped==='Sword'?-1.5:0),0.6),M4.sc(...tm[0])));push({m,mesh:GEO.Block,col:tm[1],mat:tm[2],alpha:1,size:tm[0]},{h});}});
@@ -6780,7 +6791,8 @@ window.bxMeshTris=triData;
 (function(){
 try{const i=15;if(FS_PARTS.bodies[i]&&/float d=abs\(g\.x\*0\.7\+g\.y\)/.test(FS_PARTS.bodies[i])){FS_PARTS.bodies[i]=FS_PARTS.bodies[i].replace(/\bd2\b/g,'dpB').replace(/\bd\b/g,'dpA');delete MPROG[i];}}catch(e){}
 /* phones throw away the 3D drawing memory when an app sits in the background. Keep the place and reload the view when that happens */
-const KEY='buildx-restore';let reloading=false;
+/* one saved copy per way NauticX is opened (normal, mod editor, a player's game...): one shared copy used to carry the mod editor's empty place into your normal build */
+const KEY='buildx-restore|'+location.pathname+location.search;try{sessionStorage.removeItem('buildx-restore');}catch(e){}let reloading=false;
 const keep=()=>{try{sessionStorage.setItem(KEY,snapState());}catch(e){}};
 const back=()=>{if(reloading)return;reloading=true;keep();location.reload();};
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();keep();},false);
@@ -8513,7 +8525,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
  if(__inst){__inst.prompt();__inst.userChoice.finally(()=>{__inst=null;b.style.display='none';});}});
 window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_install');if(b)b.style.display='none';});
 </script>
-<script>if(window.BX_MODMODE)document.write('<script src="nautic-mod.js?v=5"><\/script>');</script>
+<script>if(window.BX_MODMODE)document.write('<script src="nautic-mod.js?v=6"><\/script>');</script>
 <script>
 // UltraNautic Hub badges: what you build here earns badges on your hub profile (not while looking at someone else's mod)
 (function(){

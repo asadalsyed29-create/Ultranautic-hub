@@ -12,7 +12,7 @@
   const view = cv.parentElement;
   if (!RUN) {
   const fr = document.createElement('iframe');
-  fr.src = '../online/modmaker/map.html?v=1';
+  fr.src = '../online/modmaker/map.html?v=2';
   fr.setAttribute('tabindex', '-1'); fr.setAttribute('aria-hidden', 'true');
   fr.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;background:#0b0d12';
   view.insertBefore(fr, view.firstChild);
@@ -37,18 +37,70 @@
   }
   const dp = defaultPlace; defaultPlace = function () { const r = dp.apply(this, arguments); placeSpawn(); return r; };
   window.NMAP_READY = map => { M.map = map; M.win = fr.contentWindow; M.on = true; waitMsg.remove(); placeSpawn(); };
-  fr.addEventListener('load', () => {
-    // the map page loads the game's scripts one by one after it opens, so wait for it (up to 90 s)
-    const t0 = Date.now();
-    const look = () => { const W = fr.contentWindow, map = W && W.NMAP; if (M.on) return; if (!(map && (map.ready || map.error)) && Date.now() - t0 < 90000) { setTimeout(look, 300); return; } settle(map); };
-    look();
-  });
+  // the map page loads the game's scripts after it opens, so keep checking on it from the start
+  // (not only after the frame says it has loaded: a file that hangs on a weak connection used to leave this stuck forever).
+  // Give up after a minute with no progress at all.
+  let t0 = Date.now(), lastN = -1;
+  const look = () => {
+    if (M.on) return;
+    let W = null, map = null, prog = null; try { W = fr.contentWindow; map = W && W.NMAP; prog = W && W.NMAP_PROGRESS; } catch (e) { }
+    if (map && (map.ready || map.error)) { settle(map); return; }
+    if (prog && prog[0] !== lastN) { lastN = prog[0]; t0 = Date.now(); waitMsg.textContent = 'Loading the Nautic Online map… ' + Math.round(100 * prog[0] / Math.max(1, prog[1])) + '%'; }
+    if (Date.now() - t0 > 60000) { settle(map); return; }
+    setTimeout(look, 300);
+  };
+  setTimeout(look, 300);
   const settle = map => {
     if (map && map.ready) { if (!M.on) window.NMAP_READY(map); }
     else if (map && map.error) failed(map.error === 'webgl' ? 'The Nautic Online map couldn\'t start. Close other apps or games that are open, then press Try again.' : 'The Nautic Online map couldn\'t load. Press Try again.');
     else if (!M.on) failed('The Nautic Online map couldn\'t load. Check your connection, then press Try again.');
   };
   }
+
+  // ---------- make one of your NauticX games into a mod ----------
+  // Copies the game into My Mods (the game itself stays as it is in NauticX), takes away its Baseplate if you want,
+  // and stands it on the Nautic Online map where the camera is looking.
+  M.fromGames = () => {
+    let games = []; try { games = JSON.parse(localStorage.getItem('buildx-library') || '[]'); } catch (e) { }
+    const body = document.getElementById('libbody');
+    const esc2 = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    body.innerHTML = '<div class="lgb" style="margin:0 0 12px"><button id="libfgback">Back to My Mods</button></div>' +
+      (games.length ? '<div class="hint" style="padding:0 2px 10px">Pick a game. A copy of it becomes a new mod, and your game stays as it is.</div>' : '<div class="hint" style="padding:30px 4px;font-size:15px">You have no saved NauticX games yet. Save one in NauticX first (My Games, then Save current game).</div>') +
+      '<div class="libgrid">' + games.map(g => `<div class="lgc"><div class="lgt" style="background-image:url('${esc2(g.thumb || '')}')"></div><div class="lgn">${esc2(g.name)}</div><div class="lgd">${new Date(g.date).toLocaleDateString()} · ${g.parts || 0} parts · ${g.bots || 0} bots</div><div class="lgb"><button data-fg="${esc2(g.id)}" class="pl" style="flex:1">Make into a mod</button></div></div>`).join('') + '</div>';
+    document.getElementById('libfgback').onclick = () => openLibrary();
+    body.querySelectorAll('button[data-fg]').forEach(b => b.onclick = async () => {
+      const g = games.find(x => x.id === b.dataset.fg); if (!g || !g.data) return;
+      if (!M.map) { bxAlert('Wait for the Nautic Online map to finish loading, then try again.'); return; }
+      let d; try { d = JSON.parse(g.data); } catch (e) { bxAlert('That game could not be read.'); return; }
+      const items = d.S.items || [], byI = new Map(items.map(o => [o.id, o]));
+      const inWs = o => { let p = o.parent, n = 0; while (typeof p === 'number' && n++ < 50) { const q = byI.get(p); if (!q) return false; p = q.parent; } return p === 'Workspace'; };
+      const isBase = o => o.cls === 'Part' && inWs(o) && o.props && o.props.Size && (/^baseplate\d*$/i.test(o.name) || o.props.Size[0] * o.props.Size[2] > 20000);
+      const bases = items.filter(isBase);
+      if (bases.length && await bxConfirm('Take away the Baseplate so your game stands on the Nautic Online map? (Cancel keeps it.)')) d.S.items = items.filter(o => !bases.includes(o));
+      // stand it on the map: its spawn (or its lowest part) goes on the ground where the camera is looking
+      const parts = d.S.items.filter(o => o.cls === 'Part' && inWs(o) && o.props && o.props.Position && o.props.Size);
+      const sp = parts.find(o => o.props.Spawn === true) || parts.find(o => o.props.Spawn == null && /spawn/i.test(o.name));
+      const ref = sp || parts.slice().sort((a, b) => (a.props.Position[1] - a.props.Size[1] / 2) - (b.props.Position[1] - b.props.Size[1] / 2))[0];
+      if (ref) {
+        let cx = Math.round(cam.tgt[0]), cz = Math.round(cam.tgt[2]);
+        if (Math.hypot(cx, cz) < 120) { cx = 0; cz = 140; } // not inside the plaza's fountain
+        const dx = cx - ref.props.Position[0], dz = cz - ref.props.Position[2];
+        let gy = 0; try { gy = M.map.ground(cx / K, cz / K) * K; } catch (e) { }
+        const dy = gy - (ref.props.Position[1] - ref.props.Size[1] / 2);
+        d.S.items.forEach(o => { const P = o.props && o.props.Position; if (Array.isArray(P) && P.length === 3) o.props.Position = [P[0] + dx, P[1] + dy, P[2] + dz]; });
+      }
+      const id = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      d.S.gameId = id; d.S.gameName = g.name; d.S.modPlaced = 1;
+      const data = JSON.stringify(d), L = libGet();
+      L.unshift({ id, name: g.name, date: Date.now(), thumb: g.thumb || '', data, parts: d.S.items.filter(o => o.cls === 'Part').length, bots: d.S.items.filter(o => o.cls === 'Bot').length });
+      if (!libPut(L)) return;
+      const unsaved = !S.gameId && S.items.length > 2;
+      if (unsaved && !await bxConfirm('"' + g.name + '" is now in My Mods. Open it now? What you have open isn\'t saved in My Mods and will be replaced.')) { openLibrary(); return; }
+      if (G) stopPlay(); restore(data); hist = []; fut = []; save(); document.getElementById('library').style.display = 'none';
+      try { if (ref) { cam.tgt = [ref.props.Position[0], ref.props.Position[1] + 4, ref.props.Position[2]]; cam.dist = Math.max(cam.dist, 40); } } catch (e) { }
+      toastEd('"' + g.name + '" is now a mod');
+    });
+  };
 
   // ---------- you play as your Nautic Online ball (your own skin, colours and hat), not NauticX's cube ----------
   const look = () => { const g = (k, d) => { try { const v = localStorage.getItem('funz.' + k); return v == null ? d : v; } catch (e) { return d; } }; return { color: g('color', '#5aa9ff'), color2: g('color2', '#e8eef7'), skin: g('skin', 'band'), hat: g('hat', 'none'), name: g('name', '') || 'You' }; };

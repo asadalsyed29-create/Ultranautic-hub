@@ -24,8 +24,15 @@ self.addEventListener('fetch', e => {
   if (own && url.pathname.includes('/voice/')) return; // voice clips stream straight from the network (audio needs range requests)
   if (own && url.pathname.endsWith('version.json')) return; // the update check always goes straight to the network
   const ask = own ? fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(e.request);
-  e.respondWith(ask.then(res => {
+  const net = ask.then(res => {
     if (res.ok) { const copy = res.clone(); clean(copy).then(x => caches.open(CACHE).then(c => c.put(e.request, x))); }
     return res;
-  }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(clean)));
+  });
+  const saved = () => caches.match(e.request, { ignoreSearch: true }).then(clean);
+  // On a weak connection a request can hang for ever; after 15 s use the saved copy if there is one (the newest one still gets saved when it arrives)
+  e.respondWith(new Promise((resolve, reject) => {
+    let done = false; const finish = r => { if (!done) { done = true; resolve(r); } };
+    const t = setTimeout(() => saved().then(r => { if (r) finish(r); }), 15000);
+    net.then(r => { clearTimeout(t); finish(r); }, () => { clearTimeout(t); saved().then(r => { if (r) finish(r); else if (!done) { done = true; reject(new TypeError('offline')); } }); });
+  }));
 });
