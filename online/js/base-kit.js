@@ -167,6 +167,17 @@ const BK_PIECES = {
   pool: { name: 'Pool room', cat: 'special', w: 2, h: 1, look: 'spa', hole: [8.25, 3.25], fill(K, F) { bkPool(K, F); } },
   cinema: { name: 'Cinema', cat: 'special', w: 2, h: 1, look: 'dark', fill(K, F) { bkCinema(K, F); } },
   arcade: { name: 'Arcade', cat: 'special', w: 1, h: 1, look: 'dark', fill(K, F) { for (const [x, z, r] of [[-3, F.hd - 0.5, 0], [-1.6, F.hd - 0.5, 0], [1.6, F.hd - 0.5, 0], [3, F.hd - 0.5, 0], [-F.hw + 0.5, -2.4, -Math.PI / 2], [F.hw - 0.5, -2.4, Math.PI / 2]]) if (F.free(x, z, 0.6)) { bkStuff(K, 'arcade', x, z, r); F.take(x, z, 0.6); } for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) K.box('plain', i * 1.4 - 0.68, 0.004, j * 1.4 - 0.68, i * 1.4 + 0.68, 0.006, j * 1.4 + 0.68, (i + j) & 1 ? '#2a1a4a' : '#3a2a6a'); K.light([0, 3, 0], 9, [0.7, 0.4, 1]); K.light([0, 3, 3], 7, [0.3, 0.8, 1]); bkStuff(K, 'lavalamp', 0, -F.hd + 0.6, 0); } },
+  geode: { name: 'Geode cavern', cat: 'special', w: 3, h: 3, lv: 2, cave: true, doorDl: 1, look: 'rock', about: 'A huge round hollow lined with glowing crystals, two floors high. You come in on its lower floor.', openAt: (a, b, dl, s) => dl === 1 && ((s === 0 && b === 0) || (s === 2 && b === 2) || (s === 3 && a === 0) || (s === 1 && a === 2)), fill(K, F) { bkGeode(K, F); } },
+  ravine: { name: 'Ravine', cat: 'special', w: 1, h: 4, lv: 2, cave: true, look: 'rock', about: 'A long deep crack in the rock with a ledge path down one side and a stream at the bottom. It goes down a floor: in at the top of one end, out at the bottom of the other.', openAt: (a, b, dl, s) => (dl === 0 && b === 0 && s === 0) || (dl === 1 && b === 3 && s === 2), fill(K, F) { bkRavine(K, F); } },
+  mushroom: { name: 'Mushroom grotto', cat: 'special', w: 2, h: 2, lv: 2, cave: true, doorDl: 1, look: 'rock', about: 'A round grotto two floors high with giant glowing mushrooms.', openAt: (a, b, dl, s) => dl === 1, fill(K, F) { bkMushroom(K, F); } },
+  lake: { name: 'Underground lake', cat: 'special', w: 3, h: 3, lv: 2, cave: true, doorDl: 1, look: 'rock', about: 'A huge cavern with a still lake, an island with a glowing tree, stepping stones and a little boat.', openAt: (a, b, dl, s) => dl === 1 && ((s === 0 && b === 0) || (s === 2 && b === 2) || (s === 3 && a === 0) || (s === 1 && a === 2)), fill(K, F) { bkLake(K, F); } },
+  lavacave: { name: 'Lava chamber', cat: 'special', w: 2, h: 2, lv: 2, cave: true, doorDl: 1, look: 'rock', about: 'A dark round chamber with a river of lava, a stone bridge and basalt columns.', openAt: (a, b, dl, s) => dl === 1, fill(K, F) { bkLavaCave(K, F); } },
+  icecave: { name: 'Ice cave', cat: 'special', w: 2, h: 2, lv: 2, cave: true, doorDl: 1, look: 'rock', about: 'A cave of blue ice, with icicles hanging from the roof and a frozen pond.', openAt: (a, b, dl, s) => dl === 1, fill(K, F) { bkIceCave(K, F); } },
+  stalactite: { name: 'Stalactite cavern', cat: 'special', w: 3, h: 3, lv: 2, cave: true, doorDl: 1, look: 'rock', about: 'A huge limestone cavern full of stalactites, stalagmites and stone columns.', openAt: (a, b, dl, s) => dl === 1 && ((s === 0 && b === 0) || (s === 2 && b === 2) || (s === 3 && a === 0) || (s === 1 && a === 2)), fill(K, F) { bkStalactite(K, F); } },
+  roots: { name: 'Root hollow', cat: 'special', w: 2, h: 2, lv: 2, cave: true, doorDl: 1, look: 'rock', about: 'A hollow under a great glowing tree, its roots over the walls and roof.', openAt: (a, b, dl, s) => dl === 1, fill(K, F) { bkRoots(K, F); } },
+  fossil: { name: 'Fossil cave', cat: 'special', w: 3, h: 2, lv: 2, cave: true, doorDl: 1, look: 'rock', about: 'A sandstone cave with the giant skeleton of a long-gone sea creature, and a dig going on.', openAt: (a, b, dl, s) => dl === 1 && ((s === 0 && b === 0 && a === 1) || (s === 2 && b === 1 && a === 1) || s === 3 && a === 0 || s === 1 && a === 2), fill(K, F) { bkFossil(K, F); } },
+  glowworm: { name: 'Glow-worm tunnel', cat: 'special', w: 1, h: 3, cave: true, look: 'rock', about: 'A long low winding tunnel with thousands of little blue lights hanging from its roof.', openAt: (a, b, dl, s) => (b === 0 && s === 0) || (b === 2 && s === 2), fill(K, F) { bkGlowworm(K, F); } },
+  spiral: { name: 'Spiral cavern', cat: 'special', w: 2, h: 2, lv: 2, cave: true, look: 'rock', about: 'A round shaft one floor deep with a ramp spiralling down its wall to a pool. In at the top, out at the bottom.', openAt: (a, b, dl, s) => (dl === 0 && a === 0 && b === 0 && s === 0) || (dl === 1 && a === 1 && b === 1 && s === 2), fill(K, F) { bkSpiral(K, F); } },
   trophy: { name: 'Trophy room', cat: 'special', w: 1, h: 1, look: 'library', fill(K, F) { const pl = [[-2.5, F.hd - 0.4], [0, F.hd - 0.4], [2.5, F.hd - 0.4], [-F.hw + 0.4, 0], [F.hw - 0.4, 0]]; for (const [x, z] of pl) if (F.free(x, z, 0.5)) { bkStuff(K, 'trophy', x, z, 0); K.light([x, 2.2, z], 4, [1, 0.85, 0.5]); } bkStuff(K, 'statue', 0, 0, 0); bkStuff(K, 'rug', 0, 0, 0); F.take(0, 0, 0.8); } },
 };
 const BK_CATS = [['room', 'Rooms'], ['hall', 'Halls'], ['floor', 'Floors'], ['way', 'Ways in and out'], ['special', 'Special rooms'], ['stuff', 'Stuff'], ['sstuff', 'Special stuff']];
@@ -263,6 +274,261 @@ function bkWaterfall(K, F) {
   K.push([0, 0, pz]); K.lathe('rock', [[2.2, -0.02], [2.3, 0.35], [2.0, 0.4], [1.95, 0.05], [0, 0.05]], 28, '#6a6470'); K.cyl('plain', 0, 0.28, 0, 2.0, 2.0, 0.02, 28, [0.3, 0.6, 0.75, 0.45]); K.tor('plain', [0, 0.31, 1.1], 0.4, 0.05, 16, 4, [1, 1, 1, 0.35]); K.solid(-2.3, 0, -2.3, 2.3, 0.4, 2.3); K.pop();
   for (let k = 0; k < 8; k++) { const a = k * 0.8, x = Math.cos(a) * 3.2, zz = pz + Math.sin(a) * 2.6; if (!F.free(x, zz, 0.5)) continue; for (let q = 0; q < 7; q++) { const b = q * 0.9; K.tube('leaf', [[x, 0, zz], [x + Math.cos(b) * 0.3, 0.5, zz + Math.sin(b) * 0.3], [x + Math.cos(b) * 0.6, 0.45, zz + Math.sin(b) * 0.6]], 0.04, 3, '#3a7a3a'); } }
   K.light([0, 1.5, pz], 9, [0.5, 0.85, 1]); K.light([0, 3.2, z - 1.5], 6, [0.6, 0.9, 1]); F.take(0, pz, 2.6); F.take(0, z, 2);
+}
+// ----- doors in a doorway: two leaves swung open into the room, against the sides of the doorway -----
+function bkDoors(K, L, dh) {
+  const T = BK.T, W = BK.DW, wd = L.ribs ? '#6a747e' : L.wm === 'rock' ? '#4a3a2e' : '#6a4630', m = L.ribs ? 'metal' : 'wood', dk = shadeC(BKc(wd), 0.78), h = dh - 0.04;
+  for (const s of [-1, 1]) { const x = s * (W - 0.05), z0 = T + 0.03, z1 = z0 + W - 0.04;
+    K.box(m, x - 0.035, 0.02, z0, x + 0.035, h, z1, wd); // the leaf, standing open
+    for (const [y0, y1] of [[0.25, h * 0.45], [h * 0.52, h - 0.25]]) K.box(m, x - s * 0.045, y0, z0 + 0.14, x - s * 0.036, y1, z1 - 0.14, dk); // panels on its room side
+    K.box('metal', x - s * 0.07, h * 0.46, z1 - 0.16, x - s * 0.04, h * 0.5, z1 - 0.06, '#c8a050'); // handle
+    for (const y of [0.35, h - 0.35]) K.cyl('metal', x, y - 0.08, z0 - 0.01, 0.025, 0.025, 0.16, 6, '#2a2a2a'); } // hinges
+}
+// ----- crystals: a six-sided prism with a pointed tip, from base along dir -----
+function bkCrystal(Mb, base, dir, len, rad, col) {
+  const a = Math.abs(dir[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], cr = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], nz = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
+  const u = nz(cr(dir, a)), v = cr(dir, u), ring = (o, r) => { const out = []; for (let k = 0; k < 6; k++) { const t = k / 6 * 6.2832; out.push([o[0] + (u[0] * Math.cos(t) + v[0] * Math.sin(t)) * r, o[1] + (u[1] * Math.cos(t) + v[1] * Math.sin(t)) * r, o[2] + (u[2] * Math.cos(t) + v[2] * Math.sin(t)) * r]); } return out; };
+  const top = [base[0] + dir[0] * len * 0.74, base[1] + dir[1] * len * 0.74, base[2] + dir[2] * len * 0.74], tip = [base[0] + dir[0] * len, base[1] + dir[1] * len, base[2] + dir[2] * len], B = ring(base, rad), U = ring(top, rad * 0.92);
+  const c2 = shadeC(col, 0.8), mid = [(base[0] + tip[0]) / 2, (base[1] + tip[1]) / 2, (base[2] + tip[2]) / 2];
+  const out = (p, q, r, c) => { const n = cr([q[0] - p[0], q[1] - p[1], q[2] - p[2]], [r[0] - p[0], r[1] - p[1], r[2] - p[2]]), m = [(p[0] + q[0] + r[0]) / 3 - mid[0], (p[1] + q[1] + r[1]) / 3 - mid[1], (p[2] + q[2] + r[2]) / 3 - mid[2]]; if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] < 0) Mb.tri(p, r, q, c, true); else Mb.tri(p, q, r, c, true); };
+  for (let k = 0; k < 6; k++) { const k2 = (k + 1) % 6, c = k & 1 ? col : c2; out(B[k], B[k2], U[k2], c); out(B[k], U[k2], U[k], c); out(U[k], U[k2], tip, k & 1 ? shadeC(col, 1.12) : col); }
+}
+// a rock face seen from one side: a grid over (s, t) in [0, 1], at(s, t) = point; keep(s, t) leaves holes; faces point towards ref
+function bkRockGrid(K, ns, nt, at, colAt, ref, keep, collide = true) {
+  const P = []; for (let a = 0; a <= ns; a++) { const row = []; for (let b = 0; b <= nt; b++) row.push(at(a / ns, b / nt)); P.push(row); }
+  const cr = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+  const tri = (p, q, r, c) => { const n = cr([q[0] - p[0], q[1] - p[1], q[2] - p[2]], [r[0] - p[0], r[1] - p[1], r[2] - p[2]]), m = (p[0] + q[0] + r[0]) / 3, my = (p[1] + q[1] + r[1]) / 3, mz = (p[2] + q[2] + r[2]) / 3, R = ref(m, my, mz), d = (R[0] - m) * n[0] + (R[1] - my) * n[1] + (R[2] - mz) * n[2];
+    const [x, y, z] = d < 0 ? [p, r, q] : [p, q, r]; K.m.rock.tri(x, y, z, c, true); if (collide) K.c.tri(x, y, z, [0, 0, 0, 1]); };
+  for (let a = 0; a < ns; a++) for (let b = 0; b < nt; b++) { const s = (a + 0.5) / ns, t = (b + 0.5) / nt; if (keep && !keep(s, t)) continue; const c = colAt(s, t, P[a][b]); tri(P[a][b], P[a + 1][b], P[a + 1][b + 1], c); tri(P[a][b], P[a + 1][b + 1], P[a][b + 1], shadeC(c, 0.93)); }
+}
+// ----- the geode: a huge round hollow lined with crystals, two floors high (you come in on its lower floor) -----
+// ----- a cave room: an egg-shaped hollow (o.R radii, floor at o.y0) with rock tunnels in from its doorways.
+// o.shell(x, y, z) = colour of the rock (x, y, z on a unit ball), o.floor = floor colour, o.dress(C) puts in what makes it special
+function bkCave(K, F, o) {
+  const y0 = o.y0, R = o.R, c = [0, y0 + (o.cy ?? 1.2), 0], open = F.open, cut = y0 + (o.cut ?? 4.6), W = BK.DW + 0.35, DH = BK.DH + 0.35, hw = F.w * BK.C / 2, hd = F.h * BK.C / 2;
+  const wob = o.wob || ((x, y, z) => 0.05 * Math.sin(x * 7.1 + z * 3.3) + 0.035 * Math.sin(y * 9.7 - x * 4.1) + 0.025 * Math.sin(z * 13 + y * 5));
+  // the doorways come in from the edge of the piece: which part of the wall a tunnel goes through
+  const tun = F.doors.map(([dx, dz]) => Math.abs(dx) / hw > Math.abs(dz) / hd ? { ax: 0, sg: Math.sign(dx), lat: dz, L0: hw } : { ax: 2, sg: Math.sign(dz), lat: dx, L0: hd });
+  const inTun = (P, pad = 0) => tun.some(t => Math.sign(P[t.ax]) === t.sg && Math.abs(P[t.ax ? 0 : 2] - t.lat) < W + pad && P[1] < y0 + DH + pad);
+  const at = m => { const k = 1 + wob(m[0], m[1], m[2]); return [c[0] + m[0] * R[0] * k, c[1] + m[1] * R[1] * k, c[2] + m[2] * R[2] * k]; };
+  const keep = m => { const P = at(m); return P[1] > y0 - 0.4 && !(open && P[1] > cut) && !inTun(P, -0.3); };
+  K.m.rock.ico(c[0], c[1], c[2], R, 4, (x, y, z) => { const v = o.shell(x, y, z); return typeof v === 'string' ? BKc(v) : v; }, true, keep, wob);
+  K.c.ico(c[0], c[1], c[2], R, 3, () => [0, 0, 0, 1], true, m => { const P = at(m); return P[1] > y0 - 0.4 && !inTun(P, 0.3); }, wob);
+  // the floor: flat, filling the bottom
+  const fx = R[0] * 1.06, fz = R[2] * 1.06, n = 40, nr = 6, rp = (q, k) => { const t = k / n * 6.2832; return [Math.cos(t) * fx * q / nr, y0, Math.sin(t) * fz * q / nr]; };
+  for (let q = 0; q < nr; q++) for (let k = 0; k < n; k++) { const c1 = shadeC(BKc(o.floor), 0.86 + K.r() * 0.2), c2 = shadeC(BKc(o.floor), 0.86 + K.r() * 0.2);
+    if (q) K.m.rock.tri(rp(q, k), rp(q, k + 1), rp(q + 1, k + 1), c1, true); K.m.rock.tri(rp(q, k), rp(q + 1, k + 1), rp(q + 1, k), c2, true); }
+  K.solid(-hw, y0 - 0.3, -hd, hw, y0, hd);
+  // the tunnels in from the doorways, with rough rocks round the inner mouth
+  const tc = o.tunnel || '#4a4256';
+  for (const t of tun) { const lat = t.lat, ax = t.ax, sg = t.sg, L0 = t.L0, Ra = ax === 0 ? R[0] : R[2], Rl = ax === 0 ? R[2] : R[0], e = Ra * Math.sqrt(Math.max(0, 1 - (lat / Rl) ** 2)) - 1.6;
+    const pt = (u, y, w) => ax === 0 ? [sg * u, y, lat + w] : [lat + w, y, sg * u], two = (a, b, cc, d, col) => { col = BKc(col); K.m.rock.tri(a, b, cc, col, true); K.m.rock.tri(a, cc, d, col, true); K.m.rock.tri(a, cc, b, col, true); K.m.rock.tri(a, d, cc, col, true); };
+    for (const w of [-BK.DW, BK.DW]) two(pt(L0, y0, w), pt(e, y0, w), pt(e, y0 + BK.DH, w), pt(L0, y0 + BK.DH, w), tc);
+    if (!open) two(pt(L0, y0 + BK.DH, -BK.DW), pt(e, y0 + BK.DH, -BK.DW), pt(e, y0 + BK.DH, BK.DW), pt(L0, y0 + BK.DH, BK.DW), shadeC(BKc(tc), 0.85));
+    two(pt(L0, y0 + 0.004, -BK.DW), pt(e - 0.5, y0 + 0.004, -BK.DW), pt(e - 0.5, y0 + 0.004, BK.DW), pt(L0, y0 + 0.004, BK.DW), o.floor);
+    K.light(pt((L0 + e) / 2, y0 + BK.DH - 0.6, 0), 4 + (L0 - e) / 2, [1, 0.85, 0.65]);
+    for (const w of [-1, 1]) { const q = pt((L0 + e) / 2, y0 + BK.DH / 2, w * (BK.DW + 0.6)), hl = Math.max(0.5, (L0 - e) / 2); K.solid(q[0] - (ax === 0 ? hl : 0.5), y0, q[2] - (ax === 0 ? 0.5 : hl), q[0] + (ax === 0 ? hl : 0.5), y0 + BK.DH + 1, q[2] + (ax === 0 ? 0.5 : hl)); }
+    for (let k = 0; k < 12; k++) { const w = k < 3 ? -BK.DW - 0.35 : k < 6 ? BK.DW + 0.35 : k < 9 ? (k - 7) * 1.1 : (k - 10) * 1.5, y = k < 6 ? y0 + 0.4 + (k % 3) * 1.15 : k < 9 ? y0 + BK.DH + 0.3 : y0 + BK.DH + 1.2; if (open && y > cut) continue; const q = pt(e + 0.2, y, w); K.ico('rock', q[0], q[1], q[2], [0.6 + K.r() * 0.3, 0.55 + K.r() * 0.3, 0.6 + K.r() * 0.3], 1, (p, qq) => shadeC(BKc(tc), 0.75 + qq * 0.3), (a, b, cc) => 0.07 * Math.sin(a * 9 + b * 5)); } }
+  // for the dressing: points on the wall (with the way in), spots on the floor away from the tunnels
+  const C = { y0, c, R, open, cut, at, inTun, F,
+    wall(minY = 0.5, maxY = 99) { for (let tries = 0; tries < 30; tries++) { const yy = -0.1 + K.r() * 1.1, th = K.r() * 6.2832, rr = Math.sqrt(Math.max(0, 1 - yy * yy)), P = at([Math.cos(th) * rr, yy, Math.sin(th) * rr]);
+        if (P[1] < y0 + minY || P[1] > y0 + maxY || (open && P[1] > cut - 0.3) || inTun(P, 1.0)) continue; const d = [-(P[0] - c[0]) / R[0] ** 2, -(P[1] - c[1]) / R[1] ** 2, -(P[2] - c[2]) / R[2] ** 2], dl = Math.hypot(...d); return { P, dir: d.map(v => v / dl) }; } return null; },
+    spot(r = 1, edge = 0.85) { for (let tries = 0; tries < 30; tries++) { const a = K.r() * 6.2832, q = Math.sqrt(K.r()) * edge, x = Math.cos(a) * R[0] * q, z = Math.sin(a) * R[2] * q; if (inTun([x, y0, z], r + 1.5) || !F.free(x, z, r)) continue; F.take(x, z, r); return [x, z]; } return null; },
+    up: (x, z) => !(open && false), ceilY: (x, z) => { const q = 1 - (x / R[0]) ** 2 - (z / R[2]) ** 2; return q > 0 ? c[1] + R[1] * Math.sqrt(q) : y0; } };
+  o.dress(C);
+}
+// a cone (stalactites, icicles, spikes) from base along dir
+function bkCone(Mb, base, dir, len, rad, col, seg = 6) { const a = Math.abs(dir[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], cr = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], nz = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
+  const u = nz(cr(dir, a)), v = cr(dir, u), tip = [base[0] + dir[0] * len, base[1] + dir[1] * len, base[2] + dir[2] * len], B = []; for (let k = 0; k < seg; k++) { const t = k / seg * 6.2832, r = rad * (0.85 + 0.3 * ((k * 7) % 3) / 2); B.push([base[0] + (u[0] * Math.cos(t) + v[0] * Math.sin(t)) * r, base[1] + (u[1] * Math.cos(t) + v[1] * Math.sin(t)) * r, base[2] + (u[2] * Math.cos(t) + v[2] * Math.sin(t)) * r]); }
+  for (let k = 0; k < seg; k++) { const p = B[k], q = B[(k + 1) % seg], n = cr([q[0] - p[0], q[1] - p[1], q[2] - p[2]], [tip[0] - p[0], tip[1] - p[1], tip[2] - p[2]]), m = [p[0] - base[0], p[1] - base[1], p[2] - base[2]], cc = shadeC(col, 0.82 + 0.18 * (k % 2));
+    if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] < 0) Mb.tri(p, tip, q, cc, true); else Mb.tri(p, q, tip, cc, true); } }
+const BK_Y2 = -BK.LV; // the floor of a two-floor cave room (you come in on its lower floor)
+function bkGeode(K, F) {
+  bkCave(K, F, { y0: BK_Y2, R: [13.4, 9.0, 13.4], floor: '#6e6478', shell: (x, y, z) => { const b = Math.sin(y * 9 + Math.sin(x * 3 + z * 2) * 1.4); return shadeC(BKc(b > 0.55 ? '#a890c8' : b > -0.2 ? '#7e6a9a' : '#625478'), 0.85 + 0.2 * Math.sin(x * 23 + z * 17)); },
+    dress(C) { const y0 = C.y0;
+      for (let k = 0; k < 26; k++) { const a = K.r() * 6.2832, d = 3 + K.r() * 9, r = 0.12 + K.r() * 0.25; K.ico('rock', Math.cos(a) * d, y0, Math.sin(a) * d, [r, r * 0.6, r], 1, (p, q) => shadeC(BKc('#5a5068'), 0.75 + q * 0.3)); }
+      const pc = [['#efe8f6', 0], ['#c8a8f0', 0], ['#9a6ad8', 0], ['#7a4ab8', 1], ['#b07af0', 1], ['#8fd0ff', 1]];
+      for (let k = 0; k < 620; k++) { const w = C.wall(); if (!w) continue; const { P, dir } = w, j = [dir[0] + (K.r() - 0.5) * 0.5, dir[1] + (K.r() - 0.5) * 0.5, dir[2] + (K.r() - 0.5) * 0.5], jl = Math.hypot(...j);
+        const band = P[1] < y0 + 2.2 ? K.r() * 2 : 1 + K.r() * 5, [h, g] = pc[Math.min(5, Math.floor(band))], len = 0.5 + K.r() * (P[1] > y0 + 5 ? 1.6 : 1.0), base = [P[0] - dir[0] * 0.25, P[1] - dir[1] * 0.25, P[2] - dir[2] * 0.25];
+        bkCrystal(K.m.plain, base, j.map(v => v / jl), len, 0.09 + K.r() * 0.22, g ? glowH(h) : BKc(h)); }
+      for (let k = 0; k < 7; k++) { const a = k / 7 * 6.2832 + 0.4, d = 9.2 + (k % 2) * 1.6, x = Math.cos(a) * d, z = Math.sin(a) * d; if (C.inTun([x, y0, z], 2.4)) continue; const col = k % 3 === 0 ? '#8fd0ff' : '#b07af0';
+        K.ico('rock', x, y0 + 0.1, z, [1.0, 0.45, 1.0], 1, (p, q) => shadeC(BKc('#4a4058'), 0.75 + q * 0.3));
+        for (let q = 0; q < 5; q++) { const t = q * 1.3 + a, tl = q ? 0.35 + K.r() * 0.25 : 0.08, dir = [Math.cos(t) * Math.sin(tl) - Math.cos(a) * 0.15, Math.cos(tl), Math.sin(t) * Math.sin(tl) - Math.sin(a) * 0.15], dl = Math.hypot(...dir);
+          bkCrystal(K.m.plain, [x + Math.cos(t) * (q ? 0.35 : 0), y0, z + Math.sin(t) * (q ? 0.35 : 0)], dir.map(v => v / dl), q ? 1.4 + K.r() * 1.2 : 3.2 + K.r() * 1.4, q ? 0.22 : 0.42, q ? BKc(col) : glowH(col)); }
+        K.solid(x - 0.9, y0, z - 0.9, x + 0.9, y0 + 2.6, z + 0.9); F.take(x, z, 1.6); K.light([x, y0 + 2, z], 9, col === '#8fd0ff' ? [0.5, 0.8, 1] : [0.75, 0.5, 1]); }
+      K.light([0, y0 + 5, 0], 18, [0.85, 0.7, 1]); K.light([0, y0 + 1.5, 0], 14, [0.7, 0.6, 1]); } });
+}
+// a giant mushroom: a stem and a cap with gills underneath (glowing if glow)
+function bkShroom(K, x, y, z, h, r, cap, glow, lean = 0) {
+  const top = [x + lean * h * 0.3, y + h, z]; K.tube('plain', [[x, y, z], [x + lean * h * 0.12, y + h * 0.5, z], top], Math.max(0.05, r * 0.16), 8, '#e8dcc4');
+  K.push(top); K.lathe('plain', [[r * 0.18, -0.02], [r, -0.05], [r * 0.96, r * 0.22], [r * 0.7, r * 0.48], [r * 0.3, r * 0.6], [0, r * 0.62]], 18, cap);
+  K.lathe('plain', [[r * 0.95, -0.04], [r * 0.2, -0.16], [0, -0.17]], 18, glow ? glowH(glow) : '#d8c8b0');
+  for (let k = 0; k < 6; k++) { const a = k * 1.1, d = r * (0.3 + (k % 3) * 0.18); K.sph('plain', [Math.cos(a) * d, r * (0.5 - (k % 3) * 0.1), Math.sin(a) * d], [r * 0.08, r * 0.03, r * 0.08], 6, '#f4ecd8'); }
+  K.pop();
+}
+function bkMushroom(K, F) {
+  bkCave(K, F, { y0: BK_Y2, R: [8.6, 9.0, 8.6], floor: '#4a3e30', tunnel: '#3e3428', shell: (x, y, z) => shadeC(BKc(y < -0.05 ? '#4a4030' : y < 0.4 ? '#3e3a30' : '#34302c'), 0.8 + 0.25 * Math.sin(x * 19 + z * 11 + y * 7)),
+    dress(C) { const y0 = C.y0;
+      const big = [[0, 0, 5.6, 3.6, '#b84a3a', '#ffd890', 0.1], [-4.4, 3.4, 3.6, 2.2, '#7a4ab8', '#c8a0ff', -0.3], [4.2, -3.6, 4.2, 2.6, '#3a8ab8', '#8ff0ff', 0.25], [3.6, 4.4, 2.6, 1.6, '#c87a30', '#ffc870', 0.2], [-4.6, -3.8, 3, 1.9, '#b84a3a', '#ffd890', -0.2]];
+      for (const [x, z, h, r, cap, glow, lean] of big) { if (C.inTun([x, y0, z], 2)) continue; bkShroom(K, x, y0, z, h, r, cap, glow, lean); K.solid(x - 0.35, y0, z - 0.35, x + 0.35, y0 + h, z + 0.35); F.take(x, z, 1); K.light([x, y0 + h - 0.6, z], 8, BKc(glow).slice(0, 3)); }
+      for (let k = 0; k < 40; k++) { const s = C.spot(0.3, 0.92); if (!s) continue; const h = 0.3 + K.r() * 0.9; bkShroom(K, s[0], y0, s[1], h, h * (0.45 + K.r() * 0.3), ['#c84a3a', '#e8d8b8', '#7a4ab8', '#3a8ab8'][k % 4], k % 3 ? null : '#c8ffd0', (K.r() - 0.5) * 0.6); }
+      for (let k = 0; k < 60; k++) { const w = C.wall(0.3, 6); if (!w) continue; const { P, dir } = w; K.push(P); K.lathe('plain', [[0.32, 0], [0.3, 0.04], [0, 0.06]], 8, k % 4 ? '#c8a878' : glowH('#a0ffb0')); K.pop(); }
+      for (let k = 0; k < 30; k++) { const a = K.r() * 6.2832, d = K.r() * 7, y = y0 + 1 + K.r() * 6; K.sph('plain', [Math.cos(a) * d, y, Math.sin(a) * d], 0.035, 4, glowH('#e8ff90')); }
+      for (let k = 0; k < 18; k++) { const s = C.spot(0.2, 0.95); if (!s) continue; K.tube('leaf', [[s[0], y0, s[1]], [s[0] + 0.1, y0 + 0.3, s[1]], [s[0] + 0.2, y0 + 0.35, s[1] + 0.1]], 0.03, 3, '#3a6a3a'); }
+      K.light([0, y0 + 2, 0], 14, [0.7, 1, 0.6]); } });
+}
+function bkLake(K, F) {
+  bkCave(K, F, { y0: BK_Y2, R: [13.4, 9.0, 13.4], floor: '#6a6a62', tunnel: '#4a4e56', shell: (x, y, z) => shadeC(BKc(y < 0 ? '#5a6268' : '#4a525c'), 0.8 + 0.22 * Math.sin(x * 17 + z * 13 + y * 9)),
+    dress(C) { const y0 = C.y0, lr = 8.2;
+      // the lake: still water in the middle (shallow), a shore of pebbles, an island with a glowing tree, stepping stones
+      const n = 36; for (let k = 0; k < n; k++) { const a0 = k / n * 6.2832, a1 = (k + 1) / n * 6.2832, r0 = lr * (1 + 0.08 * Math.sin(a0 * 3)), r1 = lr * (1 + 0.08 * Math.sin(a1 * 3));
+        K.m.plain.tri([0, y0 + 0.04, 0], [Math.cos(a1) * r1, y0 + 0.04, Math.sin(a1) * r1], [Math.cos(a0) * r0, y0 + 0.04, Math.sin(a0) * r0], [0.12, 0.26, 0.34, 1], true);
+        K.ico('rock', Math.cos(a0) * r0, y0, Math.sin(a0) * r0, [0.4 + K.r() * 0.3, 0.2, 0.4 + K.r() * 0.3], 1, (p, q) => shadeC(BKc('#7a7870'), 0.75 + q * 0.3)); }
+      for (let a = 0; a < 6.28; a += 0.5) F.take(Math.cos(a) * lr * 0.5, Math.sin(a) * lr * 0.5, lr * 0.55);
+      K.ico('rock', 0, y0 - 0.2, 0, [2.4, 0.7, 2.2], 1, (p, q) => shadeC(BKc(q > 0.6 ? '#4f6e44' : '#6a645c'), 0.75 + q * 0.3)); K.solid(-1.8, y0, -1.8, 1.8, y0 + 0.4, 1.8);
+      K.tube('bark', [[0, y0 + 0.4, 0], [0.2, y0 + 2, 0.1], [-0.2, y0 + 3.4, 0], [0.1, y0 + 4.4, 0.2]], 0.22, 8, '#5a4636');
+      for (let k = 0; k < 7; k++) { const a = k * 0.9, br = [[0.1, y0 + 3.6, 0.1], [Math.cos(a) * 1.4, y0 + 4.2 + (k % 3) * 0.3, Math.sin(a) * 1.4]]; K.tube('bark', br, 0.07, 5, '#5a4636'); K.ico('leaf', br[1][0], br[1][1] + 0.2, br[1][2], [0.9, 0.6, 0.9], 1, () => glowH(k % 2 ? '#8ff0d0' : '#c8ffe8')); }
+      K.light([0, y0 + 4, 0], 12, [0.5, 1, 0.85]); K.solid(-0.3, y0, -0.3, 0.3, y0 + 4, 0.3);
+      for (let k = 0; k < 6; k++) { const z = -lr + 0.8 + k * 1.15, x = 0.3 * Math.sin(k * 1.7); K.cyl('rock', x, y0, z, 0.45, 0.5, 0.18, 9, '#7a7870'); }
+      // a little rowing boat pulled up on the shore
+      K.push([lr * 0.72, y0 + 0.05, lr * 0.5], M4.rotY(0.7)); K.lathe('wood', [[0, 0], [0.55, 0.05], [0.62, 0.4]], 14, '#7a5232'); K.box('wood', -0.5, 0.3, -0.06, 0.5, 0.34, 0.06, '#5a3a24'); K.pop(); F.take(lr * 0.72, lr * 0.5, 1);
+      for (let k = 0; k < 50; k++) { const w = C.wall(1.5); if (!w) continue; K.sph('plain', w.P, 0.05, 4, glowH('#9ad8ff')); }
+      K.light([-6, y0 + 3, -6], 12, [0.5, 0.7, 1]); K.light([6, y0 + 3, 6], 12, [0.5, 0.7, 1]); } });
+}
+function bkLavaCave(K, F) {
+  bkCave(K, F, { y0: BK_Y2, R: [8.6, 9.0, 8.6], floor: '#2e2a2a', tunnel: '#2a2626', shell: (x, y, z) => shadeC(BKc(y < -0.05 ? '#3a2e2a' : '#2a2424'), 0.75 + 0.3 * Math.sin(x * 21 + z * 17 + y * 13)),
+    dress(C) { const y0 = C.y0;
+      // a glowing river of lava across the floor, crossed by a stone bridge
+      const lw = 1.3; K.box('plain', -9, y0 + 0.01, -lw, 9, y0 + 0.03, lw, glowH('#ff6a20')); for (let x = -8; x < 8; x += 1.3) K.ico('plain', x + K.r() * 0.6, y0 + 0.03, (K.r() - 0.5) * 1.6, [0.35, 0.05, 0.25], 0, () => glowH('#ffc040'));
+      for (const s of [-1, 1]) for (let x = -8.5; x < 8.5; x += 0.9) K.ico('rock', x, y0, s * (lw + 0.2), [0.45, 0.25, 0.35], 1, (p, q) => shadeC(BKc('#1e1a1a'), 0.7 + q * 0.3));
+      for (let x = -8; x < 8; x += 2) F.take(x, 0, 1.6);
+      K.box('rock', -1.2, y0, -lw - 0.6, 1.2, y0 + 0.5, lw + 0.6, '#4a4442', true); for (const s of [-1, 1]) K.box('rock', s * 1.2 - 0.15, y0 + 0.5, -lw - 0.6, s * 1.2 + 0.15, y0 + 1.1, lw + 0.6, '#3a3432', true);
+      // basalt columns: six-sided pillars of different heights round the walls
+      for (let k = 0; k < 36; k++) { const a = k / 36 * 6.2832, d = 6.6 + (k % 3) * 0.6, x = Math.cos(a) * d, z = Math.sin(a) * d; if (C.inTun([x, y0, z], 1) || Math.abs(z) < lw + 0.5) continue; const h = 1 + ((k * 7) % 5) * 0.7 + K.r();
+        K.cyl('rock', x, y0, z, 0.55, 0.55, h, 6, shadeC(BKc('#3a3634'), 0.85 + K.r() * 0.2)); K.cyl('rock', x, y0 + h, z, 0.55, 0.5, 0.06, 6, '#4a4442'); K.solid(x - 0.4, y0, z - 0.4, x + 0.4, y0 + h, z + 0.4); }
+      for (let k = 0; k < 40; k++) { const w = C.wall(2); if (!w) continue; const { P, dir } = w; bkCone(K.m.rock, P, [0, -1, 0], 0.6 + K.r() * 1.2, 0.25, BKc('#2a2424')); if (k % 4 === 0) K.sph('plain', P, [0.25, 0.05, 0.25], 6, glowH('#ff7a30')); }
+      for (let k = 0; k < 20; k++) { const a = K.r() * 6.2832, d = K.r() * 6; K.sph('plain', [Math.cos(a) * d, y0 + 0.5 + K.r() * 5, Math.sin(a) * d * 0.4], 0.03, 4, glowH('#ffb040')); }
+      K.light([0, y0 + 5, 0], 15, [1, 0.55, 0.3]); K.light([-5, y0 + 0.6, 0], 12, [1, 0.45, 0.15]); K.light([5, y0 + 0.6, 0], 12, [1, 0.45, 0.15]); K.light([0, y0 + 1, 0], 10, [1, 0.5, 0.2]); } });
+}
+function bkIceCave(K, F) {
+  bkCave(K, F, { y0: BK_Y2, R: [8.6, 9.0, 8.6], floor: '#dfeef6', tunnel: '#9ab8cc', shell: (x, y, z) => shadeC(BKc(y < 0 ? '#bcd8ea' : '#9ac4e0'), 0.85 + 0.18 * Math.sin(x * 15 + z * 11 + y * 19)),
+    dress(C) { const y0 = C.y0;
+      // icicles hanging all over the roof, ice spikes on the floor, a frozen pond and snow drifts
+      for (let k = 0; k < 160; k++) { const w = C.wall(3.5); if (!w) continue; bkCone(K.m.plain, [w.P[0], w.P[1] + 0.2, w.P[2]], [0, -1, 0], 0.5 + K.r() * 2.2, 0.08 + K.r() * 0.2, k % 5 ? BKc('#e8f6ff') : glowH('#bfe8ff')); }
+      for (let k = 0; k < 12; k++) { const s = C.spot(0.8, 0.8); if (!s) continue; for (let q = 0; q < 4; q++) { const t = q * 1.6 + k, tl = q ? 0.4 : 0.05; bkCrystal(K.m.plain, [s[0], y0, s[1]], [Math.cos(t) * Math.sin(tl), Math.cos(tl), Math.sin(t) * Math.sin(tl)], q ? 0.9 + K.r() : 1.8 + K.r() * 1.2, q ? 0.14 : 0.24, q || k % 3 ? BKc(q ? '#cfeaff' : '#b8e0ff') : glowH('#9ad8ff')); } K.solid(s[0] - 0.3, y0, s[1] - 0.3, s[0] + 0.3, y0 + 1.6, s[1] + 0.3); }
+      const pr = 3; K.cyl('plain', 0, y0 + 0.01, 0, pr, pr, 0.02, 28, [0.62, 0.78, 0.88, 1]); for (let k = 0; k < 8; k++) K.box('plain', -pr * 0.7 + k * 0.4, y0 + 0.032, -0.02 + (k % 3) * 0.3 - 0.4, -pr * 0.7 + k * 0.4 + 0.5, y0 + 0.034, (k % 3) * 0.3 - 0.37, [0.86, 0.93, 0.98, 1]); F.take(0, 0, pr + 0.4);
+      for (let k = 0; k < 14; k++) { const w = C.wall(-0.5, 1.2); if (!w) continue; K.ico('plain', w.P[0], y0, w.P[2], [1.1 + K.r(), 0.4 + K.r() * 0.3, 1.1 + K.r()], 1, (p, q) => shadeC(BKc('#f4faff'), 0.9 + q * 0.1)); }
+      K.light([0, y0 + 5, 0], 16, [0.75, 0.9, 1]); K.light([-5, y0 + 3, 4], 9, [0.6, 0.85, 1]); } });
+}
+function bkStalactite(K, F) {
+  bkCave(K, F, { y0: BK_Y2, R: [13.4, 9.0, 13.4], floor: '#a8987e', tunnel: '#8a7a64', shell: (x, y, z) => { const b = Math.sin(y * 14 + Math.sin(x * 4 + z * 3)); return shadeC(BKc(b > 0.3 ? '#c8b896' : b > -0.4 ? '#b0a080' : '#9a8a70'), 0.85 + 0.15 * Math.sin(x * 25 + z * 19)); },
+    dress(C) { const y0 = C.y0, lime = ['#d8c8a8', '#c8b898', '#e0d4b8'];
+      for (let k = 0; k < 180; k++) { const w = C.wall(3); if (!w) continue; bkCone(K.m.rock, [w.P[0], w.P[1] + 0.3, w.P[2]], [0, -1, 0], 0.4 + K.r() * (k % 7 ? 1.6 : 3.4), 0.1 + K.r() * 0.35, BKc(lime[k % 3]), 7); }
+      for (let k = 0; k < 40; k++) { const s = C.spot(0.5, 0.9); if (!s) continue; const h = 0.4 + K.r() * (k % 5 ? 1.2 : 2.6); bkCone(K.m.rock, [s[0], y0 - 0.05, s[1]], [0, 1, 0], h, 0.2 + h * 0.18, BKc(lime[k % 3]), 7); if (h > 1) K.solid(s[0] - 0.25, y0, s[1] - 0.25, s[0] + 0.25, y0 + h * 0.7, s[1] + 0.25); }
+      // where the two meet: columns from floor to roof
+      for (let k = 0; k < 5; k++) { const s = C.spot(1.2, 0.7); if (!s) continue; const top = C.ceilY(s[0], s[1]); if (C.open && top > C.cut) continue;
+        K.push([s[0], y0, s[1]]); K.lathe('rock', [[1.1, 0], [0.7, 0.8], [0.45, (top - y0) * 0.45], [0.38, (top - y0) * 0.55], [0.6, (top - y0) * 0.85], [1.2, top - y0 + 0.3]], 12, lime[k % 3]); K.pop();
+        K.solid(s[0] - 0.6, y0, s[1] - 0.6, s[0] + 0.6, top, s[1] + 0.6); }
+      for (let k = 0; k < 6; k++) { const s = C.spot(0.8, 0.85); if (!s) continue; K.push([s[0], y0, s[1]]); K.lathe('rock', [[0.9, 0], [0.95, 0.12], [0.82, 0.14], [0, 0.06]], 16, '#c8b898'); K.pop(); K.cyl('plain', s[0], y0 + 0.1, s[1], 0.8, 0.8, 0.01, 16, [0.4, 0.7, 0.75, 0.6]); }
+      K.light([0, y0 + 5, 0], 18, [1, 0.88, 0.7]); K.light([-7, y0 + 2, 5], 10, [1, 0.8, 0.6]); K.light([7, y0 + 2, -5], 10, [1, 0.8, 0.6]); } });
+}
+function bkRoots(K, F) {
+  bkCave(K, F, { y0: BK_Y2, R: [8.6, 9.0, 8.6], floor: '#5a4632', tunnel: '#4a3a2a', shell: (x, y, z) => shadeC(BKc(y < 0 ? '#5e4834' : '#4e3c2c'), 0.8 + 0.22 * Math.sin(x * 13 + z * 17 + y * 11)),
+    dress(C) { const y0 = C.y0, tr = C.ceilY(0, 0);
+      // a great glowing tree in the middle whose roots spread over the walls and roof
+      K.tube('bark', [[0, y0, 0], [0.3, y0 + 2.5, -0.2], [-0.2, y0 + 5, 0.2], [0, Math.min(tr, C.open ? C.cut : 99), 0]], 0.75, 12, '#6a5240'); K.solid(-0.8, y0, -0.8, 0.8, y0 + 8, 0.8); F.take(0, 0, 2.4);
+      for (let k = 0; k < 9; k++) { const a = k / 9 * 6.2832, r = 2.4 + K.r(); K.tube('bark', [[0, y0 + 0.6, 0], [Math.cos(a) * r * 0.5, y0 + 0.3, Math.sin(a) * r * 0.5], [Math.cos(a) * r, y0 + 0.05, Math.sin(a) * r]], 0.22, 6, '#5e4836'); }
+      for (let k = 0; k < 9; k++) { const a = k * 0.7, br = [[0, y0 + 3.5 + (k % 3) * 0.6, 0], [Math.cos(a) * 1.6, y0 + 4.2 + (k % 3) * 0.5, Math.sin(a) * 1.6], [Math.cos(a) * 2.8, y0 + 4.8 + (k % 2) * 0.6, Math.sin(a) * 2.8]]; if (C.open && br[2][1] > C.cut) continue; K.tube('bark', br, 0.12, 6, '#6a5240'); K.ico('leaf', br[2][0], br[2][1] + 0.3, br[2][2], [1.1, 0.7, 1.1], 1, () => glowH(k % 3 ? '#ffd890' : '#ffb8e0')); }
+      for (let k = 0; k < 16; k++) { const a = K.r() * 6.2832, b = a + (K.r() - 0.5) * 1.6, w1 = C.at([Math.cos(a) * 0.5, 0.85, Math.sin(a) * 0.5]), w2 = C.at([Math.cos(b) * 0.9, 0.1, Math.sin(b) * 0.9]); if (C.inTun(w2, 1.5) || (C.open && w1[1] > C.cut)) continue;
+        const mid = [(w1[0] + w2[0]) * 0.62, (w1[1] + w2[1]) / 2, (w1[2] + w2[2]) * 0.62]; K.tube('bark', [w1, mid, w2], 0.12 + K.r() * 0.14, 6, '#5a4432'); }
+      for (let k = 0; k < 40; k++) { const w = C.wall(2.5); if (!w) continue; K.tube('leaf', [w.P, [w.P[0], w.P[1] - 0.6 - K.r() * 1.2, w.P[2]]], 0.02, 3, '#5a7a3a'); K.sph('plain', [w.P[0], w.P[1] - 0.4, w.P[2]], 0.05, 4, glowH('#ffe890')); }
+      for (let k = 0; k < 20; k++) { const s = C.spot(0.3, 0.9); if (!s) continue; K.tube('leaf', [[s[0], y0, s[1]], [s[0] + 0.15, y0 + 0.4, s[1]], [s[0] + 0.3, y0 + 0.5, s[1] + 0.1]], 0.04, 3, '#4a7a3a'); }
+      K.light([0, y0 + 5, 0], 15, [1, 0.85, 0.6]); K.light([0, y0 + 1.5, 0], 10, [1, 0.8, 0.55]); } });
+}
+function bkFossil(K, F) {
+  bkCave(K, F, { y0: BK_Y2, R: [13.4, 9.0, 8.6], floor: '#c8a878', tunnel: '#a8885a', shell: (x, y, z) => { const b = Math.floor((y + 1) * 6) % 3; return shadeC(BKc(['#c89a68', '#b8885a', '#d8b080'][b]), 0.86 + 0.14 * Math.sin(x * 21 + z * 13)); },
+    dress(C) { const y0 = C.y0, bone = '#efe4cc';
+      // a giant skeleton of a long-gone sea creature lying across the floor: a curved spine, ribs, a long skull with teeth, flippers
+      const sp = []; for (let k = 0; k <= 24; k++) { const t = k / 24, x = -9.5 + t * 18, y = y0 + 0.55 + Math.sin(t * 3.1416) * 0.7, z = Math.sin(t * 5) * 1.4; sp.push([x, y, z]); }
+      for (let k = 0; k < sp.length; k++) { const [x, y, z] = sp[k], r = 0.32 * (1 - Math.abs(k - 9) / 30); K.sph('plain', [x, y, z], [r * 0.7, r, r], 8, bone); K.cyl('plain', x, y + r * 0.6, z, 0.06, 0.03, r * 1.4, 5, bone);
+        if (k > 3 && k < 16) for (const s of [-1, 1]) { const rl = 1.6 * Math.sin((k - 3) / 13 * 3.1416) + 0.6; K.tube('plain', [[x, y, z], [x + 0.05, y + 0.45, z + s * rl * 0.45], [x + 0.1, y + 0.2, z + s * rl * 0.9], [x + 0.15, y0 + 0.05, z + s * rl]], 0.07, 5, bone); } }
+      K.tube('plain', sp, 0.12, 6, shadeC(BKc(bone), 0.9));
+      const hd = sp[sp.length - 1]; K.push([hd[0] + 1.2, hd[1] - 0.3, hd[2]]); K.sph('plain', [0, 0, 0], [1.4, 0.55, 0.6], 12, bone); K.sph('plain', [-0.1, 0.15, 0.32], 0.16, 8, '#2a2018'); K.sph('plain', [-0.1, 0.15, -0.32], 0.16, 8, '#2a2018'); K.box('plain', 0.2, -0.55, -0.35, 1.9, -0.4, 0.35, bone);
+        for (let k = 0; k < 8; k++) K.cyl('plain', 0.4 + k * 0.18, -0.4, (k % 2 ? 0.25 : -0.25), 0.04, 0, 0.18, 4, '#fff8e8'); K.pop();
+      for (const s of [-1, 1]) K.tube('plain', [[sp[6][0], sp[6][1], sp[6][2]], [sp[6][0] + 0.6, y0 + 0.4, s * 2.6], [sp[6][0] + 1.6, y0 + 0.1, s * 3.6]], 0.11, 5, bone);
+      for (let k = 0; k < sp.length; k += 2) F.take(sp[k][0], sp[k][2], 2.2); K.solid(-10, y0, -2.4, 11, y0 + 1.4, 2.4);
+      // a dig: lanterns on poles, a pick and a shovel, a rope line
+      for (const [x, z] of [[-6, 4.8], [2, 5.2], [7, -4.6], [-3, -5]]) { K.cyl('wood', x, y0, z, 0.06, 0.05, 2.1, 6, '#6a4a32'); K.box('plain', x - 0.1, y0 + 1.8, z - 0.1, x + 0.1, y0 + 2.05, z + 0.1, glowH('#ffc870')); K.light([x, y0 + 2, z], 8, [1, 0.8, 0.5]); }
+      K.push([4, y0, 5.6], M4.rotY(0.4)); K.cyl('wood', 0, 0, 0, 0.04, 0.04, 1.3, 5, '#7a5232'); K.box('metal', -0.35, 1.25, -0.04, 0.35, 1.32, 0.04, '#6a6e74'); K.pop();
+      for (let k = 0; k < 30; k++) { const w = C.wall(0.8, 5); if (!w) continue; K.ico('rock', w.P[0], w.P[1], w.P[2], [0.25, 0.25, 0.25], 0, () => BKc(k % 3 ? '#a87a4a' : '#efe4cc')); }
+      K.light([0, y0 + 5, 0], 18, [1, 0.88, 0.7]); } });
+}
+function bkGlowworm(K, F) {
+  bkCave(K, F, { y0: 0, cy: 0.6, cut: 3.2, R: [4.0, 3.5, 14], floor: '#4e4a48', tunnel: '#3a3836', wob: (x, y, z) => 0.12 * Math.sin(z * 6 + x * 3) + 0.06 * Math.sin(y * 9 + z * 11), shell: (x, y, z) => shadeC(BKc(y < 0 ? '#4a4644' : '#3a3634'), 0.8 + 0.25 * Math.sin(x * 19 + z * 31 + y * 13)),
+    dress(C) { const y0 = C.y0;
+      // thousands of little blue lights on threads hanging from the roof, a trickle of water along the floor
+      for (let k = 0; k < 500; k++) { const w = C.wall(1.6); if (!w) continue; const l = 0.1 + K.r() * 0.5; K.cyl('plain', w.P[0], w.P[1] - l, w.P[2], 0.004, 0.004, l, 3, [0.8, 0.9, 1, 0.4]); K.sph('plain', [w.P[0], w.P[1] - l, w.P[2]], 0.035, 4, glowH(k % 4 ? '#7ad8ff' : '#a8fff0')); }
+      K.box('plain', -0.3, y0 + 0.01, -13, 0.3, y0 + 0.025, 13, [0.25, 0.45, 0.55, 0.5]); for (let z = -12; z < 12; z += 4) F.take(0, z, 0.4);
+      for (let k = 0; k < 24; k++) { const s = C.spot(0.3, 0.9); if (!s) continue; K.ico('rock', s[0], y0, s[1], [0.25 + K.r() * 0.2, 0.18, 0.25], 1, (p, q) => shadeC(BKc('#5a5654'), 0.75 + q * 0.3)); }
+      for (const z of [-9, 0, 9]) K.light([0, y0 + 2.5, z], 9, [0.35, 0.75, 1]); } });
+}
+// the spiral cavern: a round shaft one floor deep with a rock ramp spiralling round its wall, in at the top, out at the bottom
+function bkSpiral(K, F) {
+  const yb = -BK.LV, yt = BK.H, open = F.open, cut = 1.0, Rw = 8.6, top = open ? cut : yt + 0.5, r0 = 5.2, r1 = Rw - 0.2;
+  const dTop = [-5, -10], dBot = [5, 10], aOf = (x, z) => Math.atan2(z, x), a0 = aOf(-5, -7), a1 = aOf(5, 7) + 6.2832 * 1, wr = (a, y) => Rw + 0.35 * Math.sin(a * 5 + y * 0.7) + 0.2 * Math.sin(a * 13 - y * 1.3);
+  const hole = (a, y) => { const p = [Math.cos(a) * Rw, Math.sin(a) * Rw]; return (Math.abs(p[0] - dTop[0]) < BK.DW + 0.3 && p[1] < 0 && y > -0.4 && y < BK.DH + 0.25) || (Math.abs(p[0] - dBot[0]) < BK.DW + 0.3 && p[1] > 0 && y > yb - 0.4 && y < yb + BK.DH + 0.25); };
+  bkRockGrid(K, 64, 14, (s, t) => { const a = s * 6.2832, y = yb - 0.4 + t * (top - yb + 0.4), r = wr(a, y); return [Math.cos(a) * r, y, Math.sin(a) * r]; }, (s, t, p) => { const b = Math.floor((p[1] + 9) / 1.3) % 3; return shadeC(BKc(['#7a6e66', '#8a7a6a', '#6a625e'][b]), 0.82 + 0.16 * Math.sin(p[0] * 3 + p[2] * 4)); }, (x, y, z) => [0, y, 0], (s, t) => !hole(s * 6.2832, yb - 0.4 + t * (top - yb + 0.4)));
+  if (!open) bkRockGrid(K, 32, 6, (s, t) => { const a = s * 6.2832, r = t * (Rw + 0.6); return [Math.cos(a) * r, yt + 0.3 - 0.6 * Math.abs(Math.sin(a * 3 + r)), Math.sin(a) * r]; }, (s, t, p) => shadeC(BKc('#5e5654'), 0.8 + 0.15 * Math.sin(p[0] + p[2])), (x, y, z) => [x, yb, z]);
+  // the short tunnels through to the next rooms
+  for (const [[dx, dz], dy] of [[dTop, 0], [dBot, yb]]) { const z0 = Math.sign(dz) * (Rw - 1.2), z1 = Math.sign(dz) * 10; for (const w of [-1, 1]) K.box('rock', dx + w * BK.DW - (w > 0 ? 0 : 0.5), dy, Math.min(z0, z1), dx + w * BK.DW + (w > 0 ? 0.5 : 0), dy + BK.DH, Math.max(z0, z1), '#6a625e', true);
+    if (!open || dy + BK.DH < cut) K.box('rock', dx - BK.DW - 0.5, dy + BK.DH, Math.min(z0, z1), dx + BK.DW + 0.5, dy + BK.DH + 0.5, Math.max(z0, z1), '#5e5654', true); K.box('rock', dx - BK.DW, dy - 0.3, Math.min(z0, z1), dx + BK.DW, dy, Math.max(z0, z1), '#8a7a6e', true); }
+  // the bottom: a round pool with a glowing plant island
+  K.box('rock', -10, yb - 0.3, -10, 10, yb, 10, '#7a6e66', true); K.cyl('plain', 0, yb + 0.02, 0, 3.2, 3.2, 0.02, 28, [0.25, 0.5, 0.55, 0.7]); K.lathe('rock', [[3.4, -0.02], [3.5, 0.25], [3.2, 0.3], [3.15, 0.02]], 28, '#6a625e'); F.take(0, 0, 3.6);
+  K.ico('rock', 0, yb, 0, [1, 0.4, 1], 1, (p, q) => shadeC(BKc('#4f6e44'), 0.75 + q * 0.3)); for (let k = 0; k < 9; k++) { const a = k * 0.7; K.tube('leaf', [[0, yb + 0.3, 0], [Math.cos(a) * 0.5, yb + 1.2, Math.sin(a) * 0.5], [Math.cos(a) * 1, yb + 1.5, Math.sin(a) * 1]], 0.05, 4, '#4a8a4a'); K.sph('plain', [Math.cos(a) * 1, yb + 1.55, Math.sin(a) * 1], 0.12, 6, glowH('#b8ffd0')); }
+  K.light([0, yb + 1.6, 0], 12, [0.6, 1, 0.75]);
+  // the ramp: from the top doorway round and down to the bottom one, with a rope rail on its open side
+  K.box('rock', dTop[0] - BK.DW - 0.4, -0.5, -Rw - 0.4, dTop[0] + BK.DW + 0.6, 0, -Rw + 2.6, '#8a7a6e', true);
+  const N = 72, py = a => (a - a0) / (a1 - a0) * (yb - 0), P = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r]; let prev = null;
+  for (let k = 0; k < N; k++) { const aa = a0 + (a1 - a0) * k / N, ab = a0 + (a1 - a0) * (k + 1) / N, ya = py(aa), yb2 = py(ab), col = BKc(k & 1 ? '#8a7a6e' : '#82746a');
+    const A = P(aa, r0, ya), B = P(ab, r0, yb2), Cc = P(ab, r1, yb2), D = P(aa, r1, ya); K.m.rock.quad(A, B, Cc, D, col, true); K.m.rock.quad(A, D, Cc, B, col, true); K.slope(A, B, Cc, D);
+    const A2 = P(aa, r0, ya - 0.5), B2 = P(ab, r0, yb2 - 0.5), C2 = P(ab, r1, yb2 - 0.5), D2 = P(aa, r1, ya - 0.5); K.m.rock.quad(A, A2, B2, B, shadeC(col, 0.75), true); K.m.rock.quad(A, B, B2, A2, shadeC(col, 0.75), true); K.m.rock.quad(A2, D2, C2, B2, shadeC(col, 0.6), true); K.m.rock.quad(A2, B2, C2, D2, shadeC(col, 0.6), true);
+    K.slope(A, A2, B2, B);
+    if (k % 4 === 0) { const q = P(aa, r0 + 0.15, ya); K.cyl('wood', q[0], q[1], q[2], 0.06, 0.05, 1, 6, '#6a4a32'); const top2 = [q[0], q[1] + 0.92, q[2]]; if (prev) K.tube('wood', [prev, [(prev[0] + top2[0]) / 2, (prev[1] + top2[1]) / 2 - 0.15, (prev[2] + top2[2]) / 2], top2], 0.022, 4, '#b89a6a'); prev = top2;
+      if (k % 16 === 0) { K.box('plain', q[0] - 0.07, q[1] + 1.0, q[2] - 0.07, q[0] + 0.07, q[1] + 1.2, q[2] + 0.07, glowH('#ffc870')); if (!open) K.light([q[0] * 0.9, q[1] + 1.4, q[2] * 0.9], 9, [1, 0.75, 0.45]); } } }
+  for (let k = 0; k < 30; k++) { const a = K.r() * 6.2832, y = yb + 0.5 + K.r() * (Math.min(top, yt) - yb - 1), r = wr(a, y) - 0.1; K.sph('plain', [Math.cos(a) * r, y, Math.sin(a) * r], [0.12, 0.06, 0.12], 6, glowH(k % 2 ? '#7af0c8' : '#a8f07a')); }
+}
+// ----- the ravine: a long deep crack in the rock, two floors deep, with a ledge path down one side and a stream at the bottom -----
+function bkRavine(K, F) {
+  const yb = -BK.LV, yt = BK.H, Z = F.h * BK.C / 2, open = F.open, cut = 1.0, DW = BK.DW, DH = BK.DH;
+  const wallX = (sd, z, y) => sd * (4.1 + 0.45 * Math.sin(z * 0.37 + y * 0.21 + sd) + 0.25 * Math.sin(z * 1.31 - y * 0.83 + sd * 2) + 0.2 * Math.floor(Math.sin(y * 0.9 + z * 0.05) * 2) / 2);
+  const strata = y => { const b = Math.floor((y + 9) / 1.1) % 4; return ['#8a5a44', '#a8826a', '#6e6266', '#9a7058'][b]; };
+  const top = open ? cut : yt + 0.4;
+  for (const sd of [-1, 1]) bkRockGrid(K, 40, 14, (s, t) => { const z = -Z + 0.3 + s * (2 * Z - 0.6), y = yb - 0.4 + t * (top - yb + 0.4); return [wallX(sd, z, y), y, z]; }, (s, t, p) => shadeC(BKc(strata(p[1] + 0.3 * Math.sin(p[2] * 0.3))), 0.8 + 0.18 * Math.sin(p[2] * 3.1 + p[1] * 5.3)), (x, y, z) => [0, y, z]);
+  // the ends, with their doorways (the top one at the north end, the bottom one at the south end)
+  for (const [sd, dy] of [[-1, 0], [1, yb]]) { const z = sd * (Z - 0.35);
+    bkRockGrid(K, 12, 14, (s, t) => { const x = -4.9 + s * 9.8, y = yb - 0.4 + t * (top - yb + 0.4); return [x, y, z + sd * 0.15 * Math.sin(x * 1.7 + y * 1.1)]; }, (s, t, p) => shadeC(BKc(strata(p[1])), 0.78 + 0.15 * Math.sin(p[0] * 4 + p[1] * 3)), (x, y, zz) => [x, y, 0], (s, t) => { const x = -4.9 + s * 9.8, y = yb - 0.4 + t * (top - yb + 0.4); return !(Math.abs(x) < DW + 0.3 && y > dy - 0.5 && y < dy + DH + 0.25); });
+    // the short tunnel through to the next room
+    for (const w of [-1, 1]) { K.box('rock', w * DW - (w > 0 ? 0 : 0.5), dy, Math.min(z, sd * Z), w * DW + (w > 0 ? 0.5 : 0), dy + DH, Math.max(z, sd * Z), '#6e6266', true); } if (!open || dy + DH < cut) K.box('rock', -DW - 0.5, dy + DH, Math.min(z, sd * Z), DW + 0.5, dy + DH + 0.5, Math.max(z, sd * Z), '#5e5458', true);
+    K.box('rock', -DW, dy - 0.3, Math.min(z, sd * Z) - 0.4, DW, dy, Math.max(z, sd * Z) + 0.4, '#7a6a62', true); }
+  if (!open) bkRockGrid(K, 40, 6, (s, t) => { const z = -Z + 0.3 + s * (2 * Z - 0.6), x = -5 + t * 10; return [x, yt + 0.2 - 0.5 * Math.abs(Math.sin(z * 0.9 + x * 1.3)), z]; }, (s, t, p) => shadeC(BKc('#5e5458'), 0.8 + 0.15 * Math.sin(p[2] * 2 + p[0])), (x, y, z) => [x, yb, z]);
+  // the bottom: stones, and a little stream down the west side
+  K.box('rock', -5, yb - 0.3, -Z, 5, yb, Z, '#7a6a62', true);
+  K.box('plain', -3.7, yb + 0.012, -Z + 0.6, -2.3, yb + 0.03, Z - 0.6, [0.22, 0.42, 0.5, 0.5]);
+  for (let k = 0; k < 30; k++) { const z = -Z + 1 + K.r() * (2 * Z - 2), x = k % 2 ? -3.9 + K.r() * 0.5 : -2.2 - K.r() * 0.6, r = 0.2 + K.r() * 0.35; K.ico('rock', x, yb + r * 0.3, z, [r, r * 0.7, r], 1, (p, q) => shadeC(BKc(q > 0.6 ? '#4f6e44' : '#7a6e72'), 0.72 + q * 0.3)); }
+  for (let k = 0; k < 6; k++) { const z = -Z + 4 + k * 6.5, x = -1 + K.r() * 1.4, r = 0.5 + K.r() * 0.5; K.ico('rock', x, yb + r * 0.4, z, [r, r * 0.8, r * 1.1], 1, (p, q) => shadeC(BKc('#7a6e72'), 0.72 + q * 0.3), (a, b, c) => 0.08 * Math.sin(a * 7 + c * 5)); K.solid(x - r * 0.8, yb, z - r * 0.8, x + r * 0.8, yb + r * 1.1, z + r * 0.8); F.take(x, z, r + 0.3); }
+  // the ledge path: from the north doorway at the top down to the bottom at the south end
+  const zA = -Z + 3.2, zB = Z - 4, yA = 0, x0 = 0.9, x1 = 4.6, py = z => z <= zA ? yA : z >= zB ? yb : yA + (yb - yA) * (z - zA) / (zB - zA);
+  K.box('rock', -DW - 0.3, yb, -Z, x1, yA, zA, '#8a7a6e', true); // the landing inside the north doorway
+  const N = 16; for (let k = 0; k < N; k++) { const za = zA + (zB - zA) * k / N, zb = zA + (zB - zA) * (k + 1) / N, ya = py(za), yb2 = py(zb), col = BKc(k & 1 ? '#8a7a6e' : '#82746a');
+    K.m.rock.quad([x0, ya, za], [x0, yb2, zb], [x1, yb2, zb], [x1, ya, za], col, true); K.m.rock.quad([x0, ya, za], [x0, yb, za], [x0, yb, zb], [x0, yb2, zb], shadeC(col, 0.78), true); K.m.rock.quad([x0, ya, za], [x0, yb2, zb], [x0, yb, zb], [x0, yb, za], shadeC(col, 0.78), true);
+    K.slope([x0, ya, za], [x0, yb2, zb], [x1, yb2, zb], [x1, ya, za]); K.slope([x0, ya, za], [x0, yb, za], [x0, yb, zb], [x0, yb2, zb]); }
+  // a rope rail along its edge, on wooden posts, with lanterns
+  const posts = []; for (let z = zA - 2.6; z <= zB + 0.3; z += 3.2) { const y = py(z), x = x0 + 0.15; if (z > -Z + 0.6 && z < zA && Math.abs(x) < DW + 0.3) continue; K.cyl('wood', x, y, z, 0.07, 0.06, 1.05, 6, '#6a4a32'); posts.push([x, y + 0.95, z]); }
+  for (let k = 0; k + 1 < posts.length; k++) { const a = posts[k], b = posts[k + 1]; K.tube('wood', [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.18, (a[2] + b[2]) / 2], b], 0.025, 4, '#b89a6a'); K.solid(x0 - 0.05, Math.min(a[1], b[1]) - 1, Math.min(a[2], b[2]), x0 + 0.25, Math.max(a[1], b[1]) + 0.1, Math.max(a[2], b[2])); }
+  for (let k = 1; k < posts.length; k += 3) { const [x, y, z] = posts[k]; K.cyl('metal', x, y + 0.08, z, 0.09, 0.07, 0.04, 8, '#2a2a2a'); K.box('plain', x - 0.07, y + 0.12, z - 0.07, x + 0.07, y + 0.32, z + 0.07, glowH('#ffc870')); K.box('metal', x - 0.09, y + 0.32, z - 0.09, x + 0.09, y + 0.36, z + 0.09, '#2a2a2a'); if (!open) K.light([x - 0.5, y + 0.6, z], 9, [1, 0.75, 0.45]); }
+  // glowing moss and little mushrooms on the walls
+  for (let k = 0; k < 40; k++) { const sd = k % 2 ? 1 : -1, z = -Z + 1 + K.r() * (2 * Z - 2), y = yb + 0.6 + K.r() * (Math.min(top, yt) - yb - 1.2), x = wallX(sd, z, y) - sd * 0.12; if (sd > 0 && y < py(z) + 0.4) continue; K.sph('plain', [x, y, z], [0.07 + K.r() * 0.08, 0.05, 0.07 + K.r() * 0.08], 6, glowH(k % 3 ? '#7af0c8' : '#a8f07a')); }
+  K.light([-2.6, yb + 1.2, -Z * 0.5], 10, [0.45, 0.95, 0.8]); K.light([-2.6, yb + 1.2, Z * 0.5], 10, [0.45, 0.95, 0.8]); for (const z of [-Z * 0.75, 0, Z * 0.75]) K.light([0, yb + 4, z], 12, [1, 0.78, 0.55]);
 }
 function bkPool(K, F) {
   const w = F.hw - 1.6, d = F.hd - 1.6; K.box('deck', -w - 0.4, -0.01, -d - 0.4, w + 0.4, 0.05, -d, '#ffffff'); K.box('deck', -w - 0.4, -0.01, d, w + 0.4, 0.05, d + 0.4, '#ffffff'); K.box('deck', -w - 0.4, -0.01, -d, -w, 0.05, d, '#ffffff'); K.box('deck', w, -0.01, -d, w + 0.4, 0.05, d, '#ffffff');
@@ -391,6 +657,9 @@ function bkGrid(pieces) {
 function bkOnFloor(pieces, x, z, rad = 0.4, Gr, l = 0) {
   Gr = Gr || bkGrid(pieces); const C = BK.C, i = Math.round(x / C + (BK.N - 1) / 2), j = Math.round(z / C + (BK.N - 1) / 2), n = Gr.at(i, j, l); if (n < 0) return false;
   const [cx, cz] = bkCellC(i, j), lx = x - cx, lz = z - cz, P = BK_PIECES[pieces[n][0]]; if (P.vert) return false;
+  if (P.cave) { // a cave: only on its bottom, away from its rock walls
+    const p = pieces[n], f = bkFoot(p); if (l !== f.l0 + (f.L - 1)) return false; const [mx, mz] = bkCellC(f.ci, f.cj), u = x - mx, v = z - mz;
+    if (p[0] === 'ravine') { const w = p[3] & 1 ? v : u; return Math.abs(w) < 3.4 - rad; } const a = f.W * C / 2 - 2.6 - rad, b = f.H * C / 2 - 2.6 - rad; return a > 0 && b > 0 && (u / a) ** 2 + (v / b) ** 2 < 1; }
   if (P.cat !== 'hall') { const e = C / 2 - BK.T - rad; return (Math.abs(lx) <= e || Gr.join(i, j, l, lx > 0 ? 1 : 3) === 'same') && (Math.abs(lz) <= e || Gr.join(i, j, l, lz > 0 ? 2 : 0) === 'same'); }
   const hw = 2 - rad; if (Math.abs(lx) <= hw && Math.abs(lz) <= hw) return true;
   if (Math.abs(lx) <= hw) return Gr.opens(i, j, l, lz < 0 ? 0 : 2); if (Math.abs(lz) <= hw) return Gr.opens(i, j, l, lx < 0 ? 3 : 1); return false;
@@ -399,13 +668,13 @@ function bkOnFloor(pieces, x, z, rad = 0.4, Gr, l = 0) {
 // build the whole base (in base-local coordinates; the caller moves it to the base's spot)
 function bkBuild(pieces, stuff, opt = {}) {
   const K = opt.K || new BKit(!opt.noCollide), C = BK.C, H = BK.H, T = BK.T, Gr = bkGrid(pieces), open = !!(opt.open || opt.roofless), low = !!opt.open, only = opt.lv; BK.open = open; // open: no roof (and low walls in front, for pictures); lv: just that floor (the 3D editor)
-  K.rnd = 12345;
+  K.rnd = 12345; const DF = Object.assign({ frame: true, door: false }, opt.df || BK.df || {});
   const look = n => bkLookOf(pieces[n]);
   // a window in this wall? (either side can have put it there)
   const winAt = (i, j, l, s) => { const k = (a, b, d) => a + ',' + b + ',' + l + ',' + d, n = Gr.at(i, j, l), [dx, dz] = BK_SIDES[s], m = Gr.at(i + dx, j + dz, l), c = n >= 0 && pieces[n][5], d = m >= 0 && pieces[m][5];
     return !!((c && c.win && c.win.includes(k(i, j, s))) || (d && d.win && d.win.includes(k(i + dx, j + dz, (s + 2) % 4)))); };
   // a wall seen from one side, along x from u0 to u1, its face at z = T (the cell is at +z). door: a gap in the middle
-  const wallSide = (L, u0, u1, door, hh, win, niche) => {
+  const wallSide = (L, u0, u1, door, hh, win, niche, lead) => {
     const WW = 2.2, W0 = 1.0, W1 = 2.9, segs = door ? [[u0, -BK.DW], [BK.DW, u1]] : win ? [[u0, -WW], [WW, u1]] : [[u0, u1]];
     if (win) { // a window: wall under and over it, a frame, glass, and (into the rock) a lit hollow with crystals
       K.box(L.wm, -WW, 0, 0, WW, W0, T, L.wc, true); if (hh > W1) K.box(L.wm, -WW, W1, 0, WW, hh, T, L.wc, true);
@@ -427,21 +696,25 @@ function bkBuild(pieces, stuff, opt = {}) {
       if (L.rough) for (let u = a + 0.5; u < b - 0.3; u += 0.9 + K.r() * 0.5) K.ico('rock', u, 0.4 + K.r() * (hh - 1), T + 0.05, [0.45 + K.r() * 0.4, 0.4 + K.r() * 0.6, 0.25], 1, (p, q) => shadeC(BKc(L.rough), 0.7 + q * 0.35), (x, y, z) => 0.06 * Math.sin(x * 11 + y * 7));
       if (L.ribs) for (let u = Math.ceil(a / 2.5) * 2.5; u < b; u += 2.5) if (Math.abs(u) > BK.DW + 0.2 || !door) K.box('metal', u - 0.12, 0, T, u + 0.12, hh, T + 0.1, L.ribs);
     }
-    if (door) { // the doorway: a frame and the wall over it
+    if (door) { // the doorway: a frame (if you want one), the wall over it, and doors (if you want them)
       if (hh > BK.DH) K.box(L.wm, -BK.DW, BK.DH, 0, BK.DW, hh, T, L.wc, true); const fc = L.trim || '#4a4a4a', fm = L.wm === 'rock' ? 'rock' : L.ribs ? 'metal' : 'wood';
-      for (const s of [-1, 1]) K.box(fm, s * BK.DW - (s > 0 ? 0 : 0.14), 0, -0.02, s * BK.DW + (s > 0 ? 0.14 : 0), Math.min(hh, BK.DH + 0.14), T + 0.06, fc);
-      if (hh > BK.DH) K.box(fm, -BK.DW - 0.14, BK.DH, -0.02, BK.DW + 0.14, BK.DH + 0.16, T + 0.06, fc);
+      if (DF.frame) { for (const s of [-1, 1]) K.box(fm, s * BK.DW - (s > 0 ? 0 : 0.14), 0, -0.02, s * BK.DW + (s > 0 ? 0.14 : 0), Math.min(hh, BK.DH + 0.14), T + 0.06, fc);
+        if (hh > BK.DH) K.box(fm, -BK.DW - 0.14, BK.DH, -0.02, BK.DW + 0.14, BK.DH + 0.16, T + 0.06, fc); }
+      if (DF.door && lead && hh > 2) bkDoors(K, L, Math.min(hh, BK.DH));
       K.box(L.fm, -BK.DW, -0.3, -0.001, BK.DW, 0.002, T + 0.001, L.trim || L.fc);
     }
   };
-  const roomWalls = (L, i, j, l, cx, cz, hh, wins) => { for (let s = 0; s < 4; s++) { const J = Gr.join(i, j, l, s); if (J === 'same') continue; const [dx, dz] = BK_SIDES[s], w = wins && J === 'wall' && winAt(i, j, l, s); K.push([cx + dx * C / 2, 0, cz + dz * C / 2], M4.rotY(BK_ANG[s])); wallSide(L, -C / 2, C / 2, J === 'door', low && (s === 1 || s === 2) ? 1.0 : hh, w && !(low && (s === 1 || s === 2)), w && Gr.at(i + dx, j + dz, l) < 0); K.pop(); } };
+  // which side builds the doors of a doorway (only one of the two, and never a cave, which has no walls)
+  const lead = (i, j, l, s) => { const m = Gr.at(i + BK_SIDES[s][0], j + BK_SIDES[s][1], l); return s < 2 || (m >= 0 && !!BK_PIECES[pieces[m][0]].cave); };
+  const roomWalls = (L, i, j, l, cx, cz, hh, wins) => { for (let s = 0; s < 4; s++) { const J = Gr.join(i, j, l, s); if (J === 'same') continue; const [dx, dz] = BK_SIDES[s], w = wins && J === 'wall' && winAt(i, j, l, s); K.push([cx + dx * C / 2, 0, cz + dz * C / 2], M4.rotY(BK_ANG[s])); wallSide(L, -C / 2, C / 2, J === 'door', low && (s === 1 || s === 2) ? 1.0 : hh, w && !(low && (s === 1 || s === 2)), w && Gr.at(i + dx, j + dz, l) < 0, lead(i, j, l, s)); K.pop(); } };
   K.push([0, 0, 0]);
   const cells = [...Gr.g.values()].sort((a, b) => a.c[2] - b.c[2] || a.c[1] - b.c[1] || a.c[0] - b.c[0]);
   for (const { n, c } of cells) {
     if (only != null && c[2] !== only) continue;
     const [i, j, l, , , dl] = c, p = pieces[n], P = BK_PIECES[p[0]], L = look(n), [cx, cz] = bkCellC(i, j), hall = P.cat === 'hall', hh = hall ? BK.HH : H;
     K.push([0, bkFY(l), 0]);
-    if (P.vert) { // stairs, ladders, lifts: walls here, the rest in the piece's own frame below
+    if (P.cave) { // a cave room (geode, ravine): no walls, floor or roof of its own here, it builds its whole shape below
+    } else if (P.vert) { // stairs, ladders, lifts: walls here, the rest in the piece's own frame below
       roomWalls(L, i, j, l, cx, cz, P.tall && dl > 0 ? BK.LV : H);
     } else if (!hall) { // a room cell: floor, ceiling, walls on its sides
       if (P.hole) { // a floor with a hole in the middle of the piece (lava window, pool)
@@ -473,7 +746,7 @@ function bkBuild(pieces, stuff, opt = {}) {
           if (L.beams && !open) for (const z of [-4.2, -2.6]) { for (const sd of [-1, 1]) K.box('wood', sd * 2 - 0.14, 0, z - 0.14, sd * 2 + 0.14, hh, z + 0.14, L.beams); K.box('wood', -2, hh - 0.3, z - 0.15, 2, hh, z + 0.15, L.beams); }
           if (L.ribs && !open) for (const z of [-4.2, -2.6]) { for (const sd of [-1, 1]) K.box('metal', sd * 2 - 0.1, 0, z - 0.1, sd * 2 + 0.1, hh, z + 0.1, L.ribs); K.box('metal', -2, hh - 0.2, z - 0.1, 2, hh, z + 0.1, L.ribs); }
           // the end of the arm at the cell's edge
-          if (J === 'door') { K.push([0, 0, -C / 2], I3); wallSide(L, -2, 2, true, hw2); K.pop(); }
+          if (J === 'door') { K.push([0, 0, -C / 2], I3); wallSide(L, -2, 2, true, hw2, false, false, lead(i, j, l, s)); K.pop(); }
           else if (J !== 'open') { K.push([0, 0, -C / 2], I3); wallSide(L, -2, 2, false, hw2); K.pop(); }
           // a runner rug
           if (L.fm === 'rock') K.box('plain', -0.9, 0.004, -C / 2, 0.9, 0.012, -2, '#7a3a32');
@@ -493,7 +766,7 @@ function bkBuild(pieces, stuff, opt = {}) {
     const P = BK_PIECES[p[0]], f = bkFoot(p); if (!P || !P.fill || Gr.bad.includes(n) || (only != null && !f.cells.some(c => c[2] === only))) return;
     const mx = (f.ci - (BK.N - 1) / 2) * C, mz = (f.cj - (BK.N - 1) / 2) * C, fy = bkFY(f.l0), a = -(p[3] & 3) * Math.PI / 2, R = M4.rotY(a);
     // doors in the piece's own frame (on its top floor)
-    const doors = []; for (const [i, j, l] of f.cells) { if (l !== f.l0) continue; for (let s = 0; s < 4; s++) { const J = Gr.join(i, j, l, s); if (J !== 'door' && J !== 'open' && !(J === 'wall' && winAt(i, j, l, s))) continue; const [cx, cz] = bkCellC(i, j), wx = cx + BK_SIDES[s][0] * C / 2 - mx, wz = cz + BK_SIDES[s][1] * C / 2 - mz; const q = M4.apply3(M4.rotY(-a), [wx, 0, wz]); doors.push([q[0], q[2]]); } }
+    const doors = []; for (const [i, j, l] of f.cells) { if (l !== f.l0 + (P.doorDl || 0)) continue; for (let s = 0; s < 4; s++) { const J = Gr.join(i, j, l, s); if (J !== 'door' && J !== 'open' && !(J === 'wall' && winAt(i, j, l, s))) continue; const [cx, cz] = bkCellC(i, j), wx = cx + BK_SIDES[s][0] * C / 2 - mx, wz = cz + BK_SIDES[s][1] * C / 2 - mz; const q = M4.apply3(M4.rotY(-a), [wx, 0, wz]); doors.push([q[0], q[2]]); } }
     const taken = [], hw = P.w * C / 2 - T - 0.05, hd = P.h * C / 2 - T - 0.05;
     const F = { hw, hd, doors, w: P.w, h: P.h, L: bkLookOf(p), open,
       // for lifts: is there more of the shaft above / below?
