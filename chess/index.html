@@ -127,6 +127,18 @@ input[type=range]{flex:1;accent-color:#81b64c}
 .mate.von{outline:3px solid #81b64c}
 
 .oncode{font-size:40px;font-weight:800;letter-spacing:8px;text-align:center;color:#fff;margin:10px 0 14px}
+
+#geo{position:fixed;inset:0;background:#302e2b;z-index:40;display:none;flex-direction:column;overflow:auto;color:#fff}
+#geo.on{display:flex}
+#geo .gtop{display:flex;gap:8px;align-items:center;padding:10px}
+#geo .gtop b{font-size:17px}
+#geo .gbar{display:flex;gap:10px;align-items:center;padding:8px 12px;font-size:17px}
+#geo .gbar .av{width:40px;height:40px;border-radius:4px;overflow:hidden;background:#3c3a36}
+#geo .gbar .av img{width:100%;height:100%}
+#geo .think{width:10px;height:10px;border-radius:50%;background:#81b64c;display:inline-block;animation:gpulse 1s infinite}
+@keyframes gpulse{50%{opacity:.25}}
+#geoB{padding:4px 6px}
+#geoMsg{text-align:center;font-weight:800;font-size:18px;padding:10px;min-height:20px}
 </style></head><body>
 <div id="app">
   <div class="pbar"><div class="av" id="topAv"></div><div class="pinfo"><div style="display:flex;align-items:center"><div class="pname" id="topName"></div><span class="think" id="topThink">thinking…</span></div><div class="caps" id="topCaps"></div></div></div>
@@ -1023,6 +1035,7 @@ $('setBody').addEventListener('click',function(e){var t=e.target,b;
   if((b=t.closest('[data-mvreset]'))){delete S.moves[mvPiece];syncRules();save();drawTab();return}
   if((b=t.closest('[data-grow]'))){if(resize(b.getAttribute('data-grow'),+b.getAttribute('data-d'))){hist.push(snapshot());save();render()}drawTab();return}
   if((b=t.closest('[data-var]'))){closeSettings();applyVariant(b.getAttribute('data-var'));return}
+  if((b=t.closest('[data-geo]'))){if(ON.conn){toast('These boards can\'t be played online yet');return}closeSettings();GEO.start(b.getAttribute('data-geo'));return}
   if((b=t.closest('[data-vt]'))){vFilter.t=+b.getAttribute('data-vt');drawTab();return}
   if((b=t.closest('[data-vf]'))){var kv=b.getAttribute('data-vf').split(':');vFilter[kv[0]]=kv[1]||(kv[0]==='r'?'*':'');vFilter.n=60;drawTab();return}
   if(t.closest('[data-vmore]')){vFilter.n+=60;drawTab();return}
@@ -1277,6 +1290,7 @@ function applyVariant(id){if(ON.conn&&!ON.host){toast('Only the player who made 
   S.board.start='variant';save();newGame2();toast(vName(id))}
 var vFilter={q:'',s:'',a:'',r:'*',n:60,t:1};
 function variantsUI(){var h='<div style="color:#bdbcb8;font-weight:600;font-size:14px;padding:6px 0">'+VSHAPES.length+' boards, '+VARMIES.length+' armies and '+(VRULES.length-1)+' rules: '+(VSHAPES.length*VARMIES.length*VRULES.length)+' variants. Pick one to start a new game with it. You can still change anything in the other settings afterwards.</div>';
+  h+='<div class="sub">New kinds of squares</div><div class="mates">';Object.keys(GEO.BOARDS).forEach(function(k){var B=GEO.BOARDS[k];h+='<button class="mate" data-geo="'+k+'"><canvas data-gc="'+k+'" width="160" height="160"></canvas><b>'+B.n+'</b><small>'+B.d+'</small></button>'});h+='</div>';
   var rr=vFilter.r==='*'?'':vFilter.r;h+='<div class="sub">Real boards</div><div class="vchips"><span style="color:#bdbcb8;font-weight:600;align-self:center;padding-right:4px">Thickness</span>';for(var ti=1;ti<=5;ti++)h+='<button data-vt="'+ti+'" class="'+(vFilter.t===ti?'on':'')+'">'+ti+'</button>';h+='</div><div class="mates">';
   ['rdiag','rx'].forEach(function(k){var id=k+vFilter.t+'.std.'+rr;h+='<button class="mate'+(S.board.start==='variant'&&S.variant===id?' von':'')+'" data-var="'+id+'"><canvas data-vc="'+id+'" width="160" height="160"></canvas><b>'+esc(vName(id))+'</b><small>'+esc(vDesc(id))+'</small></button>'});h+='</div><div class="sub">All variants</div>';
   h+='<input id="vSearch" class="vsearch" placeholder="Search variants" value="'+esc(vFilter.q)+'">';
@@ -1290,7 +1304,7 @@ function variantsUI(){var h='<div style="color:#bdbcb8;font-weight:600;font-size
   h+='</div>';if(list.length>vFilter.n)h+='<button class="btn" data-vmore="1" style="width:100%;margin:6px 0 14px">Show more ('+(list.length-vFilter.n)+' left)</button>';
   if(S.board.start==='variant')h+='<button class="btn" data-vback="1" style="width:100%;margin:6px 0 14px">Back to the Universe board</button>';
   return h}
-function drawVMini(){$('setBody').querySelectorAll('[data-vc]').forEach(function(c){var id=c.getAttribute('data-vc'),P=vParts(id),sh=P.s,x=c.getContext('2d'),W=sh.W,H=sh.H,z=Math.floor(160/Math.max(W,H)),ox=(160-W*z)/2,oy=(160-H*z)/2;
+function drawVMini(){$('setBody').querySelectorAll('[data-gc]').forEach(function(c){GEO.preview(c.getAttribute('data-gc'),c)});$('setBody').querySelectorAll('[data-vc]').forEach(function(c){var id=c.getAttribute('data-vc'),P=vParts(id),sh=P.s,x=c.getContext('2d'),W=sh.W,H=sh.H,z=Math.floor(160/Math.max(W,H)),ox=(160-W*z)/2,oy=(160-H*z)/2;
     var m=vMask(sh),g={W:W,H:H,b:new Int16Array(W*H)};vPut(g,m,{s:P.s,a:P.a.row?P.a:VARMIES[0]});x.fillStyle='#262421';x.fillRect(0,0,160,160);
     for(var y=0;y<H;y++)for(var xx=0;xx<W;xx++){var q=y*W+xx;if(!m[q])continue;var px=ox+xx*z,py=oy+(H-1-y)*z;x.fillStyle=(xx+y)%2?LIGHT:DARK;x.fillRect(px,py,z,z);var v=g.b[q];
       if(v){var im=new Image();im.src=img(v);(function(im,px,py){var dr=function(){x.drawImage(im,px,py,z,z)};if(im.complete)dr();else im.onload=dr})(im,px,py)}}})}
@@ -1370,6 +1384,157 @@ $('setBody').addEventListener('click',function(e){var t=e.target,b,st=$('setBody
     if(a==='done'){rpSave();RP=null;drawTab();return}}
   else return;
   e.stopPropagation();rpSave();drawTab();$('setBody').scrollTop=st},true);
+
+
+// ---------- new kinds of squares: hexagon, triangle and circle boards (their own small engine + bot) ----------
+var GEO=(function(){
+  var D2R=Math.PI/180;
+  function angDiff(a,b){var d=Math.abs(a-b)%360;return d>180?360-d:d}
+  // ---- boards ----
+  function hexBoard(){var N=5,cells=[],idx={};
+    for(var q=-N;q<=N;q++)for(var r=-N;r<=N;r++){if(Math.abs(q+r)>N)continue;var x=q*Math.sqrt(3)/2,y=r+q/2;var poly=[];for(var k=0;k<6;k++){var a=k*60*D2R;poly.push([x+Math.cos(a)/Math.sqrt(3),y+Math.sin(a)/Math.sqrt(3)])}
+      idx[q+','+r]=cells.length;cells.push({q:q,r:r,x:x,y:y,poly:poly,col:((q-r)%3+3)%3})}
+    var B={kind:'hex',cells:cells,near:1.8,far:2.8,lineTol:3,
+      rookA:[30,90,150,210,270,330],bishA:[0,60,120,180,240,300],knight:[2.5,2.8]};
+    var at=function(file,rank){var q=file-5,rmin=Math.max(-N,-N-q);return idx[q+','+(rmin+rank-1)]};
+    var F='abcdefghikl';B.name=function(i){var c=cells[i],rmin=Math.max(-N,-N-c.q);return F[c.q+5]+(c.r-rmin+1)};
+    B.setup=function(b){var put=function(f,rk,v){var i=at(F.indexOf(f),rk);b[i]=v;var c=cells[i],m=idx[c.q+','+(-c.r-c.q)];b[m]=-v};
+      put('g',1,6);put('e',1,5);put('f',1,3);put('f',2,3);put('f',3,3);put('d',1,2);put('h',1,2);put('c',1,4);put('i',1,4);
+      [['b',1],['c',2],['d',3],['e',4],['f',5],['g',4],['h',3],['i',2],['k',1]].forEach(function(p){put(p[0],p[1],1)})};
+    return B}
+  function triBoard(){var n=4,h=Math.sqrt(3)/2,cells=[],idx={};
+    for(var j=0;j<2*n;j++)for(var i=-4*n;i<=4*n;i++){var up=((i+j)%2+2)%2===0,x=i*0.5,y=j*h+(up?h/3:2*h/3),cy=n*h,dy=Math.abs(y-cy),dx=Math.abs(x);
+      if(dy>h*n||Math.sqrt(3)*dx+dy>Math.sqrt(3)*n-0.01)continue;
+      var poly=up?[[x-0.5,j*h],[x+0.5,j*h],[x,(j+1)*h]]:[[x-0.5,(j+1)*h],[x+0.5,(j+1)*h],[x,j*h]];
+      idx[i+','+j]=cells.length;cells.push({i:i,j:j,x:x,y:y,poly:poly,col:up?0:1})}
+    var B={kind:'tri',cells:cells,near:1.2,far:1.9,lineTol:3,rookA:[0,60,120,180,240,300],bishA:[30,90,150,210,270,330],knight:[1.45,1.6]};
+    B.name=function(k){var c=cells[k];return String.fromCharCode(97+((c.i+4*n)>>1)%26)+(c.j+1)+(c.col?"'":'')};
+    B.setup=function(b){var mir=function(k){var c=cells[k];return idx[c.i+','+(2*n-1-c.j)]};
+      var row=function(j){return cells.map(function(c,k){return c.j===j?k:-1}).filter(function(k){return k>=0}).sort(function(a,b2){return cells[a].i-cells[b2].i})};
+      var r0=row(0),r1=row(1),back=[4,2,3,5,6,3,2,4,3,2,4];var mid=(r0.length-1)/2;
+      var order=[6,5,3,3,2,2,4,4,3,2,4];var byC=r0.slice().sort(function(a,b2){return Math.abs(cells[a].i)-Math.abs(cells[b2].i)||cells[a].i-cells[b2].i});
+      byC.forEach(function(k,t){b[k]=order[t]||2;b[mir(k)]=-(order[t]||2)});
+      r1.forEach(function(k){b[k]=1;b[mir(k)]=-1})};
+    return B}
+  function circleBoard(){var R=4,Sn=16,cells=[],idx={};
+    for(var r=0;r<R;r++)for(var s=0;s<Sn;s++){var r0=1.6+r,r1=2.6+r,a0=(s*22.5-90)*D2R,a1=((s+1)*22.5-90)*D2R,poly=[],k;
+      for(k=0;k<=6;k++){var a=a0+(a1-a0)*k/6;poly.push([Math.cos(a)*r1,Math.sin(a)*r1])}for(k=6;k>=0;k--){a=a0+(a1-a0)*k/6;poly.push([Math.cos(a)*r0,Math.sin(a)*r0])}
+      var am=(a0+a1)/2,rm=(r0+r1)/2;idx[r+','+s]=cells.length;cells.push({r:r,s:s,x:Math.cos(am)*rm,y:Math.sin(am)*rm,poly:poly,col:(r+s)%2})}
+    var B={kind:'circle',cells:cells,R:R,Sn:Sn,idx:idx};
+    B.name=function(k){var c=cells[k];return 'abcdefghijklmnop'[c.s]+(c.r+1)};
+    B.setup=function(b){var w=[[0,[4,2,3,6]],[15,[4,2,3,5]]],put=function(s,r,v){b[idx[r+','+s]]=v};
+      w.forEach(function(e){e[1].forEach(function(t,r){put(e[0],r,t);put((e[0]+8)%16,r,-t)})});
+      for(var r=0;r<R;r++){put(1,r,1);put(14,r,7);put(9,r,-1);put(6,r,-7)}};
+    return B}
+  // ---- move tables ----
+  function tables(B){var C=B.cells,n=C.length,i,j;B.n=n;
+    if(B.kind==='circle'){var R=B.R,Sn=B.Sn,id=function(r,s){if(r<0||r>=R)return -1;return B.idx[r+','+(((s%Sn)+Sn)%Sn)]};
+      B.rook=[];B.bish=[];B.king=[];B.kn=[];
+      for(i=0;i<n;i++){var c=C[i],rays=[],br=[];
+        [[0,1],[0,-1],[1,0],[-1,0]].forEach(function(d){var ray=[],k=1;for(;;k++){var t=id(c.r+d[0]*k,c.s+d[1]*k);if(t<0||t===i)break;ray.push(t);if(k>Sn)break}rays.push(ray)});
+        [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(function(d){var ray=[],k=1;for(;;k++){var t=id(c.r+d[0]*k,c.s+d[1]*k);if(t<0||t===i)break;ray.push(t)}br.push(ray)});
+        B.rook.push(rays);B.bish.push(br);
+        var ks=[];for(var dr=-1;dr<=1;dr++)for(var ds=-1;ds<=1;ds++)if(dr||ds){var t2=id(c.r+dr,c.s+ds);if(t2>=0)ks.push(t2)}B.king.push(ks);
+        var kn=[];[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]].forEach(function(d){var t3=id(c.r+d[0],c.s+d[1]);if(t3>=0&&kn.indexOf(t3)<0)kn.push(t3)});B.kn.push(kn)}
+      B.pf=function(i,side,t){var c=C[i],dir=(t===1?1:-1)*1;return id(c.r,c.s+dir)};
+      B.pc=function(i,side,t){var c=C[i],dir=(t===1?1:-1);return [id(c.r+1,c.s+dir),id(c.r-1,c.s+dir)].filter(function(x){return x>=0})};
+      B.prom=function(i,side){var s=C[i].s;return side>0?(s===7||s===8):(s===15||s===0)};
+      B.pd=function(){return -1};return B}
+    var near=[];for(i=0;i<n;i++){var L=[];for(j=0;j<n;j++){if(i===j)continue;var dx=C[j].x-C[i].x,dy=C[j].y-C[i].y,d=Math.hypot(dx,dy);if(d<B.far)L.push({j:j,d:d,a:(Math.atan2(dy,dx)/D2R+360)%360})}near.push(L)}
+    var step=function(i,a){var best=-1,bd=1e9;near[i].forEach(function(e){if(e.d<B.near&&angDiff(e.a,a)<B.lineTol&&e.d<bd){bd=e.d;best=e.j}});return best};
+    var ray=function(i,a){var r=[],c=i,k=0;while(k++<40){c=step(c,a);if(c<0)break;r.push(c)}return r};
+    B.rook=[];B.bish=[];B.king=[];B.kn=[];
+    for(i=0;i<n;i++){B.rook.push(B.rookA.map(function(a){return ray(i,a)}));B.bish.push(B.bishA.map(function(a){return ray(i,a)}));
+      B.king.push(near[i].filter(function(e){return e.d<B.near}).map(function(e){return e.j}));
+      var lines=B.rookA.concat(B.bishA);B.kn.push(near[i].filter(function(e){return e.d>=B.knight[0]&&e.d<=B.knight[1]&&lines.every(function(a){return angDiff(a,e.a)>3})}).map(function(e){return e.j}))}
+    B.pf=function(i,side){return step(i,side>0?90:270)};
+    B.pc=function(i,side){var f=side>0?90:270,out=[];[1,-1].forEach(function(sg){var best=-1,bd=1e9;near[i].forEach(function(e){var dv=angDiff(e.a,f);if(e.d<B.near&&dv>=25&&dv<=65&&Math.sign(((e.a-f+540)%360)-180)===sg&&e.d<bd){bd=e.d;best=e.j}});if(best>=0)out.push(best)});return out};
+    B.prom=function(i,side){return B.pf(i,side)<0};B.cy=B.kind==='tri'?C.reduce(function(a,q){return Math.max(a,q.y)},0)/2:0;
+    return B}
+  var BOARDS={hex:{n:'Hexagon chess',d:'Every square is a hexagon. Rooks move 6 ways, bishops 6 ways, knights jump to 12 squares.',make:hexBoard},
+    tri:{n:'Triangle chess',d:'Every square is a triangle. Pieces slide along the straight lines of the triangles.',make:triBoard},
+    circle:{n:'Circle chess',d:'The board is a ring that goes all the way round, so pieces can wrap around it.',make:circleBoard}};
+  function memo(B){var pf=B.pf,pc=B.pc,M1={},M2={};B.pf=function(i,s,t){var k=i+'_'+s+'_'+(t||1);if(!(k in M1))M1[k]=pf(i,s,t);return M1[k]};B.pc=function(i,s,t){var k=i+'_'+s+'_'+(t||1);if(!(k in M2))M2[k]=pc(i,s,t);return M2[k]};return B}
+  var cache={};function board(k){if(!cache[k])cache[k]=memo(tables(BOARDS[k].make()));return cache[k]}
+  // ---- engine ----
+  var VAL={1:100,7:100,2:300,3:320,4:480,5:920,6:0};
+  function gen(B,P,side,capsOnly){var b=P.b,ms=[],i,v,t;
+    for(i=0;i<B.n;i++){v=b[i];if(!v||(v>0?1:-1)!==side)continue;t=v<0?-v:v;
+      if(t===1||t===7){var f=B.pf(i,side,t);if(f>=0&&!b[f]&&!capsOnly){ms.push({f:i,t:f});if(P.st&&P.st[i]===v&&B.kind!=='circle'){var f2=B.pf(f,side,t);if(f2>=0&&!b[f2])ms.push({f:i,t:f2})}}
+        B.pc(i,side,t).forEach(function(c){if(b[c]&&(b[c]>0?1:-1)!==side)ms.push({f:i,t:c})});continue}
+      var add=function(q){if(!b[q]){if(!capsOnly)ms.push({f:i,t:q})}else if((b[q]>0?1:-1)!==side)ms.push({f:i,t:q})};
+      if(t===2)B.kn[i].forEach(add);
+      if(t===6)B.king[i].forEach(add);
+      if(t===4||t===5)B.rook[i].forEach(function(r){for(var k=0;k<r.length;k++){add(r[k]);if(b[r[k]])break}});
+      if(t===3||t===5)B.bish[i].forEach(function(r){for(var k=0;k<r.length;k++){add(r[k]);if(b[r[k]])break}})}
+    ms.forEach(function(m){var pv=b[m.f],pt=pv<0?-pv:pv;if((pt===1||pt===7)&&B.prom(m.t,side))m.p=5});return ms}
+  function make(P,m){var u={m:m,v:P.b[m.f],c:P.b[m.t]};P.b[m.t]=m.p?m.p*(u.v>0?1:-1):u.v;P.b[m.f]=0;P.turn=-P.turn;return u}
+  function unmake(P,u){P.b[u.m.f]=u.v;P.b[u.m.t]=u.c;P.turn=-P.turn}
+  function kingAt(B,P,side){for(var i=0;i<B.n;i++)if(P.b[i]===6*side)return i;return -1}
+  function pawnFrom(B){if(B.pa)return B.pa;var pa={1:[],'-1':[]};[1,-1].forEach(function(s){for(var i=0;i<B.n;i++)pa[s][i]=[];for(var c=0;c<B.n;c++)[1,7].forEach(function(t){if(t===7&&B.kind!=='circle')return;B.pc(c,s,t).forEach(function(q){pa[s][q].push([c,t*s])})})});B.pa=pa;return pa}
+  function attacked(B,P,sq,by){var b=P.b,i,r,k,v,L;
+    L=B.kn[sq];for(i=0;i<L.length;i++)if(b[L[i]]===2*by)return true;
+    L=B.king[sq];for(i=0;i<L.length;i++)if(b[L[i]]===6*by)return true;
+    L=B.rook[sq];for(i=0;i<L.length;i++){r=L[i];for(k=0;k<r.length;k++){v=b[r[k]];if(v){if(v===4*by||v===5*by)return true;break}}}
+    L=B.bish[sq];for(i=0;i<L.length;i++){r=L[i];for(k=0;k<r.length;k++){v=b[r[k]];if(v){if(v===3*by||v===5*by)return true;break}}}
+    L=pawnFrom(B)[by][sq];for(i=0;i<L.length;i++)if(b[L[i][0]]===L[i][1])return true;return false}
+  function inCheck(B,P,side){var k=kingAt(B,P,side);return k>=0&&attackedSq(B,P,k,-side)}
+  function attackedSq(B,P,sq,by){var keep=P.b[sq];if(!keep)P.b[sq]=-by;var r=attacked(B,P,sq,by);P.b[sq]=keep;return r}
+  function legal(B,P,side){return gen(B,P,side).filter(function(m){var u=make(P,m),ok=!inCheck(B,P,side);unmake(P,u);return ok})}
+  function evalP(B,P){var s=0,cx=0,cy=0;for(var i=0;i<B.n;i++){var v=P.b[i];if(!v)continue;var t=v<0?-v:v,sd=v>0?1:-1,c=B.cells[i];s+=sd*(VAL[t]+(t===6?0:6-Math.hypot(c.x,c.y-(B.cy||0))*1.2))}return s}
+  var nodes=0;
+  function search(B,P,d,al,be,side){if(++nodes>150000)return evalP(B,P)*side;var ms=legal(B,P,side);
+    if(!ms.length)return inCheck(B,P,side)?-100000-d:0;if(d<=0)return evalP(B,P)*side;
+    ms.sort(function(a,b2){return (P.b[b2.t]?VAL[Math.abs(P.b[b2.t])]:0)-(P.b[a.t]?VAL[Math.abs(P.b[a.t])]:0)});
+    for(var i=0;i<ms.length;i++){var u=make(P,ms[i]),sc=-search(B,P,d-1,-be,-al,-side);unmake(P,u);if(sc>al)al=sc;if(al>=be)break}return al}
+  function botMove(B,P,side,elo){var ms=legal(B,P,side);if(!ms.length)return null;var depth=elo<700?1:elo<1700?2:elo<2400?3:4,noise=Math.max(0,(1600-elo)/8);nodes=0;
+    var best=null,bs=-1e9;ms.forEach(function(m){var u=make(P,m),sc=-search(B,P,depth-1,-1e9,1e9,-side)+Math.random()*noise;unmake(P,u);if(sc>bs){bs=sc;best=m}});return best}
+  // ---- game UI ----
+  var g=null;
+  function el(){var o=document.getElementById('geo');if(o)return o;o=document.createElement('div');o.id='geo';
+    o.innerHTML='<div class="gtop"><button class="btn g" data-g="back">Back</button><b id="geoT"></b><span style="flex:1"></span><button class="btn g" data-g="undo">Take back</button><button class="btn g" data-g="new">New</button></div>'+
+      '<div class="gbar" id="geoTop"></div><div id="geoB"></div><div class="gbar" id="geoBot"></div><div id="geoMsg"></div>';
+    document.body.appendChild(o);
+    o.addEventListener('click',function(e){var b=e.target.closest('[data-g]');if(b){var a=b.getAttribute('data-g');
+        if(a==='back'){o.classList.remove('on');g=null;return}if(a==='new'){start(g.k);return}
+        if(a==='undo'){if(!g.hist.length||g.busy)return;var back=g.P.turn===g.me?2:1;while(back--&&g.hist.length){var h=g.hist.pop();g.P.b=h.b;g.P.turn=h.turn;g.last=h.last}g.over=null;g.sel=-1;draw();return}}
+      var c=e.target.closest('[data-c]');if(c)tap(+c.getAttribute('data-c'))});return o}
+  function start(k){var B=board(k),P={b:new Int8Array(B.n),turn:1};B.setup(P.b);P.st=P.b.slice();
+    g={k:k,B:B,P:P,me:1,sel:-1,tg:[],last:null,hist:[],over:null,busy:false};var o=el();o.classList.add('on');document.getElementById('geoT').textContent=BOARDS[k].n;draw()}
+  function imgOf(v){var t=v<0?-v:v;if(t===7)t=1;return img(t*(v<0?-1:1))}
+  function draw(){var B=g.B,P=g.P,C=B.cells,minx=1e9,maxx=-1e9,miny=1e9,maxy=-1e9;C.forEach(function(c){c.poly.forEach(function(p){minx=Math.min(minx,p[0]);maxx=Math.max(maxx,p[0]);miny=Math.min(miny,p[1]);maxy=Math.max(maxy,p[1])})});
+    var Wp=Math.min(window.innerWidth-12,620),Hp=Math.min(window.innerHeight-230,Wp*1.15),sc=Math.min(Wp/(maxx-minx),Hp/(maxy-miny)),W=(maxx-minx)*sc,H=(maxy-miny)*sc;
+    var X=function(x){return (x-minx)*sc},Y=function(y){return H-(y-miny)*sc};var cols=[LIGHT,DARK,'#b9c79a'],chk=-1;
+    if(!g.over){var kk=kingAt(B,P,P.turn);if(kk>=0&&attackedSq(B,P,kk,-P.turn))chk=kk}
+    var h='<svg width="'+W+'" height="'+H+'" style="display:block;margin:0 auto;touch-action:manipulation">';
+    C.forEach(function(c,i){var pts=c.poly.map(function(p){return X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)}).join(' ');
+      var fill=B.kind==='hex'?cols[c.col]:c.col?DARK:LIGHT;h+='<polygon data-c="'+i+'" points="'+pts+'" fill="'+fill+'" stroke="#2a2826" stroke-width="'+(B.kind==='hex'?0:0.6)+'"/>';
+      if(g.last&&(g.last[0]===i||g.last[1]===i))h+='<polygon points="'+pts+'" fill="rgba(255,255,51,.45)" pointer-events="none"/>';
+      if(g.sel===i)h+='<polygon points="'+pts+'" fill="rgba(20,85,30,.45)" pointer-events="none"/>';
+      if(chk===i)h+='<polygon points="'+pts+'" fill="rgba(230,40,40,.55)" pointer-events="none"/>'});
+    var ps=B.kind==='hex'?0.92:B.kind==='tri'?0.52:0.82;
+    C.forEach(function(c,i){var v=P.b[i];if(!v)return;var s=ps*sc,ty=c.y;h+='<image href="'+imgOf(v)+'" x="'+(X(c.x)-s/2)+'" y="'+(Y(ty)-s/2)+'" width="'+s+'" height="'+s+'" pointer-events="none"/>'});
+    g.tg.forEach(function(t){var c=C[t];h+=P.b[t]?'<circle cx="'+X(c.x)+'" cy="'+Y(c.y)+'" r="'+(sc*0.36)+'" fill="none" stroke="rgba(0,0,0,.22)" stroke-width="'+(sc*0.08)+'" pointer-events="none"/>':'<circle cx="'+X(c.x)+'" cy="'+Y(c.y)+'" r="'+(sc*0.13)+'" fill="rgba(0,0,0,.2)" pointer-events="none"/>'});
+    h+='</svg>';document.getElementById('geoB').innerHTML=h;
+    var bar=function(id,nm,el2,pic,side){document.getElementById(id).innerHTML='<div class="av">'+picHTML(pic)+'</div><div><b>'+esc(nm)+'</b>'+(el2!=null?' <span class="pelo">('+esc(String(el2))+')</span>':'')+'</div>'+(g.busy&&side!==g.me?'<i class="think on"></i>':'')};
+    bar('geoTop',live.bot.name,live.bot.elo,live.bot.pic,-g.me);bar('geoBot',live.you.name,live.you.elo,live.you.pic,g.me);
+    document.getElementById('geoMsg').textContent=g.over||''}
+  function tap(i){if(g.busy||g.over||g.P.turn!==g.me)return;var v=g.P.b[i];
+    if(g.sel>=0&&g.tg.indexOf(i)>=0){var m=legal(g.B,g.P,g.me).filter(function(x){return x.f===g.sel&&x.t===i})[0];if(m){doMove(m);return}}
+    if(v&&(v>0?1:-1)===g.me){g.sel=i;g.tg=legal(g.B,g.P,g.me).filter(function(m){return m.f===i}).map(function(m){return m.t})}else{g.sel=-1;g.tg=[]}draw()}
+  function doMove(m){var P=g.P,B=g.B;g.hist.push({b:P.b.slice(),turn:P.turn,last:g.last});var cap=P.b[m.t];make(P,m);g.last=[m.f,m.t];g.sel=-1;g.tg=[];
+    var side=P.turn,lm=legal(B,P,side),chk=inCheck(B,P,side);
+    if(!lm.length)g.over=chk?((side>0?'Black':'White')+' wins by checkmate'):'Stalemate: draw';
+    play(g.over&&chk?'gameend':chk?'check':cap?'capture':'move');draw();
+    if(!g.over&&P.turn!==g.me){g.busy=true;draw();setTimeout(function(){if(!g)return;var bm=botMove(B,P,P.turn,+live.bot.elo||1200);g.busy=false;if(bm)doMove(bm);else draw()},350)}}
+  function preview(k,cv){var B=board(k),P={b:new Int8Array(B.n)};B.setup(P.b);var x=cv.getContext('2d'),C=B.cells,minx=1e9,maxx=-1e9,miny=1e9,maxy=-1e9;
+    C.forEach(function(c){c.poly.forEach(function(p){minx=Math.min(minx,p[0]);maxx=Math.max(maxx,p[0]);miny=Math.min(miny,p[1]);maxy=Math.max(maxy,p[1])})});
+    var Z=cv.width,sc=(Z-8)/Math.max(maxx-minx,maxy-miny),ox=(Z-(maxx-minx)*sc)/2,oy=(Z-(maxy-miny)*sc)/2,X=function(v){return ox+(v-minx)*sc},Y=function(v){return Z-oy-(v-miny)*sc},cols=[LIGHT,DARK,'#b9c79a'];
+    x.fillStyle='#262421';x.fillRect(0,0,Z,Z);
+    C.forEach(function(c){x.beginPath();c.poly.forEach(function(p,j){j?x.lineTo(X(p[0]),Y(p[1])):x.moveTo(X(p[0]),Y(p[1]))});x.closePath();x.fillStyle=B.kind==='hex'?cols[c.col]:c.col?DARK:LIGHT;x.fill()});
+    var ps=B.kind==='hex'?0.92:B.kind==='tri'?0.52:0.82;
+    C.forEach(function(c,i){var v=P.b[i];if(!v)return;var im=new Image(),s=ps*sc,px=X(c.x)-s/2,py=Y(c.y)-s/2;im.onload=function(){x.drawImage(im,px,py,s,s)};im.src=imgOf(v)})}
+  return{_att:attacked,_gen:gen,BOARDS:BOARDS,start:start,preview:preview,board:board,legal:legal,botMove:botMove,inCheck:inCheck,_g:function(){return g}}})();
 
 function build(){toolbar();if(!loadGame())newGame2();else{render(true);askEval();maybeBot();askThreat()}}
 window.addEventListener('resize',function(){render()});
