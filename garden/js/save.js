@@ -2,7 +2,7 @@
 // (worker/social.js garden-get / garden-put, only ever your own), so any device you sign in on gets your garden.
 const Save = (() => {
   const KEY = 'garden.save.v1', BEDS = 12; // 12 beds on your plot
-  const fresh = () => ({ v: 1, t: 0, pack: {}, beds: Array(BEDS).fill(null), comb: [], out: null, book: {}, fruits: {}, statues: {}, deco: [], uid: '' });
+  const fresh = () => ({ v: 1, t: 0, pack: {}, beds: Array(BEDS).fill(null), comb: [], out: null, book: {}, fruits: {}, statues: {}, deco: [], drinks: {}, order: null, done: 0, uid: '' });
   function clean(o) { // only keep what makes sense (a save from the server is checked the same way)
     const s = fresh(); if (!o || typeof o !== 'object') return s;
     s.t = +o.t || 0; s.uid = typeof o.uid === 'string' ? o.uid : '';
@@ -11,6 +11,9 @@ const Save = (() => {
     if (Array.isArray(o.beds)) for (let i = 0; i < BEDS; i++) { const b = o.beds[i]; if (b && Seeds.isKey(b.k) && +b.at > 0) s.beds[i] = { k: b.k, at: +b.at, took: Math.max(0, Math.min(99, Math.floor(+b.took || 0))) }; }
     for (const f of ['fruits', 'statues']) if (o[f] && typeof o[f] === 'object') for (const [k, n] of Object.entries(o[f])) if (Seeds.isKey(k) && n > 0) s[f][k] = Math.min(1e6, Math.floor(n));
     if (Array.isArray(o.deco)) s.deco = o.deco.filter(d => d && Seeds.isKey(d.k) && isFinite(d.x) && isFinite(d.z)).slice(0, 40).map(d => ({ k: d.k, x: Math.max(-14, Math.min(14, +d.x)), z: Math.max(-14, Math.min(14, +d.z)), r: +d.r || 0, s: Math.max(0.5, Math.min(2.5, +d.s || 1)) }));
+    if (o.drinks && typeof o.drinks === 'object') for (const [d, n] of Object.entries(o.drinks)) if (Drinks.isDrink(d) && n > 0) s.drinks[d] = Math.min(1e6, Math.floor(n));
+    if (o.order && Seeds.isKey(o.order.k) && Array.isArray(o.order.p) && o.order.p.length >= 2 && o.order.p.every(Seeds.isBase) && Seeds.combine(o.order.p.map(String)) === o.order.k) s.order = { k: o.order.k, p: o.order.p.map(String), h: Math.max(0, Math.min(10, Math.floor(+o.order.h || 0))) };
+    s.done = Math.max(0, Math.min(1e6, Math.floor(+o.done || 0)));
     if (typeof o.out === 'string' && Seeds.isKey(o.out)) s.out = o.out;
     if (Array.isArray(o.comb)) s.comb = o.comb.filter(Seeds.isKey).slice(0, 10);
     if (o.book && typeof o.book === 'object') for (const [k, b] of Object.entries(o.book)) if (Seeds.isKey(k) && b) s.book[k] = { n: Math.max(1, Math.floor(+b.n || 1)), t: +b.t || 0 };

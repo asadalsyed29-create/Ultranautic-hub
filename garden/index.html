@@ -6,7 +6,7 @@
 <title>Space Fruit Garden</title>
 <meta name="theme-color" content="#0c0e18">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -32,7 +32,7 @@
 
 <div id="view"></div>
 <div id="hud" class="hidden">
-  <div class="topL"><b>Space Fruit Garden</b><span id="found"></span><span id="online"></span></div>
+  <div class="topL"><b>Space Fruit Garden</b><span id="found"></span><span id="online"></span><span id="fxShow"></span></div>
   <div class="topR"><button id="packBtn">Bag</button><button id="bookBtn">Fruit book</button><button id="setBtn">Settings</button><button id="hubBtn" class="hidden">Hub</button></div>
   <div id="joy"><div id="joyKnob"></div></div>
   <button id="jumpBtn">Jump</button>
@@ -49,7 +49,7 @@
   </div>
   <div id="packPanel" class="panel hidden">
     <div class="pHead"><b>Bag</b><span id="packCount"></span><button class="closeX">Close</button></div>
-    <div id="packTabs" class="seg"><button data-t="seeds">Seeds</button><button data-t="fruits">Fruits</button><button data-t="statues">Statues</button></div>
+    <div id="packTabs" class="seg"><button data-t="seeds">Seeds</button><button data-t="fruits">Fruits</button><button data-t="statues">Statues</button><button data-t="drinks">Drinks</button></div>
     <p id="packHint" class="hint"></p>
     <div id="packGrid" class="grid"></div>
   </div>
@@ -64,6 +64,18 @@
   <div id="carvePanel" class="panel hidden">
     <div class="pHead"><b>Statue Maker</b><span>One fruit makes one marble statue</span><button class="closeX">Close</button></div>
     <div id="carveGrid" class="grid"></div>
+  </div>
+  <div id="blendPanel" class="panel hidden">
+    <div class="pHead"><b>Fruit Blender</b><span>Blend 1 to 3 fruits into a smoothie</span><button class="closeX">Close</button></div>
+    <div id="blendSlots" class="slots three"></div>
+    <div id="blendOut" class="out"></div>
+    <div class="row"><button id="blendClear">Take all out</button><button id="blendGo" class="pri">Blend</button></div>
+    <div id="blendPack" class="chips"></div>
+  </div>
+  <div id="alienPanel" class="panel hidden">
+    <div class="pHead"><b>Mib's order</b><span id="alienDone"></span><button class="closeX">Close</button></div>
+    <div id="orderBox" class="orderBox"></div>
+    <div class="row"><button id="orderHint">Hint</button><button id="orderSkip">Ask for another</button><button id="orderGive" class="pri">Give the fruit</button></div>
   </div>
   <div id="bookPanel" class="panel hidden">
     <div class="pHead"><b>Fruit book</b><span id="bookCount"></span><button class="closeX">Close</button></div>
@@ -103,10 +115,11 @@
 <script src="js/servers.js?v=2"></script>
 <script src="js/seeds.js?v=6"></script>
 <script src="js/fruit.js?v=5"></script>
-<script src="js/world.js?v=5"></script>
+<script src="js/drinks.js?v=1"></script>
+<script src="js/world.js?v=6"></script>
 <script src="js/sound.js?v=2"></script>
-<script src="js/save.js?v=4"></script>
-<script src="js/game.js?v=6"></script>
+<script src="js/save.js?v=5"></script>
+<script src="js/game.js?v=7"></script>
 <script>if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>
