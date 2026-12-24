@@ -45,7 +45,7 @@ const Seeds = (() => {
     ['Quasar', 'Qua', 'sar', { pal: ['#1a2a6a', '#3a6ae0', '#f0f8ff'], pat: 'rings', glow: 0.5, leaf: '#2a5a6a' }],
     ['Void', 'Vo', 'id', { pal: ['#0e0c16', '#2a1a3a', '#c8a0ff'], pat: 'stars', glow: 0.7, leaf: '#2a3a3a', line: 'Very dark yes?' }],
     ['Ion', 'I', 'on', { pal: ['#0a4a5a', '#1aa8b8', '#80fff8'], pat: 'veins', glow: 0.8, leaf: '#2a7a7a' }],
-    ['Aurora', 'Au', 'rora', { pal: ['#1a8a5a', '#8af0a0', '#d050c0'], pat: 'waves', glow: 0.35, leaf: '#3a8a5a' }],
+    ['Aurora', 'Au', 'rora', { pal: ['#1a8a5a', '#8af0a0', '#d050c0'], pat: 'waves', glow: 0.35, leaf: '#3a8a5a', line: "Greenpurple" }],
     ['Meteor', 'Me', 'teor', { pal: ['#7a3a1a', '#b8602a', '#3a1a0a'], pat: 'speckle', glow: 0, leaf: '#5a6a2a', line: "HOTHOTHOTHOT" }],
     ['Pulsar', 'Pul', 'sar', { pal: ['#d8e4ff', '#8aa8ff', '#ffffff'], pat: 'pulse', glow: 0.55, leaf: '#4a6a8a' }],
     ['Eyeball', 'Eye', 'ball', { pal: ['#ece6dc', '#f4ece6', '#3a8a5a'], pat: 'eyes', glow: 0, leaf: '#6a5a4a', line: 'Crunchy on the outside and full of regrets on the inside' }], // weird seeds (user, 2026-12-23)
