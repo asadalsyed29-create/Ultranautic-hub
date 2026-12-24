@@ -154,6 +154,8 @@ input[type=range]{flex:1;accent-color:#81b64c}
 .vmixb .btn.vpk.on{background:#4b4847;outline:2px solid #81b64c}
 .pc.rest img{opacity:.55;filter:grayscale(.6)}
 .pc .cdn{position:absolute;right:4%;top:3%;min-width:34%;height:34%;border-radius:50%;background:#3d3a35;color:#fff;font:700 calc(var(--sq)*.24)/1 system-ui,sans-serif;display:flex;align-items:center;justify-content:center;pointer-events:none}
+
+#ovSet.vmode #setTabs{display:none}
 </style></head><body>
 <div id="app">
   <div class="pbar"><div class="av" id="topAv"></div><div class="pinfo"><div style="display:flex;align-items:center"><div class="pname" id="topName"></div><span class="think" id="topThink">thinking…</span></div><div class="caps" id="topCaps"></div></div></div>
@@ -163,7 +165,7 @@ input[type=range]{flex:1;accent-color:#81b64c}
   <div id="pal"></div>
   <div id="tools"></div>
 </div>
-<div class="ov" id="ovSet"><div class="panel"><div class="ph"><h2>Settings</h2><button class="x" id="setClose">Done</button></div><div class="tabs" id="setTabs"></div><div class="pb" id="setBody"></div></div></div>
+<div class="ov" id="ovSet"><div class="panel"><div class="ph"><h2 id="setTitle">Settings</h2><button class="x" id="setClose">Done</button></div><div class="tabs" id="setTabs"></div><div class="pb" id="setBody"></div></div></div>
 <div class="ov" id="ovMsg"><div class="card"><h3 id="cardT"></h3><div id="cardBody"></div><div class="bs" id="cardBtns"></div></div></div>
 <div id="toast"></div>
 <script id="eng">// Chess sandbox engine: any board size, extra pieces, walls. Used by the page and by the bot worker.
@@ -267,11 +269,13 @@ function ideaMoves(G,f,t,s,x,y,out,capsOnly){var F=G.rules.fx,W=G.W,H=G.H,b=G.b;
   if(t===54&&!(G.rules.mv&&G.rules.mv[54]))tankShots(G,f,s,x,y,out);
   if(t===55&&!(G.rules.mv&&G.rules.mv[55]))out.push({f:f,t:f,k:38});
   if(!F)return;
-  if(F.craft&&t===1&&x>0&&x<W-1&&b[f-1]===s&&b[f+1]===s)out.push({f:f,t:f,k:33});
+  if(F.craft&&CRAFT[t]){var me=t*s;if(x>0&&x<W-1&&b[f-1]===me&&b[f+1]===me)out.push({f:f,t:f,k:33});if(y>0&&y<H-1&&b[f-W]===me&&b[f+W]===me)out.push({f:f,t:f,k:33,v:1})}
+  if(F.opq&&t===5&&!capsOnly)for(var qa=0;qa<b.length;qa++)if(!b[qa])out.push({f:f,t:qa,k:0});
   if(F.upg&&UPG[t])out.push({f:f,t:f,k:34});
-  if(F.grab&&(t===4||t===5||t===57))for(var i=0;i<8;i++){if(t===4&&i%2)continue;var sx=CD[i][0],sy=CD[i][1],nx=x+sx,ny=y+sy,k=1;
+  if(F.grab&&t!==6&&!isCloud(t))for(var i=0;i<8;i++){if((t===4||t===54)&&i%2)continue;if((t===3||t===59)&&!(i%2))continue;if((t===1||t===56||t===58)&&!(CD[i][0]===0&&CD[i][1]===s))continue;var sx=CD[i][0],sy=CD[i][1],nx=x+sx,ny=y+sy,k=1;
       while(nx>=0&&ny>=0&&nx<W&&ny<H){var q=ny*W+nx,v=b[q];if(v){if(k>=2&&k<=5&&v!==WALL&&side(v)===-s&&typ(v)!==6&&!isSafe(G,v)&&!isCloud(typ(v)))out.push({f:f,t:q,k:35});break}nx+=sx;ny+=sy;k++}}
-  if(F.magic&&t===4)for(var q2=0;q2<b.length;q2++){var w=b[q2];if(q2!==f&&w&&w!==WALL&&side(w)===s&&!isCloud(typ(w)))out.push({f:f,t:q2,k:21})}}
+  if(F.magic&&t!==6&&!PAWNT[t]&&!isCloud(t))for(var q2=0;q2<b.length;q2++){var w=b[q2];if(q2!==f&&w&&w!==WALL&&side(w)===s&&!isCloud(typ(w))&&!(PAWNT[typ(w)]&&(y===0||y===H-1)))out.push({f:f,t:q2,k:21})}}
+var CRAFT={1:53,2:8,3:7,4:5,5:9},PAWNT={1:1,10:1,56:1,58:1};
 var UPG={1:2,2:3,3:4,4:5},EVO={1:2,2:3,3:4,4:5},EVO2={5:9,9:28},WEAK={5:4,4:3,3:2,2:1},RND=[2,3,4,5,7,8,11,12,13,14,15,16,17,18,21,22,23,24,27];
 // 51 Plasma: moves to any empty square that is not next to an enemy king; only captures 1 square straight forward
 function nearKing(G,q,s){var W=G.W,H=G.H,x=q%W,y=(q/W)|0;for(var dx=-1;dx<=1;dx++)for(var dy=-1;dy<=1;dy++){var nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=H)continue;if(G.b[ny*W+nx]===-6*s)return true}return false}
@@ -418,7 +422,7 @@ function hidTick(G,u,s){if(!G.hid||!G.hid.length)return;var keep=[];for(var i=0;
   G.hid=keep}
 function makeSp(G,m){var b=G.b,v=b[m.f],s=side(v),u={m:m,sp:1,x:[],ep:G.ep,turn:G.turn,hid:(G.hid||[]).map(hidCopy)};
   if(m.k===32){fx(G,u,m.f);fx(G,u,m.t);b[m.t]=cmbId(G,typ(v),typ(b[m.t]))*s;b[m.f]=0;G.mv[m.t]=1}
-  else if(m.k===33){[m.f-1,m.f,m.f+1].forEach(function(q){fx(G,u,q);b[q]=0});b[m.f]=53*s;G.mv[m.f]=1}
+  else if(m.k===33){var cst=m.v?G.W:1,ct=CRAFT[typ(b[m.f])]||53;[m.f-cst,m.f,m.f+cst].forEach(function(q){fx(G,u,q);b[q]=0});b[m.f]=ct*s;G.mv[m.f]=1}
   else if(m.k===34){fx(G,u,m.f);b[m.f]=(UPG[typ(v)]||typ(v))*s}
   else if(m.k===35){var W=G.W,fx0=m.f%W,fy=(m.f/W)|0,tx=m.t%W,ty=(m.t/W)|0,d=(fy+Math.sign(ty-fy))*W+fx0+Math.sign(tx-fx0);fx(G,u,m.t);fx(G,u,d);b[d]=b[m.t];b[m.t]=0;G.mv[d]=1;
     if(hot(G,d,-s)&&typ(b[d])!==6){b[d]=0}}
@@ -939,9 +943,9 @@ var ICON={gear:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7
   flip:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3 2 8h4v8h2V8h4zm10 18 5-5h-4V8h-2v8h-4z"/></svg>',
   plus:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z"/></svg>'};
 var TOOLS=[['play','Play'],['any','Move anywhere'],['spawn','Spawn'],['transform','Transform'],['erase','Erase']];
-function toolbar(){var h='<button class="tb" id="tbSet">'+ICON.gear+'Settings</button>';
+function toolbar(){var h='<button class="tb" id="tbSet">'+ICON.gear+'Settings</button><button class="tb" id="tbVar">Variants</button>';
   TOOLS.forEach(function(t){h+='<button class="tb'+(tool===t[0]?' on':'')+'" data-tool="'+t[0]+'">'+t[1]+'</button>'});
-  h+='<button class="tb'+(ON.conn?' on':'')+'" id="tbOnline">Online</button><button class="tb" id="tbVar">Variants</button><button class="tb" id="tbMates">Checkmates</button><button class="tb" id="tbUndo">'+ICON.undo+'</button><button class="tb" id="tbRedo">'+ICON.redo+'</button><button class="tb" id="tbFlip">'+ICON.flip+'</button><button class="tb" id="tbNew">'+ICON.plus+'New</button>';
+  h+='<button class="tb'+(ON.conn?' on':'')+'" id="tbOnline">Online</button><button class="tb" id="tbMates">Checkmates</button><button class="tb" id="tbUndo">'+ICON.undo+'</button><button class="tb" id="tbRedo">'+ICON.redo+'</button><button class="tb" id="tbFlip">'+ICON.flip+'</button><button class="tb" id="tbNew">'+ICON.plus+'New</button>';
   $('tools').innerHTML=h;palette()}
 $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
   var t=b.getAttribute('data-tool');if(t&&t!=='play'&&ON.conn){toast('Sandbox tools are off in online games');return}if(t){hideInfo();tool=t;sel=-1;targets=[];toolbar();render();return}
@@ -959,9 +963,9 @@ function undo(){if(ON.conn){toast('Take backs are off in online games');return}i
   for(var i=0;i<steps&&hist.length;i++){redo.push(snapshot());restore(hist.pop())}sel=-1;targets=[];hideCard();hideWarn();hideInfo();render();saveGame();askEval();askThreat()}
 function redo1(){if(ON.conn)return;if(!redo.length)return;clearTimeout(botTimer);gid++;busy=false;hist.push(snapshot());restore(redo.pop());sel=-1;targets=[];render();saveGame();askEval();maybeBot()}
 // ---------- settings panel ----------
-var TABS=[['variants','Variants'],['bot','Bot'],['you','You'],['rules','Rules'],['sandbox','Sandbox'],['board','Board'],['pieces','Pieces'],['events','After move…'],['mates','Checkmates']];
+var TABS=[['bot','Bot'],['you','You'],['rules','Rules'],['sandbox','Sandbox'],['board','Board'],['pieces','Pieces'],['events','After move…'],['mates','Checkmates']];
 var curTab='bot';
-function openSettings(tab){RP=null;curTab=tab||curTab;$('ovSet').classList.add('on');drawTabs();drawTab()}
+function openSettings(tab){RP=null;if(tab==='variants'){curTab='variants'}else{curTab=tab||(curTab==='variants'?'bot':curTab)}var vm=curTab==='variants';$('ovSet').classList.toggle('vmode',vm);$('setTitle').textContent=vm?'Variants':'Settings';$('ovSet').classList.add('on');drawTabs();drawTab();$('setBody').scrollTop=0}
 function closeSettings(){$('ovSet').classList.remove('on');save();render();askEval();maybeBot()}
 $('setClose').onclick=closeSettings;
 function drawTabs(){var T=$('setTabs');T.innerHTML=TABS.map(function(t){return '<button data-tab="'+t[0]+'" class="'+(curTab===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('');var on=T.querySelector('.on');if(on)T.scrollLeft=on.offsetLeft-(T.clientWidth-on.offsetWidth)/2}
@@ -1193,7 +1197,7 @@ $('setBody').addEventListener('click',function(e){var t=e.target,b;
   if((b=t.closest('[data-geo]'))){if(ON.conn){toast('These boards can\'t be played online yet');return}closeSettings();GEO.start(b.getAttribute('data-geo'));return}
   if((b=t.closest('[data-vt]'))){vFilter.t=+b.getAttribute('data-vt');drawTab();return}
   if((b=t.closest('[data-vf]'))){var kv=b.getAttribute('data-vf').split(':');vFilter[kv[0]]=kv.slice(1).join(':');vFilter.bn=48;vFilter.rn=40;drawTab();return}
-  if((b=t.closest('[data-vmore]'))){var mk=b.getAttribute('data-vmore');if(mk==='i')vFilter.inn+=24;else if(mk==='b')vFilter.bn+=48;else if(mk==='r')vFilter.rn+=40;else if(mk==='p')vFilter.pn+=40;else vFilter.mn+=24;drawTab();return}
+  if((b=t.closest('[data-vmore]'))){var mk=b.getAttribute('data-vmore');if(mk==='i')vFilter.inn+=48;else if(mk==='b')vFilter.bn+=48;else if(mk==='r')vFilter.rn+=40;else if(mk==='p')vFilter.pn+=40;else vFilter.mn+=24;drawTab();return}
   if((b=t.closest('[data-vpk]'))){var pk=b.getAttribute('data-vpk');vFilter.pk=vFilter.pk===pk?'':pk;vFilter.pq='';vFilter.pn=40;drawTab();return}
   if((b=t.closest('[data-vpick]'))){vFilter['m'+vFilter.pk]=b.getAttribute('data-vpick');vFilter.pk='';drawTab();return}
   if(t.closest('[data-vback]')){S.board.start='universe';S.board.w=12;S.board.h=12;S.rules.check=true;S.rules.castle=true;S.rules.double=true;S.rules.kingCapture=false;S.ruleText='';S.fx={};['you','bot'].forEach(function(r){S.promo[r]={from:[1],to:[5,4,3,2],sq:null}});if(S._pre){S.moves=S._pre.moves;S.safe=S._pre.safe;S.nocap=S._pre.nocap;S.events=S._pre.events;S.bot.anywhere=S._pre.anywhere;if(S._pre.bot)Object.assign(S.bot,S._pre.bot);S.you.capOwn=!!S._pre.youCap;S.bot.cheat=false;delete S._pre}save();closeSettings();newGame2();return}
@@ -1214,7 +1218,7 @@ $('setBody').addEventListener('click',function(e){var t=e.target,b;
         if(act==='clearAll'||(act==='clearW'&&pv>0)||(act==='clearB'&&pv<0))G.b[i]=0;if(act==='swapCol')G.b[i]=-pv}render();saveGame();toast('Done')}
     if(act==='saveStart'){S.board.custom={W:G.W,H:G.H,b:Array.from(G.b),turn:G.turn,vd:G.vd?Array.from(G.vd):null,ro:G.ro||0,ex:exRows()};S.board.start='custom';save();drawTab();toast('Saved as your starting position')}}});
 $('setBody').addEventListener('input',function(e){var t=e.target,k;
-  var vsk={viSearch:'iq',vbSearch:'bq',vrSearch:'rq',vmSearch:'mq',vpSearch:'pq'}[t.id];if(vsk){vFilter[vsk]=t.value;vFilter.inn=24;vFilter.bn=48;vFilter.rn=40;vFilter.mn=24;vFilter.pn=40;var pos=t.selectionStart,tid=t.id,st=$('setBody').scrollTop;drawTab();var s2=$(tid);if(s2){s2.focus();try{s2.setSelectionRange(pos,pos)}catch(_){}}$('setBody').scrollTop=st;return}
+  var vsk={vbSearch:'bq',vrSearch:'rq',vmSearch:'mq',vpSearch:'pq'}[t.id];if(vsk){vFilter[vsk]=t.value;vFilter.bn=48;vFilter.rn=40;vFilter.mn=24;vFilter.pn=40;var pos=t.selectionStart,tid=t.id,st=$('setBody').scrollTop;drawTab();var s2=$(tid);if(s2){s2.focus();try{s2.setSelectionRange(pos,pos)}catch(_){}}$('setBody').scrollTop=st;return}
   if(t.id==='ruleBox'){S.ruleText=t.value;$('ruleCheck').innerHTML=ruleCheckHTML(parseRules(t.value));syncRules();save();return}
   if((k=t.getAttribute('data-rng'))){setk(k,+t.value);var o=$('setBody').querySelector('[data-rv="'+k+'"]');if(o)o.textContent=t.value+(/speed/.test(k)?'ms':'%')}
   if((k=t.getAttribute('data-txt'))){setk(k,t.value)}
@@ -2463,7 +2467,7 @@ function iSwap(row,a,b){return row.map(function(t){return t===a?b:t})}
 function iVoid(G,fn){var W=G.W,H=G.H;G.vd=[];for(var y=0;y<H;y++)for(var x=0;x<W;x++){var v=fn(x,y)?0:1;G.vd.push(v);if(v)G.b[y*W+x]=WALL}}
 function iTr(G,fn){var W=G.W,H=G.H;G.tr=new Uint8Array(W*H);for(var y=0;y<H;y++)for(var x=0;x<W;x++)G.tr[y*W+x]=fn(x,y)||0}
 function iFx(o){return function(S){Object.assign(S.fx,o)}}
-function iMoves(o){return function(S){for(var k in o)S.moves[k]=o[k]}}
+function iMoves(o){return function(S){for(var k in o)S.moves[k]=JSON.parse(JSON.stringify(o[k]))}}
 function iAll(){var fs=arguments;return function(S,C){for(var i=0;i<fs.length;i++)fs[i](S,C)}}
 function iRule(k){return function(S,C){var r=vRule(k);if(r&&r.f)r.f(S,C)}}
 function iEv(list){return function(S){S.events=list.map(function(e){return Object.assign({done:false},e)})}}
@@ -2474,30 +2478,30 @@ function iShuffle(a){for(var i=a.length-1;i>0;i--){var j=(Math.random()*(i+1))|0
 function i960(){for(;;){var r=iShuffle(R8.slice()),b=[],k=r.indexOf(6),rk=[];r.forEach(function(t,i){if(t===3)b.push(i);if(t===4)rk.push(i)});if((b[0]+b[1])%2&&k>rk[0]&&k<rk[1])return r}}
 var IDEAS=[
   // pieces that change
-  {k:'craft',n:'Pawn crafting',d:'Line up three of your pawns side by side, then tap the middle one twice to craft them into a Pawn cube. A Pawn cube moves up to 2 squares any way, and pawns can never take it.',W:8,H:8,place:function(G){iStd(G)},set:iFx({craft:1})},
+  {k:'craft',n:'Crafting',d:'Line up three of the same piece in a row (side by side or one above the other), then tap the middle one twice to craft them into one stronger piece: pawns make a Pawn cube, knights a Chancellor, bishops an Archbishop, rooks a queen and queens an Amazon.',W:8,H:8,place:function(G){iStd(G)},set:iFx({craft:1})},
   {k:'merge',n:'Merge',d:'Move a piece onto one of your own pieces to merge them into one piece with both of their moves. A bishop and a rook make a queen. Kings can\'t merge.',W:8,H:8,place:function(G){iStd(G)},set:iFx({combine:1})},
   {k:'upgrade',n:'Upgrade',d:'Instead of moving, tap a piece twice to upgrade it: pawn to knight, knight to bishop, bishop to rook, rook to queen.',W:8,H:8,place:function(G){iStd(G)},set:iFx({upg:1})},
   {k:'evo',n:'Evolution',d:'A piece that takes evolves into the next piece: pawn to knight, knight to bishop, bishop to rook, rook to queen.',W:8,H:8,place:function(G){iStd(G)},set:iFx({evo:1})},
   {k:'evo2',n:'Evolution 2',d:'Like Evolution, but it keeps going: a queen that takes becomes an Amazon (queen + knight), and an Amazon that takes becomes a Universe.',W:8,H:8,place:function(G){iStd(G)},set:iFx({evo:2})},
   {k:'weak',n:'Getting weaker',d:'A piece that takes gets weaker: queen to rook, rook to bishop, bishop to knight, knight to pawn.',W:8,H:8,place:function(G){iStd(G)},set:iFx({weak:1})},
   {k:'lucky',n:'Lucky captures',d:'A piece that takes turns into a different piece, picked by where it moved.',W:8,H:8,place:function(G){iStd(G)},set:iFx({rnd:1})},
-  {k:'v2',n:'Pawn 2.0',d:'Every pawn is a Pawn 2.0: it steps forward or sideways and takes on all three squares in front of it.',W:8,H:8,place:function(G){iStd(G,R8,56)},set:iPromo([56])},
-  {k:'v3',n:'Queen 3.0',d:'Both queens are Queen 3.0: a queen that can also hop over one piece in its way.',W:8,H:8,place:function(G){iStd(G,iSwap(R8,5,57))}},
-  {k:'v4',n:'Jet pawns',d:'Every pawn has jets: it flies up to 3 squares forward over anything and takes up to 2 squares diagonally forward.',W:8,H:8,place:function(G){iStd(G,R8,58)},set:iPromo([58])},
-  {k:'v5',n:'Tank',d:'Both queens are Tanks. A Tank rolls up to 2 squares straight (1 diagonally) and shoots: it takes the first enemy in a straight line without moving.',W:8,H:8,place:function(G){iStd(G,iSwap(R8,5,54))}},
-  {k:'dlc',n:'Expansion pack',d:'The bishops are swapped for Lanterns: they move up to 4 squares diagonally or 1 square straight.',W:8,H:8,place:function(G){iStd(G,iSwap(R8,3,59))}},
-  {k:'op',n:'Overpowered pawns',d:'Pawns move and take 1 square in any direction.',W:8,H:8,place:function(G){iStd(G)},set:iMoves({1:vMv(A8,1)})},
+  {k:'v2',n:'2.0 army',d:'Every piece gets a 2.0 version. Pawns step forward or sideways and take on all three squares in front. Knights can also step 1 square any way. Bishops can also step 1 square straight, rooks 1 square diagonally, and queens can also jump like knights.',W:8,H:8,place:function(G){iStd(G,R8,56)},set:iAll(iPromo([56]),iMoves({2:vMv(A8,1,1),3:vMv(A8,[1,0,1,0,1,0,1,0]),4:vMv(A8,[0,1,0,1,0,1,0,1]),5:vMv(A8,0,1)}))},
+  {k:'v3',n:'3.0 army',d:'Every piece is a 3.0: it has its 2.0 moves and can also hop over one piece in its way. The queens are Queen 3.0s.',W:8,H:8,place:function(G){iStd(G,iSwap(R8,5,57),56)},set:iAll(iPromo([56]),iMoves({2:vMv(A8,1,1),3:vMv(A8,[1,0,1,0,1,0,1,0],0,1),4:vMv(A8,[0,1,0,1,0,1,0,1],0,1),57:vMv(A8,0,1,1)}))},
+  {k:'v4',n:'Jet army',d:'Every piece has jets. Pawns fly up to 3 squares forward over anything. Knights can also fly up to 3 squares straight forward. Bishops, rooks and queens fly over anything in their way, up to 3 squares.',W:8,H:8,place:function(G){iStd(G,R8,58)},set:iAll(iPromo([58]),iMoves({2:vMv([1,0,0,0,0,0,0,0],3,1,true),3:vMv(DI8,3,0,true),4:vMv(OR8,3,0,true),5:vMv(A8,3,0,true)}))},
+  {k:'v5',n:'Tank army',d:'Every piece but the king and the pawns is a Tank. A Tank rolls up to 2 squares straight (1 diagonally) and shoots: it takes the first enemy in a straight line without moving.',W:8,H:8,place:function(G){iStd(G,[54,54,54,54,6,54,54,54])}},
+  {k:'dlc',n:'Expansion pack',d:'Every piece is swapped for a new one: pawns for Pawn 2.0s, knights for Pawn cubes, bishops for Lanterns, rooks for Tanks and the queen for a Queen 3.0.',W:8,H:8,place:function(G){iStd(G,[54,53,59,57,6,59,53,54],56)},set:iPromo([56])},
+  {k:'op',n:'Overpowered pieces',d:'Every piece is overpowered. Pawns move and take 1 square any way. Knights also go up to 2 squares any way. Bishops and rooks also go 2 squares the other way and jump like knights. Queens move to any empty square on the board and take anything on their diagonals.',W:8,H:8,place:function(G){iStd(G)},set:iAll(iFx({opq:1}),iMoves({1:vMv(A8,1),2:vMv(A8,2,1),3:vMv(A8,[2,0,2,0,2,0,2,0],1),4:vMv(A8,[0,2,0,2,0,2,0,2],1),5:vMv([0,3,0,3,0,3,0,3],0)}))},
   {k:'goofy',n:'Goofy moves',d:'Every piece moves like a different one: rooks jump like knights, knights slide like bishops, bishops slide like rooks, and queens step like kings or jump like knights.',W:8,H:8,place:function(G){iStd(G)},set:iMoves({4:vMv([0,0,0,0,0,0,0,0],0,1),2:vMv(DI8,0),3:vMv(OR8,0),5:vMv(A8,1,1)})},
   {k:'diagpawn',n:'Sideways pawns',d:'Pawns move diagonally forward and take straight ahead.',W:8,H:8,place:function(G){iStd(G)},set:iMoves({1:vMv([3,2,0,0,0,0,0,2],1)})},
   {k:'straightpawn',n:'Pawns take straight',d:'Pawns move and take straight ahead, never diagonally.',W:8,H:8,place:function(G){iStd(G)},set:iRule('straightpawn')},
   {k:'everyup',n:'Everyone upgrades',d:'Every piece, not just pawns, upgrades when it reaches the far side.',W:8,H:8,place:function(G){iStd(G)},set:iRule('up')},
   // powers
-  {k:'magic',n:'Magic rooks',d:'Rooks know a spell: tap a rook twice, then tap any of your pieces to swap places with it.',W:8,H:8,place:function(G){iStd(G)},set:iFx({magic:1})},
+  {k:'magic',n:'Magic',d:'Every piece but the king and the pawns knows a spell: tap it twice, then tap any of your pieces to swap places with it.',W:8,H:8,place:function(G){iStd(G)},set:iFx({magic:1})},
   {k:'swap',n:'Swap places',d:'Move a piece onto one of your own pieces to swap places with it.',W:8,H:8,place:function(G){iStd(G)},set:iFx({swap:1})},
   {k:'wings',n:'Winged army',d:'Pawns have wings, and bishops, rooks and queens can hop over one piece in their way.',W:8,H:8,place:function(G){iStd(G,R8,10)},set:iAll(iPromo([10]),iMoves({3:vMv(DI8,0,0,1),4:vMv(OR8,0,0,1),5:vMv(A8,0,0,1)}))},
   {k:'jumpy',n:'Jumpy chess',d:'Every piece can hop over one piece in its way. Pawns hop up to 2 squares forward over anything.',W:8,H:8,place:function(G){iStd(G)},set:iAll(iMoves({1:vMv([2,3,0,0,0,0,0,3],[2,1,0,0,0,0,0,1],0,1),3:vMv(DI8,0,0,1),4:vMv(OR8,0,0,1),5:vMv(A8,0,0,1),6:vMv(A8,1,0,1)}),function(S){S.rules.castle=false})},
   {k:'fire',n:'Fire',d:'When a piece takes, enemy pieces right next to that square (not diagonally) burn up too. Kings never burn.',W:8,H:8,place:function(G){iStd(G)},set:iFx({burn:1})},
-  {k:'hooks',n:'Grappling hooks',d:'Tap a rook or queen twice, then tap an enemy piece 2 to 5 squares away in a straight line to pull it right up next to you.',W:8,H:8,place:function(G){iStd(G)},set:iFx({grab:1})},
+  {k:'hooks',n:'Grappling hooks',d:'Every piece but the king has a hook. Tap it twice, then tap an enemy piece 2 to 5 squares away in one of its lines (straight for rooks, diagonal for bishops, straight ahead for pawns, any line for the rest) to pull it right up next to you.',W:8,H:8,place:function(G){iStd(G)},set:iFx({grab:1})},
   {k:'snipers',n:'Snipers',d:'Pieces take without moving: the taken piece disappears and the piece that took it stays where it was.',W:8,H:8,place:function(G){iStd(G)},set:iFx({shoot:1})},
   {k:'atomic2',n:'Atomic 2.0',d:'Every capture explodes the squares around it, and each side has a Nuke instead of a knight. Tap the Nuke twice to blow up everything within 2 squares (but not the kings).',W:8,H:8,place:function(G){var r=R8.slice();r[1]=55;iStd(G,r)},set:iFx({boom:1})},
   {k:'atomichalf',n:'Atomic vs normal',d:'White\'s captures explode the squares around them. Black\'s captures are normal.',W:8,H:8,place:function(G){iStd(G)},set:iFx({boom:1,boomS:1})},
@@ -2608,15 +2612,14 @@ function vName(id){var P=vParts(id);if(P.h)return P.h.n;if(P.s.real){var rn=P.s.
 function vDesc(id){var P=vParts(id);if(P.h)return P.h.d;if(P.s.real)return 'Chess, but '+P.s.d+(P.s.t>1?', '+(2*P.s.t-1)+' squares thick':'')+', with '+(P.s.real==='x'?4*P.s.t:2*P.s.t)+' pieces each'+(P.r.k?', and '+P.r.d:'')+'.';var t='Chess, but '+P.s.d;if(P.a.k!=='std')t+=', with '+P.a.n.toLowerCase();if(P.r.k)t+=', and '+P.r.d;return t+'.'}
 var BCATS=['Your ideas','Storms','Objects','Buildings','Nature','Space','Shapes','Pieces','Letters and numbers','Symbols','Classic shapes','Sizes'];
 var RGROUPS=['Ways to win','Moves','Captures','Upgrades','Start','Special','Events','Bot'];
-var vFilter={iq:'',inn:24,t:1,bq:'',bc:'',bn:48,rq:'',rg:'',rn:40,mq:'',mn:24,ms:'hd-plus',ma:'std',mr:'',pk:'',pq:'',pn:40};
+var vFilter={iq:'',inn:64,t:1,bq:'',bc:'',bn:48,rq:'',rg:'',rn:40,mq:'',mn:24,ms:'hd-plus',ma:'std',mr:'',pk:'',pq:'',pn:40};
 function vCard(id){return '<button class="mate'+(S.board.start==='variant'&&S.variant===id?' von':'')+'" data-var="'+id+'"><canvas data-vc="'+id+'" width="160" height="160"></canvas><b>'+esc(vName(id))+'</b><small>'+esc(vDesc(id))+'</small></button>'}
 function vMore(key,left){return left>0?'<button class="btn" data-vmore="'+key+'" style="width:100%;margin:6px 0 14px">Show more ('+left+' left)</button>':''}
 function vChipRow(key,list,cur,all){var c='<div class="vchips"><button data-vf="'+key+':" class="'+(!cur?'on':'')+'">'+all+'</button>';list.forEach(function(x){c+='<button data-vf="'+key+':'+esc(x)+'" class="'+(cur===x?'on':'')+'">'+esc(x)+'</button>'});return c+'</div>'}
 function vMixAt(i){var NS=VSHAPES.length,NR=VRULES.length-1;return VSHAPES[(i*7919+13)%NS].k+'.'+VARMIES[(i*31+5)%VARMIES.length].k+'.'+VRULES[1+(i*104729+7)%NR].k}
 function variantsUI(){var nb=VSHAPES.filter(function(s){return s.c!=='Sizes'}).length,nr=VRULES.length-1,h='<div style="color:#bdbcb8;font-weight:600;font-size:14px;padding:6px 0">'+nb+' boards that all have a different shape, and '+nr+' rules that each change the game in their own way. Pick one to start a new game with it. You can still change anything in the other settings afterwards.</div>';
-  var iq=vFilter.iq.toLowerCase(),IL=IDEAS.filter(function(I){return !iq||(I.n+' '+I.d).toLowerCase().indexOf(iq)>=0});
-  h+='<div class="sub">Ideas</div><input id="viSearch" class="vsearch" placeholder="Search ideas" value="'+esc(vFilter.iq)+'"><div style="color:#9e9c98;font-size:12.5px;font-weight:700;margin:4px 0">'+IL.length+' ideas</div><div class="mates">';IL.slice(0,vFilter.inn).forEach(function(I){h+=vCard('id.'+I.k)});h+='</div>'+vMore('i',IL.length-vFilter.inn);
-  h+='<div class="sub">Handmade variants</div><div class="mates">';HANDMADE.forEach(function(H){h+=vCard('hm.'+H.k)});h+='</div>';
+  var HL=HANDMADE.map(function(H){return 'hm.'+H.k}).concat(IDEAS.map(function(I){return 'id.'+I.k}));
+  h+='<div class="sub">Handmade variants</div><div class="mates">';HL.slice(0,vFilter.inn).forEach(function(id){h+=vCard(id)});h+='</div>'+vMore('i',HL.length-vFilter.inn);
   h+='<div class="sub">New kinds of squares</div><div class="mates">';Object.keys(GEO.BOARDS).forEach(function(k){var B=GEO.BOARDS[k];h+='<button class="mate" data-geo="'+k+'"><canvas data-gc="'+k+'" width="160" height="160"></canvas><b>'+B.n+'</b><small>'+B.d+'</small></button>'});h+='</div>';
   h+='<div class="sub">Real boards</div><div class="vchips"><span style="color:#bdbcb8;font-weight:600;align-self:center;padding-right:4px">Thickness</span>';for(var ti=1;ti<=5;ti++)h+='<button data-vt="'+ti+'" class="'+(vFilter.t===ti?'on':'')+'">'+ti+'</button>';h+='</div><div class="mates">'+vCard('rdiag'+vFilter.t+'.std.')+vCard('rx'+vFilter.t+'.std.')+'</div>';
   // boards
