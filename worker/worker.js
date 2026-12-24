@@ -6,6 +6,7 @@ import TEST_MOD from './testmod.json';
 export { SocialStore } from './social.js';
 import { verifiedName } from './names.js';
 import { filterText } from './filter.js';
+import { handleAI } from './ai/ai.js';
 
 const PROJECT = 'ultranautic-a5f48';
 const OWNER = 'outernautica';
@@ -47,6 +48,8 @@ const json = (o, status = 200) => new Response(JSON.stringify(o), { status, head
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
+    // the hub for AIs (worker/ai/ai.js), only for Outernautica: needs their key
+    if (u.pathname === '/ai' || u.pathname.startsWith('/ai/')) return handleAI(req, env);
     // chat, friends and profiles (worker/social.js); the live connection can't send headers, so its token comes as ?t=
     if (u.pathname.startsWith('/api/social/')) {
       // phone notifications: the push key and the notes a phone fetches with its own push address (no sign-in on a phone's helper)
