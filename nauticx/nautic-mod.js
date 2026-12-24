@@ -40,12 +40,15 @@
   // the map page loads the game's scripts after it opens, so keep checking on it from the start
   // (not only after the frame says it has loaded: a file that hangs on a weak connection used to leave this stuck forever).
   // Give up after a minute with no progress at all.
-  let t0 = Date.now(), lastN = -1;
+  let t0 = Date.now(), lastN = -1, again = null;
   const look = () => {
     if (M.on) return;
     let W = null, map = null, prog = null; try { W = fr.contentWindow; map = W && W.NMAP; prog = W && W.NMAP_PROGRESS; } catch (e) { }
     if (map && (map.ready || map.error)) { settle(map); return; }
-    if (prog && prog[0] !== lastN) { lastN = prog[0]; t0 = Date.now(); waitMsg.textContent = 'Loading the Nautic Online map… ' + Math.round(100 * prog[0] / Math.max(1, prog[1])) + '%'; }
+    if (prog && prog[0] !== lastN) { lastN = prog[0]; t0 = Date.now(); if (again) { again = null; waitMsg.style.pointerEvents = 'none'; } waitMsg.textContent = 'Loading the Nautic Online map… ' + Math.round(100 * prog[0] / Math.max(1, prog[1])) + '%'; }
+    if (!prog && !again && Date.now() - t0 > 8000 && waitMsg.textContent !== 'Loading the Nautic Online map… starting') waitMsg.textContent = 'Loading the Nautic Online map… starting';
+    // after 20 s with no progress, offer Try again while it keeps waiting
+    if (!again && Date.now() - t0 > 20000) { again = document.createElement('button'); again.textContent = 'Try again'; again.className = 'tb'; again.style.cssText = 'pointer-events:auto;display:block;margin:12px auto 0'; again.onclick = () => location.reload(); waitMsg.style.pointerEvents = 'auto'; waitMsg.appendChild(again); }
     if (Date.now() - t0 > 60000) { settle(map); return; }
     setTimeout(look, 300);
   };

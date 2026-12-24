@@ -10,7 +10,9 @@ const FILES = ['./', 'index.html', 'style.css', 'pb.css',
   'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(FILES.map(f => fetch(new Request(f, { cache: 'reload' })).then(r => { if (!r.ok) throw new Error(f); return clean(r).then(x => c.put(f, x)); })))).then(() => self.skipWaiting()));
+  // take over right away; the files get saved in the background (waiting for all of them on a weak connection kept an old helper in charge)
+  self.skipWaiting();
+  caches.open(CACHE).then(c => Promise.allSettled(FILES.map(f => fetch(new Request(f, { cache: 'reload' })).then(r => { if (!r.ok) throw new Error(f); return clean(r).then(x => c.put(f, x)); }))));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('hub-online-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
