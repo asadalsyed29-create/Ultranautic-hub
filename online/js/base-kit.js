@@ -167,6 +167,8 @@ const BK_PIECES = {
   pool: { name: 'Pool room', cat: 'special', w: 2, h: 1, look: 'spa', hole: [8.25, 3.25], fill(K, F) { bkPool(K, F); } },
   cinema: { name: 'Cinema', cat: 'special', w: 2, h: 1, look: 'dark', fill(K, F) { bkCinema(K, F); } },
   arcade: { name: 'Arcade', cat: 'special', w: 1, h: 1, look: 'dark', fill(K, F) { for (const [x, z, r] of [[-3, F.hd - 0.5, 0], [-1.6, F.hd - 0.5, 0], [1.6, F.hd - 0.5, 0], [3, F.hd - 0.5, 0], [-F.hw + 0.5, -2.4, -Math.PI / 2], [F.hw - 0.5, -2.4, Math.PI / 2]]) if (F.free(x, z, 0.6)) { bkStuff(K, 'arcade', x, z, r); F.take(x, z, 0.6); } for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) K.box('plain', i * 1.4 - 0.68, 0.004, j * 1.4 - 0.68, i * 1.4 + 0.68, 0.006, j * 1.4 + 0.68, (i + j) & 1 ? '#2a1a4a' : '#3a2a6a'); K.light([0, 3, 0], 9, [0.7, 0.4, 1]); K.light([0, 3, 3], 7, [0.3, 0.8, 1]); bkStuff(K, 'lavalamp', 0, -F.hd + 0.6, 0); } },
+  geode: { name: 'Geode cavern', cat: 'special', w: 3, h: 3, lv: 2, cave: true, doorDl: 1, look: 'rock', about: 'A huge round hollow lined with glowing crystals, two floors high. You come in on its lower floor.', openAt: (a, b, dl, s) => dl === 1 && ((s === 0 && b === 0) || (s === 2 && b === 2) || (s === 3 && a === 0) || (s === 1 && a === 2)), fill(K, F) { bkGeode(K, F); } },
+  ravine: { name: 'Ravine', cat: 'special', w: 1, h: 4, lv: 2, cave: true, look: 'rock', about: 'A long deep crack in the rock with a ledge path down one side and a stream at the bottom. It goes down a floor: in at the top of one end, out at the bottom of the other.', openAt: (a, b, dl, s) => (dl === 0 && b === 0 && s === 0) || (dl === 1 && b === 3 && s === 2), fill(K, F) { bkRavine(K, F); } },
   trophy: { name: 'Trophy room', cat: 'special', w: 1, h: 1, look: 'library', fill(K, F) { const pl = [[-2.5, F.hd - 0.4], [0, F.hd - 0.4], [2.5, F.hd - 0.4], [-F.hw + 0.4, 0], [F.hw - 0.4, 0]]; for (const [x, z] of pl) if (F.free(x, z, 0.5)) { bkStuff(K, 'trophy', x, z, 0); K.light([x, 2.2, z], 4, [1, 0.85, 0.5]); } bkStuff(K, 'statue', 0, 0, 0); bkStuff(K, 'rug', 0, 0, 0); F.take(0, 0, 0.8); } },
 };
 const BK_CATS = [['room', 'Rooms'], ['hall', 'Halls'], ['floor', 'Floors'], ['way', 'Ways in and out'], ['special', 'Special rooms'], ['stuff', 'Stuff'], ['sstuff', 'Special stuff']];
@@ -263,6 +265,105 @@ function bkWaterfall(K, F) {
   K.push([0, 0, pz]); K.lathe('rock', [[2.2, -0.02], [2.3, 0.35], [2.0, 0.4], [1.95, 0.05], [0, 0.05]], 28, '#6a6470'); K.cyl('plain', 0, 0.28, 0, 2.0, 2.0, 0.02, 28, [0.3, 0.6, 0.75, 0.45]); K.tor('plain', [0, 0.31, 1.1], 0.4, 0.05, 16, 4, [1, 1, 1, 0.35]); K.solid(-2.3, 0, -2.3, 2.3, 0.4, 2.3); K.pop();
   for (let k = 0; k < 8; k++) { const a = k * 0.8, x = Math.cos(a) * 3.2, zz = pz + Math.sin(a) * 2.6; if (!F.free(x, zz, 0.5)) continue; for (let q = 0; q < 7; q++) { const b = q * 0.9; K.tube('leaf', [[x, 0, zz], [x + Math.cos(b) * 0.3, 0.5, zz + Math.sin(b) * 0.3], [x + Math.cos(b) * 0.6, 0.45, zz + Math.sin(b) * 0.6]], 0.04, 3, '#3a7a3a'); } }
   K.light([0, 1.5, pz], 9, [0.5, 0.85, 1]); K.light([0, 3.2, z - 1.5], 6, [0.6, 0.9, 1]); F.take(0, pz, 2.6); F.take(0, z, 2);
+}
+// ----- doors in a doorway: two leaves swung open into the room, against the sides of the doorway -----
+function bkDoors(K, L, dh) {
+  const T = BK.T, W = BK.DW, wd = L.ribs ? '#6a747e' : L.wm === 'rock' ? '#4a3a2e' : '#6a4630', m = L.ribs ? 'metal' : 'wood', dk = shadeC(BKc(wd), 0.78), h = dh - 0.04;
+  for (const s of [-1, 1]) { const x = s * (W - 0.05), z0 = T + 0.03, z1 = z0 + W - 0.04;
+    K.box(m, x - 0.035, 0.02, z0, x + 0.035, h, z1, wd); // the leaf, standing open
+    for (const [y0, y1] of [[0.25, h * 0.45], [h * 0.52, h - 0.25]]) K.box(m, x - s * 0.045, y0, z0 + 0.14, x - s * 0.036, y1, z1 - 0.14, dk); // panels on its room side
+    K.box('metal', x - s * 0.07, h * 0.46, z1 - 0.16, x - s * 0.04, h * 0.5, z1 - 0.06, '#c8a050'); // handle
+    for (const y of [0.35, h - 0.35]) K.cyl('metal', x, y - 0.08, z0 - 0.01, 0.025, 0.025, 0.16, 6, '#2a2a2a'); } // hinges
+}
+// ----- crystals: a six-sided prism with a pointed tip, from base along dir -----
+function bkCrystal(Mb, base, dir, len, rad, col) {
+  const a = Math.abs(dir[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], cr = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], nz = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
+  const u = nz(cr(dir, a)), v = cr(dir, u), ring = (o, r) => { const out = []; for (let k = 0; k < 6; k++) { const t = k / 6 * 6.2832; out.push([o[0] + (u[0] * Math.cos(t) + v[0] * Math.sin(t)) * r, o[1] + (u[1] * Math.cos(t) + v[1] * Math.sin(t)) * r, o[2] + (u[2] * Math.cos(t) + v[2] * Math.sin(t)) * r]); } return out; };
+  const top = [base[0] + dir[0] * len * 0.74, base[1] + dir[1] * len * 0.74, base[2] + dir[2] * len * 0.74], tip = [base[0] + dir[0] * len, base[1] + dir[1] * len, base[2] + dir[2] * len], B = ring(base, rad), U = ring(top, rad * 0.92);
+  const c2 = shadeC(col, 0.8), mid = [(base[0] + tip[0]) / 2, (base[1] + tip[1]) / 2, (base[2] + tip[2]) / 2];
+  const out = (p, q, r, c) => { const n = cr([q[0] - p[0], q[1] - p[1], q[2] - p[2]], [r[0] - p[0], r[1] - p[1], r[2] - p[2]]), m = [(p[0] + q[0] + r[0]) / 3 - mid[0], (p[1] + q[1] + r[1]) / 3 - mid[1], (p[2] + q[2] + r[2]) / 3 - mid[2]]; if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] < 0) Mb.tri(p, r, q, c, true); else Mb.tri(p, q, r, c, true); };
+  for (let k = 0; k < 6; k++) { const k2 = (k + 1) % 6, c = k & 1 ? col : c2; out(B[k], B[k2], U[k2], c); out(B[k], U[k2], U[k], c); out(U[k], U[k2], tip, k & 1 ? shadeC(col, 1.12) : col); }
+}
+// a rock face seen from one side: a grid over (s, t) in [0, 1], at(s, t) = point; keep(s, t) leaves holes; faces point towards ref
+function bkRockGrid(K, ns, nt, at, colAt, ref, keep, collide = true) {
+  const P = []; for (let a = 0; a <= ns; a++) { const row = []; for (let b = 0; b <= nt; b++) row.push(at(a / ns, b / nt)); P.push(row); }
+  const cr = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+  const tri = (p, q, r, c) => { const n = cr([q[0] - p[0], q[1] - p[1], q[2] - p[2]], [r[0] - p[0], r[1] - p[1], r[2] - p[2]]), m = (p[0] + q[0] + r[0]) / 3, my = (p[1] + q[1] + r[1]) / 3, mz = (p[2] + q[2] + r[2]) / 3, R = ref(m, my, mz), d = (R[0] - m) * n[0] + (R[1] - my) * n[1] + (R[2] - mz) * n[2];
+    const [x, y, z] = d < 0 ? [p, r, q] : [p, q, r]; K.m.rock.tri(x, y, z, c, true); if (collide) K.c.tri(x, y, z, [0, 0, 0, 1]); };
+  for (let a = 0; a < ns; a++) for (let b = 0; b < nt; b++) { const s = (a + 0.5) / ns, t = (b + 0.5) / nt; if (keep && !keep(s, t)) continue; const c = colAt(s, t, P[a][b]); tri(P[a][b], P[a + 1][b], P[a + 1][b + 1], c); tri(P[a][b], P[a + 1][b + 1], P[a][b + 1], shadeC(c, 0.93)); }
+}
+// ----- the geode: a huge round hollow lined with crystals, two floors high (you come in on its lower floor) -----
+function bkGeode(K, F) {
+  const y0 = -BK.LV, c = [0, y0 + 1.2, 0], R = [13.4, 9.0, 13.4], open = F.open, cut = y0 + 4.6, W = BK.DW + 0.35, DH = BK.DH + 0.35;
+  const wob = (x, y, z) => 0.05 * Math.sin(x * 7.1 + z * 3.3) + 0.035 * Math.sin(y * 9.7 - x * 4.1) + 0.025 * Math.sin(z * 13 + y * 5);
+  // the doorways come in from the edge of the piece: which part of the wall a tunnel goes through
+  const tun = F.doors.map(([dx, dz]) => Math.abs(dx) > Math.abs(dz) ? { ax: 0, sg: Math.sign(dx), lat: dz } : { ax: 2, sg: Math.sign(dz), lat: dx });
+  const inTun = (P, pad = 0) => tun.some(t => Math.sign(P[t.ax]) === t.sg && Math.abs(P[t.ax ? 0 : 2] - t.lat) < W + pad && P[1] < y0 + DH + pad);
+  const at = m => { const k = 1 + wob(m[0], m[1], m[2]); return [c[0] + m[0] * R[0] * k, c[1] + m[1] * R[1] * k, c[2] + m[2] * R[2] * k]; };
+  const keep = m => { const P = at(m); return P[1] > y0 - 0.4 && !(open && P[1] > cut) && !inTun(P); };
+  // the shell: banded dark rock, like the inside of a cracked geode
+  K.m.rock.ico(c[0], c[1], c[2], R, 4, (x, y, z) => { const b = Math.sin((y * 9 + Math.sin(x * 3 + z * 2) * 1.4)); return shadeC(BKc(b > 0.55 ? '#a890c8' : b > -0.2 ? '#7e6a9a' : '#625478'), 0.85 + 0.2 * Math.sin(x * 23 + z * 17)); }, true, keep, wob);
+  K.c.ico(c[0], c[1], c[2], R, 3, () => [0, 0, 0, 1], true, m => { const P = at(m); return P[1] > y0 - 0.4 && !inTun(P, 0.3); }, wob);
+  // the floor: a flat rock floor filling the bottom
+  const rf = 14.2, n = 40, nr = 6, rp = (q, k) => { const r = rf * q / nr, t = k / n * 6.2832; return [Math.cos(t) * r, y0, Math.sin(t) * r]; };
+  for (let q = 0; q < nr; q++) for (let k = 0; k < n; k++) { const c1 = shadeC(BKc('#6e6478'), 0.86 + K.r() * 0.2), c2 = shadeC(BKc('#6e6478'), 0.86 + K.r() * 0.2);
+    if (q) K.m.rock.tri(rp(q, k), rp(q, k + 1), rp(q + 1, k + 1), c1, true); K.m.rock.tri(rp(q, k), rp(q + 1, k + 1), rp(q + 1, k), c2, true); }
+  for (let k = 0; k < 26; k++) { const a = K.r() * 6.2832, d = 3 + K.r() * 9, r = 0.12 + K.r() * 0.25; K.ico('rock', Math.cos(a) * d, y0, Math.sin(a) * d, [r, r * 0.6, r], 1, (p, q) => shadeC(BKc('#5a5068'), 0.75 + q * 0.3)); }
+  K.solid(-15, y0 - 0.3, -15, 15, y0, 15);
+  // the tunnels in from the doorways, with rough rocks round the inner mouth
+  for (const t of tun) { const lat = t.lat, e = R[0] * Math.sqrt(Math.max(0, 1 - (lat / R[0]) ** 2)) - 1.0, L0 = 15, ax = t.ax, sg = t.sg;
+    const pt = (u, y, w) => ax === 0 ? [sg * u, y, lat + w] : [lat + w, y, sg * u];
+    const side = (w) => { const a = pt(L0, y0, w), b = pt(e, y0, w), cc = pt(e, y0 + BK.DH, w), d = pt(L0, y0 + BK.DH, w); K.m.rock.tri(a, b, cc, BKc('#4a4256'), true); K.m.rock.tri(a, cc, d, BKc('#4a4256'), true); K.m.rock.tri(a, cc, b, BKc('#4a4256'), true); K.m.rock.tri(a, d, cc, BKc('#4a4256'), true); };
+    side(-BK.DW); side(BK.DW); if (!open) { const a = pt(L0, y0 + BK.DH, -BK.DW), b = pt(e, y0 + BK.DH, -BK.DW), cc = pt(e, y0 + BK.DH, BK.DW), d = pt(L0, y0 + BK.DH, BK.DW); K.m.rock.tri(a, b, cc, BKc('#3e3848'), true); K.m.rock.tri(a, cc, b, BKc('#3e3848'), true); K.m.rock.tri(a, cc, d, BKc('#3e3848'), true); K.m.rock.tri(a, d, cc, BKc('#3e3848'), true); }
+    { const a = pt(L0, y0 + 0.004, -BK.DW), b = pt(e - 0.5, y0 + 0.004, -BK.DW), cc = pt(e - 0.5, y0 + 0.004, BK.DW), d = pt(L0, y0 + 0.004, BK.DW); K.m.rock.tri(a, cc, b, BKc('#4e4858'), true); K.m.rock.tri(a, d, cc, BKc('#4e4858'), true); K.m.rock.tri(a, b, cc, BKc('#4e4858'), true); K.m.rock.tri(a, cc, d, BKc('#4e4858'), true); }
+    for (const w of [-1, 1]) { const q = pt((L0 + e) / 2, y0 + BK.DH / 2, w * (BK.DW + 0.6)); K.solid(q[0] - (ax === 0 ? (L0 - e) / 2 : 0.5), y0, q[2] - (ax === 0 ? 0.5 : (L0 - e) / 2), q[0] + (ax === 0 ? (L0 - e) / 2 : 0.5), y0 + BK.DH + 1, q[2] + (ax === 0 ? 0.5 : (L0 - e) / 2)); }
+    for (let k = 0; k < 9; k++) { const w = k < 3 ? -BK.DW - 0.35 : k < 6 ? BK.DW + 0.35 : (k - 7) * 1.1, y = k < 6 ? y0 + 0.4 + (k % 3) * 1.15 : y0 + BK.DH + 0.3; if (open && y > cut) continue; const q = pt(e + 0.2, y, w); K.ico('rock', q[0], q[1], q[2], [0.6 + K.r() * 0.3, 0.55 + K.r() * 0.3, 0.6 + K.r() * 0.3], 1, (p, qq) => shadeC(BKc('#4a4256'), 0.75 + qq * 0.3), (a, b, cc) => 0.07 * Math.sin(a * 9 + b * 5)); } }
+  // crystals all over the inside, pointing in: quartz near the floor, purple further up, some glowing
+  const pc = [['#efe8f6', 0], ['#c8a8f0', 0], ['#9a6ad8', 0], ['#7a4ab8', 1], ['#b07af0', 1], ['#8fd0ff', 1]];
+  for (let k = 0; k < 620; k++) { const yy = -0.1 + K.r() * 1.1, th = K.r() * 6.2832, rr = Math.sqrt(Math.max(0, 1 - yy * yy)), m = [Math.cos(th) * rr, yy, Math.sin(th) * rr], P = at(m); if (P[1] < y0 + 0.5 || (open && P[1] > cut - 0.3) || inTun(P, 1.0)) continue;
+    const d = [-(P[0] - c[0]) / R[0] ** 2, -(P[1] - c[1]) / R[1] ** 2, -(P[2] - c[2]) / R[2] ** 2], dl = Math.hypot(...d), dir = d.map(v => v / dl), j = [dir[0] + (K.r() - 0.5) * 0.5, dir[1] + (K.r() - 0.5) * 0.5, dir[2] + (K.r() - 0.5) * 0.5], jl = Math.hypot(...j);
+    const band = P[1] < y0 + 2.2 ? K.r() * 2 : 1 + K.r() * 5, [h, g] = pc[Math.min(5, Math.floor(band))], len = 0.5 + K.r() * (P[1] > y0 + 5 ? 1.6 : 1.0), base = [P[0] - dir[0] * 0.25, P[1] - dir[1] * 0.25, P[2] - dir[2] * 0.25];
+    bkCrystal(K.m.plain, base, j.map(v => v / jl), len, 0.09 + K.r() * 0.22, g ? glowH(h) : BKc(h)); }
+  // big crystal spires growing up from the floor near the walls
+  for (let k = 0; k < 7; k++) { const a = k / 7 * 6.2832 + 0.4, d = 9.2 + (k % 2) * 1.6, x = Math.cos(a) * d, z = Math.sin(a) * d; if (inTun([x, y0, z], 2.4)) continue; const col = k % 3 === 0 ? '#8fd0ff' : '#b07af0';
+    K.ico('rock', x, y0 + 0.1, z, [1.0, 0.45, 1.0], 1, (p, q) => shadeC(BKc('#4a4058'), 0.75 + q * 0.3));
+    for (let q = 0; q < 5; q++) { const t = q * 1.3 + a, tl = q ? 0.35 + K.r() * 0.25 : 0.08, dir = [Math.cos(t) * Math.sin(tl) - Math.cos(a) * 0.15, Math.cos(tl), Math.sin(t) * Math.sin(tl) - Math.sin(a) * 0.15], dl = Math.hypot(...dir);
+      bkCrystal(K.m.plain, [x + Math.cos(t) * (q ? 0.35 : 0), y0, z + Math.sin(t) * (q ? 0.35 : 0)], dir.map(v => v / dl), q ? 1.4 + K.r() * 1.2 : 3.2 + K.r() * 1.4, q ? 0.22 : 0.42, q ? BKc(col) : glowH(col)); }
+    K.solid(x - 0.9, y0, z - 0.9, x + 0.9, y0 + 2.6, z + 0.9); F.take(x, z, 1.6); K.light([x, y0 + 2, z], 9, col === '#8fd0ff' ? [0.5, 0.8, 1] : [0.75, 0.5, 1]); }
+  K.light([0, y0 + 5, 0], 18, [0.85, 0.7, 1]); K.light([0, y0 + 1.5, 0], 14, [0.7, 0.6, 1]);
+}
+// ----- the ravine: a long deep crack in the rock, two floors deep, with a ledge path down one side and a stream at the bottom -----
+function bkRavine(K, F) {
+  const yb = -BK.LV, yt = BK.H, Z = F.h * BK.C / 2, open = F.open, cut = 1.0, DW = BK.DW, DH = BK.DH;
+  const wallX = (sd, z, y) => sd * (4.1 + 0.45 * Math.sin(z * 0.37 + y * 0.21 + sd) + 0.25 * Math.sin(z * 1.31 - y * 0.83 + sd * 2) + 0.2 * Math.floor(Math.sin(y * 0.9 + z * 0.05) * 2) / 2);
+  const strata = y => { const b = Math.floor((y + 9) / 1.1) % 4; return ['#8a5a44', '#a8826a', '#6e6266', '#9a7058'][b]; };
+  const top = open ? cut : yt + 0.4;
+  for (const sd of [-1, 1]) bkRockGrid(K, 40, 14, (s, t) => { const z = -Z + 0.3 + s * (2 * Z - 0.6), y = yb - 0.4 + t * (top - yb + 0.4); return [wallX(sd, z, y), y, z]; }, (s, t, p) => shadeC(BKc(strata(p[1] + 0.3 * Math.sin(p[2] * 0.3))), 0.8 + 0.18 * Math.sin(p[2] * 3.1 + p[1] * 5.3)), (x, y, z) => [0, y, z]);
+  // the ends, with their doorways (the top one at the north end, the bottom one at the south end)
+  for (const [sd, dy] of [[-1, 0], [1, yb]]) { const z = sd * (Z - 0.35);
+    bkRockGrid(K, 12, 14, (s, t) => { const x = -4.9 + s * 9.8, y = yb - 0.4 + t * (top - yb + 0.4); return [x, y, z + sd * 0.15 * Math.sin(x * 1.7 + y * 1.1)]; }, (s, t, p) => shadeC(BKc(strata(p[1])), 0.78 + 0.15 * Math.sin(p[0] * 4 + p[1] * 3)), (x, y, zz) => [x, y, 0], (s, t) => { const x = -4.9 + s * 9.8, y = yb - 0.4 + t * (top - yb + 0.4); return !(Math.abs(x) < DW + 0.3 && y > dy - 0.5 && y < dy + DH + 0.25); });
+    // the short tunnel through to the next room
+    for (const w of [-1, 1]) { K.box('rock', w * DW - (w > 0 ? 0 : 0.5), dy, Math.min(z, sd * Z), w * DW + (w > 0 ? 0.5 : 0), dy + DH, Math.max(z, sd * Z), '#6e6266', true); } if (!open || dy + DH < cut) K.box('rock', -DW - 0.5, dy + DH, Math.min(z, sd * Z), DW + 0.5, dy + DH + 0.5, Math.max(z, sd * Z), '#5e5458', true);
+    K.box('rock', -DW, dy - 0.3, Math.min(z, sd * Z) - 0.4, DW, dy, Math.max(z, sd * Z) + 0.4, '#7a6a62', true); }
+  if (!open) bkRockGrid(K, 40, 6, (s, t) => { const z = -Z + 0.3 + s * (2 * Z - 0.6), x = -5 + t * 10; return [x, yt + 0.2 - 0.5 * Math.abs(Math.sin(z * 0.9 + x * 1.3)), z]; }, (s, t, p) => shadeC(BKc('#5e5458'), 0.8 + 0.15 * Math.sin(p[2] * 2 + p[0])), (x, y, z) => [x, yb, z]);
+  // the bottom: stones, and a little stream down the west side
+  K.box('rock', -5, yb - 0.3, -Z, 5, yb, Z, '#7a6a62', true);
+  K.box('plain', -3.7, yb + 0.012, -Z + 0.6, -2.3, yb + 0.03, Z - 0.6, [0.22, 0.42, 0.5, 0.5]);
+  for (let k = 0; k < 30; k++) { const z = -Z + 1 + K.r() * (2 * Z - 2), x = k % 2 ? -3.9 + K.r() * 0.5 : -2.2 - K.r() * 0.6, r = 0.2 + K.r() * 0.35; K.ico('rock', x, yb + r * 0.3, z, [r, r * 0.7, r], 1, (p, q) => shadeC(BKc(q > 0.6 ? '#4f6e44' : '#7a6e72'), 0.72 + q * 0.3)); }
+  for (let k = 0; k < 6; k++) { const z = -Z + 4 + k * 6.5, x = -1 + K.r() * 1.4, r = 0.5 + K.r() * 0.5; K.ico('rock', x, yb + r * 0.4, z, [r, r * 0.8, r * 1.1], 1, (p, q) => shadeC(BKc('#7a6e72'), 0.72 + q * 0.3), (a, b, c) => 0.08 * Math.sin(a * 7 + c * 5)); K.solid(x - r * 0.8, yb, z - r * 0.8, x + r * 0.8, yb + r * 1.1, z + r * 0.8); F.take(x, z, r + 0.3); }
+  // the ledge path: from the north doorway at the top down to the bottom at the south end
+  const zA = -Z + 3.2, zB = Z - 4, yA = 0, x0 = 0.9, x1 = 4.6, py = z => z <= zA ? yA : z >= zB ? yb : yA + (yb - yA) * (z - zA) / (zB - zA);
+  K.box('rock', -DW - 0.3, yb, -Z, x1, yA, zA, '#8a7a6e', true); // the landing inside the north doorway
+  const N = 16; for (let k = 0; k < N; k++) { const za = zA + (zB - zA) * k / N, zb = zA + (zB - zA) * (k + 1) / N, ya = py(za), yb2 = py(zb), col = BKc(k & 1 ? '#8a7a6e' : '#82746a');
+    K.m.rock.quad([x0, ya, za], [x0, yb2, zb], [x1, yb2, zb], [x1, ya, za], col, true); K.m.rock.quad([x0, ya, za], [x0, yb, za], [x0, yb, zb], [x0, yb2, zb], shadeC(col, 0.78), true); K.m.rock.quad([x0, ya, za], [x0, yb2, zb], [x0, yb, zb], [x0, yb, za], shadeC(col, 0.78), true);
+    K.slope([x0, ya, za], [x0, yb2, zb], [x1, yb2, zb], [x1, ya, za]); K.slope([x0, ya, za], [x0, yb, za], [x0, yb, zb], [x0, yb2, zb]); }
+  // a rope rail along its edge, on wooden posts, with lanterns
+  const posts = []; for (let z = zA - 2.6; z <= zB + 0.3; z += 3.2) { const y = py(z), x = x0 + 0.15; if (z > -Z + 0.6 && z < zA && Math.abs(x) < DW + 0.3) continue; K.cyl('wood', x, y, z, 0.07, 0.06, 1.05, 6, '#6a4a32'); posts.push([x, y + 0.95, z]); }
+  for (let k = 0; k + 1 < posts.length; k++) { const a = posts[k], b = posts[k + 1]; K.tube('wood', [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.18, (a[2] + b[2]) / 2], b], 0.025, 4, '#b89a6a'); K.solid(x0 - 0.05, Math.min(a[1], b[1]) - 1, Math.min(a[2], b[2]), x0 + 0.25, Math.max(a[1], b[1]) + 0.1, Math.max(a[2], b[2])); }
+  for (let k = 1; k < posts.length; k += 3) { const [x, y, z] = posts[k]; K.cyl('metal', x, y + 0.08, z, 0.09, 0.07, 0.04, 8, '#2a2a2a'); K.box('plain', x - 0.07, y + 0.12, z - 0.07, x + 0.07, y + 0.32, z + 0.07, glowH('#ffc870')); K.box('metal', x - 0.09, y + 0.32, z - 0.09, x + 0.09, y + 0.36, z + 0.09, '#2a2a2a'); if (!open) K.light([x - 0.5, y + 0.6, z], 9, [1, 0.75, 0.45]); }
+  // glowing moss and little mushrooms on the walls
+  for (let k = 0; k < 40; k++) { const sd = k % 2 ? 1 : -1, z = -Z + 1 + K.r() * (2 * Z - 2), y = yb + 0.6 + K.r() * (Math.min(top, yt) - yb - 1.2), x = wallX(sd, z, y) - sd * 0.12; if (sd > 0 && y < py(z) + 0.4) continue; K.sph('plain', [x, y, z], [0.07 + K.r() * 0.08, 0.05, 0.07 + K.r() * 0.08], 6, glowH(k % 3 ? '#7af0c8' : '#a8f07a')); }
+  K.light([-2.6, yb + 1.2, -Z * 0.5], 10, [0.45, 0.95, 0.8]); K.light([-2.6, yb + 1.2, Z * 0.5], 10, [0.45, 0.95, 0.8]); for (const z of [-Z * 0.75, 0, Z * 0.75]) K.light([0, yb + 4, z], 12, [1, 0.78, 0.55]);
 }
 function bkPool(K, F) {
   const w = F.hw - 1.6, d = F.hd - 1.6; K.box('deck', -w - 0.4, -0.01, -d - 0.4, w + 0.4, 0.05, -d, '#ffffff'); K.box('deck', -w - 0.4, -0.01, d, w + 0.4, 0.05, d + 0.4, '#ffffff'); K.box('deck', -w - 0.4, -0.01, -d, -w, 0.05, d, '#ffffff'); K.box('deck', w, -0.01, -d, w + 0.4, 0.05, d, '#ffffff');
@@ -391,6 +492,9 @@ function bkGrid(pieces) {
 function bkOnFloor(pieces, x, z, rad = 0.4, Gr, l = 0) {
   Gr = Gr || bkGrid(pieces); const C = BK.C, i = Math.round(x / C + (BK.N - 1) / 2), j = Math.round(z / C + (BK.N - 1) / 2), n = Gr.at(i, j, l); if (n < 0) return false;
   const [cx, cz] = bkCellC(i, j), lx = x - cx, lz = z - cz, P = BK_PIECES[pieces[n][0]]; if (P.vert) return false;
+  if (P.cave) { // a cave: only on its bottom, away from its rock walls
+    const p = pieces[n], f = bkFoot(p); if (l !== f.l0 + (f.L - 1)) return false; const [mx, mz] = bkCellC(f.ci, f.cj), u = x - mx, v = z - mz;
+    if (p[0] === 'geode') return Math.hypot(u, v) < 11.8 - rad; const w = p[3] & 1 ? v : u; return Math.abs(w) < 3.4 - rad; }
   if (P.cat !== 'hall') { const e = C / 2 - BK.T - rad; return (Math.abs(lx) <= e || Gr.join(i, j, l, lx > 0 ? 1 : 3) === 'same') && (Math.abs(lz) <= e || Gr.join(i, j, l, lz > 0 ? 2 : 0) === 'same'); }
   const hw = 2 - rad; if (Math.abs(lx) <= hw && Math.abs(lz) <= hw) return true;
   if (Math.abs(lx) <= hw) return Gr.opens(i, j, l, lz < 0 ? 0 : 2); if (Math.abs(lz) <= hw) return Gr.opens(i, j, l, lx < 0 ? 3 : 1); return false;
@@ -399,13 +503,13 @@ function bkOnFloor(pieces, x, z, rad = 0.4, Gr, l = 0) {
 // build the whole base (in base-local coordinates; the caller moves it to the base's spot)
 function bkBuild(pieces, stuff, opt = {}) {
   const K = opt.K || new BKit(!opt.noCollide), C = BK.C, H = BK.H, T = BK.T, Gr = bkGrid(pieces), open = !!(opt.open || opt.roofless), low = !!opt.open, only = opt.lv; BK.open = open; // open: no roof (and low walls in front, for pictures); lv: just that floor (the 3D editor)
-  K.rnd = 12345;
+  K.rnd = 12345; const DF = Object.assign({ frame: true, door: false }, opt.df || BK.df || {});
   const look = n => bkLookOf(pieces[n]);
   // a window in this wall? (either side can have put it there)
   const winAt = (i, j, l, s) => { const k = (a, b, d) => a + ',' + b + ',' + l + ',' + d, n = Gr.at(i, j, l), [dx, dz] = BK_SIDES[s], m = Gr.at(i + dx, j + dz, l), c = n >= 0 && pieces[n][5], d = m >= 0 && pieces[m][5];
     return !!((c && c.win && c.win.includes(k(i, j, s))) || (d && d.win && d.win.includes(k(i + dx, j + dz, (s + 2) % 4)))); };
   // a wall seen from one side, along x from u0 to u1, its face at z = T (the cell is at +z). door: a gap in the middle
-  const wallSide = (L, u0, u1, door, hh, win, niche) => {
+  const wallSide = (L, u0, u1, door, hh, win, niche, lead) => {
     const WW = 2.2, W0 = 1.0, W1 = 2.9, segs = door ? [[u0, -BK.DW], [BK.DW, u1]] : win ? [[u0, -WW], [WW, u1]] : [[u0, u1]];
     if (win) { // a window: wall under and over it, a frame, glass, and (into the rock) a lit hollow with crystals
       K.box(L.wm, -WW, 0, 0, WW, W0, T, L.wc, true); if (hh > W1) K.box(L.wm, -WW, W1, 0, WW, hh, T, L.wc, true);
@@ -427,21 +531,25 @@ function bkBuild(pieces, stuff, opt = {}) {
       if (L.rough) for (let u = a + 0.5; u < b - 0.3; u += 0.9 + K.r() * 0.5) K.ico('rock', u, 0.4 + K.r() * (hh - 1), T + 0.05, [0.45 + K.r() * 0.4, 0.4 + K.r() * 0.6, 0.25], 1, (p, q) => shadeC(BKc(L.rough), 0.7 + q * 0.35), (x, y, z) => 0.06 * Math.sin(x * 11 + y * 7));
       if (L.ribs) for (let u = Math.ceil(a / 2.5) * 2.5; u < b; u += 2.5) if (Math.abs(u) > BK.DW + 0.2 || !door) K.box('metal', u - 0.12, 0, T, u + 0.12, hh, T + 0.1, L.ribs);
     }
-    if (door) { // the doorway: a frame and the wall over it
+    if (door) { // the doorway: a frame (if you want one), the wall over it, and doors (if you want them)
       if (hh > BK.DH) K.box(L.wm, -BK.DW, BK.DH, 0, BK.DW, hh, T, L.wc, true); const fc = L.trim || '#4a4a4a', fm = L.wm === 'rock' ? 'rock' : L.ribs ? 'metal' : 'wood';
-      for (const s of [-1, 1]) K.box(fm, s * BK.DW - (s > 0 ? 0 : 0.14), 0, -0.02, s * BK.DW + (s > 0 ? 0.14 : 0), Math.min(hh, BK.DH + 0.14), T + 0.06, fc);
-      if (hh > BK.DH) K.box(fm, -BK.DW - 0.14, BK.DH, -0.02, BK.DW + 0.14, BK.DH + 0.16, T + 0.06, fc);
+      if (DF.frame) { for (const s of [-1, 1]) K.box(fm, s * BK.DW - (s > 0 ? 0 : 0.14), 0, -0.02, s * BK.DW + (s > 0 ? 0.14 : 0), Math.min(hh, BK.DH + 0.14), T + 0.06, fc);
+        if (hh > BK.DH) K.box(fm, -BK.DW - 0.14, BK.DH, -0.02, BK.DW + 0.14, BK.DH + 0.16, T + 0.06, fc); }
+      if (DF.door && lead && hh > 2) bkDoors(K, L, Math.min(hh, BK.DH));
       K.box(L.fm, -BK.DW, -0.3, -0.001, BK.DW, 0.002, T + 0.001, L.trim || L.fc);
     }
   };
-  const roomWalls = (L, i, j, l, cx, cz, hh, wins) => { for (let s = 0; s < 4; s++) { const J = Gr.join(i, j, l, s); if (J === 'same') continue; const [dx, dz] = BK_SIDES[s], w = wins && J === 'wall' && winAt(i, j, l, s); K.push([cx + dx * C / 2, 0, cz + dz * C / 2], M4.rotY(BK_ANG[s])); wallSide(L, -C / 2, C / 2, J === 'door', low && (s === 1 || s === 2) ? 1.0 : hh, w && !(low && (s === 1 || s === 2)), w && Gr.at(i + dx, j + dz, l) < 0); K.pop(); } };
+  // which side builds the doors of a doorway (only one of the two, and never a cave, which has no walls)
+  const lead = (i, j, l, s) => { const m = Gr.at(i + BK_SIDES[s][0], j + BK_SIDES[s][1], l); return s < 2 || (m >= 0 && !!BK_PIECES[pieces[m][0]].cave); };
+  const roomWalls = (L, i, j, l, cx, cz, hh, wins) => { for (let s = 0; s < 4; s++) { const J = Gr.join(i, j, l, s); if (J === 'same') continue; const [dx, dz] = BK_SIDES[s], w = wins && J === 'wall' && winAt(i, j, l, s); K.push([cx + dx * C / 2, 0, cz + dz * C / 2], M4.rotY(BK_ANG[s])); wallSide(L, -C / 2, C / 2, J === 'door', low && (s === 1 || s === 2) ? 1.0 : hh, w && !(low && (s === 1 || s === 2)), w && Gr.at(i + dx, j + dz, l) < 0, lead(i, j, l, s)); K.pop(); } };
   K.push([0, 0, 0]);
   const cells = [...Gr.g.values()].sort((a, b) => a.c[2] - b.c[2] || a.c[1] - b.c[1] || a.c[0] - b.c[0]);
   for (const { n, c } of cells) {
     if (only != null && c[2] !== only) continue;
     const [i, j, l, , , dl] = c, p = pieces[n], P = BK_PIECES[p[0]], L = look(n), [cx, cz] = bkCellC(i, j), hall = P.cat === 'hall', hh = hall ? BK.HH : H;
     K.push([0, bkFY(l), 0]);
-    if (P.vert) { // stairs, ladders, lifts: walls here, the rest in the piece's own frame below
+    if (P.cave) { // a cave room (geode, ravine): no walls, floor or roof of its own here, it builds its whole shape below
+    } else if (P.vert) { // stairs, ladders, lifts: walls here, the rest in the piece's own frame below
       roomWalls(L, i, j, l, cx, cz, P.tall && dl > 0 ? BK.LV : H);
     } else if (!hall) { // a room cell: floor, ceiling, walls on its sides
       if (P.hole) { // a floor with a hole in the middle of the piece (lava window, pool)
@@ -473,7 +581,7 @@ function bkBuild(pieces, stuff, opt = {}) {
           if (L.beams && !open) for (const z of [-4.2, -2.6]) { for (const sd of [-1, 1]) K.box('wood', sd * 2 - 0.14, 0, z - 0.14, sd * 2 + 0.14, hh, z + 0.14, L.beams); K.box('wood', -2, hh - 0.3, z - 0.15, 2, hh, z + 0.15, L.beams); }
           if (L.ribs && !open) for (const z of [-4.2, -2.6]) { for (const sd of [-1, 1]) K.box('metal', sd * 2 - 0.1, 0, z - 0.1, sd * 2 + 0.1, hh, z + 0.1, L.ribs); K.box('metal', -2, hh - 0.2, z - 0.1, 2, hh, z + 0.1, L.ribs); }
           // the end of the arm at the cell's edge
-          if (J === 'door') { K.push([0, 0, -C / 2], I3); wallSide(L, -2, 2, true, hw2); K.pop(); }
+          if (J === 'door') { K.push([0, 0, -C / 2], I3); wallSide(L, -2, 2, true, hw2, false, false, lead(i, j, l, s)); K.pop(); }
           else if (J !== 'open') { K.push([0, 0, -C / 2], I3); wallSide(L, -2, 2, false, hw2); K.pop(); }
           // a runner rug
           if (L.fm === 'rock') K.box('plain', -0.9, 0.004, -C / 2, 0.9, 0.012, -2, '#7a3a32');
@@ -493,7 +601,7 @@ function bkBuild(pieces, stuff, opt = {}) {
     const P = BK_PIECES[p[0]], f = bkFoot(p); if (!P || !P.fill || Gr.bad.includes(n) || (only != null && !f.cells.some(c => c[2] === only))) return;
     const mx = (f.ci - (BK.N - 1) / 2) * C, mz = (f.cj - (BK.N - 1) / 2) * C, fy = bkFY(f.l0), a = -(p[3] & 3) * Math.PI / 2, R = M4.rotY(a);
     // doors in the piece's own frame (on its top floor)
-    const doors = []; for (const [i, j, l] of f.cells) { if (l !== f.l0) continue; for (let s = 0; s < 4; s++) { const J = Gr.join(i, j, l, s); if (J !== 'door' && J !== 'open' && !(J === 'wall' && winAt(i, j, l, s))) continue; const [cx, cz] = bkCellC(i, j), wx = cx + BK_SIDES[s][0] * C / 2 - mx, wz = cz + BK_SIDES[s][1] * C / 2 - mz; const q = M4.apply3(M4.rotY(-a), [wx, 0, wz]); doors.push([q[0], q[2]]); } }
+    const doors = []; for (const [i, j, l] of f.cells) { if (l !== f.l0 + (P.doorDl || 0)) continue; for (let s = 0; s < 4; s++) { const J = Gr.join(i, j, l, s); if (J !== 'door' && J !== 'open' && !(J === 'wall' && winAt(i, j, l, s))) continue; const [cx, cz] = bkCellC(i, j), wx = cx + BK_SIDES[s][0] * C / 2 - mx, wz = cz + BK_SIDES[s][1] * C / 2 - mz; const q = M4.apply3(M4.rotY(-a), [wx, 0, wz]); doors.push([q[0], q[2]]); } }
     const taken = [], hw = P.w * C / 2 - T - 0.05, hd = P.h * C / 2 - T - 0.05;
     const F = { hw, hd, doors, w: P.w, h: P.h, L: bkLookOf(p), open,
       // for lifts: is there more of the shaft above / below?
