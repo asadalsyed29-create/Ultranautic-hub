@@ -119,6 +119,12 @@ input[type=range]{flex:1;accent-color:#81b64c}
 #pinfo p{margin:3px 0 0;font-size:13px;line-height:1.35;color:#c9c7c3}
 #pinfo button{background:none;border:0;color:#9e9c98;font-size:22px;line-height:1;padding:0 6px;margin-left:auto;font-family:inherit}
 .hid.wl{z-index:5}
+
+.vsearch{width:100%;box-sizing:border-box;background:#262421;border:1px solid #3c3a36;border-radius:6px;color:#fff;font:600 15px inherit;font-family:inherit;padding:10px 12px;margin:4px 0 6px}
+.vchips{display:flex;gap:6px;overflow-x:auto;padding:5px 0;scrollbar-width:none}
+.vchips button{flex:none;background:#302e2b;border:0;border-radius:14px;color:#c9c7c3;font:700 13px inherit;font-family:inherit;padding:6px 11px}
+.vchips button.on{background:#81b64c;color:#fff}
+.mate.von{outline:3px solid #81b64c}
 </style></head><body>
 <div id="app">
   <div class="pbar"><div class="av" id="topAv"></div><div class="pinfo"><div style="display:flex;align-items:center"><div class="pname" id="topName"></div><span class="think" id="topThink">thinking…</span></div><div class="caps" id="topCaps"></div></div></div>
@@ -277,7 +283,7 @@ function banjoHits(G,f,s){var W=G.W,H=G.H,x=f%W,y=(f/W)|0,r=[];for(var dx=-1;dx<
     if(!v||v===WALL||side(v)!==-s||typ(v)===6||isSafe(G,v)||isCloud(typ(v)))continue;var bx=nx+dx,by=ny+dy;if(bx<0||by<0||bx>=W||by>=H)continue;var d=by*W+bx;if(G.b[d])continue;r.push([q,d])}return r}
 function fx(G,u,q){u.x.push([q,G.b[q],G.mv[q]])}
 function promoRule(G,s){var z=G.rules.pz&&G.rules.pz[s];return z||{from:[1],to:G.rules.promo||[5,4,3,2],sq:null}}
-function isPromoSq(G,s,t,P){P=P||promoRule(G,s);if(P.sq)return P.sq.indexOf(t)>=0;if(G.vd){var nq=t+s*G.W;return nq<0||nq>=G.b.length||G.vd[nq]===1}var y=(t/G.W)|0;return s>0?y===G.H-1:y===0}
+function isPromoSq(G,s,t,P){P=P||promoRule(G,s);if(P.sq)return P.sq.indexOf(t)>=0;if(G.vd){for(var nq=t+s*G.W;nq>=0&&nq<G.b.length;nq+=s*G.W)if(G.vd[nq]!==1)return false;return true}var y=(t/G.W)|0;return s>0?y===G.H-1:y===0}
 function make(G,m){
   if(m.k>=20&&m.k<=30)return makeSp(G,m);
   var u0=makeN(G,m),b=G.b,s=u0.turn,v=u0.pv,t=typ(v);u0.x=[];u0.hid=(G.hid||[]).map(function(o){return{q:o.q,v:o.v,n:o.n,sd:o.sd,wl:o.wl,cd:o.cd}});
@@ -450,7 +456,7 @@ function syncRules(){G.rules.check=S.rules.check;G.rules.castle=S.rules.castle;G
     return{a:r.a,b:r.b,how:r.how,res:r.res,own:r.own,sq:r.sq?r.sq.map(parseSq).filter(function(q){return q>=0}):null,side:sd}}).filter(function(r){return r.side!==99});
   var nc={},anyc=false;for(var k0 in S.nocap){if(S.nocap[k0]&&S.nocap[k0].length){nc[k0]=S.nocap[k0].slice();anyc=true}}G.rules.nocap=anyc?nc:null;
   var mv={},any=false;for(var k in S.moves){if(S.moves[k]){mv[k]=S.moves[k];any=true}}G.rules.mv=any?mv:null}
-function setup(kind){
+function setup(kind){if(kind==='variant'&&S.variant&&setupVariant(S.variant))return;
   if(kind==='universe'){S.board.w=Math.max(S.board.w,12);S.board.h=Math.max(S.board.h,12)}
   var W=S.board.w,H=S.board.h+(kind==='universe'?4:(kind==='custom'&&S.board.custom&&S.board.custom.vd)?(S.board.custom.ex||2):0);G=newGame(W,H);syncRules();
   if(kind==='universe'){var o=Math.floor((W-12)/2),R0=[36,30,33,34,29,32,32,29,34,33,30,36],R1=[25,15,21,17,11,14,28,13,12,16,18,24],R2=[19,23,4,2,3,5,6,3,2,4,27,26],R3=[22,10,1,1,1,1,1,1,1,1,10,22];
@@ -761,11 +767,11 @@ var ICON={gear:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7
 var TOOLS=[['play','Play'],['any','Move anywhere'],['spawn','Spawn'],['transform','Transform'],['erase','Erase']];
 function toolbar(){var h='<button class="tb" id="tbSet">'+ICON.gear+'Settings</button>';
   TOOLS.forEach(function(t){h+='<button class="tb'+(tool===t[0]?' on':'')+'" data-tool="'+t[0]+'">'+t[1]+'</button>'});
-  h+='<button class="tb" id="tbMates">Checkmates</button><button class="tb" id="tbUndo">'+ICON.undo+'</button><button class="tb" id="tbRedo">'+ICON.redo+'</button><button class="tb" id="tbFlip">'+ICON.flip+'</button><button class="tb" id="tbNew">'+ICON.plus+'New</button>';
+  h+='<button class="tb" id="tbVar">Variants</button><button class="tb" id="tbMates">Checkmates</button><button class="tb" id="tbUndo">'+ICON.undo+'</button><button class="tb" id="tbRedo">'+ICON.redo+'</button><button class="tb" id="tbFlip">'+ICON.flip+'</button><button class="tb" id="tbNew">'+ICON.plus+'New</button>';
   $('tools').innerHTML=h;palette()}
 $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
   var t=b.getAttribute('data-tool');if(t){hideInfo();tool=t;sel=-1;targets=[];toolbar();render();return}
-  switch(b.id){case 'tbSet':openSettings();break;case 'tbMates':openSettings('mates');break;case 'tbUndo':undo();break;case 'tbRedo':redo1();break;
+  switch(b.id){case 'tbSet':openSettings();break;case 'tbMates':openSettings('mates');break;case 'tbVar':openSettings('variants');break;case 'tbUndo':undo();break;case 'tbRedo':redo1();break;
     case 'tbFlip':S.board.flip=!S.board.flip;save();render();askEval();break;
     case 'tbNew':card('New game','<p>Start a new game?</p>',[['New game','',newGame2],['Cancel','g',null]]);break}});
 function palette(){var el=$('pal');if(tool!=='spawn'&&tool!=='transform'){el.classList.remove('on');return}el.classList.add('on');
@@ -778,7 +784,7 @@ function undo(){if(!hist.length)return;clearTimeout(botTimer);gid++;busy=false;
   for(var i=0;i<steps&&hist.length;i++){redo.push(snapshot());restore(hist.pop())}sel=-1;targets=[];hideCard();hideWarn();hideInfo();render();saveGame();askEval();askThreat()}
 function redo1(){if(!redo.length)return;clearTimeout(botTimer);gid++;busy=false;hist.push(snapshot());restore(redo.pop());sel=-1;targets=[];render();saveGame();askEval();maybeBot()}
 // ---------- settings panel ----------
-var TABS=[['bot','Bot'],['you','You'],['rules','Rules'],['sandbox','Sandbox'],['board','Board'],['pieces','Pieces'],['events','After move…'],['mates','Checkmates']];
+var TABS=[['variants','Variants'],['bot','Bot'],['you','You'],['rules','Rules'],['sandbox','Sandbox'],['board','Board'],['pieces','Pieces'],['events','After move…'],['mates','Checkmates']];
 var curTab='bot';
 function openSettings(tab){curTab=tab||curTab;$('ovSet').classList.add('on');drawTabs();drawTab()}
 function closeSettings(){$('ovSet').classList.remove('on');save();render();askEval();maybeBot()}
@@ -943,7 +949,7 @@ function drawTab(){var h='';
     h+='<div class="row"><div class="l">Save this position as the start<small>Then pick "My position" in Board &gt; Starting position</small></div><button class="btn" data-act="saveStart">Save</button></div>'}
   if(curTab==='board'){h+='<div class="sub">Size: '+G.W+' × '+G.H+'</div>';
     ['top','bottom','left','right'].forEach(function(ed){h+='<div class="row"><div class="l">'+ {top:'Top row',bottom:'Bottom row',left:'Left column',right:'Right column'}[ed]+'</div><button class="btn g" data-grow="'+ed+'" data-d="-1">Remove</button><button class="btn" data-grow="'+ed+'" data-d="1">Add</button></div>'});
-    h+=seg('board.start','Starting position',[['universe','Universe (all pieces)'],['standard','Standard'],['960','Random (960)'],['exotic','Exotic army'],['army','Random army'],['empty','Kings only'],['custom','My position']]);
+    h+=seg('board.start','Starting position',[['universe','Universe (all pieces)'],['standard','Standard'],['960','Random (960)'],['exotic','Exotic army'],['army','Random army'],['empty','Kings only'],['custom','My position']].concat(S.variant?[['variant','Variant: '+vName(S.variant)]]:[]));
     h+=sw('board.coords','Coordinates');h+=sw('board.dots','Show legal moves');h+=sw('board.last','Highlight last move');h+=sw('board.evalBar','Evaluation bar');h+=sw('board.help','Checkmate and stalemate warnings');h+=sw('board.info','Piece info when you tap a piece');
     h+=sw('board.anim','Piece animations');h+=sw('board.flip','Flip board');h+=sw('board.sound','Sounds');h+=range('board.vol','Volume',0,100,'%');
     h+=sw('eventNotes','Show a note when an "After move" change happens');
@@ -954,9 +960,10 @@ function drawTab(){var h='';
   if(curTab==='events'){h+='<div style="color:#bdbcb8;font-weight:600;font-size:14px;line-height:1.5;padding-top:10px">Each change happens right after that many moves have been played in the game (your moves and the bot\'s moves each count as 1, so move 10 is after 5 moves each). Moves played so far: <b>'+movesMade+'</b></div>';
     S.events.forEach(function(e,i){h+=eventRow(e,i)});
     h+='<div class="sub">Add a change</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+Object.keys(EVTYPES).map(function(k){return '<button class="tb" data-act="addEv" data-w="'+k+'">'+EVTYPES[k]+'</button>'}).join('')+'</div>'}
+  if(curTab==='variants')h+=variantsUI();
   if(curTab==='mates'){h+=editorUI()+'<div class="sub">Famous checkmates</div><div style="color:#bdbcb8;font-weight:600;font-size:14px;padding-top:4px">Tap one to see how it looks. The mating move plays by itself.</div><div class="mates">'+MATES.map(function(m,i){return '<button class="mate" data-mate="'+i+'"><canvas width="160" height="160" data-mc="'+i+'"></canvas><b>'+esc(m.name)+'</b><small>'+esc(m.how)+'</small></button>'}).join('')+'</div>'}
   var bdy=$('setBody'),st0=bdy.scrollTop;bdy.innerHTML=h;bdy.scrollTop=st0;
-  if(curTab==='mates')drawMini();if(curTab==='events')bindEventSelects()}
+  if(curTab==='mates')drawMini();if(curTab==='variants')drawVMini();if(curTab==='events')bindEventSelects()}
 function eventRow(e,i){var h='<div class="ev" data-ev="'+i+'"><div class="r"><b style="flex:1">'+EVTYPES[e.what]+'</b><span style="font-weight:700;color:#bdbcb8">after move</span><input class="t n" type="number" inputmode="numeric" data-evk="n" value="'+(e.n||0)+'" min="0"><button class="x" data-act="delEv">Delete</button></div><div class="r">';
   if(/Elo$/.test(e.what))h+='<span>New Elo</span><input class="t n" type="number" data-evk="val" value="'+esc(e.val||'')+'">';
   if(/Name$/.test(e.what))h+='<span>New name</span><input class="t" data-evk="val" value="'+esc(e.val||'')+'" maxlength="30">';
@@ -1005,6 +1012,10 @@ $('setBody').addEventListener('click',function(e){var t=e.target,b;
   if((b=t.closest('[data-mvn]'))){var C3=custOf(mvPiece);C3.n=!C3.n;setMoves(C3);return}
   if((b=t.closest('[data-mvreset]'))){delete S.moves[mvPiece];syncRules();save();drawTab();return}
   if((b=t.closest('[data-grow]'))){if(resize(b.getAttribute('data-grow'),+b.getAttribute('data-d'))){hist.push(snapshot());save();render()}drawTab();return}
+  if((b=t.closest('[data-var]'))){closeSettings();applyVariant(b.getAttribute('data-var'));return}
+  if((b=t.closest('[data-vf]'))){var kv=b.getAttribute('data-vf').split(':');vFilter[kv[0]]=kv[1]||(kv[0]==='r'?'*':'');vFilter.n=60;drawTab();return}
+  if(t.closest('[data-vmore]')){vFilter.n+=60;drawTab();return}
+  if(t.closest('[data-vback]')){S.board.start='universe';S.board.w=12;S.board.h=12;S.rules.check=true;S.rules.castle=true;S.rules.double=true;S.rules.kingCapture=false;S.ruleText='';['you','bot'].forEach(function(r){S.promo[r]={from:[1],to:[5,4,3,2],sq:null}});save();closeSettings();newGame2();return}
   if((b=t.closest('[data-mate]'))){showMate(MATES[+b.getAttribute('data-mate')]);return}
   var ev=t.closest('[data-ev]'),E2=ev?S.events[+ev.getAttribute('data-ev')]:null;
   if(E2&&(b=t.closest('[data-evpic]'))){E2.pic={p:b.getAttribute('data-evpic')};save();drawTab();return}
@@ -1022,6 +1033,7 @@ $('setBody').addEventListener('click',function(e){var t=e.target,b;
         if(act==='clearAll'||(act==='clearW'&&pv>0)||(act==='clearB'&&pv<0))G.b[i]=0;if(act==='swapCol')G.b[i]=-pv}render();saveGame();toast('Done')}
     if(act==='saveStart'){S.board.custom={W:G.W,H:G.H,b:Array.from(G.b),turn:G.turn,vd:G.vd?Array.from(G.vd):null,ro:G.ro||0,ex:exRows()};S.board.start='custom';save();drawTab();toast('Saved as your starting position')}}});
 $('setBody').addEventListener('input',function(e){var t=e.target,k;
+  if(t.id==='vSearch'){vFilter.q=t.value;vFilter.n=60;var pos=t.selectionStart;drawTab();var s2=$('vSearch');if(s2){s2.focus();try{s2.setSelectionRange(pos,pos)}catch(_){}}return}
   if(t.id==='ruleBox'){S.ruleText=t.value;$('ruleCheck').innerHTML=ruleCheckHTML(parseRules(t.value));syncRules();save();return}
   if((k=t.getAttribute('data-rng'))){setk(k,+t.value);var o=$('setBody').querySelector('[data-rv="'+k+'"]');if(o)o.textContent=t.value+(/speed/.test(k)?'ms':'%')}
   if((k=t.getAttribute('data-txt'))){setk(k,t.value)}
@@ -1067,6 +1079,98 @@ function drawMini(){var imgs={};var cs=$('setBody').querySelectorAll('[data-mc]'
     rows.forEach(function(row,r){var fx=0;for(var i=0;i<row.length;i++){var ch=row[i];if(/\d/.test(ch)){fx+=+ch;continue}var v=map[ch.toLowerCase()]*(ch===ch.toUpperCase()?1:-1);
       (function(v,fx,r){var im=new Image();im.onload=function(){x.drawImage(im,fx*z,r*z,z,z)};im.src=img(v)})(v,fx,r);fx++}})})}
 // ---------- start ----------
+// ---------- variants ----------
+var VSHAPES=[
+  {k:'classic',n:'Classic',d:'the normal 8x8 board',W:8,H:8,f:function(){return 1}},
+  {k:'big',n:'Big',d:'a 10x10 board',W:10,H:10,f:function(){return 1}},
+  {k:'huge',n:'Huge',d:'a 12x12 board',W:12,H:12,f:function(){return 1}},
+  {k:'mini',n:'Mini',d:'a tiny 6x6 board',W:6,H:6,f:function(){return 1}},
+  {k:'tall',n:'Tall',d:'a long 8x12 board',W:8,H:12,f:function(){return 1}},
+  {k:'wide',n:'Wide',d:'a wide 12x8 board',W:12,H:8,f:function(){return 1}},
+  {k:'x',n:'X',d:'the board is an X',W:12,H:12,f:function(x,y,W,H){return y<2||y>=H-2||Math.abs(x-y)<=1||Math.abs(x+y-(W-1))<=1}},
+  {k:'diagonal',n:'Diagonal',d:'the board is turned on its corner like a diamond',W:12,H:12,f:function(x,y,W,H){return Math.abs(x-(W-1)/2)+Math.abs(y-(H-1)/2)<=7}},
+  {k:'plus',n:'Plus',d:'the board is a plus sign',W:12,H:12,f:function(x,y,W,H){return (x>=3&&x<=8)||(y>=3&&y<=8)||y<2||y>=H-2}},
+  {k:'ring',n:'Ring',d:'the board has a big hole in the middle',W:10,H:10,f:function(x,y){return !(x>=3&&x<=6&&y>=4&&y<=5)}},
+  {k:'hourglass',n:'Hourglass',d:'the board gets narrow in the middle',W:10,H:10,f:function(x,y,W,H){var m=Math.min(y,H-1-y);return Math.abs(x-(W-1)/2)<=1.5+m}},
+  {k:'circle',n:'Round',d:'the board is a circle',W:12,H:12,f:function(x,y,W,H){var dx=x-(W-1)/2,dy=y-(H-1)/2;return dx*dx+dy*dy<=38}},
+  {k:'cheese',n:'Swiss cheese',d:'the board is full of holes',W:10,H:10,f:function(x,y){return y<2||y>7||((x*7+y*13)%9)>1}},
+  {k:'corridor',n:'Corridor',d:'only a narrow path joins the two sides',W:10,H:12,f:function(x,y,W,H){return y<3||y>=H-3||(x>=3&&x<=6)}},
+  {k:'islands',n:'Two islands',d:'two halves joined by two bridges',W:10,H:12,f:function(x,y,W,H){return !(y>=5&&y<=6)||x===1||x===8}},
+  {k:'zigzag',n:'Zigzag',d:'the sides of the board zigzag',W:12,H:12,f:function(x,y,W){var e=(y%4<2)?0:2;return x>=e&&x<W-2+e}}];
+var VARMIES=[
+  {k:'std',n:'Normal pieces',row:[4,2,3,5,6,3,2,4],pw:1},
+  {k:'exo',n:'Exotic army',row:[24,17,11,14,6,13,16,4],pw:10},
+  {k:'queens',n:'All queens',row:[5,5,5,5,6,5,5,5],pw:1},
+  {k:'knights',n:'Knights only',row:[2,2,2,2,6,2,2,2],pw:1},
+  {k:'fairy',n:'Fairy pieces',row:[8,7,9,7,6,9,7,8],pw:1},
+  {k:'space',n:'Space pieces',row:[12,11,13,28,6,14,11,12],pw:10},
+  {k:'objects',n:'Objects',row:[25,18,21,17,6,19,22,23],pw:1},
+  {k:'power',n:'Power pieces',row:[36,30,33,34,6,29,32,36],pw:1},
+  {k:'toons',n:'Toons',row:[4,49,41,39,6,50,2,4],pw:40},
+  {k:'random',n:'Random army',row:null,pw:1},
+  {k:'pawns',n:'Pawn wall',row:[1,1,1,1,6,1,1,1],pw:1,extra:1},
+  {k:'rb',n:'Rooks and bishops',row:[4,3,4,3,6,3,4,3],pw:1}];
+var VRULES=[
+  {k:'',n:'',d:''},
+  {k:'up',n:'Any piece can upgrade',d:'every piece, not just pawns, upgrades at the far side'},
+  {k:'kc',n:'Capture the king',d:'no check: you win by taking the king'},
+  {k:'slow',n:'No castling or pawn jumps',d:'no castling and pawns only move 1 square'},
+  {k:'stale',n:'Stalemate wins',d:'stalemating the other side wins'},
+  {k:'queen',n:'Take the queen',d:'taking a queen wins the game'}];
+var VARIANTS=(function(){var all=[],seen={};
+  function add(s,a,r){var id=s+'.'+a+'.'+r;if(seen[id])return;seen[id]=1;all.push(id)}
+  VSHAPES.forEach(function(s){add(s.k,'std','')});
+  VSHAPES.forEach(function(s){VRULES.forEach(function(r){add(s.k,'std',r.k)})});
+  VSHAPES.forEach(function(s){VARMIES.forEach(function(a){add(s.k,a.k,'')})});
+  VARMIES.forEach(function(a){VRULES.forEach(function(r){add('classic',a.k,r.k)})});
+  var h=7,rest=[];VSHAPES.forEach(function(s){VARMIES.forEach(function(a){VRULES.forEach(function(r){if(r.k)rest.push([s.k,a.k,r.k])})})});
+  rest.sort(function(p,q){var hp=0,hq=0,i,a=p.join(),b=q.join();for(i=0;i<a.length;i++)hp=(hp*31+a.charCodeAt(i))|0;for(i=0;i<b.length;i++)hq=(hq*31+b.charCodeAt(i))|0;return hp-hq});
+  for(var i=0;i<rest.length&&all.length<500;i++)add(rest[i][0],rest[i][1],rest[i][2]);
+  return all})();
+function vParts(id){var p=id.split('.');return{s:VSHAPES.filter(function(x){return x.k===p[0]})[0],a:VARMIES.filter(function(x){return x.k===p[1]})[0],r:VRULES.filter(function(x){return x.k===p[2]})[0]}}
+function vName(id){var P=vParts(id),n=P.s.k==='classic'?'':P.s.n+' board';if(P.a.k!=='std')n+=(n?': ':'')+P.a.n;if(P.r.k)n+=(n?', ':'')+P.r.n.toLowerCase();if(!n)n='Classic chess';return n.charAt(0).toUpperCase()+n.slice(1)}
+function vDesc(id){var P=vParts(id),t='Chess, but '+P.s.d;if(P.a.k!=='std')t+=', with '+P.a.n.toLowerCase();if(P.r.k)t+=', and '+P.r.d;return t+'.'}
+function vMask(sh){var W=sh.W,H=sh.H,m=[];for(var y=0;y<H;y++)for(var x=0;x<W;x++)m.push(sh.f(x,y,W,H)?1:0);return m}
+function vRow(a,W){var row=a.row;if(!row){var pool=[2,3,4,5,7,8,9,11,12,13,14,15,16,17,18,19,21,22,23,24,25,26,27,28].filter(function(t){return PT().indexOf(t)>=0});if(!pool.length)pool=[5];row=[0,1,2,3,4,5,6,7].map(function(i){return i===4?6:pool[(Math.random()*pool.length)|0]})}
+  var line=[],off=Math.floor((W-8)/2);for(var x=0;x<W;x++){var t=row[((x-off)%8+8)%8];if(t===6&&x-off!==4)t=row===a.row&&a.k==='queens'?5:(a.k==='std'?5:4);line.push(t)}
+  if(W<8){line=[];var st=Math.max(0,Math.min(4-Math.floor(W/2),8-W));for(x=0;x<W;x++)line.push(row[st+x])}
+  return line}
+function vPlace(G,mask,a){var W=G.W,H=G.H,line=vRow(a,W),kx=-1,back=[],pawn=[],third=[];
+  for(var x=0;x<W;x++){var c=[];for(var y=0;y<Math.floor(H/2)-1;y++)if(mask[y*W+x])c.push(y);back[x]=c.length?c[0]:-1;pawn[x]=c.length>1?c[1]:-1;third[x]=c.length>2?c[2]:-1;if(line[x]===6)kx=x}
+  if(kx<0||back[kx]<0){var best=-1,bd=99;for(x=0;x<W;x++)if(back[x]>=0&&Math.abs(x-W/2)<bd){bd=Math.abs(x-W/2);best=x}if(kx>=0)line[kx]=line[best];kx=best;line[kx]=6}
+  for(x=0;x<W;x++){var put=function(y,v){if(y<0||!v)return;G.b[y*W+x]=v;G.b[(H-1-y)*W+x]=-v};
+    if(back[x]>=0)put(back[x],line[x]);if(pawn[x]>=0)put(pawn[x],a.pw);if(a.extra&&third[x]>=0&&H>=8)put(third[x],1)}}
+function setupVariant(id){var P=vParts(id);if(!P.s||!P.a||!P.r)return false;var sh=P.s,W=sh.W,H=sh.H;G=newGame(W,H);syncRules();
+  var m=vMask(sh);if(m.indexOf(0)>=0){G.vd=m.map(function(v){return v?0:1});G.ro=0;for(var q=0;q<m.length;q++)if(!m[q])G.b[q]=WALL}
+  vPlace(G,m,P.a);return true}
+function applyVariant(id){var P=vParts(id);S.variant=id;S.board.start='variant';S.board.w=P.s.W;S.board.h=P.s.H;
+  S.rules.check=true;S.rules.castle=true;S.rules.double=true;S.rules.kingCapture=false;S.ruleText='';
+  ['you','bot'].forEach(function(r){S.promo[r]={from:[1],to:[5,4,3,2],sq:null}});
+  if(P.r.k==='up')['you','bot'].forEach(function(r){S.promo[r].from=TYPES.filter(function(t){return t!==6&&t!==5&&!CLP[t]})});
+  if(P.r.k==='kc'){S.rules.check=false;S.rules.kingCapture=true}
+  if(P.r.k==='slow'){S.rules.castle=false;S.rules.double=false}
+  if(P.r.k==='stale')S.ruleText='stalemate = win';
+  if(P.r.k==='queen')S.ruleText='piece takes queen = win';
+  if(P.a.k!=='std'&&P.a.row)P.a.row.forEach(function(t){var i=(S.off||[]).indexOf(t);if(i>=0)S.off.splice(i,1)});
+  if(P.a.pw!==1){var j=(S.off||[]).indexOf(P.a.pw);if(j>=0)S.off.splice(j,1)}
+  save();newGame2();toast(vName(id))}
+var vFilter={q:'',s:'',a:'',r:'*',n:60};
+function variantsUI(){var h='<div style="color:#bdbcb8;font-weight:600;font-size:14px;padding:6px 0">'+VARIANTS.length+' variants. Pick one to start a new game with it. You can still change anything in the other settings afterwards.</div>';
+  h+='<input id="vSearch" class="vsearch" placeholder="Search variants" value="'+esc(vFilter.q)+'">';
+  function chips(key,list,allLabel){var c='<div class="vchips"><button data-vf="'+key+':" class="'+(!vFilter[key]||vFilter[key]==='*'?'on':'')+'">'+allLabel+'</button>';
+    list.forEach(function(x){c+='<button data-vf="'+key+':'+x.k+'" class="'+(vFilter[key]===x.k&&!(key==='r'&&vFilter.r==='*')?'on':'')+'">'+(x.n||'Normal rules')+'</button>'});return c+'</div>'}
+  h+=chips('s',VSHAPES,'Any board')+chips('a',VARMIES,'Any pieces')+chips('r',VRULES,'Any rules');
+  var q=vFilter.q.toLowerCase(),list=VARIANTS.filter(function(id){var p=id.split('.');if(vFilter.s&&p[0]!==vFilter.s)return false;if(vFilter.a&&p[1]!==vFilter.a)return false;if(vFilter.r!=='*'&&p[2]!==vFilter.r)return false;return !q||(vName(id)+' '+vDesc(id)).toLowerCase().indexOf(q)>=0});
+  h+='<div class="sub">'+list.length+' found</div><div class="mates">';
+  list.slice(0,vFilter.n).forEach(function(id){h+='<button class="mate'+(S.board.start==='variant'&&S.variant===id?' von':'')+'" data-var="'+id+'"><canvas data-vc="'+id+'" width="160" height="160"></canvas><b>'+esc(vName(id))+'</b><small>'+esc(vDesc(id))+'</small></button>'});
+  h+='</div>';if(list.length>vFilter.n)h+='<button class="btn" data-vmore="1" style="width:100%;margin:6px 0 14px">Show more ('+(list.length-vFilter.n)+' left)</button>';
+  if(S.board.start==='variant')h+='<button class="btn" data-vback="1" style="width:100%;margin:6px 0 14px">Back to the Universe board</button>';
+  return h}
+function drawVMini(){$('setBody').querySelectorAll('[data-vc]').forEach(function(c){var id=c.getAttribute('data-vc'),P=vParts(id),sh=P.s,x=c.getContext('2d'),W=sh.W,H=sh.H,z=Math.floor(160/Math.max(W,H)),ox=(160-W*z)/2,oy=(160-H*z)/2;
+    var m=vMask(sh),g={W:W,H:H,b:new Int16Array(W*H)};vPlace(g,m,P.a.row?P.a:VARMIES[0]);x.fillStyle='#262421';x.fillRect(0,0,160,160);
+    for(var y=0;y<H;y++)for(var xx=0;xx<W;xx++){var q=y*W+xx;if(!m[q])continue;var px=ox+xx*z,py=oy+(H-1-y)*z;x.fillStyle=(xx+y)%2?LIGHT:DARK;x.fillRect(px,py,z,z);var v=g.b[q];
+      if(v){var im=new Image();im.src=img(v);(function(im,px,py){var dr=function(){x.drawImage(im,px,py,z,z)};if(im.complete)dr();else im.onload=dr})(im,px,py)}}})}
+
 function build(){toolbar();if(!loadGame())newGame2();else{render(true);askEval();maybeBot();askThreat()}}
 window.addEventListener('resize',function(){render()});
 build();
