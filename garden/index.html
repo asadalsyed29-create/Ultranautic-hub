@@ -6,7 +6,7 @@
 <title>Space Fruit Garden</title>
 <meta name="theme-color" content="#0c0e18">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -38,6 +38,7 @@
   <button id="jumpBtn">Jump</button>
   <button id="actionBtn" class="hidden"></button>
   <button id="actionBtn2" class="hidden"></button>
+  <div id="placeBar" class="hidden"><button id="placeSize">Size: Normal</button><button id="placeGo">Place</button><button id="placeCancel">Cancel</button></div>
   <div id="toast"></div>
 
   <div id="boothPanel" class="panel hidden">
@@ -104,8 +105,8 @@
 <script src="js/fruit.js?v=4"></script>
 <script src="js/world.js?v=5"></script>
 <script src="js/sound.js?v=2"></script>
-<script src="js/save.js?v=3"></script>
-<script src="js/game.js?v=5"></script>
+<script src="js/save.js?v=4"></script>
+<script src="js/game.js?v=6"></script>
 <script>if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>

@@ -107,3 +107,7 @@ body:not(.phone) #actionBtn2 { right: 20px; bottom: 30px; }
 button.warn { background: #8a3a2a; border-color: #b0503a; color: #fff; }
 #card em { font-style: italic; color: #e8d8a0; font-size: 14px; }
 #card em:empty { display: none; }
+#placeBar { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; gap: 8px; }
+#placeBar button { padding: 12px 18px; font-size: 16px; background: rgba(26,32,32,0.92); white-space: nowrap; }
+#placeBar #placeGo { background: rgba(111,154,60,0.95); border-color: #8ab850; color: #10160a; font-weight: 600; }
+#placeBar #placeGo:disabled { background: rgba(60,30,30,0.92); color: #d8b4b0; border-color: #7a4a44; opacity: 1; }
