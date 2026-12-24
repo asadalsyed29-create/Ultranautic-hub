@@ -141,7 +141,7 @@ input[type=range]{flex:1;accent-color:#81b64c}
 #geo .gbar .av img{width:100%;height:100%}
 #geo .think{width:10px;height:10px;border-radius:50%;background:#81b64c;display:inline-block;animation:gpulse 1s infinite}
 @keyframes gpulse{50%{opacity:.25}}
-#geoB{padding:4px 6px}
+#geoB{padding:4px 6px;touch-action:manipulation}
 #geoMsg{text-align:center;font-weight:800;font-size:18px;padding:10px;min-height:20px}
 .vchips.wrap{flex-wrap:wrap;overflow:visible}
 .vrules{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;padding:8px 0}
@@ -797,6 +797,7 @@ function apply(m,who){ // who: 'you'|'bot'
   else if(!G.rules.check){if(!legal(G,G.turn,{}).length){var st0=G.rules.stale;end=st0==='win'?{title:'Stuck',text:(G.turn>0?'Black':'White')+' wins: the other side can\'t move',win:-G.turn,mate:true}:st0==='lose'?{title:'Stuck',text:(G.turn>0?'White':'Black')+' wins',win:G.turn,mate:true}:{title:'No moves',text:'Draw',win:0}}}
   else if(G.rules.check){var lm=legal(G,G.turn,{});if(!lm.length&&!end){if(chk){end={title:'Checkmate',text:(G.turn>0?'Black':'White')+' wins',win:-G.turn,mate:true};label+='#'}else{var st=G.rules.stale;end=st==='win'?{title:'Stalemate',text:(G.turn>0?'Black':'White')+' wins (stalemate counts as a win)',win:-G.turn,mate:true}:st==='lose'?{title:'Stalemate',text:(G.turn>0?'White':'Black')+' wins (stalemate counts as a loss)',win:G.turn,mate:true}:{title:'Stalemate',text:'Draw',win:0}}}}
   var we=wipeEnd();if(we)end=we;
+  if(!end){var ge=gravEnd();if(ge)end=ge}
   if(wc===1||wc===-1)label+='#';
   if(chk&&label.slice(-1)!=='#')label+='+';
   sanList.push(label);
@@ -951,6 +952,17 @@ function card(title,body,btns){$('cardT').textContent=title;$('cardBody').innerH
   $('ovMsg').classList.add('on')}
 function hideCard(){$('ovMsg').classList.remove('on')}
 // a side with no pieces at all has lost, whatever the other rules say
+// gravity games: a draw once nobody can win anymore
+function gravEnd(){var F=G.rules.fx;if(!F||!F.grav)return null;
+  var k=Array.prototype.join.call(G.b,',')+'|'+G.turn,rep=0,n=0,quiet=0,cnt=0,i,v;for(i=0;i<G.b.length;i++){v=G.b[i];if(v&&v!==WALL)cnt++}
+  var mat={1:[],'-1':[]};for(i=0;i<G.b.length;i++){v=G.b[i];if(!v||v===WALL)continue;var t=typ(v);if(t!==6)mat[side(v)>0?1:-1].push(t)}
+  var weak=function(a){return !a.length||(a.length===1&&(a[0]===2||a[0]===3))};
+  if(weak(mat[1])&&weak(mat[-1]))return{title:'Draw',text:'Nobody has enough pieces left to checkmate',win:0};
+  for(i=hist.length-1;i>=0;i--){var h=hist[i].G;if(h.b.length!==G.b.length)break;if(h.b.join(',')+'|'+h.turn===k)rep++;
+    if(quiet===n){var c=0;for(var j=0;j<h.b.length;j++){v=h.b[j];if(v&&v!==WALL)c++}if(c===cnt)quiet++}n++}
+  if(rep>=2)return{title:'Draw',text:'The same position came back 3 times',win:0};
+  if(quiet>=40)return{title:'Draw',text:'20 moves each with no capture: nobody can win',win:0};
+  return null}
 function wipeEnd(){var w=0,bl=0;for(var i=0;i<G.b.length;i++){var v=G.b[i];if(!v||v===WALL)continue;if(side(v)>0)w++;else bl++}
   if(w&&!bl)return{title:'Wiped out',text:'White wins: Black has no pieces left',win:1,mate:true};if(bl&&!w)return{title:'Wiped out',text:'Black wins: White has no pieces left',win:-1,mate:true};return null}
 function checkWipe(){if(over||demo)return;var we=wipeEnd();if(!we)return;over=we;play('gameend');render();if(S.rules.endCard)setTimeout(function(){showEnd(we)},450)}
@@ -2539,7 +2551,7 @@ var IDEAS=[
   {g:'Turns',k:'triple',n:'Triple move',d:'Each turn you make three moves. There is no check: take the king to win.',W:8,H:8,place:function(G){iStd(G)},set:iAll(iFx({multi:3}),iNoCheck)},
   {g:'Turns',k:'progressive',n:'Growing turns',d:'White makes 1 move, then Black makes 2, then White makes 3, and so on, up to 5 moves a turn. There is no check: take the king to win.',W:8,H:8,place:function(G){iStd(G)},set:iAll(iFx({prog:5}),iNoCheck)},
   {g:'Turns',k:'anti',n:'Give it all away',d:'If you can take, you have to. The first side to lose all its pieces, or get stuck, wins. There are no kings: a Star stands where the king would.',W:8,H:8,place:function(G){iStd(G,iSwap(R8,6,13))},set:iAll(iFx({anti:1}),function(S){S.rules.check=false;S.rules.castle=false;S.rules.kingCapture=false})},
-  {g:'Turns',k:'gravity',n:'Gravity',d:'Every 3 moves (after each of Black\'s 3rd, 6th, 9th... moves), every piece falls down toward White\'s side until it lands on something. In between, pieces stay where they are, so you have 3 moves to set up an attack. Black starts on a shelf with a hole at each end.',W:8,H:10,place:function(G){for(var x=0;x<8;x++){G.b[x]=R8[x];G.b[8+x]=1;G.b[64+x]=-1;G.b[72+x]=-R8[x];if(x&&x<7)G.b[40+x]=WALL}var g={b:G.b,mv:G.mv||new Uint8Array(80),W:8,H:10,vd:G.vd};gravity(g,{x:[]})},set:iAll(iFx({grav:3}),function(S){S.rules.castle=false;S.rules.double=false})},
+  {g:'Turns',k:'gravity',n:'Gravity',d:'After every move, every piece falls down toward White\'s side until it lands on something. Black starts on a shelf with a hole at each end. When nobody can win anymore, the game ends in a draw.',W:8,H:10,place:function(G){for(var x=0;x<8;x++){G.b[x]=R8[x];G.b[8+x]=1;G.b[64+x]=-1;G.b[72+x]=-R8[x];if(x&&x<7)G.b[40+x]=WALL}var g={b:G.b,mv:G.mv||new Uint8Array(80),W:8,H:10,vd:G.vd};gravity(g,{x:[]})},set:iAll(iFx({grav:1}),function(S){S.rules.castle=false;S.rules.double=false})},
   // squares
   {g:'Squares',k:'cylinder',n:'Cylinder',d:'The left and right edges are joined, like a board wrapped around a can. A piece that leaves one side comes back on the other.',W:8,H:8,place:function(G){iStd(G)},set:iAll(iFx({wrap:1}),function(S){S.rules.castle=false})},
   {g:'Squares',k:'cube',n:'Unfolded cube',d:'A cube unfolded flat: six 4x4 faces. Each army starts on its own face, and the middle band wraps around like the sides of a cube.',W:16,H:12,f:function(x,y){return(y>=4&&y<=7)||(x>=4&&x<=7)},place:function(G){var W=16,r0=[0,0,0,0,4,6,5,3],r1=[0,0,0,0,1,1,1,1],r2=[0,0,0,0,0,2,2,0];iRows(G,[r0,r1,r2])},set:iAll(iFx({wrap:1}),function(S){S.rules.castle=false})},
@@ -3023,7 +3035,7 @@ var GEO=(function(){
   function botMove(B,P,side,elo){var ms=legal(B,P,side);if(!ms.length)return null;var depth=elo<700?1:elo<1700?2:elo<2400?3:4,noise=Math.max(0,(1600-elo)/8);nodes=0;
     var best=null,bs=-1e9;ms.forEach(function(m){var u=make(P,m),sc=-search(B,P,depth-1,-1e9,1e9,-side)+Math.random()*noise;unmake(P,u);if(sc>bs){bs=sc;best=m}});return best}
   // ---- game UI ----
-  var g=null;
+  var g=null,lastPU=0;
   function el(){var o=document.getElementById('geo');if(o)return o;o=document.createElement('div');o.id='geo';
     o.innerHTML='<div class="gtop"><button class="btn g" data-g="back">Back</button><b id="geoT"></b><span style="flex:1"></span><button class="btn g" data-g="undo">Take back</button><button class="btn g" data-g="new">New</button></div>'+
       '<div class="gbar" id="geoTop"></div><div id="geoB"></div><div class="gbar" id="geoBot"></div><div id="geoMsg"></div>';
@@ -3031,7 +3043,9 @@ var GEO=(function(){
     o.addEventListener('click',function(e){var b=e.target.closest('[data-g]');if(b){var a=b.getAttribute('data-g');
         if(a==='back'){o.classList.remove('on');g=null;return}if(a==='new'){start(g.k);return}
         if(a==='undo'){if(!g.hist.length||g.busy)return;var back=g.P.turn===g.me?2:1;while(back--&&g.hist.length){var h=g.hist.pop();g.P.b=h.b;g.P.turn=h.turn;g.last=h.last}g.over=null;g.sel=-1;draw();return}}
-      var c=e.target.closest('[data-c]');if(c)tap(+c.getAttribute('data-c'))});return o}
+      if(Date.now()-lastPU<600)return;var c=e.target.closest('[data-c]');if(c)tap(+c.getAttribute('data-c'))});
+    // phones: pick the square under the finger when it lifts, even if the board was redrawn meanwhile
+    o.addEventListener('pointerup',function(e){if(!g||e.button>0)return;var t=document.elementFromPoint(e.clientX,e.clientY),c=t&&t.closest&&t.closest('#geoB [data-c]');if(!c)return;lastPU=Date.now();e.preventDefault();tap(+c.getAttribute('data-c'))});return o}
   window.addEventListener('resize',function(){if(g&&document.getElementById('geo')&&document.getElementById('geo').classList.contains('on'))draw()});
   function start(k){var B=board(k),P={b:new Int8Array(B.n),turn:1};B.setup(P.b);P.st=P.b.slice();
     g={k:k,B:B,P:P,me:1,sel:-1,tg:[],last:null,hist:[],over:null,busy:false};var o=el();o.classList.add('on');document.getElementById('geoT').textContent=BOARDS[k].n;draw()}
