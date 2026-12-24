@@ -1016,7 +1016,7 @@ $('setBody').addEventListener('click',function(e){var t=e.target,b;
   if((b=t.closest('[data-vt]'))){vFilter.t=+b.getAttribute('data-vt');drawTab();return}
   if((b=t.closest('[data-vf]'))){var kv=b.getAttribute('data-vf').split(':');vFilter[kv[0]]=kv[1]||(kv[0]==='r'?'*':'');vFilter.n=60;drawTab();return}
   if(t.closest('[data-vmore]')){vFilter.n+=60;drawTab();return}
-  if(t.closest('[data-vback]')){S.board.start='universe';S.board.w=12;S.board.h=12;S.rules.check=true;S.rules.castle=true;S.rules.double=true;S.rules.kingCapture=false;S.ruleText='';['you','bot'].forEach(function(r){S.promo[r]={from:[1],to:[5,4,3,2],sq:null}});save();closeSettings();newGame2();return}
+  if(t.closest('[data-vback]')){S.board.start='universe';S.board.w=12;S.board.h=12;S.rules.check=true;S.rules.castle=true;S.rules.double=true;S.rules.kingCapture=false;S.ruleText='';['you','bot'].forEach(function(r){S.promo[r]={from:[1],to:[5,4,3,2],sq:null}});if(S._pre){S.moves=S._pre.moves;S.safe=S._pre.safe;S.nocap=S._pre.nocap;S.events=S._pre.events;S.bot.anywhere=S._pre.anywhere;delete S._pre}save();closeSettings();newGame2();return}
   if((b=t.closest('[data-mate]'))){showMate(MATES[+b.getAttribute('data-mate')]);return}
   var ev=t.closest('[data-ev]'),E2=ev?S.events[+ev.getAttribute('data-ev')]:null;
   if(E2&&(b=t.closest('[data-evpic]'))){E2.pic={p:b.getAttribute('data-evpic')};save();drawTab();return}
@@ -1145,18 +1145,75 @@ var VARMIES=[
   {k:'random',n:'Random army',row:null,pw:1},
   {k:'pawns',n:'Pawn wall',row:[1,1,1,1,6,1,1,1],pw:1,extra:1},
   {k:'rb',n:'Rooks and bishops',row:[4,3,4,3,6,3,4,3],pw:1}];
+function vAll(ex){var r=[];for(var t=1;t<=50;t++)if(t!==20&&(!ex||ex.indexOf(t)<0))r.push(t);return r}
+function vMv(d,r,n,j){var o={d:d,r:r,n:!!n};if(j)o.j=j;return o}
+var A8=[1,1,1,1,1,1,1,1],DI8=[0,1,0,1,0,1,0,1],OR8=[1,0,1,0,1,0,1,0];
+function vCells(C,fn){var out=[];for(var y=0;y<C.H;y++)for(var x=0;x<C.W;x++)if(C.m[y*C.W+x]&&fn(x,y))out.push(LET[x]+(y+1));return out}
+function vCenter(C){var cs=[];for(var y=0;y<C.H;y++)for(var x=0;x<C.W;x++)if(C.m[y*C.W+x])cs.push([Math.abs(x-(C.W-1)/2)+Math.abs(y-(C.H-1)/2),LET[x]+(y+1)]);cs.sort(function(p,q){return p[0]-q[0]});return cs.slice(0,4).map(function(c){return c[1]}).join(' ')}
+function vTop(C,w){var y,r=[];for(y=C.H-1;y>=0&&!r.length;y--)r=vCells(C,function(x,yy){return yy===y});return r}
+function vBot(C){var y,r=[];for(y=0;y<C.H&&!r.length;y++)r=vCells(C,function(x,yy){return yy===y});return r}
 var VRULES=[
-  {k:'',n:'',d:''},
-  {k:'up',n:'Any piece can upgrade',d:'every piece, not just pawns, upgrades at the far side'},
-  {k:'kc',n:'Capture the king',d:'no check: you win by taking the king'},
-  {k:'slow',n:'No castling or pawn jumps',d:'no castling and pawns only move 1 square'},
-  {k:'stale',n:'Stalemate wins',d:'stalemating the other side wins'},
-  {k:'queen',n:'Take the queen',d:'taking a queen wins the game'}];
+  {k:'',n:'',d:'',g:''},
+  {k:'up',g:'Upgrades',n:'Any piece can upgrade',d:'every piece, not just pawns, upgrades at the far side',f:function(S){['you','bot'].forEach(function(r){S.promo[r].from=TYPES.filter(function(t){return t!==6&&t!==5&&!CLP[t]})})}},
+  {k:'kc',g:'Ways to win',n:'Capture the king',d:'no check: you win by taking the king',f:function(S){S.rules.check=false;S.rules.kingCapture=true}},
+  {k:'slow',g:'Moves',n:'No castling or pawn jumps',d:'no castling and pawns only move 1 square',f:function(S){S.rules.castle=false;S.rules.double=false}},
+  {k:'stale',g:'Ways to win',n:'Stalemate wins',d:'stalemating the other side wins',f:function(S){S.ruleText='stalemate = win'}},
+  {k:'queen',g:'Ways to win',n:'Take the queen',d:'taking a queen wins the game',f:function(S){S.ruleText='piece takes queen = win'}},
+  {k:'hill',g:'Ways to win',n:'King of the hill',d:'a king that reaches the middle wins',f:function(S,C){S.ruleText='king on '+vCenter(C)+' = win'}},
+  {k:'race',g:'Ways to win',n:'King race',d:'the first king to reach the far side wins',f:function(S,C){S.ruleText='white king on '+vTop(C).join(' ')+' = win\nblack king on '+vBot(C).join(' ')+' = win'}},
+  {k:'pawnrace',g:'Ways to win',n:'Pawn race',d:'the first pawn to reach the far side wins',f:function(S,C){S.ruleText='white pawn on '+vTop(C).join(' ')+' = win\nblack pawn on '+vBot(C).join(' ')+' = win'}},
+  {k:'center',g:'Ways to win',n:'Grab the middle',d:'any piece that lands in the middle wins',f:function(S,C){S.ruleText='piece on '+vCenter(C)+' = win'}},
+  {k:'blood',g:'Ways to win',n:'First capture wins',d:'whoever takes a piece first wins',f:function(S){S.ruleText='piece takes piece = win'}},
+  {k:'check1',g:'Ways to win',n:'First check wins',d:'the first check wins the game',f:function(S){S.ruleText='piece attacks king = win'}},
+  {k:'notake',g:'Ways to win',n:"Don't take anything",d:'taking a piece makes you lose',f:function(S){S.ruleText='piece takes piece = lose'}},
+  {k:'knightwin',g:'Ways to win',n:'Knight strike',d:'a knight that takes anything wins',f:function(S){S.ruleText='knight takes piece = win'}},
+  {k:'pawnqueen',g:'Ways to win',n:'Pawn takes queen',d:'a pawn that takes a queen wins',f:function(S){S.ruleText='pawn takes queen = win'}},
+  {k:'stalelose',g:'Ways to win',n:'Stalemate loses',d:'stalemating the other side makes you lose',f:function(S){S.ruleText='stalemate = lose'}},
+  {k:'kiss',g:'Ways to win',n:'Queen meets king',d:'a queen that lands next to the enemy king wins',f:function(S){S.ruleText='queen next to king = win'}},
+  {k:'rookwin',g:'Ways to win',n:'Take a rook',d:'taking a rook wins the game',f:function(S){S.ruleText='piece takes rook = win'}},
+  {k:'kingtakes',g:'Ways to win',n:'King takes',d:'a king that takes anything wins',f:function(S){S.ruleText='king takes piece = win'}},
+  {k:'kn',g:'Moves',n:'Knights step like kings',d:'knights can also step 1 square any way',f:function(S){S.moves[2]=vMv(A8,1,1)}},
+  {k:'shortrook',g:'Moves',n:'Short rooks',d:'rooks only go up to 3 squares',f:function(S){S.moves[4]=vMv(OR8,3)}},
+  {k:'sidebishop',g:'Moves',n:'Bishops step sideways',d:'bishops can also step 1 square straight',f:function(S){S.moves[3]=vMv(A8,[1,0,1,0,1,0,1,0])}},
+  {k:'backpawn',g:'Moves',n:'Pawns step back',d:'pawns can also step 1 square back',f:function(S){S.moves[1]=vMv([2,3,0,0,2,0,0,3],1)}},
+  {k:'straightpawn',g:'Moves',n:'Pawns take straight',d:'pawns move and take straight ahead, not diagonally',f:function(S){S.moves[1]=vMv([1,0,0,0,0,0,0,0],1)}},
+  {k:'sidepawn',g:'Moves',n:'Pawns step sideways',d:'pawns can also step 1 square left or right',f:function(S){S.moves[1]=vMv([2,3,2,0,0,0,2,3],1)}},
+  {k:'shortqueen',g:'Moves',n:'Short queens',d:'queens only go up to 2 squares',f:function(S){S.moves[5]=vMv(A8,2)}},
+  {k:'superking',g:'Moves',n:'Super kings',d:'kings move up to 2 squares',f:function(S){S.moves[6]=vMv(A8,2)}},
+  {k:'knightrook',g:'Moves',n:'Knights slide',d:'knights can also slide like rooks',f:function(S){S.moves[2]=vMv(OR8,0,1)}},
+  {k:'flybishop',g:'Moves',n:'Flying bishops',d:'bishops fly over pieces',f:function(S){S.moves[3]=vMv(DI8,0,0,true)}},
+  {k:'hoprook',g:'Moves',n:'Hopping rooks',d:'rooks can hop over 1 piece',f:function(S){S.moves[4]=vMv(OR8,0,0,1)}},
+  {k:'flyqueen',g:'Moves',n:'Flying queens',d:'queens fly over pieces',f:function(S){S.moves[5]=vMv(A8,0,0,true)}},
+  {k:'hopall',g:'Moves',n:'Everything hops',d:'bishops, rooks and queens can hop over 1 piece',f:function(S){S.moves[3]=vMv(DI8,0,0,1);S.moves[4]=vMv(OR8,0,0,1);S.moves[5]=vMv(A8,0,0,1)}},
+  {k:'onestep',g:'Moves',n:'One step at a time',d:'bishops, rooks and queens only move 1 square',f:function(S){S.moves[3]=vMv(DI8,1);S.moves[4]=vMv(OR8,1);S.moves[5]=vMv(A8,1)}},
+  {k:'crabrook',g:'Moves',n:'Crab rooks',d:'rooks slide sideways but only step 1 forward and never back',f:function(S){S.moves[4]=vMv([1,0,1,0,0,0,1,0],[1,0,0,0,0,0,0,0])}},
+  {k:'noretreat',g:'Moves',n:'No going back',d:'bishops, rooks and queens can never move backwards',f:function(S){S.moves[3]=vMv([0,1,0,0,0,0,0,1],0);S.moves[4]=vMv([1,0,1,0,0,0,1,0],0);S.moves[5]=vMv([1,1,1,0,0,0,1,1],0)}},
+  {k:'amazon',g:'Moves',n:'Queens jump like knights',d:'queens can also jump like knights',f:function(S){S.moves[5]=vMv(A8,0,1)}},
+  {k:'archb',g:'Moves',n:'Bishops jump like knights',d:'bishops can also jump like knights',f:function(S){S.moves[3]=vMv(DI8,0,1)}},
+  {k:'kingpawn',g:'Moves',n:'Pawns move like kings',d:'pawns step 1 square any way',f:function(S){S.moves[1]=vMv(A8,1)}},
+  {k:'backcap',g:'Moves',n:'Pawns take backwards',d:'pawns can also take diagonally backwards',f:function(S){S.moves[1]=vMv([2,3,0,3,0,3,0,3],1)}},
+  {k:'swap',g:'Moves',n:'Rooks and bishops swap',d:'rooks move like bishops and bishops move like rooks',f:function(S){S.moves[4]=vMv(DI8,0);S.moves[3]=vMv(OR8,0)}},
+  {k:'flyknight',g:'Moves',n:'Super knights',d:'knights also move like queens',f:function(S){S.moves[2]=vMv(A8,0,1)}},
+  {k:'safepawn',g:'Captures',n:'Pawns are safe',d:'pawns can never be captured',f:function(S){S.safe={you:[1],bot:[1]}}},
+  {k:'safequeen',g:'Captures',n:'Queens are safe',d:'queens can never be captured',f:function(S){S.safe={you:[5],bot:[5]}}},
+  {k:'saferook',g:'Captures',n:'Rooks are safe',d:'rooks can never be captured',f:function(S){S.safe={you:[4],bot:[4]}}},
+  {k:'peaceknight',g:'Captures',n:'Peaceful knights',d:'knights can never take anything',f:function(S){S.nocap[2]=vAll()}},
+  {k:'peaceking',g:'Captures',n:'Peaceful kings',d:'kings can never take anything',f:function(S){S.nocap[6]=vAll()}},
+  {k:'peacequeen',g:'Captures',n:'Peaceful queens',d:'queens can never take anything',f:function(S){S.nocap[5]=vAll()}},
+  {k:'pawnpawn',g:'Captures',n:'Pawns only take pawns',d:'pawns can only take other pawns',f:function(S){S.nocap[1]=vAll([1])}},
+  {k:'assassin',g:'Captures',n:'Only pawns check',d:'only pawns can attack the king',f:function(S){vAll([1,6]).forEach(function(t){S.nocap[t]=[6]})}},
+  {k:'knightup',g:'Upgrades',n:'Knights only',d:'pawns can only upgrade into knights',f:function(S){['you','bot'].forEach(function(r){S.promo[r].to=[2]})}},
+  {k:'amazonup',g:'Upgrades',n:'Amazon upgrades',d:'pawns upgrade into amazons',f:function(S){['you','bot'].forEach(function(r){S.promo[r].to=[9]})}},
+  {k:'universeup',g:'Upgrades',n:'Universe upgrades',d:'pawns upgrade into Universes',f:function(S){['you','bot'].forEach(function(r){S.promo[r].to=[28]})}},
+  {k:'noup',g:'Upgrades',n:'No upgrades',d:'pawns never upgrade',f:function(S){['you','bot'].forEach(function(r){S.promo[r].from=[]})}},
+  {k:'earlyup',g:'Upgrades',n:'Early upgrades',d:'pawns upgrade 3 rows early',f:function(S,C){var wr=vCells(C,function(x,y){return y>=C.H-3}),br=vCells(C,function(x,y){return y<=2}),bw=S.bot.side==='w';S.promo.you.sq=bw?br:wr;S.promo.bot.sq=bw?wr:br}},
+  {k:'chaos',g:'Bot',n:'Chaos bot',d:'the bot sometimes teleports its pieces anywhere',f:function(S){S.bot.anywhere=true}},
+  {k:'levelup',g:'Bot',n:'Bot levels up',d:'the bot gets stronger every 10 moves',f:function(S){S.events=[{what:'botElo',n:10,val:1600,done:false},{what:'botElo',n:20,val:2000,done:false},{what:'botElo',n:30,val:2600,done:false}]}}];
 var VARIANTS=(function(){var all=[],seen={};
   function add(s,a,r){var id=s+'.'+a+'.'+r;if(seen[id])return;seen[id]=1;all.push(id)}
   VSHAPES.forEach(function(s){add(s.k,'std','')});
-  VSHAPES.forEach(function(s){VRULES.forEach(function(r){add(s.k,'std',r.k)})});
-  var rest=[];VSHAPES.forEach(function(s){VARMIES.forEach(function(a){VRULES.forEach(function(r){if(a.k!=='std')rest.push([s.k,a.k,r.k])})})});
+  VRULES.forEach(function(r){add('classic','std',r.k)});
+  var rest=[];VSHAPES.forEach(function(s){VARMIES.forEach(function(a){VRULES.forEach(function(r){rest.push([s.k,a.k,r.k])})})});
   rest.sort(function(p,q){var hp=0,hq=0,i,a=p.join(),b=q.join();for(i=0;i<a.length;i++)hp=(hp*31+a.charCodeAt(i))|0;for(i=0;i<b.length;i++)hq=(hq*31+b.charCodeAt(i))|0;return hp-hq});
   for(var i=0;i<rest.length&&all.length<500;i++)add(rest[i][0],rest[i][1],rest[i][2]);
   return all})();
@@ -1186,24 +1243,24 @@ function setupVariant(id){var P=vParts(id);if(!P.s||!P.a||!P.r)return false;var 
   vPut(G,m,P);return true}
 function applyVariant(id){var P=vParts(id);S.variant=id;S.board.start='variant';S.board.w=P.s.W;S.board.h=P.s.H;
   S.rules.check=true;S.rules.castle=true;S.rules.double=true;S.rules.kingCapture=false;S.ruleText='';
+  if(S.board.start!=='variant'||!S._pre)S._pre=JSON.parse(JSON.stringify({moves:S.moves,safe:S.safe,nocap:S.nocap,events:S.events,anywhere:S.bot.anywhere}));
+  else{S.bot.anywhere=S._pre.anywhere}
+  S.moves={};S.safe={you:[],bot:[]};S.nocap={};S.events=[];
   ['you','bot'].forEach(function(r){S.promo[r]={from:[1],to:[5,4,3,2],sq:null}});
-  if(P.r.k==='up')['you','bot'].forEach(function(r){S.promo[r].from=TYPES.filter(function(t){return t!==6&&t!==5&&!CLP[t]})});
-  if(P.r.k==='kc'){S.rules.check=false;S.rules.kingCapture=true}
-  if(P.r.k==='slow'){S.rules.castle=false;S.rules.double=false}
-  if(P.r.k==='stale')S.ruleText='stalemate = win';
-  if(P.r.k==='queen')S.ruleText='piece takes queen = win';
+  if(P.r.f)P.r.f(S,{W:P.s.W,H:P.s.H,m:vMask(P.s)});
   if(P.a.k!=='std'&&P.a.row)P.a.row.forEach(function(t){var i=(S.off||[]).indexOf(t);if(i>=0)S.off.splice(i,1)});
   if(P.a.pw!==1){var j=(S.off||[]).indexOf(P.a.pw);if(j>=0)S.off.splice(j,1)}
-  save();newGame2();toast(vName(id))}
+  S.board.start='variant';save();newGame2();toast(vName(id))}
 var vFilter={q:'',s:'',a:'',r:'*',n:60,t:1};
-function variantsUI(){var h='<div style="color:#bdbcb8;font-weight:600;font-size:14px;padding:6px 0">'+VARIANTS.length+' variants. Pick one to start a new game with it. You can still change anything in the other settings afterwards.</div>';
+function variantsUI(){var h='<div style="color:#bdbcb8;font-weight:600;font-size:14px;padding:6px 0">'+VSHAPES.length+' boards, '+VARMIES.length+' armies and '+(VRULES.length-1)+' rules: '+(VSHAPES.length*VARMIES.length*VRULES.length)+' variants. Pick one to start a new game with it. You can still change anything in the other settings afterwards.</div>';
   var rr=vFilter.r==='*'?'':vFilter.r;h+='<div class="sub">Real boards</div><div class="vchips"><span style="color:#bdbcb8;font-weight:600;align-self:center;padding-right:4px">Thickness</span>';for(var ti=1;ti<=5;ti++)h+='<button data-vt="'+ti+'" class="'+(vFilter.t===ti?'on':'')+'">'+ti+'</button>';h+='</div><div class="mates">';
   ['rdiag','rx'].forEach(function(k){var id=k+vFilter.t+'.std.'+rr;h+='<button class="mate'+(S.board.start==='variant'&&S.variant===id?' von':'')+'" data-var="'+id+'"><canvas data-vc="'+id+'" width="160" height="160"></canvas><b>'+esc(vName(id))+'</b><small>'+esc(vDesc(id))+'</small></button>'});h+='</div><div class="sub">All variants</div>';
   h+='<input id="vSearch" class="vsearch" placeholder="Search variants" value="'+esc(vFilter.q)+'">';
   function chips(key,list,allLabel){var c='<div class="vchips"><button data-vf="'+key+':" class="'+(!vFilter[key]||vFilter[key]==='*'?'on':'')+'">'+allLabel+'</button>';
     list.forEach(function(x){c+='<button data-vf="'+key+':'+x.k+'" class="'+(vFilter[key]===x.k&&!(key==='r'&&vFilter.r==='*')?'on':'')+'">'+(x.n||'Normal rules')+'</button>'});return c+'</div>'}
-  h+=chips('s',VSHAPES,'Any board')+chips('a',VARMIES,'Any pieces')+chips('r',VRULES,'Any rules');
-  var q=vFilter.q.toLowerCase(),list=VARIANTS.filter(function(id){var p=id.split('.');if(vFilter.s&&p[0]!==vFilter.s)return false;if(vFilter.a&&p[1]!==vFilter.a)return false;if(vFilter.r!=='*'&&p[2]!==vFilter.r)return false;return !q||(vName(id)+' '+vDesc(id)).toLowerCase().indexOf(q)>=0});
+  h+=chips('s',VSHAPES,'Any board')+chips('a',VARMIES,'Any pieces')+chips('r',VRULES.slice(0,1),'Any rules');
+  ['Ways to win','Moves','Captures','Upgrades','Bot'].forEach(function(g){var L=VRULES.filter(function(r){return r.g===g});h+='<div style="color:#9e9c98;font-size:12.5px;font-weight:700;margin-top:4px">'+g+'</div>'+chips('r',L,'').replace(/<button data-vf="r:" class="[^"]*"><\/button>/,'')});
+  var q=vFilter.q.toLowerCase(),src=VARIANTS;if(q||vFilter.s||vFilter.a||vFilter.r!=='*'){src=[];VSHAPES.forEach(function(s){VARMIES.forEach(function(x){VRULES.forEach(function(r){src.push(s.k+'.'+x.k+'.'+r.k)})})})}var list=src.filter(function(id){var p=id.split('.');if(vFilter.s&&p[0]!==vFilter.s)return false;if(vFilter.a&&p[1]!==vFilter.a)return false;if(vFilter.r!=='*'&&p[2]!==vFilter.r)return false;return !q||(vName(id)+' '+vDesc(id)).toLowerCase().indexOf(q)>=0});
   h+='<div class="sub">'+list.length+' found</div><div class="mates">';
   list.slice(0,vFilter.n).forEach(function(id){h+='<button class="mate'+(S.board.start==='variant'&&S.variant===id?' von':'')+'" data-var="'+id+'"><canvas data-vc="'+id+'" width="160" height="160"></canvas><b>'+esc(vName(id))+'</b><small>'+esc(vDesc(id))+'</small></button>'});
   h+='</div>';if(list.length>vFilter.n)h+='<button class="btn" data-vmore="1" style="width:100%;margin:6px 0 14px">Show more ('+(list.length-vFilter.n)+' left)</button>';
