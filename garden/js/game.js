@@ -192,7 +192,7 @@
   const back = () => { try { if (inHub && window.parent.history) window.parent.history.back(); } catch (e) { } };
   $('hubBtn').onclick = back; $('menuHub').onclick = back;
 
-  // Seed Storage: all 625 seeds, free, as many as you like
+  // Seed Storage: all 650 seeds, free, as many as you like
   const PER = 60;
   function boothList() { const q = boothQ.trim().toLowerCase(); const L = []; for (let i = 0; i < Seeds.COUNT; i++) if (!q || Seeds.baseName(i).toLowerCase().includes(q)) L.push(i); return L; }
   function paintBooth() {
