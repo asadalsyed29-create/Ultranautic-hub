@@ -1,10 +1,11 @@
 // Talking to people: one box for everyone (Cumulus, the balloon merchant, the Storm Band).
-// A picture of who's talking, their name, the words typed out as they speak them (their own recorded voice,
-// or the phone's voice if there's no recording), then choices. Tap the box to skip ahead.
+// A picture of who's talking, their name, the words typed out as they speak them (their own recorded voice;
+// the phone's voice only for people who ask for it), then choices. Tap the box to skip ahead.
 const Talk = window.Talk = {
   on: false, who: null, lines: [], li: 0, typing: false, shown: 0, onEnd: null,
   init() {
     if (this.box) return;
+    try { const S = window.speechSynthesis; if (S) { S.getVoices(); S.addEventListener && S.addEventListener('voiceschanged', () => S.getVoices()); } } catch (e) {}
     const css = document.createElement('style'); css.textContent = `
 #tkBox{position:fixed;left:0;right:0;margin:0 auto;bottom:4%;z-index:41;box-sizing:border-box;width:min(640px,92vw);display:flex;gap:12px;align-items:stretch;background:#fbfaf6;color:#151515;border:1.5px solid #151515;border-radius:3px;padding:10px 12px;font:16px/1.42 Georgia,"Times New Roman",serif;box-shadow:0 2px 0 #151515;user-select:none;-webkit-user-select:none}
 #tkBox canvas{flex:0 0 auto;width:78px;height:78px;border:1px solid #151515;background:#fff;align-self:flex-start}
@@ -54,24 +55,43 @@ const Talk = window.Talk = {
   next() { if (!this.on) return; if (this.typing) { this.done(); return; } if (this.li < this.lines.length - 1) { this.li++; this.line(); } },
   close() { if (!this.on) return; this.on = false; clearInterval(this.tm); this.box.style.display = 'none'; this.stop(); const f = this.onEnd; this.onEnd = null; this.who = null; if (f) f(); },
   // ---------- voice ----------
+  // Someone with recordings (who.voice) only ever speaks with their recordings: if a clip won't load it's tried once more,
+  // and if it still won't play the words just show with no voice (never the phone's voice, which sounded like someone else).
+  // The phone's voice is only for someone who asks for it (who.tts), like characters made in mods. Nobody else talks out loud (Riebeck).
   speak(L) {
-    this.stop(); const who = this.who, url = who.voice && who.voice(L[0]), vol = Math.max(0.2, Math.min(1, (window.Sound && Sound.sfx) || 0.8));
-    if (url && !(this.bad || {})[url]) {
-      const a = new Audio(url); a.volume = vol; this.rec = a; this.cps = 17;
-      a.onloadedmetadata = () => { if (this.rec === a && a.duration > 0.3) this.cps = Math.max(10, Math.min(40, L[1].length / (a.duration * 0.92))); };
-      a.onerror = () => { if (this.rec !== a) return; (this.bad = this.bad || {})[url] = 1; this.rec = null; this.tts(L[1]); };
-      a.play().catch(() => { if (this.rec === a && !a.error) { this.rec = null; this.tts(L[1]); } });
-      return;
-    }
-    this.tts(L[1]);
+    this.stop(); const who = this.who || {}, url = who.voice && L[0] != null && who.voice(L[0]);
+    this.cps = 17; const id = this.say_id = (this.say_id || 0) + 1;
+    if (url) { this.clip(url, L, id, 0); return; }
+    if (who.tts) this.tts(L[1]);
+  },
+  clip(url, L, id, tries) {
+    const a = new Audio(tries ? url + (url.includes('?') ? '&' : '?') + 'r=' + Date.now() : url);
+    a.preload = 'auto'; a.volume = Math.max(0.2, Math.min(1, (window.Sound && Sound.sfx) || 0.8)); this.rec = a;
+    const mine = () => this.rec === a && this.say_id === id && this.on;
+    a.onloadedmetadata = () => { if (mine() && a.duration > 0.3) this.cps = Math.max(10, Math.min(40, L[1].length / (a.duration * 0.92))); };
+    let failed = false; const fail = () => { if (failed || !mine()) return; failed = true; this.rec = null; if (tries < 1) setTimeout(() => { if (this.say_id === id && this.on) this.clip(url, L, id, tries + 1); }, 400); };
+    a.onerror = fail;
+    a.play().catch(e => { if (e && e.name === 'AbortError') return; fail(); });
   },
   tts(text) {
     this.cps = 15; const S = window.speechSynthesis; if (!S) return;
-    try { S.cancel(); const u = new SpeechSynthesisUtterance(text), vs = S.getVoices().filter(v => /^en/i.test(v.lang)), w = this.who || {};
-      const pick = (w.ttsVoice && vs.find(v => w.ttsVoice.test(v.name))) || vs.find(v => v.default) || vs[0]; if (pick) u.voice = pick;
-      u.rate = w.rate || 1; u.pitch = w.pitch || 1; u.volume = Math.max(0.2, Math.min(1, (window.Sound && Sound.sfx) || 0.8)); S.speak(u); } catch (e) {}
+    try {
+      const w = this.who || {}, u = new SpeechSynthesisUtterance(text), v = this.ttsPick(w);
+      if (v) { u.voice = v; u.lang = v.lang; }
+      u.rate = w.rate || 1; u.pitch = w.pitch || 1; u.volume = Math.max(0.2, Math.min(1, (window.Sound && Sound.sfx) || 0.8));
+      this.utt = u; // kept so the phone doesn't drop it half way
+      if (S.paused) S.resume(); S.speak(u);
+    } catch (e) {}
   },
-  stop() { if (this.rec) { try { this.rec.pause(); } catch (e) {} this.rec = null; } try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} },
+  // the same phone voice for the same person every time (the list of voices loads late on Android, so it's remembered once found)
+  ttsPick(w) {
+    const S = window.speechSynthesis, key = w.name || '?'; this.ttsVoices = this.ttsVoices || {};
+    if (this.ttsVoices[key]) return this.ttsVoices[key];
+    const vs = S.getVoices().filter(v => /^en/i.test(v.lang)); if (!vs.length) return null;
+    const pick = (w.ttsVoice && vs.find(v => w.ttsVoice.test(v.name))) || vs.find(v => v.default) || vs.find(v => v.localService) || vs[0];
+    return (this.ttsVoices[key] = pick);
+  },
+  stop() { this.say_id = (this.say_id || 0) + 1; if (this.rec) { try { this.rec.pause(); } catch (e) {} this.rec = null; } try { const S = window.speechSynthesis; if (S && (S.speaking || S.pending)) S.cancel(); } catch (e) {} },
   // ---------- pictures ----------
   // a flat black cutout from bands [top, bottom, x0, x1, x0, x1...] (heights 0..1, x centred), fitted in the square
   drawBands(g, S, sil, fill = '#151515') {

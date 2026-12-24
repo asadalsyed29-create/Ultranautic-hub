@@ -13,6 +13,7 @@ const Riebeck = window.Riebeck = {
   init(h) {
     this.h = h; this.on = !!window.NAUTIC_BETA; if (!this.on) return;
     this.btn = Talk.asker('Talk to Riebeck', () => this.talk());
+    // no voice: his words only show in the box (no recording and no phone voice)
     this.who = { name: 'Riebeck', title: '', draw: (g, S) => { if (this.pic) g.drawImage(this.pic, 0, 0, S, S); } };
   },
   // ---------- loading ----------
