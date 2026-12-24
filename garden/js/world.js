@@ -7,8 +7,10 @@ const World = (() => {
   const NPLOT = 6, PLOT_R = 32, CEN_R = 13.5, PISL_R = 12.5, BW = 1.25, PLAZA_R = 9.5, FW = 6.6, FD = 5.6; // plot fence half sizes
   const BED_W = 1.8, BED_D = 1.25, BCOLS = [-3.4, 0, 3.4], BROWS = [-3.2, -1.05, 1.1, 3.25];
   const BOOTH = { x: 0, z: -4.6, r: 0 }, CARVE = { x: 0, z: 4.6, r: PI }, COMB_L = { x: -4.0, z: -8.0 }; // each plot's combiner sits by its gate
+  // the Fruit Blender and the visitor's pad stand on the plaza between two bridges, facing the middle
+  const BLEND = { x: Math.sin(PI * 2 / 3) * 5.6, z: Math.cos(PI * 2 / 3) * 5.6, r: PI * 2 / 3 + PI }, ALIEN = { x: Math.sin(PI * 5 / 3) * 5.6, z: Math.cos(PI * 5 / 3) * 5.6, r: PI * 5 / 3 + PI };
   const plots = []; // { a, x, z, group, sign, beds: [{ group, top, x, z }] }
-  let scene, mats, sun, twinkle = null, shoots = [], moonG = null, combs = [], booth = {}, carve = {}, drift = [], lanterns = [];
+  let blender = {}, alien = {}; let scene, mats, sun, twinkle = null, shoots = [], moonG = null, combs = [], booth = {}, carve = {}, drift = [], lanterns = [];
   // the islands: the middle one, then one under each plot
   const plotA = i => i / NPLOT * TAU + PI / NPLOT;
   const isles = [{ x: 0, z: 0, R: CEN_R, ph: 1 }]; for (let i = 0; i < NPLOT; i++) isles.push({ x: Math.sin(plotA(i)) * PLOT_R, z: Math.cos(plotA(i)) * PLOT_R, R: PISL_R, ph: 2 + i * 1.7 });
@@ -156,7 +158,7 @@ const World = (() => {
       while (f2 < 400 && tries++ < 4000) { const [x, z, I] = spot(); if (!inIsle(I, x, z, 0.8) || !free(x, z)) continue; M4.makeTranslation(x, 0.18 + r() * 0.1, z); fl.setMatrixAt(f2, M4); col.set([0xf0e6ff, 0xffe680, 0xff9ac8, 0xa8d8ff][f2 % 4]); fl.setColorAt(f2, col); f2++; }
       fl.count = f2; isl.add(fl); }
 
-    buildBooth(isl); buildCarver(isl);
+    buildBooth(isl); buildCarver(isl); buildBlender(isl); buildAlien(isl);
     for (const P of plots) { const [x, z] = toWorld(P, COMB_L.x, COMB_L.z); P.comb = { x, z, r: P.a + PI / 2 }; combs.push(buildCombiner(isl, P.comb)); }
     { const r = Tex.rng(5); for (let k = 0; k < 6; k++) { const g = new THREE.Group(), a = k / 6 * TAU + 0.5, d = 110 + r() * 60, s = 0.35 + r() * 0.25; g.position.set(Math.cos(a) * d, -14 + r() * 30, Math.sin(a) * d); g.scale.setScalar(s);
         g.add(mesh(new THREE.CylinderGeometry(15, 15, 0.6, 40), mats.moss, 0, -0.3, 0, false, false));
@@ -299,9 +301,143 @@ const World = (() => {
     for (const c of carve.chips) { if (c.t > 0) { c.t -= dt; c.v.y -= 9 * dt; c.m.position.addScaledVector(c.v, dt); c.m.rotation.x += dt * 8; if (c.t <= 0) c.m.visible = false; } else if (on && Math.random() < dt * 14) { c.t = 0.7; c.m.visible = true; c.m.position.set(0.25 + (Math.random() - 0.5) * 0.3, 1.2, 0.1 + (Math.random() - 0.5) * 0.3); c.v.set((Math.random() - 0.5) * 2, 1.5 + Math.random() * 1.5, (Math.random() - 0.5) * 2); } }
   }
 
+  // ---------- the Fruit Blender: a copper motor base with a glass jar on a stone counter ----------
+  function lathe(pts, seg = 32) { return new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg); }
+  function buildBlender(isl) {
+    const g = new THREE.Group(); g.position.set(BLEND.x, 0, BLEND.z); g.rotation.y = BLEND.r; isl.add(g);
+    const base = box(1.9, 0.86, 1.0, mats.stone); base.position.set(0, 0.43, 0); g.add(base);
+    const top = box(2.0, 0.08, 1.1, mats.woodDark); top.position.set(0, 0.9, 0); g.add(top);
+    // motor housing: a squat copper drum with a brass band, a dial and a lever
+    const B = new THREE.Group(); B.position.set(-0.2, 0.94, 0); g.add(B);
+    B.add(mesh(lathe([[0, 0], [0.36, 0], [0.39, 0.03], [0.39, 0.06], [0.35, 0.36], [0.3, 0.4], [0.18, 0.42], [0, 0.42]]), mats.copper));
+    { const t = mesh(new THREE.TorusGeometry(0.375, 0.02, 8, 40), mats.brass, 0, 0.1, 0); t.rotation.x = PI / 2; B.add(t); }
+    const dial = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.04, 20), mats.brass, 0, 0.22, 0.35); dial.rotation.x = PI / 2 - 0.25; B.add(dial);
+    const knob = box(0.02, 0.09, 0.02, mats.iron); knob.position.set(0, 0.24, 0.375); knob.rotation.x = -0.25; B.add(knob);
+    for (const x of [-0.16, 0.16]) B.add(mesh(new THREE.SphereGeometry(0.025, 10, 8), std({ color: 0x302820, roughness: 0.4 }), x, 0.2, 0.33));
+    // the jar: thick glass, a little wider at the top, with a brass collar, lid and handle
+    const J = new THREE.Group(); J.position.set(0, 0.42, 0); B.add(J);
+    J.add(mesh(new THREE.CylinderGeometry(0.25, 0.27, 0.1, 32), mats.brass, 0, 0.05, 0));
+    const jarProf = [[0.2, 0.1], [0.23, 0.12], [0.27, 0.45], [0.3, 0.86], [0.31, 0.9]];
+    const jar = mesh(lathe(jarProf.concat([[0.29, 0.9], [0.28, 0.86], [0.25, 0.45], [0.21, 0.13], [0, 0.12]]), 40), mats.glass, 0, 0, 0, false, false); J.add(jar);
+    const lid = mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 32), std({ color: 0x1c1a18, roughness: 0.7 }), 0, 0.93, 0); J.add(lid);
+    J.add(mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.06, 16), std({ color: 0x1c1a18, roughness: 0.7 }), 0, 0.99, 0));
+    { const h = mesh(new THREE.TorusGeometry(0.18, 0.03, 8, 20, PI), mats.glass, 0.3, 0.5, 0, false, false); h.rotation.z = -PI / 2; J.add(h); }
+    // the smoothie inside (its height and colour change), blades and chunks of fruit
+    const juiceM = std({ color: 0xd08040, roughness: 0.25, transparent: true, opacity: 0.92 });
+    const juice = mesh(lathe([[0, 0], [0.205, 0], [0.235, 0.32], [0.26, 0.7], [0, 0.7]], 32), juiceM, 0, 0.125, 0, false, false); juice.scale.y = 0.001; juice.visible = false; J.add(juice);
+    const blades = new THREE.Group(); blades.position.y = 0.16; J.add(blades);
+    for (let k = 0; k < 4; k++) { const b = box(0.2, 0.008, 0.035, mats.iron); b.position.x = 0.09; b.rotation.z = k % 2 ? 0.25 : -0.25; const a = new THREE.Group(); a.rotation.y = k * PI / 2; a.add(b); blades.add(a); }
+    blades.add(mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.05, 10), mats.brass));
+    const chunks = []; for (let k = 0; k < 7; k++) { const c = mesh(new THREE.DodecahedronGeometry(0.045 + (k % 3) * 0.01, 0), std({ color: 0xd08040, roughness: 0.6 }), 0, 0.3, 0, false, false); c.visible = false; J.add(c); chunks.push(c); }
+    // a finished glass that stands on the counter for a while
+    const glass = new THREE.Group(); glass.position.set(0.55, 0.94, 0.15); glass.visible = false; g.add(glass);
+    glass.add(mesh(lathe([[0.06, 0], [0.075, 0.2], [0.072, 0.2], [0.057, 0.015], [0, 0.015]], 24), mats.glass, 0, 0, 0, false, false));
+    const gjM = std({ color: 0xd08040, roughness: 0.3 }); glass.add(mesh(lathe([[0, 0], [0.054, 0], [0.068, 0.16], [0, 0.16]], 24), gjM, 0, 0.018, 0, false, false));
+    { const st = mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.3, 6), std({ color: 0xe8e2d6, roughness: 0.5 }), 0.03, 0.2, 0); st.rotation.z = -0.3; glass.add(st); }
+    // fruit bowl and a cutting board beside it
+    const board = box(0.5, 0.03, 0.34, mats.wood); board.position.set(0.55, 0.955, -0.2); g.add(board);
+    const r = Tex.rng(17); for (let k = 0; k < 4; k++) { const f = mesh(new THREE.SphereGeometry(0.06 + r() * 0.02, 14, 10), std({ color: new THREE.Color().setHSL(r(), 0.55, 0.45), roughness: 0.5 }), 0.42 + r() * 0.25, 1.02, -0.28 + r() * 0.16); g.add(f); }
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.42), new THREE.MeshStandardMaterial({ map: Tex.sign('Fruit Blender'), roughness: 0.8 })); sg.position.set(0, 2.15, -0.48); g.add(sg);
+    for (const x of [-0.8, 0.8]) { const p = box(0.08, 1.4, 0.08, mats.woodDark); p.position.set(x, 1.6, -0.48); g.add(p); }
+    solid(BLEND, 0, 1, 0, 1.0, 1, 0.56);
+    Object.assign(blender, { B, J, juice, juiceM, blades, chunks, glass, gjM, work: 0, show: 0 });
+  }
+  function blendGo(rgb) {
+    const c = new THREE.Color(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255).convertSRGBToLinear();
+    blender.work = 3; blender.juiceM.color.copy(c); blender.gjM.color.copy(c); blender.chunks.forEach(m => m.material.color.copy(c).offsetHSL(0, 0.05, 0.08));
+    blender.juice.visible = true; blender.glass.visible = false;
+  }
+  function blendTick(t, dt) {
+    const B = blender; if (!B.J) return; const w = B.work = Math.max(0, B.work - dt), on = w > 0, k = 1 - w / 3;
+    B.blades.rotation.y += dt * (on ? 60 : 0);
+    B.J.position.x = on ? Math.sin(t * 70) * 0.004 : 0; B.J.rotation.y = on ? Math.sin(t * 53) * 0.01 : 0;
+    B.juice.scale.y = on ? 0.15 + Math.min(1, k * 1.6) * 0.85 : Math.max(0.001, B.juice.scale.y - dt * 0.8); B.juice.rotation.y += dt * (on ? 9 : 0);
+    if (!on && B.juice.scale.y <= 0.002) B.juice.visible = false;
+    B.chunks.forEach((c, i) => { c.visible = on && k < 0.7; if (c.visible) { const a = t * 11 + i * 0.9; c.position.set(Math.cos(a) * 0.14, 0.2 + ((t * 1.7 + i * 0.37) % 0.55), Math.sin(a) * 0.14); c.rotation.x += dt * 9; c.scale.setScalar(1 - k); } });
+    if (on && w < dt * 1.5) { B.glass.visible = true; B.show = 12; }
+    if (B.show > 0) { B.show -= dt; if (B.show <= 0) B.glass.visible = false; }
+  }
+
+  // ---------- the visitor: Mib, a small floating space traveller on a stone pad who asks for fruits ----------
+  function skinTex(seed) {
+    const S = 256, cv = document.createElement('canvas'); cv.width = S; cv.height = S; const x = cv.getContext('2d'), r = Tex.rng(seed);
+    const gr = x.createLinearGradient(0, 0, 0, S); gr.addColorStop(0, '#8c7fae'); gr.addColorStop(0.55, '#a497c2'); gr.addColorStop(1, '#bdb3d4'); x.fillStyle = gr; x.fillRect(0, 0, S, S);
+    // a paler belly down the front (u = 0.25 faces +z on a lathe)
+    const bl = x.createLinearGradient(0, 0, S, 0); bl.addColorStop(0.05, 'rgba(226,218,236,0)'); bl.addColorStop(0.25, 'rgba(226,218,236,0.55)'); bl.addColorStop(0.45, 'rgba(226,218,236,0)'); x.fillStyle = bl; x.fillRect(0, S * 0.3, S, S * 0.7);
+    for (let k = 0; k < 260; k++) { const px = r() * S, py = r() * S * 0.75, s = 1 + r() * 4.5; x.fillStyle = `rgba(${70 + r() * 30},${55 + r() * 25},${110 + r() * 30},${0.12 + r() * 0.2})`; x.beginPath(); x.ellipse(px, py, s, s * (0.6 + r() * 0.5), r() * 3, 0, PI * 2); x.fill(); }
+    for (let k = 0; k < 1800; k++) { x.fillStyle = `rgba(255,255,255,${r() * 0.05})`; x.fillRect(r() * S, r() * S, 1, 1); }
+    const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.wrapS = THREE.RepeatWrapping; return t;
+  }
+  function buildAlien(isl) {
+    const g = new THREE.Group(); g.position.set(ALIEN.x, 0, ALIEN.z); g.rotation.y = ALIEN.r; isl.add(g);
+    // the pad: a low stone drum, a brass rim and a soft ring of light it floats above
+    g.add(mesh(new THREE.CylinderGeometry(0.85, 0.95, 0.22, 40), mats.stone, 0, 0.11, 0));
+    { const t = mesh(new THREE.TorusGeometry(0.86, 0.03, 8, 48), mats.brass, 0, 0.22, 0); t.rotation.x = PI / 2; g.add(t); }
+    const ringM = new THREE.MeshBasicMaterial({ color: 0x9ad8ff, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.62, 48), ringM); ring.rotation.x = -PI / 2; ring.position.y = 0.235; g.add(ring);
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.34, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false })); shadow.rotation.x = -PI / 2; shadow.position.y = 0.232; g.add(shadow);
+    const turn = new THREE.Group(); g.add(turn); // turns to look at you
+    const body = new THREE.Group(); turn.add(body); // bobs up and down
+    const skinM = std({ map: skinTex(101), roughness: 0.55, metalness: 0 });
+    // one soft bean of a body: narrow at the bottom, round head on top
+    const prof = [[0, 0], [0.08, 0.02], [0.17, 0.1], [0.24, 0.24], [0.28, 0.4], [0.29, 0.55], [0.27, 0.68], [0.25, 0.76], [0.27, 0.86], [0.3, 0.98], [0.3, 1.1], [0.27, 1.2], [0.2, 1.28], [0.1, 1.32], [0, 1.33]];
+    const bm = mesh(lathe(prof, 48), skinM); bm.rotation.y = -PI / 2; body.add(bm); // texture's belly to the front
+    { const tl = mesh(new THREE.ConeGeometry(0.05, 0.16, 10), skinM, 0, -0.05, 0); tl.rotation.x = PI; body.add(tl); } // little tail tip
+    // three eyes in a row, the middle one bigger
+    const white = std({ color: 0xf4f0e6, roughness: 0.15 }), iris = std({ color: 0x2a5a4a, roughness: 0.2 }), dark = std({ color: 0x0a0a0c, roughness: 0.1 }), shine = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const eyes = [];
+    for (const [x, s] of [[-0.14, 0.62], [0, 1], [0.14, 0.62]]) {
+      const e = new THREE.Group(); const a = Math.asin(x / 0.3); e.position.set(Math.sin(a) * 0.29, 1.05 + (s < 1 ? 0.02 : 0), Math.cos(a) * 0.29); e.rotation.y = a; body.add(e);
+      const R = 0.07 * s; const w = mesh(new THREE.SphereGeometry(R, 20, 14), white, 0, 0, 0, false); w.scale.z = 0.7; e.add(w);
+      { const m = mesh(new THREE.SphereGeometry(R * 0.62, 16, 12), iris, 0, 0, R * 0.42, false); m.scale.z = 0.5; e.add(m); }
+      { const m = mesh(new THREE.SphereGeometry(R * 0.34, 12, 10), dark, 0, 0, R * 0.62, false); m.scale.z = 0.5; e.add(m); }
+      e.add(mesh(new THREE.SphereGeometry(R * 0.13, 8, 6), shine, R * 0.25, R * 0.28, R * 0.75, false));
+      const lidG = new THREE.SphereGeometry(R * 1.08, 20, 10, 0, PI * 2, 0, PI / 2); const lid = mesh(lidG, skinM, 0, 0, 0, false); lid.rotation.x = -0.9; e.add(lid);
+      eyes.push({ e, lid });
+    }
+    // mouth: a small curve
+    { const m = mesh(new THREE.TorusGeometry(0.045, 0.008, 6, 16, PI * 0.8), std({ color: 0x3a2440, roughness: 0.6 }), 0, 0.93, 0.283, false); m.rotation.z = PI + PI * 0.1; body.add(m); }
+    // two long ear fins that hang down and sway
+    const finShape = new THREE.Shape(); finShape.moveTo(0, 0); finShape.bezierCurveTo(0.12, -0.02, 0.16, -0.18, 0.1, -0.42); finShape.bezierCurveTo(0.07, -0.5, 0.02, -0.5, 0.0, -0.44); finShape.bezierCurveTo(-0.03, -0.25, -0.04, -0.08, 0, 0);
+    const finG = new THREE.ExtrudeGeometry(finShape, { depth: 0.018, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2, curveSegments: 12 }); finG.translate(0, 0, -0.009);
+    const finM = std({ color: 0x8a7aa8, roughness: 0.6, side: THREE.DoubleSide }); const fins = [];
+    for (const s of [-1, 1]) { const f = new THREE.Group(); f.position.set(s * 0.27, 1.18, -0.04); f.rotation.set(0, s > 0 ? 0 : PI, 0.45); const fm = mesh(finG, finM); fm.rotation.y = -0.35; f.add(fm); body.add(f); fins.push(f); }
+    // an antenna whose bulb takes the colour of the fruit Mib is asking for
+    const stalk = mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.22, 8), skinM, 0, 1.42, -0.02); stalk.rotation.x = -0.25; body.add(stalk);
+    const bulbM = std({ color: 0xffd080, emissive: 0xffb050, emissiveIntensity: 1.2, roughness: 0.3 }); const bulb = mesh(new THREE.SphereGeometry(0.035, 14, 10), bulbM, 0, 1.53, -0.05, false); body.add(bulb);
+    // short arms holding a woven basket
+    const armG = new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.035, 0.18, 4, 10) : new THREE.CylinderGeometry(0.035, 0.035, 0.25, 10);
+    for (const s of [-1, 1]) { const a = mesh(armG, skinM, s * 0.25, 0.6, 0.12); a.rotation.set(-0.9, 0, s * 0.5); body.add(a); }
+    const basket = new THREE.Group(); basket.position.set(0, 0.48, 0.3); body.add(basket);
+    const bw = std({ map: Tex.wood(23, [150, 112, 64], 8).map, roughness: 0.95 });
+    basket.add(mesh(lathe([[0, 0], [0.1, 0], [0.15, 0.1], [0.145, 0.1], [0.095, 0.008], [0, 0.008]], 24), bw));
+    { const h = mesh(new THREE.TorusGeometry(0.15, 0.01, 6, 24, PI), bw, 0, 0.1, 0); basket.add(h); }
+    const want = mesh(new THREE.SphereGeometry(0.07, 16, 12), std({ color: 0xffd080, roughness: 0.4 }), 0, 0.1, 0); want.visible = false; basket.add(want);
+    solid(ALIEN, 0, 0.6, 0, 0.6, 0.6, 0.6);
+    Object.assign(alien, { g, turn, body, eyes, fins, bulb, bulbM, ring, ringM, shadow, want, yaw: 0, hop: 0, blink: 0, nextBlink: 2 });
+  }
+  function alienWant(rgb) { if (!alien.bulbM) return; if (!rgb) { alien.want.visible = false; return; } const c = new THREE.Color(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255).convertSRGBToLinear(); alien.bulbM.color.copy(c); alien.bulbM.emissive.copy(c); }
+  function alienHappy() { alien.hop = 1.2; }
+  function alienTick(t, dt, focus) {
+    const A = alien; if (!A.body) return;
+    A.hop = Math.max(0, A.hop - dt); const hop = A.hop > 0 ? Math.abs(Math.sin(A.hop * PI * 2.5)) * 0.3 : 0;
+    const y = 0.42 + Math.sin(t * 1.8) * 0.05 + hop; A.body.position.y = y; A.body.rotation.z = Math.sin(t * 1.1) * 0.03;
+    A.shadow.scale.setScalar(1 - (y - 0.42) * 0.8); A.ringM.opacity = 0.28 + Math.sin(t * 2.4) * 0.08;
+    A.fins.forEach((f, i) => { f.rotation.z = 0.45 + Math.sin(t * 2 + i * 1.3) * 0.08; });
+    A.bulbM.emissiveIntensity = 1 + Math.sin(t * 3) * 0.35;
+    // look at you when you are near
+    let want = 0; if (focus) { const dx = focus.x - ALIEN.x, dz = focus.z - ALIEN.z; if (Math.hypot(dx, dz) < 9) want = Math.atan2(dx, dz) - ALIEN.r; }
+    want = Math.atan2(Math.sin(want), Math.cos(want)); A.yaw += (Math.atan2(Math.sin(want - A.yaw), Math.cos(want - A.yaw))) * Math.min(1, dt * 3); A.turn.rotation.y = A.yaw;
+    if (A.hop > 0) A.turn.rotation.y += (1.2 - A.hop) / 1.2 * PI * 2;
+    // blink now and then
+    A.nextBlink -= dt; if (A.nextBlink <= 0) { A.blink = 0.16; A.nextBlink = 2 + Math.random() * 4; }
+    A.blink = Math.max(0, A.blink - dt); const c = A.blink > 0 ? Math.sin(A.blink / 0.16 * PI) : 0;
+    A.eyes.forEach(o => { o.lid.rotation.x = -0.9 + c * 2.47; });
+  }
+
   // ---------- per frame ----------
   function tick(t, dt, focus) {
-    carveTick(t, dt);
+    carveTick(t, dt); blendTick(t, dt); alienTick(t, dt, focus);
     if (twinkle) twinkle.material.opacity = 0.75 + Math.sin(t * 3.1) * 0.15 + Math.sin(t * 7.3) * 0.1;
     if (moonG) moonG.rotation.y += dt * 0.01;
     for (const S of shoots) { S.t -= dt; if (S.t < -6 - Math.random() * 10) { // start a new one somewhere high in the sky
@@ -327,7 +463,9 @@ const World = (() => {
   const boothSpot = () => { const [x, z] = toWorld(BOOTH, 0, 2.2); return { x, z }; };
   const combSpot = pi => ({ x: plots[pi].comb.x, z: plots[pi].comb.z });
   const carveSpot = () => { const [x, z] = toWorld(CARVE, 0, 1.8); return { x, z }; };
+  const blendSpot = () => { const [x, z] = toWorld(BLEND, 0, 1.6); return { x, z }; };
+  const alienSpot = () => { const [x, z] = toWorld(ALIEN, 0, 1.5); return { x, z }; };
   const onPlot = (i, x, z) => inIsle(isles[i + 1], x, z, 1.0);
   const traySpot = pi => { const [x, z] = toWorld(plots[pi].comb, 0, 1.75); return { x, z }; };
-  return { build, tick, plots, NPLOT, CARVE, carveSpot, carveGo, onPlot, BOOTH, BED_W, BED_D, setCombSeeds, burst, showOutSeed, setPlotName, boothSpot, combSpot, traySpot, toWorld, onIsland, combs };
+  return { build, tick, plots, NPLOT, CARVE, carveSpot, carveGo, onPlot, BOOTH, BED_W, BED_D, setCombSeeds, burst, showOutSeed, setPlotName, boothSpot, combSpot, traySpot, toWorld, onIsland, combs, blendSpot, blendGo, alienSpot, alienWant, alienHappy };
 })();

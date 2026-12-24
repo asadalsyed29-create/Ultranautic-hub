@@ -157,6 +157,8 @@
     if (S.out && near(tray, 1.6)) return { label: 'Take the new seed', run: takeOut };
     if (near(World.boothSpot(), 2.2)) return { label: 'Seed Storage', run: () => openPanel('booth') };
     if (near(World.carveSpot(), 2.2)) return { label: 'Statue Maker', run: () => openPanel('carve') };
+    if (near(World.blendSpot(), 2.0)) return { label: 'Fruit Blender', run: () => openPanel('blend') };
+    if (near(World.alienSpot(), 2.0)) return { label: "Mib's order", run: () => openPanel('alien') };
     if (near(World.combSpot(me.plot), 2.9)) return { label: S.out ? 'Combiner (your new seed is on the tray)' : 'Seed Combiner', run: () => openPanel('comb') };
     // the nearest bed on your own plot
     const beds = World.plots[me.plot].beds; let best = -1, bd = 1.75;
@@ -184,9 +186,9 @@
     if (tab) packTab = tab;
     closePanels(true); panel = name; Sound.play('open', 0.5); actionBtn.classList.add('hidden'); actionBtn2.classList.add('hidden');
     $(name + 'Panel').classList.remove('hidden');
-    if (name === 'booth') paintBooth(); if (name === 'pack') paintPack(); if (name === 'carve') paintCarve(); if (name === 'comb') paintComb(); if (name === 'book') paintBook(); if (name === 'set') paintSet();
+    if (name === 'booth') paintBooth(); if (name === 'pack') paintPack(); if (name === 'carve') paintCarve(); if (name === 'comb') paintComb(); if (name === 'book') paintBook(); if (name === 'set') paintSet(); if (name === 'blend') paintBlend(); if (name === 'alien') { skipSure = false; $('orderSkip').textContent = 'Ask for another'; paintAlien(); }
   }
-  function closePanels(keep) { document.querySelectorAll('.panel').forEach(p => p.classList.add('hidden')); if (!keep) planting = null; panel = null; }
+  function closePanels(keep) { blendIn = []; document.querySelectorAll('.panel').forEach(p => p.classList.add('hidden')); if (!keep) planting = null; panel = null; }
   document.querySelectorAll('.closeX').forEach(b => b.onclick = () => { Sound.play('click', 0.5); closePanels(); });
   $('packBtn').onclick = () => { planting = null; openPanel('pack', 'seeds'); }; $('bookBtn').onclick = () => openPanel('book'); $('setBtn').onclick = () => openPanel('set');
   const back = () => { try { if (inHub && window.parent.history) window.parent.history.back(); } catch (e) { } };
@@ -213,7 +215,7 @@
     if (planting != null) packTab = 'seeds';
     document.querySelectorAll('#packTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === packTab));
     const n = o => Object.values(o).reduce((a, b) => a + b, 0);
-    $('packCount').textContent = packTab === 'seeds' ? (total() ? total() + ' seeds' : '') : packTab === 'fruits' ? (n(S.fruits) ? n(S.fruits) + ' fruits' : '') : (n(S.statues) ? n(S.statues) + ' statues' : '');
+    $('packCount').textContent = packTab === 'seeds' ? (total() ? total() + ' seeds' : '') : packTab === 'fruits' ? (n(S.fruits) ? n(S.fruits) + ' fruits' : '') : packTab === 'drinks' ? (n(S.drinks) ? n(S.drinks) + ' drinks' : '') : (n(S.statues) ? n(S.statues) + ' statues' : '');
     let html = '', hint = '';
     if (packTab === 'seeds') {
       hint = planting != null ? 'Pick a seed to plant in this bed.' : 'Your seeds. Roll up to an empty bed on your plot to plant one, or to your combiner to mix them.';
@@ -224,6 +226,10 @@
       hint = 'Fruits you picked. Take them to the Statue Maker on the middle island to turn one into a statue.';
       const L = byName(S.fruits);
       html = L.length ? L.map(k => `<div class="item" data-k="${esc(k)}">${pic(k)}<b>${esc(Seeds.fruit(k).name)}</b><small>x${S.fruits[k]}</small><span class="two"><button data-a="eat">Throw 1 away</button></span></div>`).join('') : '<p class="empty">No fruits yet. Grow a plant and pick its fruits.</p>';
+    } else if (packTab === 'drinks') {
+      hint = 'Smoothies from the Fruit Blender. A drink lasts ' + Drinks.TIME + ' seconds. Drinking a new one ends the last one.';
+      const L = Object.keys(S.drinks).sort((a, b) => Drinks.name(a).localeCompare(Drinks.name(b)));
+      html = L.length ? L.map(d => `<div class="item" data-k="${esc(d)}"><img src="${Drinks.pic(d)}" alt=""><b>${esc(Drinks.name(d))}</b><small>${esc(Drinks.what(d))} &middot; x${S.drinks[d]}</small><span class="two"><button data-a="drink" class="pri">Drink</button><button data-a="dthrow">Throw 1 away</button></span></div>`).join('') : '<p class="empty">No drinks yet. Blend some fruits at the Fruit Blender on the middle island.</p>';
     } else {
       const here = onMyPlot();
       hint = here ? 'Tap Put up to see the statue in front of you, then pick its size and place it.' : 'Go to your own plot to put a statue up.';
@@ -240,6 +246,8 @@
     if (a === 'throwAll') { if (sureK !== k) { sureK = k; paintPack(); return; } delete S.pack[k]; sureK = null; Sound.play('click', 0.5); Save.changed(); paintPack(); toast('Threw away every ' + Seeds.fruit(k).name + ' seed.'); return; }
     if (a === 'eat') { if (S.fruits[k] && --S.fruits[k] <= 0) delete S.fruits[k]; Save.changed(); paintPack(); return; }
     if (a === 'place') { startPlacing(k); return; }
+    if (a === 'drink') { drink(k); return; }
+    if (a === 'dthrow') { if (S.drinks[k] && --S.drinks[k] <= 0) delete S.drinks[k]; Sound.play('click', 0.5); Save.changed(); paintPack(); return; }
     if (a === 'sthrow1') { if (S.statues[k] && --S.statues[k] <= 0) delete S.statues[k]; sureK = null; Sound.play('click', 0.5); Save.changed(); paintPack(); return; }
     if (a === 'sthrowAll') { if (sureK !== 'st:' + k) { sureK = 'st:' + k; paintPack(); return; } delete S.statues[k]; sureK = null; Sound.play('click', 0.5); Save.changed(); paintPack(); toast('Threw away every ' + Seeds.fruit(k).name + ' statue.'); return; }
   };
@@ -342,6 +350,83 @@
   };
   function takeOut() { if (!S.out) return; const k = S.out; give(k); S.out = null; World.showOutSeed(me.plot, null); Sound.play('take', 0.9); Save.changed(); toast('Took the ' + Seeds.fruit(k).name + ' seed. It is in your seeds.'); }
   $('combClear').onclick = () => { for (const k of S.comb) give(k); S.comb = []; Save.changed(); paintComb(); };
+
+  // ---------- the Fruit Blender: 1 to 3 picked fruits make a smoothie ----------
+  let blendIn = [];
+  const leftOf = k => (S.fruits[k] || 0) - blendIn.filter(x => x === k).length;
+  function paintBlend() {
+    $('blendSlots').innerHTML = Array.from({ length: 3 }, (_, i) => blendIn[i] ? `<div class="slot full" data-i="${i}">${pic(blendIn[i])}</div>` : '<div class="slot"></div>').join('');
+    const d = blendIn.length ? Drinks.blend(blendIn) : null;
+    $('blendOut').innerHTML = d ? `<img src="${Drinks.pic(d)}" alt=""><div><b>${esc(Drinks.name(d))}</b><small>${esc(Drinks.what(d))}</small><small>Lasts ${Drinks.TIME} seconds</small></div>`
+      : '<p class="empty">Put 1 to 3 fruits in. What the smoothie does comes from the fruits: try Lunar, Comet, Solar or Zenith fruits and see.</p>';
+    $('blendGo').disabled = !d;
+    const L = byName(S.fruits).filter(k => leftOf(k) > 0);
+    $('blendPack').innerHTML = L.length ? L.map(k => `<button class="chip" data-k="${esc(k)}">${pic(k)}<span>${esc(Seeds.fruit(k).name)}</span><small>x${leftOf(k)}</small></button>`).join('') : '<p class="empty">' + (blendIn.length ? 'No more fruits.' : 'No fruits. Pick some from your plants first.') + '</p>';
+    fillPics($('blendPanel'));
+  }
+  $('blendSlots').onclick = e => { const s = e.target.closest('.slot.full'); if (!s) return; blendIn.splice(+s.dataset.i, 1); Sound.play('click', 0.5); paintBlend(); };
+  $('blendPack').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; if (blendIn.length >= 3) { toast('The blender takes 3 fruits at most.'); return; } if (leftOf(b.dataset.k) <= 0) return; blendIn.push(b.dataset.k); Sound.play('click', 0.5); paintBlend(); };
+  $('blendClear').onclick = () => { blendIn = []; paintBlend(); };
+  $('blendGo').onclick = () => {
+    if (!blendIn.length || blendIn.some(k => leftOf(k) < 0)) return; const d = Drinks.blend(blendIn);
+    for (const k of blendIn) if (--S.fruits[k] <= 0) delete S.fruits[k];
+    S.drinks[d] = (S.drinks[d] || 0) + 1; Save.changed(); World.blendGo(Drinks.parse(d).col); Sound.play('combine', 0.8); closePanels();
+    toast('Blending a ' + Drinks.name(d) + '. It is in your bag under Drinks.');
+  };
+
+  // ---------- drinks: what they do to your ball ----------
+  const fx = { on: [], until: 0, col: [255, 255, 255] };
+  const fxHas = f => fx.on.includes(f) && Date.now() < fx.until;
+  const glowLight = new THREE.PointLight(0xffffff, 0, 7, 2); scene.add(glowLight);
+  function drink(d) {
+    const p = Drinks.parse(d); if (!p || !S.drinks[d]) return;
+    if (--S.drinks[d] <= 0) delete S.drinks[d]; Save.changed();
+    fx.on = p.fx; fx.col = p.col; fx.until = Date.now() + Drinks.TIME * 1000; closePanels();
+    Sound.play('take', 0.9, 0.8); toast(Drinks.name(d) + ': ' + Drinks.what(d).toLowerCase() + ' for ' + Drinks.TIME + ' seconds.');
+  }
+  let ballR = 0.5;
+  function fxTick(dt, now) {
+    const live = Date.now() < fx.until; if (!live && fx.on.length) { fx.on = []; toast('Your drink wore off.'); }
+    const want = fxHas('tiny') ? 0.25 : fxHas('big') ? 1.0 : 0.5;
+    if (Math.abs(ballR - want) > 0.001) { const nr = ballR + (want - ballR) * Math.min(1, dt * 4); me.p.y += nr - ballR; ballR = Math.abs(nr - want) < 0.002 ? want : nr; }
+    if (me.mesh) {
+      me.mesh.scale.setScalar(ballR / 0.5); const m = me.mesh.material;
+      if (fxHas('rainbow')) { m.emissive.setHSL((now / 1000 * 0.25) % 1, 0.9, 0.45); m.emissiveIntensity = 0.7; }
+      else if (fxHas('glow')) { m.emissive.setRGB(fx.col[0] / 255, fx.col[1] / 255, fx.col[2] / 255).convertSRGBToLinear(); m.emissiveIntensity = 1.1 + Math.sin(now / 300) * 0.15; }
+      else m.emissiveIntensity = 0;
+    }
+    const gl = fxHas('glow') || fxHas('rainbow'); glowLight.intensity = gl ? 2.2 : 0;
+    if (gl && me.mesh) { glowLight.position.copy(me.p); glowLight.color.copy(me.mesh.material.emissive); }
+    const left = Math.max(0, Math.ceil((fx.until - Date.now()) / 1000));
+    $('fxShow').textContent = live && fx.on.length ? fx.on.map(f => Drinks.FX[f].adj).join(', ') + ' ' + left + ' s' : '';
+  }
+
+  // ---------- Mib's orders: a visitor asks for a fruit, and you work out which seeds make it ----------
+  function newOrder() {
+    const done = S.done || 0, n = Math.min(4, 2 + Math.floor(done / 4)), parts = new Set();
+    while (parts.size < n) parts.add(String(Math.floor(Math.random() * Seeds.COUNT)));
+    const p = [...parts], k = Seeds.combine(p); S.order = { k, p: p.sort((a, b) => +a - +b), h: 0 }; Save.changed(); World.alienWant(Seeds.fruit(k).pal[0]);
+  }
+  function paintAlien() {
+    if (!S.order) newOrder(); const o = S.order, f = Seeds.fruit(o.k), have = S.fruits[o.k] || 0;
+    $('alienDone').textContent = (S.done || 0) + (S.done === 1 ? ' order done' : ' orders done');
+    // the first seed is always shown; every hint shows the next hidden seed's fruit family, then the whole seed
+    const seeds = o.p.map((k, i) => { const step = i === 0 ? 2 : Math.max(0, Math.min(2, o.h - (i - 1) * 2)); const fam = Seeds.famOf(+k);
+      return step >= 2 ? `<div class="chip">${pic(k)}<span>${esc(Seeds.baseName(+k))}</span><small>Seed ${+k + 1}</small></div>` : `<div class="chip unknown"><i>?</i><span>${step ? 'A ' + esc(fam) + ' seed' : 'A secret seed'}</span><small>${step ? 'Which space kind?' : 'Use a hint'}</small></div>`; }).join('');
+    $('orderBox').innerHTML = `<div class="out">${pic(o.k)}<div><b>${esc(f.name)}</b><small>Mib wants this fruit. It is a mix of ${o.p.length} different seeds, one of each.</small>${have ? '<em class="new">You have ' + have + '. Give one to Mib.</em>' : S.book[o.k] ? '<em>You have grown it before. Pick one from your plant.</em>' : '<em>Mix the seeds in your combiner, grow it, and bring one here.</em>'}</div></div><p class="hint">The seeds that make it:</p><div class="chips">${seeds}</div>`;
+    const hidden = (o.p.length - 1) * 2 - o.h; $('orderHint').disabled = hidden <= 0; $('orderHint').textContent = hidden > 0 ? 'Hint' : 'No more hints';
+    $('orderGive').disabled = !have; fillPics($('alienPanel'));
+  }
+  $('orderHint').onclick = () => { if (!S.order) return; S.order.h++; Save.changed(); Sound.play('click', 0.5); paintAlien(); };
+  let skipSure = false;
+  $('orderSkip').onclick = () => { if (!skipSure) { skipSure = true; $('orderSkip').textContent = 'Sure? Tap again'; return; } skipSure = false; $('orderSkip').textContent = 'Ask for another'; newOrder(); Sound.play('click', 0.5); paintAlien(); };
+  $('orderGive').onclick = () => {
+    const o = S.order; if (!o || !S.fruits[o.k]) return; const f = Seeds.fruit(o.k);
+    if (--S.fruits[o.k] <= 0) delete S.fruits[o.k]; S.done = (S.done || 0) + 1;
+    const d = Drinks.gift(); S.drinks[d] = (S.drinks[d] || 0) + 1; S.order = null; newOrder();
+    World.alienHappy(); Sound.play('discover', 0.9); closePanels();
+    toast('Mib loved the ' + f.name + ' and gave you a ' + Drinks.name(d) + '. Mib has a new order.');
+  };
 
   // the fruit book: every fruit you have grown
   function paintBook() {
@@ -469,7 +554,7 @@
     } catch (e) { solo(); toast("Couldn't reach the servers. Playing on your own for now."); }
   }
   function solo() { Net.role = 'solo'; me.plot = 0; setOwner(0, myName()); plotBeds[0] = S.beds.slice(0, BEDS); spawnAtHome(); entered(); }
-  function entered() { for (let i = 0; i < World.NPLOT; i++) { World.setCombSeeds(i, []); World.showOutSeed(i, null); } $('menu').classList.add('hidden'); $('srvPanel').classList.add('hidden'); $('hud').classList.remove('hidden'); entering = false; paintOnline(); showComb(); World.showOutSeed(me.plot, S.out ? Seeds.fruit(S.out).pal[0] : null); plotDeco[me.plot] = S.deco.slice(); showDeco(me.plot); }
+  function entered() { for (let i = 0; i < World.NPLOT; i++) { World.setCombSeeds(i, []); World.showOutSeed(i, null); } $('menu').classList.add('hidden'); $('srvPanel').classList.add('hidden'); $('hud').classList.remove('hidden'); entering = false; paintOnline(); showComb(); World.showOutSeed(me.plot, S.out ? Seeds.fruit(S.out).pal[0] : null); plotDeco[me.plot] = S.deco.slice(); showDeco(me.plot); if (!S.order) newOrder(); World.alienWant(Seeds.fruit(S.order.k).pal[0]); }
   function play(srv) {
     if (entering) return; entering = true; server = srv || null; Sound.start();
     if (me.mesh) scene.remove(me.mesh); me.mesh = ball(look.c1, look.c2); scene.add(me.mesh);
@@ -520,16 +605,17 @@
     if (!panel) { if (keys.KeyW || keys.ArrowUp) iz -= 1; if (keys.KeyS || keys.ArrowDown) iz += 1; if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1; ix += joy.x; iz += joy.y; }
     const il = Math.hypot(ix, iz); if (il > 1) { ix /= il; iz /= il; }
     const s = Math.sin(camYaw), c = Math.cos(camYaw), wx = ix * c + iz * s, wz = -ix * s + iz * c;
-    const accel = me.grounded ? 34 : 12, max = 8;
+    const slip = fxHas('slippery'), accel = me.grounded ? (slip ? 9 : 34) : 12, max = fxHas('fast') ? 15 : 8;
     me.v.x += wx * accel * dt; me.v.z += wz * accel * dt;
     const hv = Math.hypot(me.v.x, me.v.z); if (hv > max) { me.v.x *= max / hv; me.v.z *= max / hv; }
-    if (me.grounded && il < 0.05) { const f = Math.max(0, 1 - 5 * dt); me.v.x *= f; me.v.z *= f; }
-    me.v.y -= 24 * dt;
-    if (jumpReq && me.grounded && !panel) { me.v.y = 8.2; Sound.play('jump', 0.5); }
+    if (me.grounded && il < 0.05) { const f = Math.max(0, 1 - (slip ? 0.25 : 5) * dt); me.v.x *= f; me.v.z *= f; }
+    me.v.y -= (fxHas('float') ? 7 : 24) * dt;
+    if (jumpReq && me.grounded && !panel) { me.v.y = fxHas('jump') ? 15 : 8.2; Sound.play('jump', 0.5); }
     jumpReq = false;
     me.p.addScaledVector(me.v, dt);
-    const r = Phys.collide(me.p, me.v, 0.5);
+    const vy = me.v.y, r = Phys.collide(me.p, me.v, ballR);
     if (r.grounded && !wasGround && performance.now() - me.lastGround > 300) Sound.play('land', 0.35);
+    if (r.grounded && fxHas('bouncy') && vy < -3) { me.v.y = -vy * 0.78; r.grounded = false; }
     me.grounded = r.grounded; wasGround = me.grounded; if (me.grounded) me.lastGround = performance.now();
     if (me.p.y < -30) { spawnAtHome(); toast('You fell off the island. Back to your garden.'); }
   }
@@ -543,9 +629,9 @@
       acc += dt; while (acc > 1 / 60) { step(1 / 60); acc -= 1 / 60; }
       me.mesh.position.copy(me.p);
       const hv = Math.hypot(me.v.x, me.v.z);
-      if (me.grounded && hv > 0.01) { axis.set(me.v.z, 0, -me.v.x).normalize(); q.setFromAxisAngle(axis, hv * dt / 0.5); me.mesh.quaternion.premultiply(q); }
+      if (me.grounded && hv > 0.01) { axis.set(me.v.z, 0, -me.v.x).normalize(); q.setFromAxisAngle(axis, hv * dt / ballR); me.mesh.quaternion.premultiply(q); }
       Sound.loop('roll', me.grounded ? Math.min(0.6, hv / 12) : 0, 0.75 + hv / 18);
-      updateCamera(dt);
+      updateCamera(dt); fxTick(dt, now);
       if (placing) { movePlacing(); action = action2 = null; actionBtn.classList.add('hidden'); actionBtn2.classList.add('hidden'); } else if ((frames & 7) === 0) { action = findAction(); actionBtn.classList.toggle('hidden', !action); if (action) { actionBtn.textContent = action.label; actionBtn.disabled = !!action.off; } actionBtn2.classList.toggle('hidden', !action2); if (action2) actionBtn2.textContent = action2.label; }
       netTick(dt);
     } else { // menu: a slow turn over the island
@@ -564,7 +650,7 @@
   Save.load().then(s => {
     S = s; if (!Seeds.isKey(S.out || '')) S.out = null; paintTop(); paintSwatches(); showComb();
     requestAnimationFrame(loop);
-    if (TEST) window.__g = { S: () => S, me, plant, pickFruit, digUp, placeStatue, liftStatue, openPanel, give, addComb, takeOut, Save, play, others, cam: v => { if (v) { camYaw = v[0]; camPitch = v[1]; camDist = v[2]; } return [camYaw, camPitch, camDist]; }, action: () => action, World };
+    if (TEST) window.__g = { S: () => S, me, plant, pickFruit, digUp, placeStatue, liftStatue, openPanel, give, addComb, takeOut, Save, play, others, cam: v => { if (v) { camYaw = v[0]; camPitch = v[1]; camDist = v[2]; } return [camYaw, camPitch, camDist]; }, action: () => action, World, drink, newOrder, fx };
   });
   addEventListener('pointerdown', () => Sound.start(), { once: true });
 })();

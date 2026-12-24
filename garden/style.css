@@ -124,3 +124,24 @@ button.warn { background: #8a3a2a; border-color: #b0503a; color: #fff; }
   #combSlots .slot img { width: 46px; height: 46px; }
   #combPack { grid-column: 2; grid-row: 2 / 6; min-height: 0; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
 }
+/* Fruit Blender and Mib's orders */
+#fxShow { color: #d8c060; }
+.slots.three { grid-template-columns: repeat(3, 84px); }
+.slots.three .slot { width: 84px; height: 84px; }
+.orderBox { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; flex: 1; min-height: 0; }
+.orderBox .chips { flex: none; overflow: visible; }
+.chip.unknown { cursor: default; }
+.chip.unknown i { width: 40px; height: 40px; grid-row: span 2; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 20px; color: #a8a598; background: #141a1a; border: 1px solid #343e3c; }
+div.chip { background: #1f2626; border: 1px solid #2f3838; }
+@media (max-height: 520px) {
+  #blendPanel { width: min(880px, 94vw); display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto 1fr; column-gap: 10px; row-gap: 6px; }
+  #blendPanel .pHead { grid-column: 1 / 3; }
+  #blendSlots { grid-column: 1; grid-row: 2; grid-template-columns: repeat(3, 64px); }
+  #blendSlots .slot { width: 64px; height: 64px; }
+  #blendOut { grid-column: 1; grid-row: 3; min-height: 0; }
+  #blendOut img { width: 64px; height: 64px; }
+  #blendPanel .row { grid-column: 1; grid-row: 4; align-self: start; }
+  #blendPack { grid-column: 2; grid-row: 2 / 5; min-height: 0; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+  #alienPanel { width: min(700px, 80vw); }
+  .orderBox .out img { width: 64px; height: 64px; }
+}
