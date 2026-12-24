@@ -2780,7 +2780,7 @@ var VDRAW={"hm.stormfront":["#33475b","m:storm:22:21:30","m:burst:37:35:15"],"hm
 // boards and rules get their icon drawn from what they are: a board shows its own shape, a rule shows the pieces it is about and what happens to them
 VM.robot='<rect x="4.5" y="7.5" width="15" height="12" rx="3" fill="#a6aeb6" '+OL+'/><path d="M12 7.5V4" stroke="#2b2a28" stroke-width="1.6"/><circle cx="12" cy="3.5" r="1.4" fill="#e0454b" '+OL+'/><circle cx="9.2" cy="12.6" r="1.7" fill="#7fe3ff" '+OL+'/><circle cx="14.8" cy="12.6" r="1.7" fill="#7fe3ff" '+OL+'/><path d="M9 16.5h6" stroke="#2b2a28" stroke-width="1.3" stroke-linecap="round"/>';
 VM.flag='<path d="M6 21.5V3" stroke="#2b2a28" stroke-width="2.2" stroke-linecap="round"/><path d="M6.8 3.5h12l-2.6 4 2.6 4h-12z" fill="#e0454b" '+OL+'/>';
-var VB_CAT={'Your ideas':['Y','idea'],Storms:['B','storm'],Objects:['O','cube'],Buildings:['O','house'],Nature:['G','tree'],Space:['N','planet'],Shapes:['T','star'],Pieces:['P','crown'],'Letters and numbers':['K','qmark'],Symbols:['P','heart'],'Classic shapes':['G',''],Sizes:['G','grow']};
+var VB_CAT={'Your ideas':['Y',''],Storms:['B','storm'],Objects:['O','cube'],Buildings:['O','house'],Nature:['G','tree'],Space:['N','planet'],Shapes:['T','star'],Pieces:['P','crown'],'Letters and numbers':['K','qmark'],Symbols:['P','heart'],'Classic shapes':['G',''],Sizes:['G','grow']};
 var VB_BG={'G':'#46593a','B':'#33475b','R':'#5b3636','Y':'#5b5034','P':'#483a5b','T':'#2e5551','O':'#58432f','K':'#444240','N':'#2a3350'};
 VM.idea='<path d="M9 18h6M10 21h4" stroke="#2b2a28" stroke-width="2" stroke-linecap="round"/><path d="M12 2.5a6.5 6.5 0 0 0-3.8 11.8V17h7.6v-2.7A6.5 6.5 0 0 0 12 2.5z" fill="#ffe27a" '+OL+'/>';
 var VR_MOT=[[/checker/,'checker'],[/atomic|explod|boom|nuke|bomb|blow/,'burst'],[/lava|fire|burn/,'flame'],[/water|wet|swim/,'wave'],[/\bspace|\bstars?\b|planet|\bmoon|comet|\bsun\b/,'planet'],
@@ -2823,7 +2823,7 @@ function variantsUI(){var nb=VSHAPES.filter(function(s){return s.c!=='Sizes'}).l
   if(T==='squares'){h+='<div class="sub">New kinds of squares</div><div class="mates">';Object.keys(GEO.BOARDS).forEach(function(k){var B=GEO.BOARDS[k];h+='<button class="mate" data-geo="'+k+'"><canvas data-gc="'+k+'" width="160" height="160"></canvas><b>'+B.n+'</b><small>'+B.d+'</small></button>'});h+='</div>';
   h+='<div class="sub">Real boards</div><div class="vchips"><span style="color:#bdbcb8;font-weight:600;align-self:center;padding-right:4px">Thickness</span>';for(var ti=1;ti<=5;ti++)h+='<button data-vt="'+ti+'" class="'+(vFilter.t===ti?'on':'')+'">'+ti+'</button>';h+='</div><div class="mates">'+vCard('rdiag'+vFilter.t+'.std.')+vCard('rx'+vFilter.t+'.std.')+'</div>'}
   if(T==='boards'){var bq=vFilter.bq.toLowerCase(),BL=VSHAPES.slice().sort(function(x,y){return BCATS.indexOf(x.c)-BCATS.indexOf(y.c)}).filter(function(s){return(!vFilter.bc||s.c===vFilter.bc)&&(!bq||(s.n+' '+s.d+' '+s.c).toLowerCase().indexOf(bq)>=0)});
-  h+='<div class="sub">Boards</div><input id="vbSearch" class="vsearch" placeholder="Search boards" value="'+esc(vFilter.bq)+'">'+vChipRow('bc',BCATS,vFilter.bc,'All boards');
+  h+='<div class="sub">Boards</div><input id="vbSearch" class="vsearch" placeholder="Search boards" value="'+esc(vFilter.bq)+'">'+vChipRow('bc',BCATS.filter(function(c){return c!=='Your ideas'}),vFilter.bc,'All boards');
   h+='<div style="color:#9e9c98;font-size:12.5px;font-weight:700;margin:4px 0">'+(vFilter.bc==='Sizes'?BL.length+' older boards that only change the size':!vFilter.bc&&!bq?nb+' boards, then '+(BL.length-nb)+' older ones that only change the size':BL.length+' boards')+'</div><div class="mates">';BL.slice(0,vFilter.bn).forEach(function(s){h+=vCard(s.k+'.std.')});h+='</div>'+vMore('b',BL.length-vFilter.bn)}
   if(T==='rules'){var rq=vFilter.rq.toLowerCase(),RL=VRULES.filter(function(r){return r.k&&(!vFilter.rg||r.g===vFilter.rg)&&(!rq||(r.n+' '+r.d+' '+r.g).toLowerCase().indexOf(rq)>=0)});
   h+='<div class="sub">Rules</div><input id="vrSearch" class="vsearch" placeholder="Search rules" value="'+esc(vFilter.rq)+'">'+vChipRow('rg',RGROUPS,vFilter.rg,'All rules');
@@ -3032,11 +3032,12 @@ var GEO=(function(){
         if(a==='back'){o.classList.remove('on');g=null;return}if(a==='new'){start(g.k);return}
         if(a==='undo'){if(!g.hist.length||g.busy)return;var back=g.P.turn===g.me?2:1;while(back--&&g.hist.length){var h=g.hist.pop();g.P.b=h.b;g.P.turn=h.turn;g.last=h.last}g.over=null;g.sel=-1;draw();return}}
       var c=e.target.closest('[data-c]');if(c)tap(+c.getAttribute('data-c'))});return o}
+  window.addEventListener('resize',function(){if(g&&document.getElementById('geo')&&document.getElementById('geo').classList.contains('on'))draw()});
   function start(k){var B=board(k),P={b:new Int8Array(B.n),turn:1};B.setup(P.b);P.st=P.b.slice();
     g={k:k,B:B,P:P,me:1,sel:-1,tg:[],last:null,hist:[],over:null,busy:false};var o=el();o.classList.add('on');document.getElementById('geoT').textContent=BOARDS[k].n;draw()}
   function imgOf(v){var t=v<0?-v:v;if(t===7)t=1;return img(t*(v<0?-1:1))}
   function draw(){var B=g.B,P=g.P,C=B.cells,minx=1e9,maxx=-1e9,miny=1e9,maxy=-1e9;C.forEach(function(c){c.poly.forEach(function(p){minx=Math.min(minx,p[0]);maxx=Math.max(maxx,p[0]);miny=Math.min(miny,p[1]);maxy=Math.max(maxy,p[1])})});
-    var Wp=Math.min(window.innerWidth-12,620),Hp=Math.min(window.innerHeight-230,Wp*1.15),sc=Math.min(Wp/(maxx-minx),Hp/(maxy-miny)),W=(maxx-minx)*sc,H=(maxy-miny)*sc;
+    var vw=window.innerWidth||document.documentElement.clientWidth||360,vh=window.innerHeight||document.documentElement.clientHeight||640,Wp=Math.max(220,Math.min(vw-12,620)),Hp=Math.max(220,Math.min(vh-230,Wp*1.15)),sc=Math.min(Wp/(maxx-minx),Hp/(maxy-miny)),W=(maxx-minx)*sc,H=(maxy-miny)*sc;
     var X=function(x){return (x-minx)*sc},Y=function(y){return H-(y-miny)*sc};var cols=[LIGHT,DARK,'#b9c79a'],chk=-1;
     if(!g.over){var kk=kingAt(B,P,P.turn);if(kk>=0&&attackedSq(B,P,kk,-P.turn))chk=kk}
     var h='<svg width="'+W+'" height="'+H+'" style="display:block;margin:0 auto;touch-action:manipulation">';
