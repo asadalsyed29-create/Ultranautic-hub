@@ -128,6 +128,9 @@ class GL3 {
     R.autoClear = false; R.setPixelRatio(1); R.outputEncoding = T.LinearEncoding; R.toneMapping = T.NoToneMapping;
     R.shadowMap.enabled = this.q !== 'low'; R.shadowMap.type = T.PCFSoftShadowMap; R.shadowMap.autoUpdate = true;
     this.R = R; this.gl = R.getContext(); this.canvas = canvas; this.isThree = true; this.deriv = true;
+    // if the phone's graphics give out (the screen goes black), start the game again instead of leaving a blank screen
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (this.lostT) return; this.lostT = setTimeout(() => location.reload(), 2500); if (window.gl3Lost) gl3Lost(); });
+    canvas.addEventListener('webglcontextrestored', () => { clearTimeout(this.lostT); location.reload(); });
     this.scenes = [new T.Scene(), new T.Scene()];
     for (const sc of this.scenes) { sc.matrixAutoUpdate = false; }
     this.cam = new T.Camera(); this.cam.matrixAutoUpdate = false;
@@ -247,9 +250,12 @@ class GL3 {
       if (this.used[1] > 0) { R.clearDepth(); R.render(this.scenes[1], this.cam); }
     }
     // safety net: if this device can't run our shaders, switch to the old engine for good
-    if (++this.frames === 4 || this.frames === 60) {
-      const bad = (R.info.programs || []).some(p => p.diagnostics && p.diagnostics.runnable === false);
-      if (bad) { try { localStorage.setItem('funz.engine', 'old@' + window.FUNZ_VERSION); } catch (e) {} location.reload(); }
+    // (a lost context makes every program look broken, so never judge then; and a shader of the detailed world that
+    // won't run only turns the detailed world off, not the whole engine)
+    if ((++this.frames === 4 || this.frames === 60 || this.frames === 600) && !this.gl.isContextLost()) {
+      const bad = (R.info.programs || []).filter(p => p.diagnostics && p.diagnostics.runnable === false);
+      if (bad.length && bad.every(p => String(p.cacheKey || '').includes('nautic-detail'))) { if (window.Detail) Detail.broken(); }
+      else if (bad.length && this.frames < 600) { try { localStorage.setItem('funz.engine', GL3_OLD_KEY); } catch (e) {} location.reload(); }
     }
   }
   // ---- meshes ----
@@ -391,8 +397,11 @@ class GL3 {
   }
 }
 // pick the engine: Three.js when it works, the old one otherwise (or with ?engine=old)
+// the old engine is kept only until the next update, then the new one gets another try (and a choice made before
+// this fix, kept for good under the same name, is forgotten)
+const GL3_OLD_KEY = 'old@' + (((document.currentScript && document.currentScript.src) || '').match(/[?&]v=([\w.]+)/) || [0, window.FUNZ_VERSION])[1];
 function makeGfx(canvas, quality) {
-  let old = /[?&]engine=old/.test(location.search); try { old = old || localStorage.getItem('funz.engine') === 'old@' + window.FUNZ_VERSION; } catch (e) {}
+  let old = /[?&]engine=old/.test(location.search); try { const k = localStorage.getItem('funz.engine'); if (k && k !== GL3_OLD_KEY) localStorage.removeItem('funz.engine'); old = old || k === GL3_OLD_KEY; } catch (e) {}
   if (window.THREE && !old) {
     try { return new GL3(canvas, { quality }); } catch (e) { console.warn('Three.js engine failed, using the old one', e); }
     // the failed try may have kept a WebGL 2 context on this canvas, which blocks a WebGL 1 one: use a fresh canvas

@@ -12,8 +12,14 @@ const Detail = window.Detail = {
   // ---------- on or off ----------
   wanted() {
     // on unless you switched it off (or picked Low graphics and never chose)
+    if (this.isBroken()) return false;
     try { const v = localStorage.getItem('nautic.detail'); if (v) return v !== 'off'; return localStorage.getItem('funz.gfx') !== 'low'; } catch (e) { return true; }
   },
+  // this phone couldn't run its shaders: off until the next update
+  broken() { try { localStorage.setItem('nautic.detailBad', typeof GL3_OLD_KEY !== 'undefined' ? GL3_OLD_KEY : '1'); } catch (e) {} this.dirty = true; },
+  isBroken() { try { const v = localStorage.getItem('nautic.detailBad'); return !!v && v === (typeof GL3_OLD_KEY !== 'undefined' ? GL3_OLD_KEY : '1'); } catch (e) { return false; } },
+  // why it can't show here (for Settings), or ''
+  why(gx) { if (gx && !gx.isThree) return 'Your device is on the simple graphics engine, which has no detailed world'; if (this.isBroken()) return 'Your device couldn\'t draw the detailed world, so it is off until the next update'; return ''; },
   setWanted(on) { try { localStorage.setItem('nautic.detail', on ? 'on' : 'off'); } catch (e) {} this.dirty = true; },
   // how far and how thick, by device: phones get a smaller circle and fewer blades so they stay smooth
   cfg() {
@@ -168,7 +174,8 @@ const Detail = window.Detail = {
   if(uDMode>0.5&&uDMode<1.5){float wg=smoothstep(0.04,0.14,vC.g-max(vC.r,vC.b))*smoothstep(0.62,0.8,n.y);c=mix(c*(0.9+dm.a*0.2),vC.rgb*(dm.rgb/uDMean),wg*0.9);}
   else if(uDMode>1.5&&uDMode<3.5){c=dm.rgb*vC.rgb;}
   else if(uDMode>3.5){c=vC.rgb*(0.5+0.62*vDK);}`);
-    const VS = `#include <common>
+    const VS = `// nautic-detail
+#include <common>
 #include <shadowmap_pars_vertex>
 uniform float uDMode;uniform vec4 uDZone;uniform vec3 uDPl;uniform float uTime;uniform float uAtlas;
 attribute float aK;attribute vec2 aUvOff;
@@ -227,7 +234,7 @@ void main(){
     this.allMats = [];
     // the depth (shadow) side of the cut-out leaves: same cut-out, same circle
     const depth = (tree, map) => new T.ShaderMaterial({ uniforms: { uDMap: { value: map }, uDZone: tree ? this.U.uDZoneT : this.U.uDZoneG, uCut: { value: map ? 1 : 0 } },
-      vertexShader: '#include <common>\nvarying vec2 vUv;varying vec2 vXZ;void main(){mat4 m=modelMatrix;\n#ifdef USE_INSTANCING\nm=m*instanceMatrix;\n#endif\nvec4 w=m*vec4(position,1.0);vUv=uv;vXZ=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}',
+      vertexShader: '// nautic-detail\n#include <common>\nvarying vec2 vUv;varying vec2 vXZ;void main(){mat4 m=modelMatrix;\n#ifdef USE_INSTANCING\nm=m*instanceMatrix;\n#endif\nvec4 w=m*vec4(position,1.0);vUv=uv;vXZ=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}',
       fragmentShader: '#include <common>\n#include <packing>\nuniform sampler2D uDMap;uniform vec4 uDZone;uniform float uCut;varying vec2 vUv;varying vec2 vXZ;void main(){float zd=length(vXZ-uDZone.xy);float zn=fract(sin(dot(floor(vXZ*14.0),vec2(12.9898,78.233)))*43758.5453);if(zd>=uDZone.z*(uDZone.w+(1.0-uDZone.w)*zn))discard;if(uCut>0.5&&texture2D(uDMap,vUv).a<0.5)discard;gl_FragColor=packDepthToRGBA(gl_FragCoord.z);}' });
     // pictures
     const gp = RbZone.groundPics(512, true), gd = gp.map.image.data; let mr = 0, mg = 0, mb = 0;

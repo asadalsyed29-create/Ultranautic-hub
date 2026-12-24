@@ -140,11 +140,20 @@ const Bases = window.Bases = {
     const eye = [tg[0] + Math.cos(yaw) * Math.cos(pitch) * dist, tg[1] + Math.sin(pitch) * dist, tg[2] + Math.sin(yaw) * Math.cos(pitch) * dist];
     const proj = M4.persp(0.72, w / h, Math.max(0.3, dist - r * 3), dist + r * 3), view = M4.lookAt(eye, tg, [0, 1, 0]), lp = new Float32Array(32), lc = new Float32Array(24);
     const S = { ...Gx.S, proj, view, vp: M4.mul(proj, view), eye, focus: tg, sun: [0.42, 0.78, 0.46], sunC: [1.15, 1.1, 1.0], sky: [0.55, 0.56, 0.62], ground: [0.25, 0.24, 0.26], fog: bg, fogD: 0, lp, lc, night: 0, shadows: false };
-    Gx.begin(S); Gx.clear(bg); Gx.fog(0); this.drawMats(Gx, M, M4.model(OFF)); Gx.target = this.rt; Gx.end(); Gx.target = null;
+    Gx.begin(S); Gx.clear(bg); Gx.fog(0); this.drawMats(Gx, M, M4.model(OFF));
+    // only the picture's own meshes: the detailed world, the plaza and the rest stay out of it (a phone's graphics have enough to do)
+    const pool = new Set(Gx.meshPool[0]), hid = []; for (const o of Gx.scenes[0].children) if (o.visible && !o.isLight && !pool.has(o)) { o.visible = false; hid.push(o); }
+    Gx.target = this.rt; try { Gx.end(); } finally { Gx.target = null; for (const o of hid) o.visible = true; }
     Gx.R.readRenderTargetPixels(this.rt, 0, 0, w, h, this.rtBuf);
     const g = cv.getContext('2d'), img = g.createImageData(w, h), B = this.rtBuf, O = img.data;
     for (let y = 0; y < h; y++) { const src = (h - 1 - y) * w * 4; O.set(B.subarray(src, src + w * 4), y * w * 4); }
     for (let i = 3; i < O.length; i += 4) O[i] = 255; g.putImageData(img, 0, 0); return true;
+  },
+  // card pictures are drawn one a frame, not all at once
+  thumbLater(cv, kind, k) {
+    const key = kind + ':' + k + ':' + cv.width; if (this.thumbs.has(key)) { cv.getContext('2d').drawImage(this.thumbs.get(key), 0, 0); return; }
+    (this.tq = this.tq || []).push([cv, kind, k]); if (this.tqOn) return; this.tqOn = true;
+    const step = () => { const j = this.tq.shift(); if (!j) { this.tqOn = false; return; } if (j[0].isConnected) this.thumb(...j); requestAnimationFrame(step); }; requestAnimationFrame(step);
   },
   // a card's picture: a piece standing alone, or one piece of stuff on a bit of floor
   thumb(cv, kind, k) {
@@ -313,7 +322,7 @@ const Bases = window.Bases = {
       const c = this.el('button', 'bbCard' + (ed.tool && ed.tool.k === k ? ' on' : '')), cv = this.el('canvas'); cv.width = 150; cv.height = 100; const n = this.el('b'); n.textContent = P.name; c.append(cv, n); if (P.about) c.title = P.about;
       c.onclick = () => { if (ed.tool && ed.tool.k === k) ed.tool = null; else { ed.tool = { kind: stuff ? 'stuff' : 'piece', k, r: 0 }; ed.sel = null; } this.edList(); this.edBar();
         if (ed.tool) this.edSay(stuff ? P.name + ': tap a floor to put it down. Turn turns it.' : P.name + '. ' + (P.about ? P.about + ' ' : '') + 'Tap next to a green ring to build it. Turn turns it.'); };
-      list.appendChild(c); requestAnimationFrame(() => this.thumb(cv, stuff ? 'stuff' : 'piece', k)); }
+      list.appendChild(c); this.thumbLater(cv, stuff ? 'stuff' : 'piece', k); }
   },
   edBar() { const ed = this.ed3, bar = this.eb.querySelector('.ebBar'), q = a => bar.querySelector('[data-a="' + a + '"]'), P = ed.tool && ed.tool.kind === 'piece' ? BK_PIECES[ed.tool.k] : null, S = ed.sel, Gr = this.grid();
     q('vd').classList.toggle('hidden', !(P && ((P.lv || 1) > 1 || P.stack))); q('vd').textContent = ed.up ? 'Going up' : 'Going down';
