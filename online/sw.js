@@ -25,6 +25,13 @@ self.addEventListener('fetch', e => {
   if (!own && !url.href.includes('unpkg.com/peerjs')) return;
   if (own && url.pathname.includes('/voice/')) return; // voice clips stream straight from the network (audio needs range requests)
   if (own && url.pathname.endsWith('version.json')) return; // the update check always goes straight to the network
+  // opening a page (like the mod editor's map frame): Cloudflare answers x.html with a redirect, and a page can't be opened
+  // from a redirect the helper followed itself (the frame showed an error page and the map stayed on "starting"), so let the browser follow it
+  if (e.request.mode === 'navigate') {
+    e.respondWith(fetch(e.request).then(res => { if (res.ok && res.type === 'basic') { const copy = res.clone(); clean(copy).then(x => caches.open(CACHE).then(c => c.put(e.request, x))); } return res; })
+      .catch(() => caches.match(e.request, { ignoreSearch: true }).then(clean).then(r => r || Promise.reject(new TypeError('offline')))));
+    return;
+  }
   const ask = own ? fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(e.request);
   const net = ask.then(res => {
     if (res.ok) { const copy = res.clone(); clean(copy).then(x => caches.open(CACHE).then(c => c.put(e.request, x))); }
