@@ -53,7 +53,7 @@ const Seeds = (() => {
     ['Nova', 'No', 'va', { pal: ['#e83a6a', '#ffb050', '#fff0a0'], pat: 'blush', glow: 0.4, leaf: '#6a7a3a' }],
     ['Veined', 'Vei', 'ned', { pal: ['#e8a8a0', '#f4c8bc', '#8a1018'], pat: 'bloodveins', glow: 0, leaf: '#7a4a4a', line: "You are eating something that's in you" }],
     ['Ice', 'I', 'ce', { pal: ['#a8d8f0', '#f0faff', '#5aa0d0'], pat: 'frost', glow: 0.1, leaf: '#5a8a9a', line: "So that's how my teeth broke" }],
-    ['Ember', 'Em', 'ber', { pal: ['#2a0e08', '#5a1a0a', '#ff7a1a'], pat: 'cracks', glow: 0.9, leaf: '#5a3a2a' }],
+    ['Ember', 'Em', 'ber', { pal: ['#2a0e08', '#5a1a0a', '#ff7a1a'], pat: 'cracks', glow: 0.9, leaf: '#5a3a2a', line: "HOT POTATO!" }],
     ['Gravity', 'Gra', 'vity', { pal: ['#2a1a5a', '#5a3aa8', '#a890ff'], pat: 'spiral', glow: 0.3, leaf: '#3a4a6a' }],
     ['Prism', 'Pri', 'sm', { pal: ['#e84a4a', '#4ae8a8', '#4a6ae8'], pat: 'rainbow', glow: 0.2, leaf: '#4a8a6a' }],
     ['Eclipse', 'Ec', 'lipse', { pal: ['#141210', '#e8b030', '#fff0c0'], pat: 'half', glow: 0.45, leaf: '#3a4a3a' }],
