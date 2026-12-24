@@ -48,7 +48,7 @@ const json = (o, status = 200) => new Response(JSON.stringify(o), { status, head
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
-    // the hub for AIs (worker/ai/ai.js), only for Outernautica: needs their key
+    // the hub for AIs (worker/ai/ai.js), linked from the hub's AI mode tab
     if (u.pathname === '/ai' || u.pathname.startsWith('/ai/')) return handleAI(req, env);
     // chat, friends and profiles (worker/social.js); the live connection can't send headers, so its token comes as ?t=
     if (u.pathname.startsWith('/api/social/')) {

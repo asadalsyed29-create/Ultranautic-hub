@@ -2,8 +2,7 @@
 // Everything is read from the hub's own files every time it is deployed (the apps from index.html, the updates,
 // Nautic Online's regions and characters, Chess Multiverse's engine), so it updates by itself with the real hub.
 // Nothing is stored: a game's moves and where you are travel in the link itself, so there are no accounts and no limits.
-// Owner-only betas never show here. Only for Outernautica (user, 2026-12-24): it works only with their key in the link
-// (?k=...; only its SHA-256 is written here), it is never linked from the hub, and search engines are told to stay out.
+// Owner-only betas never show here. Players find the link in the hub's AI mode tab; search engines are told to stay out.
 import * as E from './chess-engine.js';
 
 const TEXT = { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'access-control-allow-origin': '*', 'x-robots-tag': 'noindex, nofollow' };
@@ -249,29 +248,14 @@ async function mods(env, origin) {
 
 // ---------- the pages ----------
 function openapi(origin) {
-  const p = (summary, params) => ({ get: { summary, operationId: summary.replace(/[^a-zA-Z]/g, ''), parameters: [['k', 'Your key (required)'], ...params].map(([name, d]) => ({ name, in: 'query', required: false, schema: { type: 'string' }, description: d })), responses: { 200: { description: 'OK' } } } });
+  const p = (summary, params) => ({ get: { summary, operationId: summary.replace(/[^a-zA-Z]/g, ''), parameters: params.map(([name, d]) => ({ name, in: 'query', required: false, schema: { type: 'string' }, description: d })), responses: { 200: { description: 'OK' } } } });
   return { openapi: '3.1.0', info: { title: 'UltraNautic Hub for AIs', version: '1', description: 'Read UltraNautic Hub and play its games: Chess Multiverse and a text tour of Nautic Online. Free, no key.' }, servers: [{ url: origin }],
     paths: { '/ai/apps': p('List the apps', [['format', 'json for data']]), '/ai/updates': p('Latest updates', [['format', 'json for data']]), '/ai/help': p('Help', [['format', 'json for data']]), '/ai/mods': p('Mod Gallery', [['format', 'json for data']]),
       '/ai/chess': p('Play Chess Multiverse', [['moves', 'Every move so far, comma separated, like e2e4,e7e5. The bot answers by itself.'], ['start', 'classic or exotic'], ['ai', 'white or black: the side you play'], ['elo', 'bot strength, 100 to 1600'], ['bot', 'off for no bot'], ['format', 'json for data']]),
       '/ai/online': p('Explore Nautic Online', [['at', 'region.place, like berekor.plaza'], ['talk', 'a character at this place'], ['pass', '1 once you have the Lorinix pass']]) } };
 }
 
-const KEY_HASH = '318054044db02c3fc7430c32ae0363795ccc7ef9d9af82bf3048922bbc9b7859';
-async function keyOk(k) {
-  if (!k) return false;
-  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(k)));
-  return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, '0')).join('') === KEY_HASH;
-}
 export async function handleAI(req, env) {
-  const k = new URL(req.url).searchParams.get('k');
-  if (!(await keyOk(k))) return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain', 'x-robots-tag': 'noindex, nofollow' } });
-  const r = await page(req, env);
-  // every link on the page carries the key, so the AI can keep following them
-  const origin = new URL(req.url).origin, esc = origin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const body = (await r.text()).replace(new RegExp(esc + '/ai(/[\\w.-]+)?(\\?[^\\s"]*)?', 'g'), (m, p, q) => origin + '/ai' + (p || '') + (q ? q + '&' : '?') + 'k=' + encodeURIComponent(k));
-  return new Response(body, { status: r.status, headers: r.headers });
-}
-async function page(req, env) {
   const u = new URL(req.url), origin = u.origin, path = u.pathname.replace(/\/+$/, '') || '/', fmt = u.searchParams.get('format');
   if (req.method === 'OPTIONS') return new Response(null, { headers: { ...TEXT, 'access-control-allow-methods': 'GET', 'access-control-allow-headers': '*' } });
   if (req.method !== 'GET' && req.method !== 'HEAD') return text('Only GET works here.');
