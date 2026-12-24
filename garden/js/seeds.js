@@ -49,7 +49,7 @@ const Seeds = (() => {
     ['Meteor', 'Me', 'teor', { pal: ['#7a3a1a', '#b8602a', '#3a1a0a'], pat: 'speckle', glow: 0, leaf: '#5a6a2a', line: "HOTHOTHOTHOT" }],
     ['Pulsar', 'Pul', 'sar', { pal: ['#d8e4ff', '#8aa8ff', '#ffffff'], pat: 'pulse', glow: 0.55, leaf: '#4a6a8a' }],
     ['Eyeball', 'Eye', 'ball', { pal: ['#ece6dc', '#f4ece6', '#3a8a5a'], pat: 'eyes', glow: 0, leaf: '#6a5a4a', line: 'Crunchy on the outside and full of regrets on the inside' }], // weird seeds (user, 2026-12-23)
-    ['Orbit', 'Or', 'bit', { pal: ['#1a7a7a', '#5ac8b8', '#f0e8c0'], pat: 'orbits', glow: 0.15, leaf: '#3a7a5a' }],
+    ['Orbit', 'Or', 'bit', { pal: ['#1a7a7a', '#5ac8b8', '#f0e8c0'], pat: 'orbits', glow: 0.15, leaf: '#3a7a5a', line: "Maybe a planet undercover" }],
     ['Nova', 'No', 'va', { pal: ['#e83a6a', '#ffb050', '#fff0a0'], pat: 'blush', glow: 0.4, leaf: '#6a7a3a' }],
     ['Veined', 'Vei', 'ned', { pal: ['#e8a8a0', '#f4c8bc', '#8a1018'], pat: 'bloodveins', glow: 0, leaf: '#7a4a4a', line: "You are eating something that's in you" }],
     ['Ice', 'I', 'ce', { pal: ['#a8d8f0', '#f0faff', '#5aa0d0'], pat: 'frost', glow: 0.1, leaf: '#5a8a9a', line: "So that's how my teeth broke" }],
