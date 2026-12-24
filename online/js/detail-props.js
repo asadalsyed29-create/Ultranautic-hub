@@ -363,7 +363,7 @@ const DetailProps = window.DetailProps = {
   cutDepth(map) {
     this.CD = this.CD || new Map(); if (this.CD.has(map)) return this.CD.get(map);
     const m = new THREE.ShaderMaterial({ uniforms: { uDMap: { value: map } },
-      vertexShader: '#include <common>\nvarying vec2 vUv;void main(){mat4 m=modelMatrix;\n#ifdef USE_INSTANCING\nm=m*instanceMatrix;\n#endif\nvUv=uv;gl_Position=projectionMatrix*viewMatrix*(m*vec4(position,1.0));}',
+      vertexShader: '// nautic-detail\n#include <common>\nvarying vec2 vUv;void main(){mat4 m=modelMatrix;\n#ifdef USE_INSTANCING\nm=m*instanceMatrix;\n#endif\nvUv=uv;gl_Position=projectionMatrix*viewMatrix*(m*vec4(position,1.0));}',
       fragmentShader: '#include <common>\n#include <packing>\nuniform sampler2D uDMap;varying vec2 vUv;void main(){if(texture2D(uDMap,vUv).a<0.5)discard;gl_FragColor=packDepthToRGBA(gl_FragCoord.z);}' });
     this.CD.set(map, m); return m;
   },

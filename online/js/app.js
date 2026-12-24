@@ -303,6 +303,7 @@
         t('World detail'); const dr = document.createElement('div'); dr.className = 'xSeg';
         for (const [v, n] of [[true, 'Detailed'], [false, 'Normal']]) { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', Detail.wanted() === v); b.onclick = () => { Detail.setWanted(v); renderSet(); }; dr.appendChild(b); }
         body.appendChild(dr);
+        const why = Detail.why(G && G.game && G.game.gfx); if (why) { const n = document.createElement('p'); n.className = 'xDim'; n.textContent = why; body.appendChild(n); }
       }
       const slider = (label, val, min, max, step, fmt, on) => {
         t(label); const r = document.createElement('div'); r.className = 'xSlide';
