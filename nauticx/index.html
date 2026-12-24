@@ -1879,9 +1879,10 @@ async function saveToLibrary(){if(G){bxAlert('Stop playing first, then save!');r
  if(libPut(L)){commit();toastEd('⭐ Saved "'+g.name+'" to My Games!');}}
 function toastEd(s){out(s);const t=document.createElement('div');t.className='edtoast';t.textContent=s;document.body.appendChild(t);setTimeout(()=>t.remove(),2200);}
 function openLibrary(){const q=($('libsearch').value||'').trim().toLowerCase();const L=libGet().filter(g=>!q||g.name.toLowerCase().includes(q));$('libbody').innerHTML=(window.BX_MODMODE&&window.BX_MOD&&BX_MOD.fromGames?'<div class="lgb" style="margin:0 0 12px"><button id="libfromgame" style="flex:1">Make one of my NauticX games into a mod</button></div>':'')+(L.length?'':`<div class="hint" style="padding:30px 4px;font-size:15px">${q?'No games match that search.':'No saved games yet! Build something, then press <b>⭐ Save current game</b>.'}</div>`)+'<div class="libgrid">'+L.map(g=>`<div class="lgc"><div class="lgt" style="background-image:url('${g.thumb||''}')">${g.thumb?'':'🎮'}</div><div class="lgn">${esc(g.name)}${S.gameId===g.id?' <span class="cur">open</span>':''}</div><div class="lgd">${new Date(g.date).toLocaleDateString()} · ${g.parts||0} parts · ${g.bots||0} bots</div>
-  <div class="lgb"><button data-a="play" data-id="${g.id}" class="pl">▶ Play</button><button data-a="edit" data-id="${g.id}">✏️ Edit</button><button data-a="copy" data-id="${g.id}">⧉</button><button data-a="del" data-id="${g.id}">🗑️</button></div>${window.BX_MODMODE&&!/^gal_/.test(g.id)?`<div class="lgb"><button data-a="review" data-id="${g.id}" style="flex:1">Send to review</button></div>`:''}</div>`).join('')+'</div>';
+  <div class="lgb"><button data-a="play" data-id="${g.id}" class="pl">▶ Play</button><button data-a="edit" data-id="${g.id}">✏️ Edit</button><button data-a="copy" data-id="${g.id}">⧉</button><button data-a="del" data-id="${g.id}">🗑️</button></div>${!window.BX_MODMODE&&!window.BX_LOOKONLY&&!window.BX_PLAYONLY?`<div class="lgb"><button data-a="tomod" data-id="${g.id}" style="flex:1">Make into a mod</button></div>`:''}${window.BX_MODMODE&&!/^gal_/.test(g.id)?`<div class="lgb"><button data-a="review" data-id="${g.id}" style="flex:1">Send to review</button></div>`:''}</div>`).join('')+'</div>';
  $('libbody').querySelectorAll('button[data-a]').forEach(b=>b.onclick=async()=>{const L2=libGet();const g=L2.find(x=>x.id===b.dataset.id);if(!g)return;const a=b.dataset.a;
   if(a==='del'){if(await bxConfirm('Delete "'+g.name+'" forever?')){libPut(L2.filter(x=>x!==g));openLibrary();}return;}
+  if(a==='tomod'){if(!await bxConfirm('Make a copy of "'+g.name+'" into a Nautic Online mod? Your game stays as it is in My Games. The mod editor opens with it.'))return;if(G)stopPlay();try{save();}catch(e){}location.href=location.pathname+'?app=1&mod=1&fromgame='+encodeURIComponent(g.id);return;}
   if(a==='review'){const H=parent!==window&&parent.HubModReview;if(!H){bxAlert('Open NauticX from UltraNautic Hub to send a mod to review.');return;}
    const about=await bxPrompt('Send "'+g.name+'" to review? If Outernautica accepts it, everyone can find it in the Mod Gallery.\n\nSay what your mod does (you can leave this empty):',g.about||'');if(about==null)return;
    g.about=String(about).trim().slice(0,300);libPut(L2);b.disabled=true;b.textContent='Sending…';
@@ -8525,7 +8526,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
  if(__inst){__inst.prompt();__inst.userChoice.finally(()=>{__inst=null;b.style.display='none';});}});
 window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_install');if(b)b.style.display='none';});
 </script>
-<script>if(window.BX_MODMODE)document.write('<script src="nautic-mod.js?v=7"><\/script>');</script>
+<script>if(window.BX_MODMODE)document.write('<script src="nautic-mod.js?v=9"><\/script>');</script>
 <script>
 // UltraNautic Hub badges: what you build here earns badges on your hub profile (not while looking at someone else's mod)
 (function(){

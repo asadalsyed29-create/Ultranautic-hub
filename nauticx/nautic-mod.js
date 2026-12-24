@@ -5,7 +5,8 @@
 (() => {
   'use strict';
   const K = 4; // 1 Nautic Online unit = 4 NauticX studs
-  const RUN = /[?&]run=1/.test(location.search); // running a mod inside a Nautic Online game (the game draws the map)
+  const RUN = /[?&]run=1/.test(location.search);
+  const FROMGAME = (location.search.match(/[?&]fromgame=([A-Za-z0-9_-]{1,80})/) || [])[1]; // opened from NauticX's My Games: Make into a mod // running a mod inside a Nautic Online game (the game draws the map)
   const M = window.BX_MOD = { run: RUN, on: false, K, map: null, part: { f: {}, st: { Position: [0, 0, 0], Orientation: [0, 0, 0], Size: [1, 1, 1] }, isBase: 1, alive: true, map: true } };
 
   // ---------- the map frame ----------
@@ -36,14 +37,18 @@
     } catch (e) { console.error(e); }
   }
   const dp = defaultPlace; defaultPlace = function () { const r = dp.apply(this, arguments); placeSpawn(); return r; };
-  window.NMAP_READY = map => { M.map = map; M.win = fr.contentWindow; M.on = true; waitMsg.remove(); placeSpawn(); };
+  window.NMAP_READY = map => { M.map = map; M.win = fr.contentWindow; M.on = true; waitMsg.remove(); placeSpawn();
+    if (FROMGAME && !M.fgDone) { M.fgDone = 1; setTimeout(() => M.convertGame(FROMGAME), 300); } };
   // the map page loads the game's scripts after it opens, so keep checking on it from the start
   // (not only after the frame says it has loaded: a file that hangs on a weak connection used to leave this stuck forever).
   // Give up after a minute with no progress at all.
   let t0 = Date.now(), lastN = -1, again = null;
   const look = () => {
     if (M.on) return;
-    let W = null, map = null, prog = null; try { W = fr.contentWindow; map = W && W.NMAP; prog = W && W.NMAP_PROGRESS; } catch (e) { }
+    let W = null, map = null, prog = null, broken = false; try { W = fr.contentWindow; void W.location.href; map = W.NMAP; prog = W.NMAP_PROGRESS; } catch (e) { broken = true; }
+    // the frame shows an error page (an old offline helper of Nautic Online used to cause this): get the new helper and open the frame again, once
+    if (broken && !M.fixTried && Date.now() - t0 > 2000) { M.fixTried = 1; const again2 = () => { fr.src = fr.src.replace(/([?&])t=\d+/, '') + '&t=' + Date.now(); };
+      try { navigator.serviceWorker.getRegistration('../online/').then(r => r && r.update()).catch(() => { }).then(() => setTimeout(again2, 1500)); } catch (e) { again2(); } }
     if (map && (map.ready || map.error)) { settle(map); return; }
     if (prog && prog[0] !== lastN) { lastN = prog[0]; t0 = Date.now(); if (again) { again = null; waitMsg.style.pointerEvents = 'none'; } waitMsg.textContent = 'Loading the Nautic Online map… ' + Math.round(100 * prog[0] / Math.max(1, prog[1])) + '%'; }
     if (!prog && !again && Date.now() - t0 > 8000 && waitMsg.textContent !== 'Loading the Nautic Online map… starting') waitMsg.textContent = 'Loading the Nautic Online map… starting';
@@ -71,8 +76,12 @@
       (games.length ? '<div class="hint" style="padding:0 2px 10px">Pick a game. A copy of it becomes a new mod, and your game stays as it is.</div>' : '<div class="hint" style="padding:30px 4px;font-size:15px">You have no saved NauticX games yet. Save one in NauticX first (My Games, then Save current game).</div>') +
       '<div class="libgrid">' + games.map(g => `<div class="lgc"><div class="lgt" style="background-image:url('${esc2(g.thumb || '')}')"></div><div class="lgn">${esc2(g.name)}</div><div class="lgd">${new Date(g.date).toLocaleDateString()} · ${g.parts || 0} parts · ${g.bots || 0} bots</div><div class="lgb"><button data-fg="${esc2(g.id)}" class="pl" style="flex:1">Make into a mod</button></div></div>`).join('') + '</div>';
     document.getElementById('libfgback').onclick = () => openLibrary();
-    body.querySelectorAll('button[data-fg]').forEach(b => b.onclick = async () => {
-      const g = games.find(x => x.id === b.dataset.fg); if (!g || !g.data) return;
+    body.querySelectorAll('button[data-fg]').forEach(b => b.onclick = () => M.convertGame(b.dataset.fg));
+  };
+  // turn the NauticX game with this id (from My Games) into a new mod and open it
+  M.convertGame = async gid => {
+      let games = []; try { games = JSON.parse(localStorage.getItem('buildx-library') || '[]'); } catch (e) { }
+      const g = games.find(x => x.id === gid); if (!g || !g.data) { bxAlert('That game wasn\'t found in My Games.'); return; }
       if (!M.map) { bxAlert('Wait for the Nautic Online map to finish loading, then try again.'); return; }
       let d; try { d = JSON.parse(g.data); } catch (e) { bxAlert('That game could not be read.'); return; }
       const items = d.S.items || [], byI = new Map(items.map(o => [o.id, o]));
@@ -102,7 +111,6 @@
       if (G) stopPlay(); restore(data); hist = []; fut = []; save(); document.getElementById('library').style.display = 'none';
       try { if (ref) { cam.tgt = [ref.props.Position[0], ref.props.Position[1] + 4, ref.props.Position[2]]; cam.dist = Math.max(cam.dist, 40); } } catch (e) { }
       toastEd('"' + g.name + '" is now a mod');
-    });
   };
 
   // ---------- you play as your Nautic Online ball (your own skin, colours and hat), not NauticX's cube ----------
