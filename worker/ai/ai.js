@@ -2,11 +2,18 @@
 // Everything is read from the hub's own files every time it is deployed (the apps from index.html, the updates,
 // Nautic Online's regions and characters, Chess Multiverse's engine), so it updates by itself with the real hub.
 // Nothing is stored: a game's moves and where you are travel in the link itself, so there are no accounts and no limits.
-// Owner-only betas never show here. Players find the link in the hub's AI mode tab; search engines are told to stay out.
+// Owner-only betas never show here.
 import * as E from './chess-engine.js';
 
-const TEXT = { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'access-control-allow-origin': '*', 'x-robots-tag': 'noindex, nofollow' };
-const text = s => new Response(s.replace(/\n{3,}/g, '\n\n').trim() + '\n', { headers: TEXT });
+const TEXT = { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'access-control-allow-origin': '*' };
+// pages are plain HTML (the text in a <pre>, every link a real link): AI browsers like ChatGPT's read HTML most reliably
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const text = s => {
+  s = s.replace(/\n{3,}/g, '\n\n').trim() + '\n';
+  const title = esc((/^# (.*)$/m.exec(s) || [])[1] || 'UltraNautic Hub for AIs');
+  const body = esc(s).replace(/https?:\/\/[^\s<"]+/g, u => `<a href="${u}">${u}</a>`);
+  return new Response(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head><body><pre style="white-space:pre-wrap;font:15px/1.5 monospace">${body}</pre></body></html>`, { headers: { ...TEXT, 'content-type': 'text/html; charset=utf-8' } });
+};
 const jsonOut = o => new Response(JSON.stringify(o, null, 1), { headers: { ...TEXT, 'content-type': 'application/json; charset=utf-8' } });
 
 // ---------- reading the hub's own files (once per deploy) ----------
