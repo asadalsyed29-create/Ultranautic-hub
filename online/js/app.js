@@ -504,7 +504,7 @@
         if (!q) { showToast('No place called ' + cleanText(name) + ' nearby', 2000); return; } H.teleport([q.x, Math.max(G.game.T.ground(q.x, q.z), SEA) + 2, q.z]); },
       dialogue: (who, lines, choices, signal) => {
         if (!window.Talk) return; const nm = cleanText(who) || 'Someone';
-        const W = { name: nm, title: '', draw: (g, S) => { g.fillStyle = '#151515'; g.beginPath(); g.arc(S / 2, S * 0.4, S * 0.18, 0, 7); g.fill(); g.fillRect(S * 0.26, S * 0.62, S * 0.48, S * 0.38); } };
+        const W = { name: nm, title: '', tts: true, draw: (g, S) => { g.fillStyle = '#151515'; g.beginPath(); g.arc(S / 2, S * 0.4, S * 0.18, 0, 7); g.fill(); g.fillRect(S * 0.26, S * 0.62, S * 0.48, S * 0.38); } };
         const ch = (choices || []).slice(0, 4).map(c => ({ t: cleanText(c.t), f: () => { Talk.close(); signal(c.sig); } }));
         Talk.say(W, lines.slice(0, 20).map(l => [null, String(l).slice(0, 300)]), ch.length ? ch : null, null);
       },
