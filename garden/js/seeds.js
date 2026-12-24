@@ -38,7 +38,7 @@ const Seeds = (() => {
   // ---------- space kinds: colours, pattern and glow ----------
   // pal = [base, second, pattern colour], glow = how much the pattern shines, leaf = leaf colour
   const K = [
-    ['Lunar', 'Lu', 'nar', { pal: ['#b9bcc4', '#e8e8ea', '#7d8088'], pat: 'craters', glow: 0, leaf: '#6c8a74' }],
+    ['Lunar', 'Lu', 'nar', { pal: ['#b9bcc4', '#e8e8ea', '#7d8088'], pat: 'craters', glow: 0, leaf: '#6c8a74', line: "Delicious moon" }],
     ['Solar', 'Sol', 'ar', { pal: ['#f0a020', '#ffd85a', '#ff6a10'], pat: 'flares', glow: 0.25, leaf: '#6a8a2a', line: "Well that's the sun" }],
     ['Comet', 'Com', 'et', { pal: ['#3a6ab8', '#d8eaff', '#ffffff'], pat: 'streaks', glow: 0.1, leaf: '#3a7a6a', line: "Very icy indeed" }],
     ['Nebula', 'Neb', 'ula', { pal: ['#6a2a8a', '#e06aa8', '#40c8c0'], pat: 'marble', glow: 0.2, leaf: '#4a6a5a' }],
