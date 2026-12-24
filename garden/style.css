@@ -111,3 +111,16 @@ button.warn { background: #8a3a2a; border-color: #b0503a; color: #fff; }
 #placeBar button { padding: 12px 18px; font-size: 16px; background: rgba(26,32,32,0.92); white-space: nowrap; }
 #placeBar #placeGo { background: rgba(111,154,60,0.95); border-color: #8ab850; color: #10160a; font-weight: 600; }
 #placeBar #placeGo:disabled { background: rgba(60,30,30,0.92); color: #d8b4b0; border-color: #7a4a44; opacity: 1; }
+/* the combiner on short (phone) screens: machine on the left, your seeds on the right with the full height to scroll */
+@media (max-height: 520px) {
+  #combPanel { width: min(880px, 94vw); display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto auto 1fr; align-content: stretch; column-gap: 10px; row-gap: 6px; }
+  #combPanel .pHead { grid-column: 1 / 3; }
+  #combSlots { grid-column: 1; grid-row: 2; grid-template-columns: repeat(5, 1fr); }
+  #combOut { grid-column: 1; grid-row: 3; min-height: 0; }
+  #combOut img { width: 60px; height: 60px; }
+  #combPanel .row { grid-column: 1; grid-row: 4; }
+  #combPanel .hint { display: none; }
+  #combSlots .slot { aspect-ratio: auto; height: 46px; }
+  #combSlots .slot img { width: 46px; height: 46px; }
+  #combPack { grid-column: 2; grid-row: 2 / 6; min-height: 0; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+}
