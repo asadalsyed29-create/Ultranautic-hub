@@ -2253,6 +2253,7 @@
     if (keys.has('w') || keys.has('arrowup')) iy--; if (keys.has('s') || keys.has('arrowdown')) iy++;
     if (keys.has('q')) cam.yaw += dt * 2; if (keys.has('e')) cam.yaw -= dt * 2;
     if (stick.id !== null) { ix = stick.x; iy = stick.y; }
+    G.nxInp = { ix, iy, up: keys.has(' ') || jumpHeld, down: keys.has('shift') || downHeld }; // a NauticX mod's #control steers with these
     const blind = arenaStep(now, dt);
     const MP = G.nxPow ? Object.assign({}, G.modPow || {}, G.nxPow) : G.modPow || {};
     if (G.frozen || blind || MP.frozen) ix = iy = 0;
@@ -2338,9 +2339,11 @@
 
     G.game.updateCamera(G.spec && G.players.get(G.spec) ? G.players.get(G.spec).p : b.p, dt);
     if (window.NXRun && NXRun.on) { // a NauticX mod: run its frame and do what it did to the player
-      const o = NXRun.frame(dt, G.game, b, b.grounded, [{ p: b.p, r: b.r }, ...G.players.values()].filter(q => q !== G.me));
+      const o = NXRun.frame(dt, G.game, b, b.grounded, [{ p: b.p, r: b.r }, ...G.players.values()].filter(q => q !== G.me), G.nxInp);
       if (o) {
-        if (o.dead) respawn();
+        G.me.nxHide = !!(o.ride && o.hide);
+        if (o.ride) { b.p = o.ride; b.v = [0, 0, 0]; b.grounded = true; b.tpCool = 0.5; } // driving something in the mod: your ball rides on it
+        else if (o.dead) respawn();
         else { if (o.teleport) { b.p = o.teleport; b.v = [0, 0, 0]; b.tpCool = 0.5; } if (o.vel) { b.v = o.vel.map(v => clamp(v, -120, 120)); b.grounded = false; } }
         const np = {}; if (o.speed !== 1) np.speed = o.speed; if (o.jump !== 1) np.jump = o.jump; if (o.frozen) np.frozen = true; if (G.nxGrav != null) np.gravity = G.nxGrav; G.nxPow = np;
       }

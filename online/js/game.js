@@ -490,6 +490,7 @@ class Game {
       const tris = [], G = this.realm ? this.realm.grid : this.cave && this.cave.grid ? this.cave.grid : this.St.grid; for (let s = 0; s < d + 3; s += 3) G.near(c.target[0] + dir[0] * s, c.target[2] + dir[2] * s, 3.5, tris);
       for (const tr of tris) { const tt = rayTri(c.target, dir, tr[0], tr[1], tr[2]); if (tt > 0 && tt < d + 0.3) d = Math.max(0.6, tt - 0.45); }
     }
+    if (this.nx && this.nx.camRay) d = this.nx.camRay(c.target, dir, d); // a NauticX mod's own walls and roofs
     if (this.shipHook && this.shipHook.cam) d = this.shipHook.cam(c.target, dir, d);
     if (insideStation(c.target)) { const R = STATION.R - 2, cc = [STATION.x, STATION.ground, STATION.z]; while (d > 1 && Math.hypot(c.target[0] + dir[0] * d - cc[0], c.target[1] + dir[1] * d - cc[1], c.target[2] + dir[2] * d - cc[2]) > R) d -= 0.5; }
     c.eye = [c.target[0] + dir[0] * d, c.target[1] + dir[1] * d, c.target[2] + dir[2] * d];
@@ -571,7 +572,7 @@ class Game {
   stat(n) { if (!this.stats) return; const t = this.gfx.tris; this.stats[n] = Math.round(t - (this.statT || 0)); this.statT = t; }
   // ---------- drawing ----------
   render(players, me, o) {
-    players = players.filter(p => p === me ? !me.specHide : !(p.ow && p.ow.inv)); // the owner can be invisible, and is hidden while watching someone
+    players = players.filter(p => p === me ? !(me.specHide || me.nxHide) : !(p.ow && p.ow.inv)); // the owner can be invisible, and is hidden while watching someone
     const gl = this.gfx.gl, G = this.gfx, c = this.cam, now = o.now, t = now / 1000;
     this.cave = this.caveAt(me.p) || (this.cave && me.p[1] < -150 ? this.cave : null);
     this.realm = this.realmAt(me.p); const RL = this.realm; this.under = !!(this.cave || RL);

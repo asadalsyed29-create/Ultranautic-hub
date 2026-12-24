@@ -5270,7 +5270,10 @@ const PRESETS={
 const isPhone=matchMedia('(pointer:coarse)').matches||innerWidth<760;
 let GX;try{GX=JSON.parse(localStorage.getItem('buildx-gfx')||'null');}catch(e){}
 if(!GX||!GX.preset)GX=Object.assign({preset:isPhone?'Medium':'High'},PRESETS[isPhone?'Medium':'High']);if(!GX.mig3){if(PRESETS[GX.preset])GX.shadows=PRESETS[GX.preset].shadows;GX.mig3=1;}
-const save=()=>{try{localStorage.setItem('buildx-gfx',JSON.stringify(GX));}catch(e){}};
+/* the mod editor and mods in Nautic Online follow Nautic Online's Low graphics: NauticX draws on top of the whole game there, so its own Medium/High (sun shadows, full resolution) doubled the work */
+const MODLOW=/[?&]mod=1/.test(location.search)&&(()=>{try{return localStorage.getItem('funz.gfx')==='low';}catch(e){return false;}})();
+if(MODLOW)GX=Object.assign({},GX,PRESETS.Low,{preset:'Low',fps:GX.fps||60,view:GX.view||1200,mig3:1,scale:Math.min(PRESETS.Low.scale,1/Math.max(1,Math.min(2,window.devicePixelRatio||1)))});
+const save=()=>{if(MODLOW)return;try{localStorage.setItem('buildx-gfx',JSON.stringify(GX));}catch(e){}};
 window.bxGfx=GX;
 
 /* ---- resolution ---- */
@@ -8526,7 +8529,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
  if(__inst){__inst.prompt();__inst.userChoice.finally(()=>{__inst=null;b.style.display='none';});}});
 window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_install');if(b)b.style.display='none';});
 </script>
-<script>if(window.BX_MODMODE)document.write('<script src="nautic-mod.js?v=11"><\/script>');</script>
+<script>if(window.BX_MODMODE)document.write('<script src="nautic-mod.js?v=14"><\/script>');</script>
 <script>
 // UltraNautic Hub badges: what you build here earns badges on your hub profile (not while looking at someone else's mod)
 (function(){

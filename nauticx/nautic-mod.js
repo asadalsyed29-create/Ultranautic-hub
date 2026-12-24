@@ -13,7 +13,7 @@
   const view = cv.parentElement;
   if (!RUN) {
   const fr = document.createElement('iframe');
-  fr.src = '../online/modmaker/map.html?v=4';
+  fr.src = '../online/modmaker/map.html?v=5';
   fr.setAttribute('tabindex', '-1'); fr.setAttribute('aria-hidden', 'true');
   fr.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;background:#0b0d12';
   view.insertBefore(fr, view.firstChild);
@@ -168,6 +168,7 @@
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); mesh.n = v.length / 3; mesh.at = [cx, cz];
   }
+  M.redepth = () => { mesh.at = null; }; // the ground changed (Terrain tools)
   M.depth = (vp, eye) => {
     if (!M.map) return;
     const f = M.view ? M.view.tgt : cam.tgt, cx = f[0] / K, cz = f[2] / K;
@@ -331,6 +332,111 @@
   NC('nautic_shake', 'shakes the camera', '#nautic_shake = 1', (A, a) => A.shake(num(a, 1)));
 
   // ================= running inside the game =================
+  // ---------- Terrain: shape the ground, paint it, clear and plant trees (js/worldedits.js in Nautic Online) ----------
+  // What you do here is kept in the mod (S.worldEdits) and done to the world when the mod runs in Nautic Online.
+  if (!RUN) {
+    const WE = () => M.win && M.win.WorldEdits, GM = () => M.map && M.map.game;
+    const edits = () => { if (!S.worldEdits) S.worldEdits = { g: [], p: [], c: [], t: [] }; for (const k of ['g', 'p', 'c', 't']) if (!Array.isArray(S.worldEdits[k])) S.worldEdits[k] = []; return S.worldEdits; };
+    let lastPush = 0, pushT = 0;
+    // send the mod's world changes to the map (quick = while dragging: the detailed world waits until you let go)
+    const push = quick => {
+      const W = WE(), g = GM(); if (!W || !g) return;
+      const now = performance.now();
+      if (quick && now - lastPush < 120) { clearTimeout(pushT); pushT = setTimeout(() => push(true), 130); return; }
+      lastPush = now; clearTimeout(pushT);
+      try { W.set(S.worldEdits || null, g, quick); if (M.redepth) M.redepth(); } catch (e) { console.error('terrain', e); }
+    };
+    M.pushWorld = push;
+    const r0 = restore; restore = function () { const r = r0.apply(this, arguments); setTimeout(() => push(false), 0); return r; };
+    const dp2 = defaultPlace; defaultPlace = function () { const r = dp2.apply(this, arguments); setTimeout(() => push(false), 0); return r; };
+    const ready0 = window.NMAP_READY; window.NMAP_READY = map => { ready0(map); push(false); };
+    if (M.map) push(false);
+
+    // the panel
+    const TOOLS = [['raise', 'Raise'], ['lower', 'Lower'], ['flatten', 'Flatten'], ['smooth', 'Smooth'], ['paint', 'Paint'], ['clear', 'Clear plants'], ['plant', 'Plant trees']];
+    const T = { tool: null, size: 24, strength: 4, mat: 0, tree: 0, treeSize: 1 };
+    const box = document.createElement('div'); box.id = 'nxTerrain';
+    const st = document.createElement('style');
+    st.textContent = '#nxTerrain{position:absolute;left:0;top:0;bottom:0;width:250px;max-width:70vw;background:var(--pn);border-right:1px solid var(--ln);z-index:41;display:none;flex-direction:column;overflow-y:auto;padding:8px;gap:8px;font-size:13px;color:var(--tx)}' +
+      '#nxTerrain.open{display:flex}#nxTerrain h3{margin:0;font-size:14px;display:flex;align-items:center;justify-content:space-between}#nxTerrain .row{display:flex;flex-wrap:wrap;gap:4px}' +
+      '#nxTerrain .row button{flex:1 1 30%;padding:7px 4px;background:var(--bg,#1e1f24);color:var(--tx);border:1px solid var(--ln);font:inherit;cursor:pointer}#nxTerrain .row button.on{background:#3b6fd8;border-color:#3b6fd8;color:#fff}' +
+      '#nxTerrain label{display:flex;flex-direction:column;gap:3px}#nxTerrain input[type=range]{width:100%}#nxTerrain .sw{display:flex;align-items:center;gap:6px;justify-content:flex-start}#nxTerrain .sw i{display:inline-block;width:16px;height:16px;border:1px solid rgba(0,0,0,.4);flex:none}' +
+      '#nxTerrain .hint{color:var(--mu);font-size:12px}body.playing #nxTerrain{display:none}';
+    document.head.appendChild(st);
+    const W0 = () => (M.win && M.win.WorldEdits) || null;
+    const render2 = () => {
+      const W = W0(), mats = W ? W.MATS : [], trees = W ? W.TREES : [];
+      box.innerHTML = '<h3>Terrain <button class="tb" data-x="close">Close</button></h3>' +
+        '<div class="row">' + TOOLS.map(([k, n]) => `<button data-t="${k}" class="${T.tool === k ? 'on' : ''}">${n}</button>`).join('') + '</div>' +
+        `<label>Brush size: <b>${T.size}</b> studs<input type="range" min="8" max="240" step="4" value="${T.size}" data-r="size"></label>` +
+        (T.tool !== 'plant' && T.tool !== 'clear' && T.tool !== 'paint' ? `<label>Strength: <b>${T.strength}</b><input type="range" min="1" max="10" step="1" value="${T.strength}" data-r="strength"></label>` : '') +
+        (T.tool === 'paint' ? '<div>Material</div><div class="row">' + mats.map((m, i) => `<button data-m="${i}" class="sw ${T.mat === i ? 'on' : ''}"><i style="background:${m.c[0]}"></i>${m.n}</button>`).join('') + '</div>' : '') +
+        (T.tool === 'plant' ? '<div>Tree</div><div class="row">' + trees.map((n, i) => `<button data-k="${i}" class="${T.tree === i ? 'on' : ''}">${n}</button>`).join('') + '</div>' +
+          `<label>Tree size: <b>${T.treeSize.toFixed(1)}</b><input type="range" min="0.4" max="3" step="0.1" value="${T.treeSize}" data-r="treeSize"></label>` : '') +
+        '<div class="hint">' + (T.tool ? 'Drag on the map with one finger to use it. Two fingers still move the camera. Undo takes back the last drag.' : 'Pick a tool, then drag on the map. Your changes go in this mod, and the world changes when the mod runs in Nautic Online.') + '</div>' +
+        (T.tool ? '<div class="row"><button data-x="off">Stop using the tool</button></div>' : '');
+      box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { T.tool = T.tool === b.dataset.t ? null : b.dataset.t; render2(); });
+      box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { T.mat = +b.dataset.m; render2(); });
+      box.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { T.tree = +b.dataset.k; render2(); });
+      box.querySelectorAll('[data-r]').forEach(r => r.oninput = () => { T[r.dataset.r] = +r.value; const b = r.previousElementSibling; if (b) b.textContent = r.dataset.r === 'treeSize' ? (+r.value).toFixed(1) : r.value; });
+      box.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { if (b.dataset.x === 'close') { box.classList.remove('open'); T.tool = null; } else T.tool = null; render2(); });
+    };
+    const view0 = cv.parentElement; view0.appendChild(box);
+    const btn = document.createElement('button'); btn.className = 'tb'; btn.id = 'b_terrain'; btn.title = 'Terrain: shape, paint and plant the Nautic Online world';
+    btn.innerHTML = '<span class="icw"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19l6.5-10 4 6 2.5-3.5L22 19z"/></svg></span><span class="lbl"> Terrain</span>';
+    btn.onclick = () => { if (G) return; box.classList.toggle('open'); if (!box.classList.contains('open')) T.tool = null; render2(); };
+    const after = document.getElementById('b_games'); if (after && after.parentNode) after.parentNode.insertBefore(btn, after.nextSibling);
+
+    // using the tools on the map
+    const K2 = K; let drag = null, hover = null;
+    const hitAt = e => { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * cv.width / r.width, y = (e.clientY - r.top) * cv.height / r.height; const ray = rayAt(x, y), q = M.rayGround(ray.o, ray.d); return q ? [q[0] / K2, q[1] / K2, q[2] / K2] : null; };
+    const land = (x, z) => { try { return M.map.land(x, z); } catch (e) { return 0; } };
+    const round = v => Math.round(v * 100) / 100;
+    const stroke = (p, first) => {
+      const E = edits(), r = T.size / K2 / 2, s = T.strength, x = round(p[0]), z = round(p[2]);
+      if (T.tool === 'raise') E.g.push([0, x, z, round(r), round(0.12 * s), 0]);
+      else if (T.tool === 'lower') E.g.push([1, x, z, round(r), round(0.12 * s), 0]);
+      else if (T.tool === 'flatten') { if (first) drag.h = land(x, z); E.g.push([2, x, z, round(r), round(0.07 * s), round(drag.h)]); }
+      else if (T.tool === 'smooth') { let n = 0, sum = 0; for (let k = 0; k < 9; k++) { const a = k * 0.7, d = r * 0.7 * (k / 8); sum += land(x + Math.cos(a) * d, z + Math.sin(a) * d); n++; } E.g.push([3, x, z, round(r), round(0.05 * s), round(sum / n)]); }
+      else if (T.tool === 'paint') E.p.push([T.mat, x, z, round(r)]);
+      else if (T.tool === 'clear') E.c.push([x, z, round(r)]);
+      else if (T.tool === 'plant') E.t.push([T.tree, x, z, round(T.treeSize), round(Math.random() * 6.283)]);
+    };
+    const spacing = () => T.tool === 'plant' ? Math.max(3, 5 * T.treeSize) : Math.max(0.6, T.size / K2 / 2 * 0.35);
+    view0.addEventListener('pointerdown', e => {
+      if (!T.tool || G || !M.map || (e.target !== cv && e.target !== document.getElementById('ov'))) return;
+      if (drag) { drag.cancel = true; return; } // a second finger: leave it to the camera
+      const p = hitAt(e); if (!p) return;
+      e.stopImmediatePropagation(); e.preventDefault();
+      drag = { id: e.pointerId, last: p }; try { view0.setPointerCapture(e.pointerId); } catch (_) { }
+      stroke(p, true); push(true); hover = p;
+    }, true);
+    view0.addEventListener('pointermove', e => {
+      if (T.tool && !drag && e.pointerType === 'mouse' && M.map && !G) { hover = hitAt(e); }
+      if (!drag || e.pointerId !== drag.id) return; e.stopImmediatePropagation();
+      if (drag.cancel) return; const p = hitAt(e); if (!p) return; hover = p;
+      const d = Math.hypot(p[0] - drag.last[0], p[2] - drag.last[2]), sp = spacing();
+      if (d < sp) return;
+      const n = Math.min(40, Math.floor(d / sp));
+      for (let k = 1; k <= n; k++) { const t = k / n; stroke([drag.last[0] + (p[0] - drag.last[0]) * t, 0, drag.last[2] + (p[2] - drag.last[2]) * t]); }
+      drag.last = p; push(true);
+    }, true);
+    const end = e => { if (!drag || e.pointerId !== drag.id) return; e.stopImmediatePropagation(); drag = null; push(false); commit(); };
+    view0.addEventListener('pointerup', end, true); view0.addEventListener('pointercancel', end, true);
+    // the brush ring on the map
+    const dov = drawOverlay; drawOverlay = function () {
+      const r = dov.apply(this, arguments);
+      if (T.tool && hover && !G && M.map) {
+        try {
+          const R = T.tool === 'plant' ? 1.5 * T.treeSize : T.size / K2 / 2, pts = [];
+          for (let k = 0; k <= 40; k++) { const a = k / 40 * 6.2832, x = hover[0] + Math.cos(a) * R, z = hover[2] + Math.sin(a) * R; const q = project([x * K2, (land(x, z) + 0.3) * K2, z * K2]); if (!q) { pts.length = 0; break; } pts.push(q); }
+          if (pts.length) { oc.save(); oc.lineWidth = 2 * (ov.width / Math.max(1, ov.clientWidth)); oc.strokeStyle = T.tool === 'lower' ? '#ff8a6a' : T.tool === 'paint' && W0() ? W0().MATS[T.mat].c[0] : '#ffffff'; oc.beginPath(); pts.forEach((q, i) => i ? oc.lineTo(q[0], q[1]) : oc.moveTo(q[0], q[1])); oc.stroke(); oc.restore(); }
+        } catch (e) { }
+      }
+      return r;
+    };
+  }
+
   if (!RUN) return;
   const host = parent.NXHOST;
   document.body.classList.add('bxrun');
@@ -362,31 +468,63 @@ body.bxrun #gl,body.bxrun #ov{pointer-events:none!important}`;
   const r1 = render; render = function () { const P = G && G.player, sz = P && P.size; if (P) P.size = 0.0001; try { return r1.apply(this, arguments); } finally { if (P) P.size = sz; } };
   startPlay();
   const P = G.player; P.ext = 1; const baseJp = P.jp || 50, baseWalk = P.walk || 16;
+  // does the mod have its own spawn? (NauticX's own rule: a part ticked Spawn here, or one named spawn)
+  M.spawnPart = G.parts.find(Q => Q.st && (Q.st.Spawn === true || (Q.st.Spawn == null && Q.o && /spawn/i.test(Q.o.name)))) || null;
   window.BX_RUN = {
     // one frame, driven by the game: view and the player's ball in map units
-    frame(dt, view, me, balls) {
+    frame(dt, view, me, balls, inp) {
       resize(); M.balls = balls || [[me.p[0], me.p[1], me.p[2], me.r]];
       M.view = { eye: view.eye.map(v => v * K), tgt: view.tgt.map(v => v * K), fov: view.fov / d2r };
       const want = [me.p[0] * K, (me.p[1] - me.r) * K, me.p[2] * K], wv = me.v.map(v => v * K), out = {};
-      P.pos = want.slice(); P.vel = wv.slice(); P.ground = !!me.grounded;
+      const driving = () => G && G.ctrl && !G.ctrl.remote ? G.ctrl : null;
+      // driving something (#control): the game's joystick, jump and down buttons and camera steer it, and your ball rides along
+      let C = driving();
+      if (C) {
+        if (inp) { joy.x = inp.ix || 0; joy.y = inp.iy || 0; ctrlUpHeld = !!inp.up; ctrlDnHeld = !!inp.down; }
+        const fx = view.tgt[0] - view.eye[0], fz = view.tgt[2] - view.eye[2]; if (Math.hypot(fx, fz) > 1e-4) cam.yaw = Math.atan2(-fx, -fz);
+      } else if (!M.wasCtrl) { P.pos = want.slice(); P.vel = wv.slice(); P.ground = !!me.grounded; }
       try { gameStep(dt); hud(); } catch (e) { console.error(e); }
-      if (P.dead) { out.dead = true; respawnHumanoid(P); P.pos = want.slice(); }
-      else {
+      C = driving();
+      if (C) {
+        const st = C.P.kind === 'model' ? C.P.root.st : C.P.st; out.ride = [st.Position[0] / K, st.Position[1] / K, st.Position[2] / K]; out.hide = !!(C.opt && C.opt.hide); M.wasCtrl = true;
+      } else if (M.wasCtrl) { // stopped driving: back to where your character is (it waited there, like in NauticX)
+        M.wasCtrl = false; joy.x = joy.y = 0; ctrlUpHeld = ctrlDnHeld = false;
+        out.teleport = [P.pos[0] / K, P.pos[1] / K + me.r, P.pos[2] / K];
+      } else if (P.dead) {
+        respawnHumanoid(P);
+        if (M.spawnPart) out.teleport = [P.pos[0] / K, P.pos[1] / K + me.r, P.pos[2] / K]; // the mod's own spawn (or checkpoint)
+        else { out.dead = true; P.pos = want.slice(); }
+      } else if (!M.started && M.spawnPart) { // start on the mod's spawn, like in NauticX
+        out.teleport = [P.spawn[0] / K, P.spawn[1] / K + me.r, P.spawn[2] / K]; P.pos = P.spawn.slice();
+      } else {
         if (Math.hypot(P.pos[0] - want[0], P.pos[1] - want[1], P.pos[2] - want[2]) > 0.5) out.teleport = [P.pos[0] / K, P.pos[1] / K + me.r, P.pos[2] / K];
         if (Math.hypot(P.vel[0] - wv[0], P.vel[1] - wv[1], P.vel[2] - wv[2]) > 2) out.vel = P.vel.map(v => v / K);
       }
-      out.speed = (P.walk || baseWalk) / baseWalk; out.jump = (P.jp || baseJp) / baseJp; out.frozen = P.frozen > 0;
+      M.started = true;
+      out.speed = (P.walk || baseWalk) / baseWalk; out.jump = (P.jp || baseJp) / baseJp; out.frozen = P.frozen > 0 || !!C;
       try { render(false); drawOverlay(); } catch (e) { console.error(e); }
       return out;
     },
     // the game's ball bumps into the mod's parts (ball in map units)
     collide(b, push) {
-      if (!G) return; const c = b.p.map(v => v * K), r = b.r * K;
+      if (!G || (G.ctrl && !G.ctrl.remote)) return; const c = b.p.map(v => v * K), r = b.r * K; // riding what you drive: no bumping into it
       for (const Q of G.parts) {
         if (!Q.alive || !Q.collide || !Q.obb || (Q.st.Transparency >= 1 && Q.f.nocollide)) continue;
         if (Math.abs(Q.st.Position[0] - c[0]) > Q.brad + r || Math.abs(Q.st.Position[2] - c[2]) > Q.brad + r || Math.abs(Q.st.Position[1] - c[1]) > Q.brad + r) continue;
         const q = closestOBB(c, Q.obb); if (Math.hypot(c[0] - q[0], c[1] - q[1], c[2] - q[2]) < r) push(b, q.map(v => v / K), { bouncy: !!(Q.f && (Q.f.bouncy || Q.f.tramp)), part: { id: -1 } });
       }
+    },
+    // the game's camera stops in front of the mod's solid parts (not the thing you drive), so it never ends up inside a roof
+    camRay(o, d, max) {
+      if (!G) return max; const C = G.ctrl, oo = o.map(v => v * K), mk = max * K;
+      const mine = Q => C && (Q === C.P || Q.model === C.P || (C.P.parts && C.P.parts.includes(Q)));
+      let best = mk;
+      for (const Q of G.parts) {
+        if (!Q.alive || !Q.collide || !Q.obb || Q.st.Transparency >= 0.95 || mine(Q)) continue;
+        const p = Q.st.Position; if (Math.hypot(p[0] - oo[0], p[2] - oo[2]) > Q.brad + mk + 2) continue;
+        const t = rayOBB(oo, d, Q.obb, best); if (t != null && t > 0.5 && t < best) best = t;
+      }
+      return best < mk ? Math.max(0.6, best / K - 0.4) : max;
     },
     // a tap on the screen: the mod's buttons first, then its parts
     tap(x, y) {
