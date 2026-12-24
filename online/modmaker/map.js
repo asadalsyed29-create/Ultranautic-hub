@@ -19,6 +19,7 @@
   catch (e) { console.error(e); NMAP.error = /^(webgl|webgl2|no three)$/.test(e && e.message) ? 'webgl' : 'code'; return; }
   game.editor = true; game.radius = Device.type === 'phone' ? 3 : Device.type === 'tablet' ? 4 : 5; game.near = Device.type === 'phone' ? 1.2 : 2;
   if (Device.type !== 'computer') { game.maxDpr = 1.25; game.maxClouds = 1000; game.maxLights = 6; } else game.maxDpr = 1.25;
+  if (game.gfx && game.gfx.q === 'low') { game.maxDpr = 1; game.maxClouds = 400; game.maxLights = 4; } // Low graphics in Nautic Online's settings: a lighter map
   game.resize(); addEventListener('resize', () => game.resize());
   game.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); NMAP.lost = true; });
   game.canvas.addEventListener('webglcontextrestored', () => location.reload());

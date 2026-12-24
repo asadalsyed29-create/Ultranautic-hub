@@ -17,7 +17,7 @@
   try { const h = await (await fetch('../index.html', { cache: 'no-cache' })).text(); list = [...h.matchAll(/<script src="(js\/[^"]+)"/g)].map(m => '../' + m[1]).filter(u => !SKIP.test(u)); } catch (e) { }
   if (!list.length) { console.error('map: could not read the game page'); window.NMAP = { error: 'code' }; return; }
   // fetch them all at once (much faster on a phone than one after another); they still run in order
-  const all = list.concat(['map.js?v=5']); let done = 0; window.NMAP_PROGRESS = [0, all.length];
+  const all = list.concat(['map.js?v=6']); let done = 0; window.NMAP_PROGRESS = [0, all.length];
   all.forEach(u => { const sc = document.createElement('script'); sc.src = u; sc.async = false; sc.onload = sc.onerror = e => { if (e && e.type === 'error') console.error('map: failed ' + u); window.NMAP_PROGRESS = [++done, all.length]; }; document.body.appendChild(sc); });
 })();
 </script>
