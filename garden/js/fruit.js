@@ -235,7 +235,7 @@ const Fruit = (() => {
   }
   // ---------- living kinds: things that grow on the fruit itself ----------
   const live = new Set(); // blinking eyes and beating hearts that move while you play
-  const cmat = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: new THREE.Color(`rgb(${c.map(Math.round).join(',')})`), roughness: 0.55 }, o || {}));
+  const cmat = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: new THREE.Color(c[0] / 255, c[1] / 255, c[2] / 255).convertSRGBToLinear(), roughness: 0.55 }, o || {}));
   let furTex = null;
   function kindExtra(g, f, geo, top, kx) {
     const bb = geo.boundingBox, R = Math.max(bb.max.x, bb.max.z), H = bb.max.y - bb.min.y, yc = -top + (bb.max.y + bb.min.y) / 2, fz = bb.max.z;
@@ -265,27 +265,42 @@ const Fruit = (() => {
       const lm = cmat(f.pal[0].map(v => v * 0.72), { roughness: 0.6, side: THREE.DoubleSide }), lg = new THREE.SphereGeometry(er * 1.1, 24, 12, 0, TAU, 0, PI / 2);
       const up = new THREE.Mesh(lg, lm), lo = new THREE.Mesh(lg, lm); { const sm = new THREE.Mesh(new THREE.TorusGeometry(er * 1.1, er * 0.04, 6, 32), cmat([30, 20, 20], { roughness: 0.5 })); sm.rotation.x = PI / 2; up.add(sm); } lo.rotation.x = PI; eye.add(up); eye.add(lo);
       eye.userData.live = { kind: 'blink', up, lo, open: 0, want: 0, next: 2 + Math.random() * 3 }; setLids(eye.userData.live, 0);
-    } else if (kx === 'fur') { // a cute cartoon-animal fruit: fur, cat ears, tail, little paws and a face
+    } else if (kx === 'fur') { // a fursona: a standing cartoon fox with a muzzle, big ears, arms, feet, a bandana and a huge fluffy tail
       if (!furTex) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), im = x.createImageData(128, 128); for (let i = 0; i < 128 * 128; i++) { const v = Math.random(); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v > 0.55 ? 255 : 0; im.data[i * 4 + 3] = 255; } x.putImageData(im, 0, 0); furTex = new THREE.CanvasTexture(c); furTex.wrapS = furTex.wrapT = THREE.RepeatWrapping; furTex.repeat.set(10, 5); furTex.magFilter = THREE.NearestFilter; }
-      const body = g.children.find(c => c.isMesh && c.geometry === geo);
-      if (body) for (let k = 1; k <= 5; k++) { const t = k / 5, sm2 = new THREE.Mesh(geo, cmat(mix(f.pal[0], f.pal[1], t * 0.25), { alphaMap: furTex, alphaTest: 0.45 + t * 0.15, roughness: 1 })); sm2.scale.setScalar(1 + t * 0.035); sm2.position.y = (bb.max.y + bb.min.y) / 2 * -t * 0.035; sm2.userData.fx = 1; body.add(sm2); }
-      const fur = cmat(f.pal[0], { roughness: 0.95 }), pink = cmat(f.pal[2], { roughness: 0.7 }), dark = cmat([26, 20, 22], { roughness: 0.15 }), white = new THREE.MeshBasicMaterial({ color: 0xffffff });
-      for (const sx of [-1, 1]) { // ears
-        const ear = add(new THREE.ConeGeometry(R * 0.3, R * 0.6, 4), fur, sx * R * 0.45, -top + bb.max.y * 0.92 + R * 0.05, 0); ear.rotation.set(0, PI / 4, -sx * 0.35); ear.position.y = yc + H * 0.42;
-        const inner = add(new THREE.ConeGeometry(R * 0.17, R * 0.4, 3), pink, sx * R * 0.45, yc + H * 0.41, R * 0.1); inner.rotation.set(0.15, 0, -sx * 0.35);
-        // eyes, with a shine
-        const ey = add(new THREE.SphereGeometry(R * 0.11, 14, 10), dark, sx * R * 0.27, yc + H * 0.1, fz * 1.0); ey.scale.set(1, 1.25, 0.6);
-        add(new THREE.SphereGeometry(R * 0.035, 8, 6), white, sx * R * 0.27 + R * 0.03, yc + H * 0.1 + R * 0.05, fz * 1.06);
-        // whiskers
-        for (const w of [-1, 1]) { const wh = add(new THREE.CylinderGeometry(R * 0.006, R * 0.006, R * 0.5, 4), dark, sx * R * 0.48, yc - H * 0.02 + w * R * 0.05, fz * 0.97); wh.rotation.z = PI / 2 + sx * w * 0.15; wh.rotation.y = -sx * 0.4; }
-        // paws with pink toe beans
-        const paw = add(new THREE.SphereGeometry(R * 0.2, 14, 10), cmat(f.pal[1], { roughness: 0.9 }), sx * R * 0.35, -top + bb.min.y + R * 0.08, fz * 0.75); paw.scale.set(1, 0.6, 1.2);
-        for (let k = -1; k <= 1; k++) add(new THREE.SphereGeometry(R * 0.045, 8, 6), pink, sx * R * 0.35 + k * R * 0.08, -top + bb.min.y + R * 0.13, fz * 0.75 + R * 0.2);
+      const furC = mix(f.pal[0], [214, 104, 38], 0.65), cream = mix(f.pal[1], [255, 248, 236], 0.4), darkC = furC.map(v => v * 0.28);
+      const shells = (mesh, geom, col, len) => { for (let k = 1; k <= 4; k++) { const t = k / 4, s = new THREE.Mesh(geom, cmat(mix(col, cream, t * 0.12), { alphaMap: furTex, alphaTest: 0.45 + t * 0.15, roughness: 1 })); s.scale.setScalar(1 + t * len); s.userData.fx = 1; mesh.add(s); } };
+      const fur = cmat(furC, { roughness: 0.95 }), crm = cmat(cream, { roughness: 0.9 }), dk = cmat(darkC, { roughness: 0.8 }), ink = cmat([18, 14, 16], { roughness: 0.15 }), white = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const band = cmat([40, 150, 150], { roughness: 0.7 }), body = g.children.find(c => c.isMesh && c.geometry === geo);
+      if (body) { body.material = cmat(furC, { roughness: 0.95 }); shells(body, geo, furC, 0.035); }
+      const bodyTop = -top + bb.max.y, bodyBot = -top + bb.min.y, hr = R * 0.62, hy = bodyTop + hr * 0.55;
+      // belly patch
+      { const bp = add(new THREE.SphereGeometry(R * 0.5, 20, 14), crm, 0, yc - H * 0.04, fz * 0.74); bp.scale.set(0.95, 1.2, 0.5); }
+      // head with a pointed muzzle, cheek fluff and big ears
+      const hg = new THREE.SphereGeometry(hr, 24, 18), head = add(hg, fur, 0, hy, R * 0.05); shells(head, hg, furC, 0.05);
+      { const mz = add(new THREE.SphereGeometry(hr * 0.5, 18, 12), crm, 0, hy - hr * 0.22, R * 0.05 + hr * 0.78); mz.scale.set(0.85, 0.62, 1.15);
+        const mt = add(new THREE.ConeGeometry(hr * 0.34, hr * 0.55, 14), crm, 0, hy - hr * 0.2, R * 0.05 + hr * 1.12); mt.rotation.x = PI / 2; mt.scale.set(1, 1, 0.65);
+        add(new THREE.SphereGeometry(hr * 0.11, 12, 8), ink, 0, hy - hr * 0.13, R * 0.05 + hr * 1.38).scale.set(1.3, 0.85, 1); // nose
+        { const mc = new THREE.CatmullRomCurve3([[-0.16, 0.02], [-0.08, -0.06], [0, 0], [0.08, -0.06], [0.16, 0.02]].map(([x, y]) => new THREE.Vector3(x * hr, y * hr + hy - hr * 0.36, R * 0.05 + hr * 1.08))); add(new THREE.TubeGeometry(mc, 16, hr * 0.018, 5), ink, 0, 0, 0); } }
+      for (const sx of [-1, 1]) {
+        const ey = add(new THREE.SphereGeometry(hr * 0.17, 16, 12), ink, sx * hr * 0.36, hy + hr * 0.12, R * 0.05 + hr * 0.9); ey.scale.set(0.85, 1.2, 0.6);
+        add(new THREE.SphereGeometry(hr * 0.055, 8, 6), white, sx * hr * 0.36 + hr * 0.05, hy + hr * 0.2, R * 0.05 + hr * 1.0);
+        const ck = add(new THREE.ConeGeometry(hr * 0.22, hr * 0.5, 8), crm, sx * hr * 0.86, hy - hr * 0.25, R * 0.05 + hr * 0.25); ck.rotation.z = sx * PI / 2.3; // cheek fluff
+        const ear = add(new THREE.ConeGeometry(hr * 0.36, hr * 0.95, 4), fur, sx * hr * 0.52, hy + hr * 1.05, R * 0.05); ear.rotation.set(0, PI / 4, -sx * 0.32);
+        { const tip = new THREE.Mesh(new THREE.ConeGeometry(hr * 0.155, hr * 0.41, 4), dk); tip.position.y = hr * 0.28; tip.scale.setScalar(1.04); ear.add(tip); }
+        { const inr = new THREE.Mesh(new THREE.ConeGeometry(hr * 0.22, hr * 0.62, 3), crm); inr.position.set(0, -hr * 0.1, hr * 0.12); inr.rotation.y = -PI / 4; inr.rotation.x = 0.1; ear.add(inr); }
+        // arms with dark mitts
+        const ac = new THREE.CatmullRomCurve3([new THREE.Vector3(sx * R * 0.78, yc + H * 0.2, R * 0.1), new THREE.Vector3(sx * R * 1.08, yc, R * 0.2), new THREE.Vector3(sx * R * 0.98, yc - H * 0.2, R * 0.45)]);
+        add(new THREE.TubeGeometry(ac, 12, R * 0.13, 10), fur, 0, 0, 0); const hand = add(new THREE.SphereGeometry(R * 0.16, 12, 10), dk, 0, 0, 0); hand.position.copy(ac.getPoint(1));
+        // legs and big feet with dark socks
+        add(new THREE.SphereGeometry(R * 0.3, 14, 10), fur, sx * R * 0.42, bodyBot + R * 0.22, R * 0.05).scale.set(1, 1.1, 1.1);
+        const ft = add(new THREE.SphereGeometry(R * 0.22, 14, 10), dk, sx * R * 0.42, bodyBot - R * 0.1, R * 0.25); ft.scale.set(0.9, 0.55, 1.5);
       }
-      add(new THREE.SphereGeometry(R * 0.06, 10, 8), pink, 0, yc - H * 0.02, fz * 1.05).scale.set(1.3, 0.8, 0.8); // nose
-      { const mc = new THREE.CatmullRomCurve3([[-0.12, 0.02], [-0.06, -0.05], [0, 0], [0.06, -0.05], [0.12, 0.02]].map(([x, y]) => new THREE.Vector3(x * R, y * R + yc - H * 0.08, fz * 1.04))); add(new THREE.TubeGeometry(mc, 16, R * 0.012, 5), dark, 0, 0, 0); } // a little w mouth
-      { const tp = []; for (let j = 0; j <= 12; j++) { const t = j / 12; tp.push(new THREE.Vector3(Math.sin(t * 2.2) * R * 0.5 * t, yc - H * 0.25 + t * R * 1.1 + Math.sin(t * PI) * R * 0.2, -fz * 0.9 - t * R * 0.55)); } // tail
-        const tc = new THREE.CatmullRomCurve3(tp); add(new THREE.TubeGeometry(tc, 20, R * 0.09, 8), fur, 0, 0, 0); const tip = add(new THREE.SphereGeometry(R * 0.11, 10, 8), cmat(f.pal[1]), 0, 0, 0); tip.position.copy(tp[12]); }
+      { const sc = add(new THREE.TorusGeometry(hr * 0.78, hr * 0.13, 10, 28), band, 0, bodyTop - R * 0.02, R * 0.05); sc.rotation.x = PI / 2 - 0.1; // bandana
+        const kn = add(new THREE.ConeGeometry(hr * 0.35, hr * 0.5, 3), band, 0, bodyTop - R * 0.22, R * 0.05 + hr * 0.72); kn.rotation.x = PI; }
+      { // a huge fluffy tail curling up behind, with a cream tip
+        const tp = []; for (let j = 0; j <= 12; j++) { const t = j / 12; tp.push(new THREE.Vector3(R * 0.35 + Math.sin(t * 2.4) * R * 1.0, bodyBot + R * 0.35 + t * R * 1.5, -fz * 0.6 - Math.sin(t * PI * 0.8) * R * 0.5)); }
+        const tc = new THREE.CatmullRomCurve3(tp), sg = new THREE.SphereGeometry(1, 16, 12);
+        for (let j = 0; j <= 16; j++) { const t = j / 16, r = R * (0.18 + Math.sin(Math.min(1, t * 1.15) * PI) * 0.32 + (t > 0.8 ? 0.08 : 0)), s = add(sg, t > 0.78 ? crm : fur, 0, 0, 0); s.position.copy(tc.getPoint(t)); s.scale.setScalar(r); } }
     } else if (kx === 'beat') { // the fruit beats like a heart: lub-dub
       g.userData.live = { kind: 'beat', ph: Math.random() * 2 };
     }
