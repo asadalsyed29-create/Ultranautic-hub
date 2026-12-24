@@ -125,6 +125,8 @@ input[type=range]{flex:1;accent-color:#81b64c}
 .vchips button{flex:none;background:#302e2b;border:0;border-radius:14px;color:#c9c7c3;font:700 13px inherit;font-family:inherit;padding:6px 11px}
 .vchips button.on{background:#81b64c;color:#fff}
 .mate.von{outline:3px solid #81b64c}
+
+.oncode{font-size:40px;font-weight:800;letter-spacing:8px;text-align:center;color:#fff;margin:10px 0 14px}
 </style></head><body>
 <div id="app">
   <div class="pbar"><div class="av" id="topAv"></div><div class="pinfo"><div style="display:flex;align-items:center"><div class="pname" id="topName"></div><span class="think" id="topThink">thinking…</span></div><div class="caps" id="topCaps"></div></div></div>
@@ -440,7 +442,7 @@ TYPES.push(49,50);EXO.push(49,50);
 function merge(a,b){for(var k in b){if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object'&&!Array.isArray(a[k]))merge(a[k],b[k]);else a[k]=b[k]}return a}
 function save(){try{localStorage.setItem('chess-sandbox.settings',JSON.stringify(S))}catch(e){toast('Storage is full: remove some uploaded pictures')}saveGame()}
 // ---------- game state ----------
-var G,live,hist=[],redo=[],sel=-1,targets=[],tool='play',palType=5,palColor=1,busy=false,over=null,demo=false,lastMv=null,caps={w:[],b:[]},movesMade=0,sanList=[],gid=0;
+var ON={},G,live,hist=[],redo=[],sel=-1,targets=[],tool='play',palType=5,palColor=1,busy=false,over=null,demo=false,lastMv=null,caps={w:[],b:[]},movesMade=0,sanList=[],gid=0;
 function liveFromS(){return{bot:{name:S.bot.name,elo:S.bot.elo,pic:S.bot.pic,on:S.bot.on,anywhere:S.bot.anywhere},you:{name:S.you.name,elo:S.you.elo,pic:S.you.pic}}}
 function snapshot(){return{G:{vd:G.vd||null,ro:G.ro||0,W:G.W,H:G.H,b:Array.from(G.b),mv:Array.from(G.mv),turn:G.turn,ep:G.ep,hid:G.hid||[]},live:JSON.parse(JSON.stringify(live)),
   movesMade:movesMade,lastMv:lastMv,caps:JSON.parse(JSON.stringify(caps)),san:sanList.slice(),done:S.events.map(function(e){return !!e.done}),over:over,demo:demo}}
@@ -455,7 +457,7 @@ function syncRules(){G.rules.check=S.rules.check;G.rules.castle=S.rules.castle;G
   G.rules.win=PR.rules.map(function(r){var sd=0;if(r.who===1||r.who===-1)sd=r.who;else if(r.who!=='any'){var c1=roleOf(1)===r.who,c2=roleOf(-1)===r.who;sd=c1&&!c2?1:c2&&!c1?-1:c1&&c2?0:99}
     return{a:r.a,b:r.b,how:r.how,res:r.res,own:r.own,sq:r.sq?r.sq.map(parseSq).filter(function(q){return q>=0}):null,side:sd}}).filter(function(r){return r.side!==99});
   var nc={},anyc=false;for(var k0 in S.nocap){if(S.nocap[k0]&&S.nocap[k0].length){nc[k0]=S.nocap[k0].slice();anyc=true}}G.rules.nocap=anyc?nc:null;
-  var mv={},any=false;for(var k in S.moves){if(S.moves[k]){mv[k]=S.moves[k];any=true}}G.rules.mv=any?mv:null}
+  var mv={},any=false;for(var k in S.moves){if(S.moves[k]){mv[k]=S.moves[k];any=true}}G.rules.mv=any?mv:null;if(ON.rules)G.rules=JSON.parse(JSON.stringify(ON.rules))}
 function setup(kind){if(kind==='variant'&&S.variant&&setupVariant(S.variant))return;
   if(kind==='universe'){S.board.w=Math.max(S.board.w,12);S.board.h=Math.max(S.board.h,12)}
   var W=S.board.w,H=S.board.h+(kind==='universe'?4:(kind==='custom'&&S.board.custom&&S.board.custom.vd)?(S.board.custom.ex||2):0);G=newGame(W,H);syncRules();
@@ -486,16 +488,16 @@ function newGame2(){gid++;setup(S.board.start);live=liveFromS();live.bot.pic=S.b
   hist=[];redo=[];sel=-1;targets=[];busy=false;over=null;demo=false;lastMv=null;caps={w:[],b:[]};movesMade=0;sanList=[];
   S.events.forEach(function(e){e.done=false});
   hideCard();fireEvents();render(true);maybeBot();askEval()}
-function saveGame(){try{localStorage.setItem('chess-sandbox.game',JSON.stringify(snapshot()))}catch(e){}}
+function saveGame(){try{localStorage.setItem('chess-sandbox.game',JSON.stringify(snapshot()))}catch(e){}if(ON.conn&&!ON.rx)netSend()}
 function loadGame(){try{var s=JSON.parse(localStorage.getItem('chess-sandbox.game'));if(!s)return false;G=newGame(s.G.W,s.G.H);syncRules();restore(s);return true}catch(e){return false}}
 // ---------- helpers ----------
 function exRows(){if(!G.vd)return 0;var n=0;for(var y=0;y<G.H;y++){for(var x=0;x<G.W;x++)if(G.vd[y*G.W+x]===1){n++;break}}return n}
 function sqName(i){return LET[i%G.W]+(((i/G.W)|0)+1-(G.ro||0))}
 function parseSq(t){t=(t||'').trim().toLowerCase();var m=/^([a-p])(\d{1,2})$/.exec(t);if(!m)return -1;var x=LET.indexOf(m[1]),y=+m[2]-1+(G.ro||0);if(x>=G.W||y<0||y>=G.H)return -1;return y*G.W+x}
-function botSide(){if(!live.bot.on)return 0;return S.bot.side==='both'?2:S.bot.side==='w'?1:-1}
+function botSide(){if(!live.bot.on||ON.conn)return 0;return S.bot.side==='both'?2:S.bot.side==='w'?1:-1}
 function isBotTurn(){var b=botSide();return !demo&&!over&&(b===2||b===G.turn)}
 function youSide(){var b=botSide();return b===1?-1:b===-1?1:0} // 0 = both sides are yours
-function flipped(){var f=S.board.flip;if(botSide()===1)f=!f;return f}
+function flipped(){var f=S.board.flip;if(ON.conn)return ON.me===-1?!f:f;if(botSide()===1)f=!f;return f}
 function toast(t){var e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(function(){e.style.display='none'},2200)}
 // ---------- sound (real recorded chess pieces) ----------
 var AC=null,BUF={},alt=0;
@@ -557,9 +559,11 @@ function endBadges(){var h='',put=function(q,k,low){if(q==null||q<0)return;var p
     else if(k==='lose'&&over.tg!=null&&over.tg>=0)put(over.tg,k,over.tg===over.by)});
   return h}
 function bars(){var top=flipped()?1:-1;// side shown on top
+  if(ON.conn){fill('top',top===ON.me?'you':'net',top);fill('bot',-top===ON.me?'you':'net',-top);return}
   var botS=botSide(),topIsBot=botS!==0&&(botS===2||botS===top),botIsBot=botS===2||botS===-top;
   fill('top',topIsBot?'bot':(botS===0?'opp':'you'),top);fill('bot',botIsBot?'bot':'you',-top)}
 function fill(where,who,s){var P=who==='bot'?live.bot:who==='you'?live.you:{name:s>0?'White':'Black',elo:null,pic:{p:s>0?'pawn':'bpawn'}};
+  if(who==='net'){P={name:ON.opp.name,elo:ON.opp.elo,pic:ON.opp.pic}}
   if(who==='opp'){P={name:live.you.name+(s>0?' (White)':' (Black)'),elo:live.you.elo,pic:live.you.pic}}
   $(where+'Av').innerHTML=picHTML(P.pic);$(where+'Name').innerHTML=esc(P.name)+(P.elo!=null&&P.elo!==''?'<span class="pelo">('+esc(String(P.elo))+')</span>':'');
   var mine=s>0?caps.w:caps.b,h='';mine.slice().sort(function(a,b){return VAL[typ(a)]-VAL[typ(b)]}).forEach(function(v){h+='<img src="'+img(v)+'">'});
@@ -688,7 +692,7 @@ function bestTeleport(s,yours){ // move a piece anywhere (bot's own, or yours to
   return best}
 // ---------- input ----------
 var drag=null;
-function canTouch(q){var v=G.b[q];if(!v)return false;if(busy)return false;
+function canTouch(q){var v=G.b[q];if(!v)return false;if(busy)return false;if(ON.conn)return tool==='play'&&!over&&v!==WALL&&side(v)===ON.me&&G.turn===ON.me;
   if(tool==='any')return true;if(v===WALL)return false;
   if(over&&!demo)return false;
   var s=side(v),ys=youSide();
@@ -699,7 +703,7 @@ var bakeMode=false;
 function targetsFor(q){syncRules();var v=G.b[q],s=side(v);
   if(tool==='any'||S.you.anywhere){var r=[];for(var t=0;t<G.b.length;t++){if(t===q)continue;var c=G.b[t];if(c&&(side(c)===s||c===WALL)&&!(S.you.capOwn&&c!==WALL&&typ(c)!==6))continue;r.push({f:q,t:t,k:9})}return r}
   var saveT=G.turn;G.turn=s;var f0=CLP[typ(v)]?cloudParts(G,q).parts[0]:q;var ms=legal(G,s,{capOwn:S.you.capOwn}).filter(function(m){return m.f===f0}).map(function(m){return f0===q?m:{f:q,t:m.k===30?m.t-f0+q:m.t,k:m.k}});G.turn=saveT;
-  if(!S.rules.double)ms=ms.filter(function(m){return m.k!==1});ms=ms.filter(function(m){var pw=m.k>=24&&m.k<=28;return bakeMode?pw:!pw});return ms}
+  if(!(ON.rules?ON.dbl:S.rules.double))ms=ms.filter(function(m){return m.k!==1});ms=ms.filter(function(m){var pw=m.k>=24&&m.k<=28;return bakeMode?pw:!pw});return ms}
 function evPos(e){var r=boardEl.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]}
 $('pinfo').addEventListener('click',function(e){if(e.target.closest('[data-pinfox]'))hideInfo()});
 document.addEventListener('pointerdown',function(e){if(!e.target.closest('#pinfo')&&!e.target.closest('#board'))hideInfo()},true);
@@ -767,22 +771,23 @@ var ICON={gear:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7
 var TOOLS=[['play','Play'],['any','Move anywhere'],['spawn','Spawn'],['transform','Transform'],['erase','Erase']];
 function toolbar(){var h='<button class="tb" id="tbSet">'+ICON.gear+'Settings</button>';
   TOOLS.forEach(function(t){h+='<button class="tb'+(tool===t[0]?' on':'')+'" data-tool="'+t[0]+'">'+t[1]+'</button>'});
-  h+='<button class="tb" id="tbVar">Variants</button><button class="tb" id="tbMates">Checkmates</button><button class="tb" id="tbUndo">'+ICON.undo+'</button><button class="tb" id="tbRedo">'+ICON.redo+'</button><button class="tb" id="tbFlip">'+ICON.flip+'</button><button class="tb" id="tbNew">'+ICON.plus+'New</button>';
+  h+='<button class="tb'+(ON.conn?' on':'')+'" id="tbOnline">Online</button><button class="tb" id="tbVar">Variants</button><button class="tb" id="tbMates">Checkmates</button><button class="tb" id="tbUndo">'+ICON.undo+'</button><button class="tb" id="tbRedo">'+ICON.redo+'</button><button class="tb" id="tbFlip">'+ICON.flip+'</button><button class="tb" id="tbNew">'+ICON.plus+'New</button>';
   $('tools').innerHTML=h;palette()}
 $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
-  var t=b.getAttribute('data-tool');if(t){hideInfo();tool=t;sel=-1;targets=[];toolbar();render();return}
+  var t=b.getAttribute('data-tool');if(t&&t!=='play'&&ON.conn){toast('Sandbox tools are off in online games');return}if(t){hideInfo();tool=t;sel=-1;targets=[];toolbar();render();return}
   switch(b.id){case 'tbSet':openSettings();break;case 'tbMates':openSettings('mates');break;case 'tbVar':openSettings('variants');break;case 'tbUndo':undo();break;case 'tbRedo':redo1();break;
     case 'tbFlip':S.board.flip=!S.board.flip;save();render();askEval();break;
-    case 'tbNew':card('New game','<p>Start a new game?</p>',[['New game','',newGame2],['Cancel','g',null]]);break}});
+    case 'tbOnline':openOnline();break;
+    case 'tbNew':if(ON.conn&&!ON.host){toast('Only the player who made the game can start a new one');break}card('New game','<p>Start a new game?</p>',[['New game','',newGame2],['Cancel','g',null]]);break}});
 function palette(){var el=$('pal');if(tool!=='spawn'&&tool!=='transform'){el.classList.remove('on');return}el.classList.add('on');
   var h='<button class="tb" id="palCol">'+(palColor>0?'White':'Black')+'</button>';
   PT().forEach(function(t){h+='<div class="pi'+(palType===t?' on':'')+'" data-t="'+t+'"><img src="'+img(t*palColor)+'"></div>'});
   h+='<div class="pi'+(palType===20?' on':'')+'" data-t="20"><img src="'+IMG.xw+'"></div>';el.innerHTML=h}
 $('pal').addEventListener('click',function(e){if(e.target.closest('#palCol')){palColor=-palColor;palette();return}var p=e.target.closest('[data-t]');if(p){palType=+p.getAttribute('data-t');palette()}});
-function undo(){if(!hist.length)return;clearTimeout(botTimer);gid++;busy=false;
+function undo(){if(ON.conn){toast('Take backs are off in online games');return}if(!hist.length)return;clearTimeout(botTimer);gid++;busy=false;
   var steps=1;if(botSide()!==0&&botSide()!==2&&hist.length>=2){var prev=hist[hist.length-1];if(prev.G.turn!==youSide())steps=2}
   for(var i=0;i<steps&&hist.length;i++){redo.push(snapshot());restore(hist.pop())}sel=-1;targets=[];hideCard();hideWarn();hideInfo();render();saveGame();askEval();askThreat()}
-function redo1(){if(!redo.length)return;clearTimeout(botTimer);gid++;busy=false;hist.push(snapshot());restore(redo.pop());sel=-1;targets=[];render();saveGame();askEval();maybeBot()}
+function redo1(){if(ON.conn)return;if(!redo.length)return;clearTimeout(botTimer);gid++;busy=false;hist.push(snapshot());restore(redo.pop());sel=-1;targets=[];render();saveGame();askEval();maybeBot()}
 // ---------- settings panel ----------
 var TABS=[['variants','Variants'],['bot','Bot'],['you','You'],['rules','Rules'],['sandbox','Sandbox'],['board','Board'],['pieces','Pieces'],['events','After move…'],['mates','Checkmates']];
 var curTab='bot';
@@ -1241,7 +1246,7 @@ function vPlace(G,mask,a){var W=G.W,H=G.H,line=vRow(a,W),kx=-1,back=[],pawn=[],t
 function setupVariant(id){var P=vParts(id);if(!P.s||!P.a||!P.r)return false;var sh=P.s,W=sh.W,H=sh.H;G=newGame(W,H);syncRules();
   var m=vMask(sh);if(m.indexOf(0)>=0){G.vd=m.map(function(v){return v?0:1});G.ro=0;for(var q=0;q<m.length;q++)if(!m[q])G.b[q]=WALL}
   vPut(G,m,P);return true}
-function applyVariant(id){var P=vParts(id);S.variant=id;S.board.start='variant';S.board.w=P.s.W;S.board.h=P.s.H;
+function applyVariant(id){if(ON.conn&&!ON.host){toast('Only the player who made the game can change it');return}var P=vParts(id);S.variant=id;S.board.start='variant';S.board.w=P.s.W;S.board.h=P.s.H;
   S.rules.check=true;S.rules.castle=true;S.rules.double=true;S.rules.kingCapture=false;S.ruleText='';
   if(S.board.start!=='variant'||!S._pre)S._pre=JSON.parse(JSON.stringify({moves:S.moves,safe:S.safe,nocap:S.nocap,events:S.events,anywhere:S.bot.anywhere}));
   else{S.bot.anywhere=S._pre.anywhere}
@@ -1270,6 +1275,47 @@ function drawVMini(){$('setBody').querySelectorAll('[data-vc]').forEach(function
     var m=vMask(sh),g={W:W,H:H,b:new Int16Array(W*H)};if(P.s.real)realPlace(g,m,P.s);else vPlace(g,m,P.a.row?P.a:VARMIES[0]);x.fillStyle='#262421';x.fillRect(0,0,160,160);
     for(var y=0;y<H;y++)for(var xx=0;xx<W;xx++){var q=y*W+xx;if(!m[q])continue;var px=ox+xx*z,py=oy+(H-1-y)*z;x.fillStyle=(xx+y)%2?LIGHT:DARK;x.fillRect(px,py,z,z);var v=g.b[q];
       if(v){var im=new Image();im.src=img(v);(function(im,px,py){var dr=function(){x.drawImage(im,px,py,z,z)};if(im.complete)dr();else im.onload=dr})(im,px,py)}}})}
+
+// ---------- online: play a friend (PeerJS, the same free server the hub's other games use) ----------
+function netCode(){var A='abcdefghjkmnpqrstuvwxyz23456789',s='',r=crypto.getRandomValues(new Uint8Array(6));for(var i=0;i<6;i++)s+=A[r[i]%A.length];return s}
+function netLib(cb){if(typeof Peer!=='undefined')return cb(true);var s=document.createElement('script');s.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';s.onload=function(){cb(true)};s.onerror=function(){cb(false)};document.head.appendChild(s)}
+function netMe(){var n=S.you.name;try{var a=JSON.parse(localStorage.getItem('ultranautic.account')||'null');if(a&&a.name)n=a.name}catch(e){}if(n==='Outernautica'&&!OWNER)n='Player';var p=S.you.pic;if(JSON.stringify(p).length>60000)p={p:'pawn'};return{name:String(n).slice(0,30),elo:S.you.elo,pic:p}}
+function netSend(){if(!ON.conn||!ON.conn.open)return;var m={t:'state',s:snapshot(),n:++ON.seq};if(ON.host){syncRules();m.rules=G.rules;m.dbl=S.rules.double}try{ON.conn.send(JSON.stringify(m))}catch(e){}}
+function netGot(raw){var m;try{m=typeof raw==='string'?JSON.parse(raw):raw}catch(e){return}if(!m)return;
+  if(m.t==='hi'){ON.opp={name:String(m.me&&m.me.name||'Friend').slice(0,30),elo:m.me&&m.me.elo,pic:m.me&&m.me.pic||{p:'pawn'}};
+    if(ON.host){ON.conn.send(JSON.stringify({t:'start',me:-ON.me}));clearTimeout(botTimer);gid++;busy=false;hideCard();toolbar();netSend();render(true)}return}
+  if(m.t==='start'){ON.me=m.me;hideCard();toolbar();return}
+  if(m.t==='state'){if(!ON.host&&m.rules){ON.rules=m.rules;ON.dbl=m.dbl!==false}
+    var cw=caps.w.length+caps.b.length,keep=live,W0=G.W,H0=G.H;ON.rx=true;restore(m.s);live=keep;if(ON.rules)G.rules=JSON.parse(JSON.stringify(ON.rules));
+    sel=-1;targets=[];hideInfo();var big=W0!==G.W||H0!==G.H;render(big,!big&&lastMv?[[lastMv[0],lastMv[1]]]:null);
+    if(lastMv)play(over&&over.mate?'gameend':caps.w.length+caps.b.length>cw?'capture':'move');
+    saveGame();ON.rx=false;askEval();if(over&&S.rules.endCard)setTimeout(function(){showEnd(over)},450);return}
+  if(m.t==='bye')netEnd((ON.opp?ON.opp.name:'Your friend')+' left the game')}
+function netWire(c){ON.conn=c;c.on('data',netGot);c.on('open',function(){c.send(JSON.stringify({t:'hi',me:netMe()}))});
+  c.on('close',function(){if(ON.conn===c)netEnd((ON.opp?ON.opp.name:'Your friend')+' left the game')});if(c.open)c.send(JSON.stringify({t:'hi',me:netMe()}))}
+function netEnd(msg){var p=ON.peer;ON={};try{p&&p.destroy()}catch(e){}if(msg)toast(msg);toolbar();render(true);maybeBot()}
+function netStatus(t){var e=$('onSt');if(e)e.textContent=t}
+function netMake(side){netStatus('Connecting...');netLib(function(ok){if(!ok){netStatus('Could not reach the online server. Check your internet and try again');return}
+  var code=netCode(),p=new Peer('nautic-chess-'+code);ON={peer:p,host:true,me:side,code:code,seq:0};
+  p.on('open',function(){var link=new URL('../',location.href).href+'#chess='+code;
+    $('cardBody').innerHTML='<p>Send this code to your friend. They tap Online, then Join.</p><div class="oncode">'+code.toUpperCase()+'</div><button class="btn" data-on="copy" style="width:100%">Copy invite link</button><p id="onSt" style="color:#9e9c98;margin-top:10px">Waiting for your friend to join...</p>';
+    $('cardBody').onclick=function(e){if(e.target.closest('[data-on="copy"]')){try{navigator.clipboard.writeText(link).then(function(){toast('Invite link copied')})}catch(_){toast(link)}}}});
+  p.on('connection',function(c){if(ON.conn){try{c.close()}catch(e){}return}netWire(c)});
+  p.on('error',function(er){if(er&&er.type==='unavailable-id'){p.destroy();netMake(side);return}if(!ON.conn)netStatus('Something went wrong online. Try again')})})}
+function netJoin(code){code=String(code||'').toLowerCase().replace(/[^a-z0-9]/g,'');if(code.length!==6){netStatus('The code has 6 letters and numbers');return}
+  netStatus('Joining...');netLib(function(ok){if(!ok){netStatus('Could not reach the online server. Check your internet and try again');return}
+    var p=new Peer();ON={peer:p,host:false,me:-1,code:code,seq:0};
+    p.on('open',function(){netWire(p.connect('nautic-chess-'+code,{reliable:true}))});
+    p.on('error',function(er){if(er&&er.type==='peer-unavailable'){netStatus('No game with that code. Check it and try again');try{p.destroy()}catch(e){}ON={}}else netStatus('Something went wrong online. Try again')})})}
+function openOnline(code){if(ON.conn&&ON.opp){card('Online game','<p>You are playing '+esc(ON.opp.name)+' as '+(ON.me>0?'White':'Black')+'.</p>',[['Leave game','',function(){try{ON.conn.send(JSON.stringify({t:'bye'}))}catch(e){}setTimeout(function(){netEnd('You left the online game')},150)}],['Close','g',null]]);return}
+  var side=1;card('Play a friend online','<p>Make a game and send the code to a friend, or type a friend\'s code to join. The game uses the board, pieces and rules of whoever makes it.</p>'+
+    '<div class="vchips" style="margin:8px 0"><span style="color:#bdbcb8;font-weight:600;align-self:center;padding-right:4px">Play as</span><button data-side="1" class="on">White</button><button data-side="-1">Black</button></div>'+
+    '<button class="btn" data-on="make" style="width:100%">Make a game</button><div style="display:flex;gap:8px;margin-top:12px"><input id="onCode" class="vsearch" style="margin:0;flex:1;text-transform:uppercase" maxlength="6" placeholder="Friend\'s code" value="'+esc(code||'')+'"><button class="btn" data-on="join">Join</button></div><p id="onSt" style="color:#9e9c98;margin-top:10px"></p>',
+    [['Close','g',function(){if(!ON.conn&&ON.peer)netEnd()}]]);
+  $('cardBody').onclick=function(e){var b=e.target.closest('[data-side]');if(b){side=+b.getAttribute('data-side');$('cardBody').querySelectorAll('[data-side]').forEach(function(x){x.classList.toggle('on',x===b)});return}
+    if(e.target.closest('[data-on="make"]'))netMake(side);if(e.target.closest('[data-on="join"]'))netJoin($('onCode').value)};
+  if(code)netJoin(code)}
+(function(){var j=new URLSearchParams(location.search).get('join');if(j)setTimeout(function(){openOnline(j)},600)})();
 
 function build(){toolbar();if(!loadGame())newGame2();else{render(true);askEval();maybeBot();askThreat()}}
 window.addEventListener('resize',function(){render()});
