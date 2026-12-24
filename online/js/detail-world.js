@@ -25,9 +25,11 @@ const Detail = window.Detail = {
   cfg() {
     const ty = typeof Device !== 'undefined' ? Device.type : 'computer', q = this.gfx && this.gfx.q;
     // the game turns its shadows off when the device struggles: then the circle gets smaller too
-    if (this.gfx && this.gfx.R && !this.gfx.R.shadowMap.enabled && q !== 'low') return { R: 24, RT: 18, blades: 6, leaves: 0.45, ms: 2 };
+    // Low graphics: the lightest detail on every device (it used to fall through to the phone or tablet sizes and stay laggy)
+    if (q === 'low') return { R: 20, RT: 16, blades: 4, leaves: 0.35, ms: 2 };
+    if (this.gfx && this.gfx.R && !this.gfx.R.shadowMap.enabled) return { R: 24, RT: 18, blades: 6, leaves: 0.45, ms: 2 };
     if (ty === 'phone') return { R: 30, RT: 24, blades: 9, leaves: 0.55, ms: 3 };
-    if (ty === 'tablet' || q === 'low') return { R: 40, RT: 32, blades: 13, leaves: 0.75, ms: 4 };
+    if (ty === 'tablet') return { R: 40, RT: 32, blades: 13, leaves: 0.75, ms: 4 };
     if (q === 'mid') return { R: 48, RT: 38, blades: 17, leaves: 0.85, ms: 5 };
     return { R: 58, RT: 46, blades: 22, leaves: 1, ms: 6 };
   },

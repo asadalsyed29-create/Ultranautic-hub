@@ -13,7 +13,7 @@
   const view = cv.parentElement;
   if (!RUN) {
   const fr = document.createElement('iframe');
-  fr.src = '../online/modmaker/map.html?v=3';
+  fr.src = '../online/modmaker/map.html?v=4';
   fr.setAttribute('tabindex', '-1'); fr.setAttribute('aria-hidden', 'true');
   fr.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;background:#0b0d12';
   view.insertBefore(fr, view.firstChild);
