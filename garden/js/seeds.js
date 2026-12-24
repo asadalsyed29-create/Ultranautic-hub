@@ -59,7 +59,7 @@ const Seeds = (() => {
     ['Eclipse', 'Ec', 'lipse', { pal: ['#141210', '#e8b030', '#fff0c0'], pat: 'half', glow: 0.45, leaf: '#3a4a3a', line: "Well that's a wrap" }],
     ['Zenith', 'Ze', 'nith', { pal: ['#3a8ae0', '#e8f4ff', '#ffffff'], pat: 'bands', glow: 0.05, leaf: '#4a8a7a', line: "I need a ladder to eat this" }],
     // creepy living kinds and their Fruit book lines, both the user's (2026-12-23). x = what grows on the fruit itself
-    ['Toothy', 'Too', 'thy', { pal: ['#d88a8a', '#f2c8bc', '#fff6e4'], pat: 'speckle', glow: 0, leaf: '#6a5a4a', x: 'teeth', line: 'Basically free calcium' }],
+    ['Toothy', 'Too', 'thy', { pal: ['#d88a8a', '#f2c8bc', '#fff6e4'], pat: 'speckle', glow: 0, leaf: '#6a5a4a', x: 'teeth', line: 'Tastes like calcium. And yellow decay.' }],
     ['Tentacle', 'Ten', 'tacle', { pal: ['#6a2a7a', '#b070c0', '#f0c0e0'], pat: 'spots', glow: 0.1, leaf: '#4a3a5a', x: 'tentacles', line: "Well that's uh weird" }],
     ['Blinking', 'Blin', 'king', { pal: ['#6a9a5a', '#c8e0a0', '#d8a020'], pat: 'speckle', glow: 0, leaf: '#4a6a3a', x: 'blink', line: "I think it's alive" }],
     ['Furry', 'Fur', 'ry', { pal: ['#e8964a', '#fff0e0', '#ff9ab0'], pat: 'blush', glow: 0, leaf: '#5a7a3a', x: 'fur', line: 'Meow' }],
