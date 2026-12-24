@@ -5,6 +5,7 @@
   'use strict';
   const $ = id => document.getElementById(id), SEED = 20261115;
   const NMAP = window.NMAP = { K: 4, ready: false, game: null, error: null };
+  window.M4 = M4; // NauticX rolls your ball with it (a script's const isn't on window by itself)
   const origResize = Game.prototype.resize;
   Game.prototype.resize = function () {
     if (!this.editor) return origResize.call(this);
@@ -34,6 +35,8 @@
     const d = [target[0] - eye[0], target[2] - eye[2]]; game.cam.yaw = Math.atan2(-d[0], -d[1]); game.cam.pitch = Math.atan2(eye[1] - target[1], Math.hypot(d[0], d[1]) || 1e-3);
     const T = dark != null ? { dark, sun } : TIMES[NMAP.time] || TIMES.day, me = { p: focus || target };
     try {
+      // the detailed world round you (grass, trees, the plaza hall), as in Nautic Online itself
+      if (window.Detail) try { Detail.tick({ game, body: { p: me.p } }, dt); } catch (e) { console.warn('map detail', e); }
       game.updateCreatures(dt, me, players || [], T.dark > 0.5, (now / 1000) % 100000);
       game.render(players || [], me, { now, dt, dark: T.dark, sunAngle: T.sun, items: [], budget: Device.type === 'phone' ? 6 : 9 });
     } catch (e) { console.error(e); }

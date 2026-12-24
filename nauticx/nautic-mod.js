@@ -13,7 +13,7 @@
   const view = cv.parentElement;
   if (!RUN) {
   const fr = document.createElement('iframe');
-  fr.src = '../online/modmaker/map.html?v=2';
+  fr.src = '../online/modmaker/map.html?v=3';
   fr.setAttribute('tabindex', '-1'); fr.setAttribute('aria-hidden', 'true');
   fr.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;background:#0b0d12';
   view.insertBefore(fr, view.firstChild);
@@ -135,7 +135,7 @@
     // NauticX's clock (Lighting) sets the map's time of day
     const c = (S.lighting && S.lighting.ClockTime != null ? S.lighting.ClockTime : 14) % 24, sun = ((c - 6) / 24) * Math.PI * 2, el = Math.sin(sun);
     const dark = Math.max(0, Math.min(0.74, 0.74 * (0.35 - el) / 0.55));
-    const me = G && G.player && !G.player.dead ? ballFor(G.player) : null; M.balls = me ? [[me.p[0], me.p[1], me.p[2], me.r]] : [];
+    const me = G && G.player && !G.player.dead && !G.player.invis ? ballFor(G.player) : null; // hidden while you control something with Hide player M.balls = me ? [[me.p[0], me.p[1], me.p[2], me.r]] : [];
     map.draw([eye[0] / K, eye[1] / K, eye[2] / K], [tgt[0] / K, tgt[1] / K, tgt[2] / K], fov * d2r, G && G.player ? G.player.pos.map(v => v / K) : null, me ? [me] : [], dark, (sun + Math.PI * 2) % (Math.PI * 2));
   };
 
