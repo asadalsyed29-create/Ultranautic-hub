@@ -134,7 +134,10 @@ input[type=range]{flex:1;accent-color:#81b64c}
 
 #geo{position:fixed;inset:0;background:#302e2b;z-index:40;display:none;flex-direction:column;overflow:auto;color:#fff}
 #geo.on{display:flex}
-#geo .gtop{display:flex;gap:8px;align-items:center;padding:10px}
+#geo .gtop{display:flex;gap:4px;align-items:center;padding:8px 10px 4px}
+#geo .gback{background:none;border:0;color:#e7e6e3;width:38px;height:38px;display:flex;align-items:center;justify-content:center;padding:0}
+#geo .gback svg{width:24px;height:24px}
+#geo .gtools{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px 14px;margin-top:auto}
 #geo .gtop b{font-size:17px}
 #geo .gbar{display:flex;gap:10px;align-items:center;padding:8px 12px;font-size:17px}
 #geo .gbar .av{width:40px;height:40px;border-radius:4px;overflow:hidden;background:#3c3a36}
@@ -3037,8 +3040,9 @@ var GEO=(function(){
   // ---- game UI ----
   var g=null,lastPU=0;
   function el(){var o=document.getElementById('geo');if(o)return o;o=document.createElement('div');o.id='geo';
-    o.innerHTML='<div class="gtop"><button class="btn g" data-g="back">Back</button><b id="geoT"></b><span style="flex:1"></span><button class="btn g" data-g="undo">Take back</button><button class="btn g" data-g="new">New</button></div>'+
-      '<div class="gbar" id="geoTop"></div><div id="geoB"></div><div class="gbar" id="geoBot"></div><div id="geoMsg"></div>';
+    o.innerHTML='<div class="gtop"><button class="gback" data-g="back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><b id="geoT"></b></div>'+
+      '<div class="gbar" id="geoTop"></div><div id="geoB"></div><div class="gbar" id="geoBot"></div><div id="geoMsg"></div>'+
+      '<div class="gtools"><button class="tb" data-g="undo">'+ICON.undo+'Take back</button><button class="tb" data-g="new">'+ICON.plus+'New</button></div>';
     document.body.appendChild(o);
     o.addEventListener('click',function(e){var b=e.target.closest('[data-g]');if(b){var a=b.getAttribute('data-g');
         if(a==='back'){o.classList.remove('on');g=null;return}if(a==='new'){start(g.k);return}
