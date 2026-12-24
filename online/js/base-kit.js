@@ -326,6 +326,7 @@ function bkCave(K, F, o) {
     for (const w of [-BK.DW, BK.DW]) two(pt(L0, y0, w), pt(e, y0, w), pt(e, y0 + BK.DH, w), pt(L0, y0 + BK.DH, w), tc);
     if (!open) two(pt(L0, y0 + BK.DH, -BK.DW), pt(e, y0 + BK.DH, -BK.DW), pt(e, y0 + BK.DH, BK.DW), pt(L0, y0 + BK.DH, BK.DW), shadeC(BKc(tc), 0.85));
     two(pt(L0, y0 + 0.004, -BK.DW), pt(e - 0.5, y0 + 0.004, -BK.DW), pt(e - 0.5, y0 + 0.004, BK.DW), pt(L0, y0 + 0.004, BK.DW), o.floor);
+    K.light(pt((L0 + e) / 2, y0 + BK.DH - 0.6, 0), 4 + (L0 - e) / 2, [1, 0.85, 0.65]);
     for (const w of [-1, 1]) { const q = pt((L0 + e) / 2, y0 + BK.DH / 2, w * (BK.DW + 0.6)), hl = Math.max(0.5, (L0 - e) / 2); K.solid(q[0] - (ax === 0 ? hl : 0.5), y0, q[2] - (ax === 0 ? 0.5 : hl), q[0] + (ax === 0 ? hl : 0.5), y0 + BK.DH + 1, q[2] + (ax === 0 ? 0.5 : hl)); }
     for (let k = 0; k < 12; k++) { const w = k < 3 ? -BK.DW - 0.35 : k < 6 ? BK.DW + 0.35 : k < 9 ? (k - 7) * 1.1 : (k - 10) * 1.5, y = k < 6 ? y0 + 0.4 + (k % 3) * 1.15 : k < 9 ? y0 + BK.DH + 0.3 : y0 + BK.DH + 1.2; if (open && y > cut) continue; const q = pt(e + 0.2, y, w); K.ico('rock', q[0], q[1], q[2], [0.6 + K.r() * 0.3, 0.55 + K.r() * 0.3, 0.6 + K.r() * 0.3], 1, (p, qq) => shadeC(BKc(tc), 0.75 + qq * 0.3), (a, b, cc) => 0.07 * Math.sin(a * 9 + b * 5)); } }
   // for the dressing: points on the wall (with the way in), spots on the floor away from the tunnels
@@ -381,7 +382,7 @@ function bkLake(K, F) {
     dress(C) { const y0 = C.y0, lr = 8.2;
       // the lake: still water in the middle (shallow), a shore of pebbles, an island with a glowing tree, stepping stones
       const n = 36; for (let k = 0; k < n; k++) { const a0 = k / n * 6.2832, a1 = (k + 1) / n * 6.2832, r0 = lr * (1 + 0.08 * Math.sin(a0 * 3)), r1 = lr * (1 + 0.08 * Math.sin(a1 * 3));
-        K.m.plain.tri([0, y0 + 0.04, 0], [Math.cos(a1) * r1, y0 + 0.04, Math.sin(a1) * r1], [Math.cos(a0) * r0, y0 + 0.04, Math.sin(a0) * r0], [0.14, 0.27, 0.32, 0.75], true);
+        K.m.plain.tri([0, y0 + 0.04, 0], [Math.cos(a1) * r1, y0 + 0.04, Math.sin(a1) * r1], [Math.cos(a0) * r0, y0 + 0.04, Math.sin(a0) * r0], [0.12, 0.26, 0.34, 1], true);
         K.ico('rock', Math.cos(a0) * r0, y0, Math.sin(a0) * r0, [0.4 + K.r() * 0.3, 0.2, 0.4 + K.r() * 0.3], 1, (p, q) => shadeC(BKc('#7a7870'), 0.75 + q * 0.3)); }
       for (let a = 0; a < 6.28; a += 0.5) F.take(Math.cos(a) * lr * 0.5, Math.sin(a) * lr * 0.5, lr * 0.55);
       K.ico('rock', 0, y0 - 0.2, 0, [2.4, 0.7, 2.2], 1, (p, q) => shadeC(BKc(q > 0.6 ? '#4f6e44' : '#6a645c'), 0.75 + q * 0.3)); K.solid(-1.8, y0, -1.8, 1.8, y0 + 0.4, 1.8);
@@ -407,17 +408,17 @@ function bkLavaCave(K, F) {
         K.cyl('rock', x, y0, z, 0.55, 0.55, h, 6, shadeC(BKc('#3a3634'), 0.85 + K.r() * 0.2)); K.cyl('rock', x, y0 + h, z, 0.55, 0.5, 0.06, 6, '#4a4442'); K.solid(x - 0.4, y0, z - 0.4, x + 0.4, y0 + h, z + 0.4); }
       for (let k = 0; k < 40; k++) { const w = C.wall(2); if (!w) continue; const { P, dir } = w; bkCone(K.m.rock, P, [0, -1, 0], 0.6 + K.r() * 1.2, 0.25, BKc('#2a2424')); if (k % 4 === 0) K.sph('plain', P, [0.25, 0.05, 0.25], 6, glowH('#ff7a30')); }
       for (let k = 0; k < 20; k++) { const a = K.r() * 6.2832, d = K.r() * 6; K.sph('plain', [Math.cos(a) * d, y0 + 0.5 + K.r() * 5, Math.sin(a) * d * 0.4], 0.03, 4, glowH('#ffb040')); }
-      K.light([-5, y0 + 0.6, 0], 12, [1, 0.45, 0.15]); K.light([5, y0 + 0.6, 0], 12, [1, 0.45, 0.15]); K.light([0, y0 + 1, 0], 10, [1, 0.5, 0.2]); } });
+      K.light([0, y0 + 5, 0], 15, [1, 0.55, 0.3]); K.light([-5, y0 + 0.6, 0], 12, [1, 0.45, 0.15]); K.light([5, y0 + 0.6, 0], 12, [1, 0.45, 0.15]); K.light([0, y0 + 1, 0], 10, [1, 0.5, 0.2]); } });
 }
 function bkIceCave(K, F) {
   bkCave(K, F, { y0: BK_Y2, R: [8.6, 9.0, 8.6], floor: '#dfeef6', tunnel: '#9ab8cc', shell: (x, y, z) => shadeC(BKc(y < 0 ? '#bcd8ea' : '#9ac4e0'), 0.85 + 0.18 * Math.sin(x * 15 + z * 11 + y * 19)),
     dress(C) { const y0 = C.y0;
       // icicles hanging all over the roof, ice spikes on the floor, a frozen pond and snow drifts
       for (let k = 0; k < 160; k++) { const w = C.wall(3.5); if (!w) continue; bkCone(K.m.plain, [w.P[0], w.P[1] + 0.2, w.P[2]], [0, -1, 0], 0.5 + K.r() * 2.2, 0.08 + K.r() * 0.2, k % 5 ? BKc('#e8f6ff') : glowH('#bfe8ff')); }
-      for (let k = 0; k < 12; k++) { const s = C.spot(0.8, 0.8); if (!s) continue; for (let q = 0; q < 4; q++) { const t = q * 1.6 + k, tl = q ? 0.4 : 0.05; bkCrystal(K.m.plain, [s[0], y0, s[1]], [Math.cos(t) * Math.sin(tl), Math.cos(tl), Math.sin(t) * Math.sin(tl)], q ? 0.9 + K.r() : 1.8 + K.r() * 1.2, q ? 0.14 : 0.24, q ? BKc('#cfeaff') : glowH('#9ad8ff')); } K.solid(s[0] - 0.3, y0, s[1] - 0.3, s[0] + 0.3, y0 + 1.6, s[1] + 0.3); }
-      const pr = 3; K.cyl('plain', 0, y0 + 0.01, 0, pr, pr, 0.02, 28, [0.7, 0.85, 0.95, 0.85]); for (let k = 0; k < 8; k++) K.box('plain', -pr * 0.7 + k * 0.4, y0 + 0.032, -0.02 + (k % 3) * 0.3 - 0.4, -pr * 0.7 + k * 0.4 + 0.5, y0 + 0.034, (k % 3) * 0.3 - 0.37, [1, 1, 1, 0.5]); F.take(0, 0, pr + 0.4);
+      for (let k = 0; k < 12; k++) { const s = C.spot(0.8, 0.8); if (!s) continue; for (let q = 0; q < 4; q++) { const t = q * 1.6 + k, tl = q ? 0.4 : 0.05; bkCrystal(K.m.plain, [s[0], y0, s[1]], [Math.cos(t) * Math.sin(tl), Math.cos(tl), Math.sin(t) * Math.sin(tl)], q ? 0.9 + K.r() : 1.8 + K.r() * 1.2, q ? 0.14 : 0.24, q || k % 3 ? BKc(q ? '#cfeaff' : '#b8e0ff') : glowH('#9ad8ff')); } K.solid(s[0] - 0.3, y0, s[1] - 0.3, s[0] + 0.3, y0 + 1.6, s[1] + 0.3); }
+      const pr = 3; K.cyl('plain', 0, y0 + 0.01, 0, pr, pr, 0.02, 28, [0.62, 0.78, 0.88, 1]); for (let k = 0; k < 8; k++) K.box('plain', -pr * 0.7 + k * 0.4, y0 + 0.032, -0.02 + (k % 3) * 0.3 - 0.4, -pr * 0.7 + k * 0.4 + 0.5, y0 + 0.034, (k % 3) * 0.3 - 0.37, [0.86, 0.93, 0.98, 1]); F.take(0, 0, pr + 0.4);
       for (let k = 0; k < 14; k++) { const w = C.wall(-0.5, 1.2); if (!w) continue; K.ico('plain', w.P[0], y0, w.P[2], [1.1 + K.r(), 0.4 + K.r() * 0.3, 1.1 + K.r()], 1, (p, q) => shadeC(BKc('#f4faff'), 0.9 + q * 0.1)); }
-      K.light([0, y0 + 4, 0], 16, [0.75, 0.9, 1]); K.light([0, y0 + 0.8, 0], 8, [0.6, 0.85, 1]); } });
+      K.light([0, y0 + 5, 0], 16, [0.75, 0.9, 1]); K.light([-5, y0 + 3, 4], 9, [0.6, 0.85, 1]); } });
 }
 function bkStalactite(K, F) {
   bkCave(K, F, { y0: BK_Y2, R: [13.4, 9.0, 13.4], floor: '#a8987e', tunnel: '#8a7a64', shell: (x, y, z) => { const b = Math.sin(y * 14 + Math.sin(x * 4 + z * 3)); return shadeC(BKc(b > 0.3 ? '#c8b896' : b > -0.4 ? '#b0a080' : '#9a8a70'), 0.85 + 0.15 * Math.sin(x * 25 + z * 19)); },
@@ -448,9 +449,9 @@ function bkFossil(K, F) {
   bkCave(K, F, { y0: BK_Y2, R: [13.4, 9.0, 8.6], floor: '#c8a878', tunnel: '#a8885a', shell: (x, y, z) => { const b = Math.floor((y + 1) * 6) % 3; return shadeC(BKc(['#c89a68', '#b8885a', '#d8b080'][b]), 0.86 + 0.14 * Math.sin(x * 21 + z * 13)); },
     dress(C) { const y0 = C.y0, bone = '#efe4cc';
       // a giant skeleton of a long-gone sea creature lying across the floor: a curved spine, ribs, a long skull with teeth, flippers
-      const sp = []; for (let k = 0; k <= 24; k++) { const t = k / 24, x = -9.5 + t * 18, y = y0 + 0.9 + Math.sin(t * 3.1416) * 1.6, z = Math.sin(t * 5) * 1.4; sp.push([x, y, z]); }
+      const sp = []; for (let k = 0; k <= 24; k++) { const t = k / 24, x = -9.5 + t * 18, y = y0 + 0.55 + Math.sin(t * 3.1416) * 0.7, z = Math.sin(t * 5) * 1.4; sp.push([x, y, z]); }
       for (let k = 0; k < sp.length; k++) { const [x, y, z] = sp[k], r = 0.32 * (1 - Math.abs(k - 9) / 30); K.sph('plain', [x, y, z], [r * 0.7, r, r], 8, bone); K.cyl('plain', x, y + r * 0.6, z, 0.06, 0.03, r * 1.4, 5, bone);
-        if (k > 3 && k < 16) for (const s of [-1, 1]) { const rl = 1.6 * Math.sin((k - 3) / 13 * 3.1416) + 0.6; K.tube('plain', [[x, y, z], [x + 0.1, y - 0.1, z + s * rl * 0.7], [x + 0.2, y0 + 0.1, z + s * rl]], 0.07, 5, bone); } }
+        if (k > 3 && k < 16) for (const s of [-1, 1]) { const rl = 1.6 * Math.sin((k - 3) / 13 * 3.1416) + 0.6; K.tube('plain', [[x, y, z], [x + 0.05, y + 0.45, z + s * rl * 0.45], [x + 0.1, y + 0.2, z + s * rl * 0.9], [x + 0.15, y0 + 0.05, z + s * rl]], 0.07, 5, bone); } }
       K.tube('plain', sp, 0.12, 6, shadeC(BKc(bone), 0.9));
       const hd = sp[sp.length - 1]; K.push([hd[0] + 1.2, hd[1] - 0.3, hd[2]]); K.sph('plain', [0, 0, 0], [1.4, 0.55, 0.6], 12, bone); K.sph('plain', [-0.1, 0.15, 0.32], 0.16, 8, '#2a2018'); K.sph('plain', [-0.1, 0.15, -0.32], 0.16, 8, '#2a2018'); K.box('plain', 0.2, -0.55, -0.35, 1.9, -0.4, 0.35, bone);
         for (let k = 0; k < 8; k++) K.cyl('plain', 0.4 + k * 0.18, -0.4, (k % 2 ? 0.25 : -0.25), 0.04, 0, 0.18, 4, '#fff8e8'); K.pop();
