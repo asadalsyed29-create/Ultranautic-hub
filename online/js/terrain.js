@@ -96,7 +96,7 @@ class Terrain {
   }
   // height + biome numbers at a point
   // the land at (x, z), with Berekor's caves and ravines cut into it (js/caves.js)
-  info(x, z) { const o = this.info0(x, z); if (!this.theme && !this.noCarve && !this.raw && window.CaveSites) CaveSites.carve(this, x, z, o); return o; }
+  info(x, z) { const o = this.info0(x, z); if (!this.theme && !this.noCarve && !this.raw && window.CaveSites) CaveSites.carve(this, x, z, o); if (window.WorldEdits && WorldEdits.on && !this.theme && !this.raw) WorldEdits.apply(this, x, z, o); return o; } // + a mod's ground shaping (js/worldedits.js)
   info0(x, z) {
     if (this.theme) return this.infoTheme(x, z);
     if (VOLCANO.on && !this.raw) return this.infoBerekorLands(x, z); // owner only: every island a giant landmark (js/lands.js)
@@ -289,6 +289,7 @@ function vertexColor(T, x, z, h, ny) {
     }
     else if (lv > 0.05) c = mixC(c, hex('#2a1a16'), lv * 1.6);
   }
+  if (window.WorldEdits && WorldEdits.on) c = WorldEdits.color(T, x, z, c); // a mod's painted ground (js/worldedits.js)
   return c;
 }
 function buildTerrainChunk(gl, T, cx, cz, decos) {
@@ -325,6 +326,7 @@ function buildTerrainChunk(gl, T, cx, cz, decos) {
     if (!T.theme && Math.abs(x - 120) < 62 && Math.abs(z + 40) < 56) continue; // the Fun Park deck and its ramps
     if (!T.theme && ((Math.abs(x - 100) < 72 && Math.abs(z + 160) < 72) || (x > -580 && x < -458 && z > -14 && z < 18))) continue; // the game arena, the fishing pier and its bait shop
     const y = T.ground(x, z); if (y < SEA - 0.3 && info.b !== 7 && info.b !== 0) continue;
+    if (window.WorldEdits && WorldEdits.on && WorldEdits.bare(T, x, z)) continue; // a mod cleared it, or painted it with something that isn't grass
     if (!T.theme && window.CaveSites && (info.cave || T.info(x, z).cave)) continue; // nothing grows in the caves and ravines
     const s = 0.8 + N.hash(gx, gz, 504) * 0.6, rot = N.hash(gx, gz, 505) * 6.28;
     // the owner's detailed zone round Riebeck (js/riebeck-zone.js draws its own detailed ground, grass and trees there): only the trees' colliders stay
@@ -333,6 +335,7 @@ function buildTerrainChunk(gl, T, cx, cz, decos) {
     decorate(dk ? (dk.tree || dk.rock ? rmbT : rmbG) : dmb, colliders, info.b, r, x, y, z, s, rot, N.hash(gx, gz, 506), decos);
     if (r < 0.13 || info.b === 8) decorate(lmb, noCol, info.b, r, x, y, z, s, rot, N.hash(gx, gz, 506), decos); // far away only the bigger things
   }
+  if (window.WorldEdits && WorldEdits.on) { WorldEdits.plant(T, dmb, colliders, cx, cz); WorldEdits.plant(T, lmb, noCol, cx, cz); } // trees a mod planted
   return { mesh: mb.build(gl), deco: dmb.build(gl), decoLo: lmb.build(gl), decoT: rmbT ? rmbT.build(gl) : null, decoG: rmbG ? rmbG.build(gl) : null, colliders };
 }
 

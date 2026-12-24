@@ -68,6 +68,7 @@ const Detail = window.Detail = {
   // the same places the world itself keeps bare (see buildTerrainChunk)
   bare(T, info, x, z) {
     if (info.b === 9 || info.b === 10 || info.b === 15 || info.special) return true;
+    if (window.WorldEdits && WorldEdits.on && WorldEdits.bare(T, x, z)) return true; // a mod cleared it or painted it (js/worldedits.js)
     if (!T.theme && window.CaveSites && (info.cave || T.info(x, z).cave)) return true;
     if (info.b === 11 && Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.rim + 4) return true;
     if (!T.theme && !REGION_NOW && Math.hypot(x, z) < 34) return true; // no trees growing through the plaza hall's walls
