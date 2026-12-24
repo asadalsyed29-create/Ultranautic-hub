@@ -226,9 +226,9 @@
       html = L.length ? L.map(k => `<div class="item" data-k="${esc(k)}">${pic(k)}<b>${esc(Seeds.fruit(k).name)}</b><small>x${S.fruits[k]}</small><span class="two"><button data-a="eat">Throw 1 away</button></span></div>`).join('') : '<p class="empty">No fruits yet. Grow a plant and pick its fruits.</p>';
     } else {
       const here = onMyPlot();
-      hint = here ? 'Put a statue up where you are standing.' : 'Go to your own plot to put a statue up.';
+      hint = here ? 'Tap Put up to see the statue in front of you, then pick its size and place it.' : 'Go to your own plot to put a statue up.';
       const L = byName(S.statues);
-      html = L.length ? L.map(k => `<div class="item" data-k="${esc(k)}">${pic(k)}<b>${esc(Seeds.fruit(k).name)} statue</b><small>x${S.statues[k]}</small><span class="two"><button data-a="place" class="pri"${here ? '' : ' disabled'}>Put up here</button></span></div>`).join('') : '<p class="empty">No statues yet. Make one at the Statue Maker from a fruit you picked.</p>';
+      html = L.length ? L.map(k => `<div class="item" data-k="${esc(k)}">${pic(k)}<b>${esc(Seeds.fruit(k).name)} statue</b><small>x${S.statues[k]}</small><span class="two"><button data-a="place" class="pri"${here ? '' : ' disabled'}>Put up</button></span><span class="two"><button data-a="sthrow1">Throw 1 away</button><button data-a="sthrowAll">${sureK === 'st:' + k ? 'Sure? Tap again' : 'Throw all'}</button></span></div>`).join('') : '<p class="empty">No statues yet. Make one at the Statue Maker from a fruit you picked.</p>';
     }
     $('packHint').textContent = hint; $('packGrid').innerHTML = html; fillPics($('packGrid'));
   }
@@ -239,7 +239,9 @@
     if (a === 'throw1') { take(k); sureK = null; Sound.play('click', 0.5); Save.changed(); paintPack(); return; }
     if (a === 'throwAll') { if (sureK !== k) { sureK = k; paintPack(); return; } delete S.pack[k]; sureK = null; Sound.play('click', 0.5); Save.changed(); paintPack(); toast('Threw away every ' + Seeds.fruit(k).name + ' seed.'); return; }
     if (a === 'eat') { if (S.fruits[k] && --S.fruits[k] <= 0) delete S.fruits[k]; Save.changed(); paintPack(); return; }
-    if (a === 'place') { placeStatue(k); }
+    if (a === 'place') { startPlacing(k); return; }
+    if (a === 'sthrow1') { if (S.statues[k] && --S.statues[k] <= 0) delete S.statues[k]; sureK = null; Sound.play('click', 0.5); Save.changed(); paintPack(); return; }
+    if (a === 'sthrowAll') { if (sureK !== 'st:' + k) { sureK = 'st:' + k; paintPack(); return; } delete S.statues[k]; sureK = null; Sound.play('click', 0.5); Save.changed(); paintPack(); toast('Threw away every ' + Seeds.fruit(k).name + ' statue.'); return; }
   };
 
   // the Statue Maker: one picked fruit in, a marble statue of it out
@@ -264,26 +266,52 @@
   function showDeco(pi) {
     for (const o of decoShown[pi]) { scene.remove(o.obj); Phys.remove(o.box); Fruit.dispose(o.obj); } decoShown[pi] = [];
     for (const d of plotDeco[pi]) {
-      const obj = Fruit.statue(d.k), [x, z] = decoWorld(d, pi); obj.position.set(x, 0, z); obj.rotation.y = World.plots[pi].a + d.r; scene.add(obj);
-      decoShown[pi].push({ obj, d, box: Phys.add({ x, y: 0.8, z, hx: 0.5, hy: 0.8, hz: 0.5, r: World.plots[pi].a + d.r }) });
+      const s = d.s || 1, obj = Fruit.statue(d.k), [x, z] = decoWorld(d, pi); obj.position.set(x, 0, z); obj.rotation.y = World.plots[pi].a + d.r; obj.scale.setScalar(s); scene.add(obj);
+      decoShown[pi].push({ obj, d, box: Phys.add({ x, y: 0.8 * s, z, hx: 0.5 * s, hy: 0.8 * s, hz: 0.5 * s, r: World.plots[pi].a + d.r }) });
     }
   }
   function myDecoChanged() { plotDeco[me.plot] = S.deco.slice(); showDeco(me.plot); sendBeds(); }
-  function placeStatue(k) {
+  // putting a statue up: a see-through copy floats in front of you until you press Place
+  const SIZES = [['Small', 0.6], ['Normal', 1], ['Big', 1.5], ['Huge', 2.2]];
+  let placing = null; // { k, ghost, si, ok, x, z }
+  function spotFor(s) { const f = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw)), d = 1.1 + 0.55 * s; return [me.p.x + f.x * d, me.p.z + f.z * d]; }
+  function spotOK(wx, wz, s) {
+    const P = World.plots[me.plot], r = 0.55 * s;
+    if (!onMyPlot() || !World.onPlot(me.plot, wx, wz) || !World.onPlot(me.plot, wx + r, wz) || !World.onPlot(me.plot, wx - r, wz) || !World.onPlot(me.plot, wx, wz + r) || !World.onPlot(me.plot, wx, wz - r)) return false;
+    if (P.beds.some(b => Math.hypot(wx - b.x, wz - b.z) < 1.0 + r)) return false;
+    if (S.deco.some(d => { const [x, z] = decoWorld(d); return Math.hypot(wx - x, wz - z) < r + 0.55 * (d.s || 1); })) return false;
+    return Math.hypot(wx - World.combSpot(me.plot).x, wz - World.combSpot(me.plot).z) > 1.7 + r;
+  }
+  function startPlacing(k) {
     if (!S.statues[k] || !onMyPlot()) return;
     if (S.deco.length >= 40) { toast('Your plot has 40 statues. Pick one up first.'); return; }
-    // in front of you, not on a bed or another statue
-    const f = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw)), wx = me.p.x + f.x * 1.3, wz = me.p.z + f.z * 1.3, P = World.plots[me.plot];
-    const dx = wx - P.x, dz = wz - P.z, lx = dx * Math.cos(P.a) - dz * Math.sin(P.a), lz = dx * Math.sin(P.a) + dz * Math.cos(P.a);
-    if (!World.onPlot(me.plot, wx, wz)) { toast('There is no room there. Face the middle of your island.'); return; }
-    if (P.beds.some(b => Math.hypot(wx - b.x, wz - b.z) < 1.5) || S.deco.some(d => { const [x, z] = decoWorld(d); return Math.hypot(wx - x, wz - z) < 1.1; }) || Math.hypot(wx - World.combSpot(me.plot).x, wz - World.combSpot(me.plot).z) < 2.2) { toast('Too close to something. Find a clear spot.'); return; }
-    if (--S.statues[k] <= 0) delete S.statues[k];
-    S.deco.push({ k, x: +lx.toFixed(2), z: +lz.toFixed(2), r: +(camYaw - P.a).toFixed(2) });
-    Save.changed(); myDecoChanged(); Sound.play('plant', 0.9); closePanels(); toast('Put up a ' + Seeds.fruit(k).name + ' statue.');
+    stopPlacing(); closePanels();
+    const ghost = Fruit.statue(k); ghost.traverse(c => { if (c.isMesh) { c.material = c.material.clone(); c.material.transparent = true; c.material.opacity = 0.55; c.material.depthWrite = false; c.castShadow = false; } }); scene.add(ghost);
+    placing = { k, ghost, si: 1, ok: false }; $('placeBar').classList.remove('hidden'); paintPlace(); movePlacing();
   }
-  function nearStatue() { let best = -1, bd = 1.6; S.deco.forEach((d, i) => { const [x, z] = decoWorld(d), dd = Math.hypot(me.p.x - x, me.p.z - z); if (dd < bd) { bd = dd; best = i; } }); return best; }
+  function stopPlacing() { if (!placing) return; scene.remove(placing.ghost); placing.ghost.traverse(c => { if (c.isMesh) c.material.dispose(); }); Fruit.dispose(placing.ghost); placing = null; $('placeBar').classList.add('hidden'); }
+  function paintPlace() { if (!placing) return; $('placeSize').textContent = 'Size: ' + SIZES[placing.si][0]; $('placeGo').disabled = !placing.ok; }
+  function movePlacing() {
+    if (!placing) return; if (!onMyPlot() || !S.statues[placing.k]) { stopPlacing(); return; }
+    const s = SIZES[placing.si][1], [x, z] = spotFor(s), ok = spotOK(x, z, s); placing.x = x; placing.z = z;
+    placing.ghost.position.set(x, 0, z); placing.ghost.rotation.y = camYaw; placing.ghost.scale.setScalar(s);
+    if (ok !== placing.ok) { placing.ok = ok; placing.ghost.traverse(c => { if (c.isMesh) { c.material.emissive && c.material.emissive.setHex(ok ? 0x000000 : 0x8a1010); } }); paintPlace(); }
+  }
+  $('placeSize').onclick = () => { if (!placing) return; placing.si = (placing.si + 1) % SIZES.length; placing.ok = null; Sound.play('click', 0.5); movePlacing(); paintPlace(); };
+  $('placeCancel').onclick = () => { stopPlacing(); Sound.play('click', 0.4); };
+  $('placeGo').onclick = () => {
+    if (!placing) return; movePlacing(); if (!placing || !placing.ok) { toast('Too close to something. Find a clear spot.'); return; }
+    const { k, x, z } = placing, s = SIZES[placing.si][1], P = World.plots[me.plot], dx = x - P.x, dz = z - P.z;
+    const lx = dx * Math.cos(P.a) - dz * Math.sin(P.a), lz = dx * Math.sin(P.a) + dz * Math.cos(P.a);
+    if (--S.statues[k] <= 0) delete S.statues[k];
+    S.deco.push({ k, x: +lx.toFixed(2), z: +lz.toFixed(2), r: +(camYaw - P.a).toFixed(2), s });
+    stopPlacing(); Save.changed(); myDecoChanged(); Sound.play('plant', 0.9); toast('Put up a ' + Seeds.fruit(k).name + ' statue.');
+  };
+  // tests: put one straight up where you stand
+  function placeStatue(k, si = 1) { startPlacing(k); if (!placing) return; placing.si = si; placing.ok = null; movePlacing(); $('placeGo').onclick(); }
+  function nearStatue() { let best = -1, bd = 1.6; S.deco.forEach((d, i) => { const [x, z] = decoWorld(d), dd = Math.hypot(me.p.x - x, me.p.z - z) - 0.55 * ((d.s || 1) - 1); if (dd < bd) { bd = dd; best = i; } }); return best; }
   function liftStatue(i) { const d = S.deco[i]; if (!d) return; S.deco.splice(i, 1); S.statues[d.k] = (S.statues[d.k] || 0) + 1; Save.changed(); myDecoChanged(); Sound.play('take', 0.8); toast('The ' + Seeds.fruit(d.k).name + ' statue is back in your bag.'); }
-  const cleanDeco = a => Array.isArray(a) ? a.filter(d => d && Seeds.isKey(d.k) && isFinite(d.x) && isFinite(d.z)).slice(0, 40).map(d => ({ k: d.k, x: Math.max(-14, Math.min(14, +d.x)), z: Math.max(-14, Math.min(14, +d.z)), r: +d.r || 0 })) : [];
+  const cleanDeco = a => Array.isArray(a) ? a.filter(d => d && Seeds.isKey(d.k) && isFinite(d.x) && isFinite(d.z)).slice(0, 40).map(d => ({ k: d.k, x: Math.max(-14, Math.min(14, +d.x)), z: Math.max(-14, Math.min(14, +d.z)), r: +d.r || 0, s: Math.max(0.5, Math.min(2.5, +d.s || 1)) })) : [];
 
   // the combiner: 2 to 10 seeds in, one new seed rolls out onto the tray
   const combKey = () => S.comb.length ? Seeds.combine(S.comb) : null;
@@ -518,7 +546,7 @@
       if (me.grounded && hv > 0.01) { axis.set(me.v.z, 0, -me.v.x).normalize(); q.setFromAxisAngle(axis, hv * dt / 0.5); me.mesh.quaternion.premultiply(q); }
       Sound.loop('roll', me.grounded ? Math.min(0.6, hv / 12) : 0, 0.75 + hv / 18);
       updateCamera(dt);
-      if ((frames & 7) === 0) { action = findAction(); actionBtn.classList.toggle('hidden', !action); if (action) { actionBtn.textContent = action.label; actionBtn.disabled = !!action.off; } actionBtn2.classList.toggle('hidden', !action2); if (action2) actionBtn2.textContent = action2.label; }
+      if (placing) { movePlacing(); action = action2 = null; actionBtn.classList.add('hidden'); actionBtn2.classList.add('hidden'); } else if ((frames & 7) === 0) { action = findAction(); actionBtn.classList.toggle('hidden', !action); if (action) { actionBtn.textContent = action.label; actionBtn.disabled = !!action.off; } actionBtn2.classList.toggle('hidden', !action2); if (action2) actionBtn2.textContent = action2.label; }
       netTick(dt);
     } else { // menu: a slow turn over the island
       const t = now / 1000 * 0.05; camera.position.set(Math.cos(t) * 62, 30, Math.sin(t) * 62); camera.lookAt(0, -2, 0); Sound.loop('roll', 0);

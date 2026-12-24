@@ -10,7 +10,7 @@ const Save = (() => {
     if (Array.isArray(o.beds)) for (let i = BEDS; i < o.beds.length; i++) { const b = o.beds[i]; if (b && Seeds.isKey(b.k)) s.pack[b.k] = (s.pack[b.k] || 0) + 1; }
     if (Array.isArray(o.beds)) for (let i = 0; i < BEDS; i++) { const b = o.beds[i]; if (b && Seeds.isKey(b.k) && +b.at > 0) s.beds[i] = { k: b.k, at: +b.at, took: Math.max(0, Math.min(99, Math.floor(+b.took || 0))) }; }
     for (const f of ['fruits', 'statues']) if (o[f] && typeof o[f] === 'object') for (const [k, n] of Object.entries(o[f])) if (Seeds.isKey(k) && n > 0) s[f][k] = Math.min(1e6, Math.floor(n));
-    if (Array.isArray(o.deco)) s.deco = o.deco.filter(d => d && Seeds.isKey(d.k) && isFinite(d.x) && isFinite(d.z)).slice(0, 40).map(d => ({ k: d.k, x: Math.max(-14, Math.min(14, +d.x)), z: Math.max(-14, Math.min(14, +d.z)), r: +d.r || 0 }));
+    if (Array.isArray(o.deco)) s.deco = o.deco.filter(d => d && Seeds.isKey(d.k) && isFinite(d.x) && isFinite(d.z)).slice(0, 40).map(d => ({ k: d.k, x: Math.max(-14, Math.min(14, +d.x)), z: Math.max(-14, Math.min(14, +d.z)), r: +d.r || 0, s: Math.max(0.5, Math.min(2.5, +d.s || 1)) }));
     if (typeof o.out === 'string' && Seeds.isKey(o.out)) s.out = o.out;
     if (Array.isArray(o.comb)) s.comb = o.comb.filter(Seeds.isKey).slice(0, 10);
     if (o.book && typeof o.book === 'object') for (const [k, b] of Object.entries(o.book)) if (Seeds.isKey(k) && b) s.book[k] = { n: Math.max(1, Math.floor(+b.n || 1)), t: +b.t || 0 };

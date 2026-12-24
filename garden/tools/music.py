@@ -1,11 +1,11 @@
-# Space Fruit Garden music: played by real recorded instruments (the FluidR3 GM sample set through fluidsynth).
+# Space Fruit Garden music: played by real recorded instruments (the MuseScore General sample set through fluidsynth).
 # A seamless garden loop plus short stings for growing, combining and finding a new fruit.
 # usage: python3 tools/music.py audio   (needs: pip mido, apt fluidsynth fluid-soundfont-gm, ffmpeg, numpy)
 import mido, random, subprocess, sys, os, numpy as np, wave
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else 'out'
 os.makedirs(OUT, exist_ok=True)
-SF = '/usr/share/sounds/sf2/FluidR3_GM.sf2'
+SF = os.environ.get('SF', '/usr/share/sounds/sf2/FluidR3_GM.sf2')  # MuseScore_General.sf2 sounds better (ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/)
 TPB = 480
 PIANO, NYLON, STEEL, HARP, STRINGS, SLOWSTR, TREM, PIZZ, CELLO, CONTRA, TIMP, HORN, CHOIR, OBOE, CLARINET, FLUTE, HARMONICA, CELESTA = 0, 24, 25, 46, 48, 49, 44, 45, 42, 43, 47, 60, 52, 68, 71, 73, 22, 8
 
@@ -59,52 +59,54 @@ rnd = random.Random(2412)
 hum = lambda k=12: int(rnd.gauss(0, k))
 GLOCK, MARIMBA, VIBES, PIZZ_ = 9, 12, 11, 45
 
-# ---------- garden: a calm, warm loop. harp arpeggios, nylon guitar, flute melody, soft strings, pizzicato bass ----------
+# ---------- garden: slow, quiet and grown-up. a felt-soft piano over warm strings and a low cello, in D minor (dorian), lots of space ----------
 def garden():
-    S = Song(76)
-    prog = [ch('F2','C3','F3','A3','C4','E4'), ch('D2','A2','D3','F3','A3','C4'), ch('A#1','F2','A#2','D3','F3','A3'), ch('C2','G2','C3','E3','G3','A#3'),
-            ch('F2','C3','F3','A3','C4','G4'), ch('A1','E2','A2','C#3','E3','G3'), ch('D2','A2','D3','F3','A3','D4'), ch('G1','D2','A#2','D3','G3','C4')]
-    harp, gtr, fl, strn, pz, cel = S.part('harp', HARP, 92, 40, 70), S.part('gtr', NYLON, 82, 88, 55), S.part('fl', FLUTE, 80, 70, 80), S.part('str', SLOWSTR, 56, 64, 90), S.part('pz', PIZZ, 82, 60, 55), S.part('cel', CELESTA, 52, 84, 90)
+    S = Song(60)
+    # Dm9, Bbmaj7, Fmaj7/A, Gm9 / Dm9, Bbmaj7#11, C6/9sus, A7sus
+    prog = [ch('D2','A2','F3','C4','E4'), ch('A#1','F2','D3','A3','C4'), ch('A1','E2','C3','A3','E4'), ch('G1','D2','A#2','F3','A3'),
+            ch('D2','A2','F3','C4','E4'), ch('A#1','F2','D3','A3','E4'), ch('C2','G2','D3','F3','A3'), ch('A1','E2','D3','G3','C#4')]
+    pno, strn, cello, horn, vio = S.part('pno', PIANO, 92, 60, 72), S.part('str', SLOWSTR, 60, 64, 96), S.part('vc', CELLO, 66, 50, 80), S.part('hn', HORN, 40, 76, 100), S.part('vn', 40, 58, 74, 96)
     BARS, TAIL = 32, 4
-    mel = [[('A4', 2), ('C5', 1), ('D5', 1), ('C5', 2), ('A4', 2)], [('F4', 3), ('G4', 1), ('A4', 4)], [('A#4', 2), ('A4', 1), ('G4', 1), ('F4', 2), ('D4', 2)], [('E4', 3), ('F4', 1), ('G4', 4)],
-           [('C5', 2), ('A4', 1), ('C5', 1), ('F5', 2), ('E5', 2)], [('E5', 2), ('C#5', 2), ('A4', 4)], [('D5', 2), ('F5', 1), ('E5', 1), ('D5', 2), ('A4', 2)], [('A#4', 2), ('A4', 2), ('G4', 4)]]
+    # a short piano idea that keeps coming back, played softly and not always the same
+    motif = [[(0, 'A4'), (1.5, 'E5'), (2, 'D5'), (3, 'C5')], [(0, 'F4'), (1, 'C5'), (2.5, 'A4')], [(0, 'E4'), (1.5, 'A4'), (2, 'C5'), (3.5, 'E5')], [(0, 'D4'), (2, 'F4'), (3, 'A4')]]
+    vmel = [('A4', 3), ('C5', 1), ('D5', 4), ('E5', 2), ('D5', 2), ('C5', 4), ('A4', 6), ('G4', 2), ('A4', 8)]
     for b in range(BARS + TAIL):
         c = prog[b % 8]; t0 = b * BAR; sec = (b % BARS) // 8
-        pz.append((t0 + hum(6), TPB, c[0], 64)); pz.append((t0 + 2 * TPB + hum(6), TPB, c[1], 54))
-        if sec >= 1: [strn.append((t0 + abs(hum(20)), BAR, x, 34 + rnd.randint(-3, 3))) for x in c[3:5]]
-        # harp: rising arpeggio in eighths
-        arp = [c[1], c[2], c[3], c[4], c[5], c[4], c[3], c[2]]
-        for e, x in enumerate(arp):
-            if sec == 3 and e % 2: continue
-            harp.append((t0 + e * TPB // 2 + hum(8), TPB * 2, x + 12, 54 + rnd.randint(-6, 6) - (8 if e % 2 else 0)))
-        if sec in (1, 2): gtr.append((t0 + TPB + hum(), TPB * 2, c[3], 50)); gtr.append((t0 + 3 * TPB + hum(), TPB * 2, c[4], 46))
-        # flute melody in the 2nd and 4th eight bars
-        if sec in (1, 3) and b < BARS:
-            at = 0
-            for nn, d in mel[b % 8]: fl.append((t0 + at * TPB // 2 + hum(8), d * TPB // 2 - 20, n(nn), 66 + rnd.randint(-5, 5))); at += d
-        if b % 4 == 3: cel.append((t0 + 3 * TPB + TPB // 2, TPB * 2, c[5] + 12, 40))
-    render('garden', S, BARS * 4 * 60 / 76, TAIL * 4 * 60 / 76, gain=0.09)
+        # strings: a long soft chord every bar
+        for x in c[2:]: strn.append((t0 + abs(hum(30)), BAR + TPB // 3, x, 30 + (6 if sec == 2 else 0) + rnd.randint(-3, 3)))
+        cello.append((t0 + abs(hum(20)), BAR, c[0] + 12, 40 + rnd.randint(-3, 3)))
+        # piano: low root then the motif, sparse in the first section
+        pno.append((t0 + hum(10), BAR, c[0] + 12, 36)); pno.append((t0 + TPB // 3 + hum(10), BAR, c[1] + 12, 30))
+        if sec != 0 or b % 2 == 0:
+            for at, nn in motif[b % 4]:
+                if sec == 3 and at > 2: continue
+                x = n(nn) + (0 if sec != 2 else -12)
+                pno.append((t0 + int(at * TPB) + hum(14), int(TPB * 1.8), x, 40 + rnd.randint(-6, 6)))
+        if sec == 2 and b % 4 == 0: horn.append((t0 + TPB, BAR * 2, c[2], 34))
+    # a slow violin line in the third quarter
+    at = 2 * 8 * BAR
+    for nn, d in vmel: vio.append((at + hum(10), d * TPB - 30, n(nn), 44)); at += d * TPB
+    render('garden', S, BARS * 4 * 60 / 60, TAIL * 4 * 60 / 60, gain=0.085)
 
-def sting(name, notes, bpm=90, gain=0.12, length=2.2):
+def sting(name, notes, bpm=70, gain=0.12, length=2.2):
     S = Song(bpm)
-    for prog, vol, ev in notes: p = S.part(str(len(S.parts)), prog, vol, 64, 60); p.extend(ev)
+    for prog, vol, ev in notes: p = S.part(str(len(S.parts)), prog, vol, 64, 70); p.extend(ev)
     render(name, S, length, 0, gain)
 
 def stings():
     q = TPB // 4
-    # a new fruit: harp sweep up and a celesta + glockenspiel chime
-    sting('discover', [(HARP, 100, [(i * q, TPB * 3, n(x), 70) for i, x in enumerate(['F3','A3','C4','F4','A4','C5','F5','A5'])]),
-                       (CELESTA, 96, [(8 * q, TPB * 4, n('C6'), 80), (8 * q, TPB * 4, n('F6'), 74), (8 * q, TPB * 4, n('A6'), 70)]),
-                       (GLOCK, 70, [(8 * q, TPB * 3, n('F6'), 64), (10 * q, TPB * 3, n('C7'), 56)])], gain=0.14, length=2.6)
-    # combining: harp glissando down then up, marimba knock
-    sting('combine', [(HARP, 96, [(i * q // 2, TPB * 2, n(x), 64) for i, x in enumerate(['C6','A5','F5','C5','A4','F4','C4','F4','A4','C5','F5'])]),
-                      (MARIMBA, 90, [(6 * q, TPB, n('F4'), 80), (8 * q, TPB, n('C5'), 80)])], gain=0.13, length=1.9)
-    # picking fruit: two pizzicato plucks and a marimba
-    sting('harvest', [(PIZZ, 110, [(0, TPB, n('C5'), 90), (q * 2, TPB, n('F5'), 96)]), (MARIMBA, 80, [(q * 2, TPB, n('A5'), 70)])], gain=0.12, length=1.0)
-    # a plant is ready: one soft celesta note
-    sting('grown', [(CELESTA, 90, [(0, TPB * 2, n('A5'), 64), (q, TPB * 2, n('E6'), 50)])], gain=0.07, length=1.3)
-    # opening a panel: a short nylon guitar harmonic-like pluck
-    sting('open', [(NYLON, 70, [(0, TPB, n('C5'), 60)])], gain=0.05, length=0.5)
+    # a new fruit: a soft open piano chord and a string swell under it
+    sting('discover', [(PIANO, 96, [(0, TPB * 4, n('D3'), 52), (q, TPB * 4, n('A3'), 46), (2 * q, TPB * 4, n('E4'), 46), (3 * q, TPB * 4, n('F4'), 44), (4 * q, TPB * 4, n('C5'), 50), (6 * q, TPB * 4, n('A5'), 48)]),
+                       (SLOWSTR, 80, [(0, TPB * 4, n('D3'), 50), (0, TPB * 4, n('A3'), 46), (0, TPB * 4, n('E4'), 44)])], gain=0.11, length=3.0)
+    # combining: two low piano notes and a cello swell
+    sting('combine', [(PIANO, 96, [(0, TPB * 2, n('D2'), 56), (0, TPB * 2, n('D3'), 50), (2 * q, TPB * 3, n('A3'), 44), (4 * q, TPB * 3, n('E4'), 42)]),
+                      (CELLO, 90, [(0, TPB * 3, n('D3'), 56)])], gain=0.11, length=2.2)
+    # picking fruit: two soft piano notes
+    sting('harvest', [(PIANO, 96, [(0, TPB * 2, n('A4'), 50), (q * 2, TPB * 2, n('D5'), 46)])], gain=0.08, length=1.3)
+    # a plant is ready: one quiet piano note with a fifth
+    sting('grown', [(PIANO, 90, [(0, TPB * 2, n('D5'), 40), (0, TPB * 2, n('A4'), 34)])], gain=0.055, length=1.3)
+    # opening a panel: a very soft low piano note
+    sting('open', [(PIANO, 70, [(0, TPB, n('A3'), 36)])], gain=0.035, length=0.6)
 
 if __name__ == '__main__':
     garden(); stings()
