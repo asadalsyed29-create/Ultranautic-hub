@@ -41,8 +41,12 @@ html,body{margin:0;height:100%;background:#2f2e2a;color:#fff;font-family:"Nunito
 .tb{flex:none;background:#3c3a36;color:#e7e6e3;border:0;border-radius:4px;padding:9px 12px;font:700 14px inherit;font-family:inherit;display:flex;align-items:center;gap:6px}
 .tb.on{background:#81b64c;color:#fff}
 .tb svg{width:18px;height:18px}
-#pal{display:none;gap:4px;padding:4px 10px 6px;overflow-x:auto;align-items:center}
-#pal.on{display:flex}
+#pal{display:none;padding:4px 10px 6px}
+#pal.on{display:block}
+#pal .ptabs{display:flex;gap:2px;margin-bottom:5px;overflow-x:auto;scrollbar-width:none}
+#pal .ptabs button{flex:1 1 auto;background:none;border:0;border-bottom:2px solid transparent;color:#9e9c98;font:700 13px inherit;font-family:inherit;padding:5px 4px;white-space:nowrap}
+#pal .ptabs button.on{color:#e7e6e3;border-bottom-color:#81b64c}
+#pal .prow{display:flex;flex-wrap:wrap;gap:4px}
 #pal .pi{width:44px;height:44px;flex:none;background:#3c3a36;border-radius:4px;padding:3px;border:2px solid transparent}
 #pal .pi.on{border-color:#81b64c}
 #pal .pi img{width:100%;height:100%}
@@ -388,7 +392,7 @@ function fx(G,u,q){u.x.push([q,G.b[q],G.mv[q]])}
 function promoRule(G,s){var z=G.rules.pz&&G.rules.pz[s];return z||{from:[1],to:G.rules.promo||[5,4,3,2],sq:null}}
 function isPromoSq(G,s,t,P){P=P||promoRule(G,s);if(P.sq)return P.sq.indexOf(t)>=0;if(G.vd){for(var nq=t+s*G.W;nq>=0&&nq<G.b.length;nq+=s*G.W)if(G.vd[nq]!==1)return false;return true}var y=(t/G.W)|0;return s>0?y===G.H-1:y===0}
 function make(G,m){var p0=G.ply||0,mc0=G.mc||0,s0=G.turn,u=make0(G,m);u.ply=p0;u.mc=mc0;G.ply=p0+1;var F=G.rules.fx;
-  u.tn=G.tn||1;if(F){if(F.grav)gravity(G,u);if(F.multi||F.prog){var lim=F.prog?Math.min(F.prog,u.tn):F.multi;if(mc0+1<lim&&!(u.cap&&typ(u.cap)===6)){G.turn=s0;G.mc=mc0+1}else{G.mc=0;G.tn=u.tn+1}}}
+  u.tn=G.tn||1;if(F){if(F.grav&&(F.grav===1||G.ply%(2*F.grav)===0))gravity(G,u);if(F.multi||F.prog){var lim=F.prog?Math.min(F.prog,u.tn):F.multi;if(mc0+1<lim&&!(u.cap&&typ(u.cap)===6)){G.turn=s0;G.mc=mc0+1}else{G.mc=0;G.tn=u.tn+1}}}
   return u}
 function gravity(G,u){var W=G.W,H=G.H,b=G.b;for(var x=0;x<W;x++){var y0=0;for(var y=0;y<H;y++){var q=y*W+x,v=b[q];if(v===WALL||(G.vd&&G.vd[q]===1)){y0=y+1;continue}if(!v)continue;
       if(y!==y0){var d=y0*W+x;fx(G,u,q);fx(G,u,d);b[d]=v;b[q]=0;G.mv[d]=1}y0++}}}
@@ -786,6 +790,7 @@ function apply(m,who){ // who: 'you'|'bot'
   else if(G.rules.fx&&G.rules.fx.anti){if(!legal(G,G.turn,{}).length)end={title:'Out of moves',text:(G.turn>0?'White':'Black')+' wins: it has nothing left to play',win:G.turn,mate:true}}
   else if(!G.rules.check){if(!legal(G,G.turn,{}).length){var st0=G.rules.stale;end=st0==='win'?{title:'Stuck',text:(G.turn>0?'Black':'White')+' wins: the other side can\'t move',win:-G.turn,mate:true}:st0==='lose'?{title:'Stuck',text:(G.turn>0?'White':'Black')+' wins',win:G.turn,mate:true}:{title:'No moves',text:'Draw',win:0}}}
   else if(G.rules.check){var lm=legal(G,G.turn,{});if(!lm.length&&!end){if(chk){end={title:'Checkmate',text:(G.turn>0?'Black':'White')+' wins',win:-G.turn,mate:true};label+='#'}else{var st=G.rules.stale;end=st==='win'?{title:'Stalemate',text:(G.turn>0?'Black':'White')+' wins (stalemate counts as a win)',win:-G.turn,mate:true}:st==='lose'?{title:'Stalemate',text:(G.turn>0?'White':'Black')+' wins (stalemate counts as a loss)',win:G.turn,mate:true}:{title:'Stalemate',text:'Draw',win:0}}}}
+  var we=wipeEnd();if(we)end=we;
   if(wc===1||wc===-1)label+='#';
   if(chk&&label.slice(-1)!=='#')label+='+';
   sanList.push(label);
@@ -899,7 +904,7 @@ function paintAt(q){if(!paint||q<0||(G.vd&&G.vd[q]===1)||paint.done[q])return;pa
   else if(tool==='erase'){if(!v)return;G.b[q]=0}
   else{if(!v||v===nv)return;G.b[q]=nv}
   paint.ch++;redo=[];var now=Date.now();if(now-paint.t>70){paint.t=now;play('spawn')}render()}
-function endPaint(){if(!paint)return;var ch=paint.ch;paint=null;if(!ch){hist.pop();maybeBot()}else{if(!demo)over=null;sel=-1;targets=[];render();saveGame();askEval();maybeBot()}}
+function endPaint(){if(!paint)return;var ch=paint.ch;paint=null;if(!ch){hist.pop();maybeBot()}else{if(!demo)over=null;sel=-1;targets=[];render();saveGame();askEval();checkWipe();if(!over)maybeBot()}}
 boardEl.addEventListener('pointercancel',endPaint);
 boardEl.addEventListener('pointermove',function(e){if(paint){var pp=evPos(e);paintAt(at(pp[0],pp[1]));return}if(!drag)return;var p=evPos(e);if(Math.abs(p[0]-drag.x0)+Math.abs(p[1]-drag.y0)>4)drag.moved=true;
   if(drag.moved){drag.el.style.transform='translate('+(p[0]-SQ/2)+'px,'+(p[1]-SQ/2)+'px) scale(1.08)';var q=at(p[0],p[1]),h=boardEl.querySelector('.hov');
@@ -909,7 +914,7 @@ boardEl.addEventListener('pointerup',function(e){if(paint){endPaint();return}if(
   render()});
 function tryMove(ms,dragged){var m=ms.filter(function(x){return !x.p})[0]||ms[0];
   if(tool==='any'&&G.b[m.f]!==WALL&&G.b[m.f]){G.turn=side(G.b[m.f]);if(!demo)over=null}
-  else if(tool==='any'){redo=[];hist.push(snapshot());var v=G.b[m.f];G.b[m.t]=v;G.b[m.f]=0;G.mv[m.t]=1;G.mv[m.f]=0;lastMv=[m.f,m.t];sel=-1;targets=[];play(G.b[m.t]?'move':'move');render(false,dragged?null:[[m.f,m.t]]);saveGame();askEval();return}
+  else if(tool==='any'){redo=[];hist.push(snapshot());var v=G.b[m.f];G.b[m.t]=v;G.b[m.f]=0;G.mv[m.t]=1;G.mv[m.f]=0;lastMv=[m.f,m.t];sel=-1;targets=[];play(G.b[m.t]?'move':'move');render(false,dragged?null:[[m.f,m.t]]);saveGame();askEval();checkWipe();return}
   var v=G.b[m.f],s=side(v),opts=[],keep=false;
   if(m.k===9){var PR=promoRule(G,s);if(PR.from.indexOf(typ(v))>=0&&isPromoSq(G,s,m.t,PR)){opts=PR.to.filter(function(t){return t!==typ(v)});keep=typ(v)!==1}}
   else{ms.forEach(function(x){if(x.p)opts.push(x.p);else keep=true});if(!opts.length)keep=false}
@@ -939,6 +944,10 @@ function card(title,body,btns){$('cardT').textContent=title;$('cardBody').innerH
   btns.forEach(function(x){var e=document.createElement('button');e.className='btn '+(x[1]||'');e.textContent=x[0];e.onclick=function(){hideCard();if(x[2])x[2]()};b.appendChild(e)});
   $('ovMsg').classList.add('on')}
 function hideCard(){$('ovMsg').classList.remove('on')}
+// a side with no pieces at all has lost, whatever the other rules say
+function wipeEnd(){var w=0,bl=0;for(var i=0;i<G.b.length;i++){var v=G.b[i];if(!v||v===WALL)continue;if(side(v)>0)w++;else bl++}
+  if(w&&!bl)return{title:'Wiped out',text:'White wins: Black has no pieces left',win:1,mate:true};if(bl&&!w)return{title:'Wiped out',text:'Black wins: White has no pieces left',win:-1,mate:true};return null}
+function checkWipe(){if(over||demo)return;var we=wipeEnd();if(!we)return;over=we;play('gameend');render();if(S.rules.endCard)setTimeout(function(){showEnd(we)},450)}
 function showEnd(end){card(end.title,'<p>'+esc(end.text)+'</p>',[['New game','',newGame2],['Take back','g',function(){undo()}],['Keep playing','g',function(){over=null;render();maybeBot()}],['Close','g',null]])}
 // ---------- toolbar ----------
 var ICON={vars:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7.5" height="7.5" rx="1.2" fill="currentColor"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.2"/><path d="M6.75 14v7M3.25 17.5h7"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.2" fill="currentColor"/></svg>',gear:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7 7 0 0 0-1.7-1L15 3h-4l-.4 2.9a7 7 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7 7 0 0 0 1.7 1L11 21h4l.4-2.9a7 7 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>',
@@ -957,11 +966,13 @@ $('tools').addEventListener('click',function(e){var b=e.target.closest('button')
     case 'tbFlip':S.board.flip=!S.board.flip;save();render();askEval();break;
     case 'tbOnline':openOnline();break;
     case 'tbNew':if(ON.conn&&!ON.host){toast('Only the player who made the game can start a new one');break}card('New game','<p>Start a new game?</p>',[['New game','',newGame2],['Cancel','g',null]]);break}});
+var palTab=0,PALTABS=['Normal','Exotic','Enemy normal','Enemy exotic'];
 function palette(){var el=$('pal');if(tool!=='spawn'&&tool!=='transform'){el.classList.remove('on');return}el.classList.add('on');
-  var h='<button class="tb" id="palCol">'+(palColor>0?'White':'Black')+'</button>';
-  PT().forEach(function(t){h+='<div class="pi'+(palType===t?' on':'')+'" data-t="'+t+'"><img src="'+img(t*palColor)+'"></div>'});
-  h+='<div class="pi'+(palType===20?' on':'')+'" data-t="20"><img src="'+IMG.xw+'"></div>';el.innerHTML=h}
-$('pal').addEventListener('click',function(e){if(e.target.closest('#palCol')){palColor=-palColor;palette();return}var p=e.target.closest('[data-t]');if(p){palType=+p.getAttribute('data-t');palette()}});
+  var me=youSide()||1;palColor=palTab<2?me:-me;
+  var h='<div class="ptabs">'+PALTABS.map(function(n,i){return '<button data-ptab="'+i+'" class="'+(palTab===i?'on':'')+'">'+n+'</button>'}).join('')+'</div><div class="prow">';
+  PT().filter(function(t){var nrm=t>=1&&t<=6;return palTab%2?!nrm:nrm}).forEach(function(t){h+='<div class="pi'+(palType===t?' on':'')+'" data-t="'+t+'"><img src="'+img(t*palColor)+'"></div>'});
+  h+='<div class="pi'+(palType===20?' on':'')+'" data-t="20"><img src="'+IMG.xw+'"></div></div>';el.innerHTML=h}
+$('pal').addEventListener('click',function(e){var tb=e.target.closest('[data-ptab]');if(tb){palTab=+tb.getAttribute('data-ptab');var nrm=palType>=1&&palType<=6;if(palType!==20&&(palTab%2?nrm:!nrm))palType=palTab%2?(PT().filter(function(t){return t>6})[0]||5):5;palette();return}var p=e.target.closest('[data-t]');if(p){palType=+p.getAttribute('data-t');palette()}});
 function undo(){if(ON.conn){toast('Take backs are off in online games');return}if(!hist.length)return;clearTimeout(botTimer);gid++;busy=false;
   var steps=1;if(botSide()!==0&&botSide()!==2&&hist.length>=2){var prev=hist[hist.length-1];if(prev.G.turn!==youSide())steps=2}
   for(var i=0;i<steps&&hist.length;i++){redo.push(snapshot());restore(hist.pop())}sel=-1;targets=[];hideCard();hideWarn();hideInfo();render();saveGame();askEval();askThreat()}
@@ -1336,7 +1347,7 @@ var VARMIES=[
   {k:'space',n:'Space pieces',row:[12,11,13,28,6,14,11,12],pw:10},
   {k:'objects',n:'Objects',row:[25,18,21,17,6,19,22,23],pw:1},
   {k:'power',n:'Power pieces',row:[36,30,33,34,6,29,32,36],pw:1},
-  {k:'toons',n:'Toons',row:[4,49,41,39,6,50,2,4],pw:40},
+  {k:'toons',n:'Toons',row:[4,2,41,39,6,41,2,4],pw:40},
   {k:'random',n:'Random army',row:null,pw:1},
   {k:'pawns',n:'Pawn wall',row:[1,1,1,1,6,1,1,1],pw:1,extra:1},
   {k:'rb',n:'Rooks and bishops',row:[4,3,4,3,6,3,4,3],pw:1}];
@@ -2522,7 +2533,7 @@ var IDEAS=[
   {g:'Turns',k:'triple',n:'Triple move',d:'Each turn you make three moves. There is no check: take the king to win.',W:8,H:8,place:function(G){iStd(G)},set:iAll(iFx({multi:3}),iNoCheck)},
   {g:'Turns',k:'progressive',n:'Growing turns',d:'White makes 1 move, then Black makes 2, then White makes 3, and so on, up to 5 moves a turn. There is no check: take the king to win.',W:8,H:8,place:function(G){iStd(G)},set:iAll(iFx({prog:5}),iNoCheck)},
   {g:'Turns',k:'anti',n:'Give it all away',d:'If you can take, you have to. The first side to lose all its pieces, or get stuck, wins. There are no kings: a Star stands where the king would.',W:8,H:8,place:function(G){iStd(G,iSwap(R8,6,13))},set:iAll(iFx({anti:1}),function(S){S.rules.check=false;S.rules.castle=false;S.rules.kingCapture=false})},
-  {g:'Turns',k:'gravity',n:'Gravity',d:'After every move, every piece falls down toward White\'s side until it lands on something. Black starts on a shelf with a hole at each end.',W:8,H:10,place:function(G){for(var x=0;x<8;x++){G.b[x]=R8[x];G.b[8+x]=1;G.b[64+x]=-1;G.b[72+x]=-R8[x];if(x&&x<7)G.b[40+x]=WALL}var g={b:G.b,mv:G.mv||new Uint8Array(80),W:8,H:10,vd:G.vd};gravity(g,{x:[]})},set:iAll(iFx({grav:1}),function(S){S.rules.castle=false;S.rules.double=false})},
+  {g:'Turns',k:'gravity',n:'Gravity',d:'Every 3 moves (after each of Black\'s 3rd, 6th, 9th... moves), every piece falls down toward White\'s side until it lands on something. In between, pieces stay where they are, so you have 3 moves to set up an attack. Black starts on a shelf with a hole at each end.',W:8,H:10,place:function(G){for(var x=0;x<8;x++){G.b[x]=R8[x];G.b[8+x]=1;G.b[64+x]=-1;G.b[72+x]=-R8[x];if(x&&x<7)G.b[40+x]=WALL}var g={b:G.b,mv:G.mv||new Uint8Array(80),W:8,H:10,vd:G.vd};gravity(g,{x:[]})},set:iAll(iFx({grav:3}),function(S){S.rules.castle=false;S.rules.double=false})},
   // squares
   {g:'Squares',k:'cylinder',n:'Cylinder',d:'The left and right edges are joined, like a board wrapped around a can. A piece that leaves one side comes back on the other.',W:8,H:8,place:function(G){iStd(G)},set:iAll(iFx({wrap:1}),function(S){S.rules.castle=false})},
   {g:'Squares',k:'cube',n:'Unfolded cube',d:'A cube unfolded flat: six 4x4 faces. Each army starts on its own face, and the middle band wraps around like the sides of a cube.',W:16,H:12,f:function(x,y){return(y>=4&&y<=7)||(x>=4&&x<=7)},place:function(G){var W=16,r0=[0,0,0,0,4,6,5,3],r1=[0,0,0,0,1,1,1,1],r2=[0,0,0,0,0,2,2,0];iRows(G,[r0,r1,r2])},set:iAll(iFx({wrap:1}),function(S){S.rules.castle=false})},
