@@ -51,7 +51,7 @@ const Seeds = (() => {
     ['Eyeball', 'Eye', 'ball', { pal: ['#ece6dc', '#f4ece6', '#3a8a5a'], pat: 'eyes', glow: 0, leaf: '#6a5a4a', line: 'Crunchy on the outside and full of regrets on the inside' }], // weird seeds (user, 2026-12-23)
     ['Orbit', 'Or', 'bit', { pal: ['#1a7a7a', '#5ac8b8', '#f0e8c0'], pat: 'orbits', glow: 0.15, leaf: '#3a7a5a' }],
     ['Nova', 'No', 'va', { pal: ['#e83a6a', '#ffb050', '#fff0a0'], pat: 'blush', glow: 0.4, leaf: '#6a7a3a' }],
-    ['Veined', 'Vei', 'ned', { pal: ['#e8a8a0', '#f4c8bc', '#8a1018'], pat: 'bloodveins', glow: 0, leaf: '#7a4a4a' }],
+    ['Veined', 'Vei', 'ned', { pal: ['#e8a8a0', '#f4c8bc', '#8a1018'], pat: 'bloodveins', glow: 0, leaf: '#7a4a4a', line: "You are eating something that's in you" }],
     ['Ice', 'I', 'ce', { pal: ['#a8d8f0', '#f0faff', '#5aa0d0'], pat: 'frost', glow: 0.1, leaf: '#5a8a9a' }],
     ['Ember', 'Em', 'ber', { pal: ['#2a0e08', '#5a1a0a', '#ff7a1a'], pat: 'cracks', glow: 0.9, leaf: '#5a3a2a' }],
     ['Gravity', 'Gra', 'vity', { pal: ['#2a1a5a', '#5a3aa8', '#a890ff'], pat: 'spiral', glow: 0.3, leaf: '#3a4a6a' }],
