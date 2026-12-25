@@ -12,6 +12,28 @@
 
   // ---------- in the browser ----------
   if (!A) {
+    // the app (since 2.0) runs the hub inside the phone's own Chrome; it opens the hub as ?twa=<its versionCode>
+    const q = new URLSearchParams(location.search);
+    if (q.has('twa') || document.referrer.startsWith('android-app://com.ultranautic.hub')) {
+      try { sessionStorage.setItem('ultranautic.twa', q.get('twa') || sessionStorage.getItem('ultranautic.twa') || '4'); } catch (e) { }
+      if (q.has('twa')) { q.delete('twa'); history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); }
+    }
+    let twa = null; try { twa = sessionStorage.getItem('ultranautic.twa'); } catch (e) { }
+    if (twa) {
+      document.documentElement.classList.add('in-app');
+      const hide = () => { const b = $('hubInstall'); if (b) b.style.display = 'none'; };
+      hide();
+      // a newer app on the hub's site: one tap downloads it, then Android installs it over this one
+      fetch(APK.replace('UltraNauticHub.apk', 'version.txt'), { cache: 'no-store' }).then(r => r.text()).then(t => {
+        if (+t > +twa) (f => document.readyState === 'complete' ? f() : addEventListener('load', f))(() => {
+          const b = document.createElement('div'); b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#0d2442;border-top:1px solid #21406a;color:#eef4fb;padding:12px 16px;display:flex;gap:12px;align-items:center;font:15px system-ui,sans-serif';
+          b.innerHTML = '<span style="flex:1">A new version of the UltraNautic Hub app is ready.</span><a class="btn pri" href="' + APK + '" download="UltraNauticHub.apk">Update</a><button aria-label="Close">×</button>';
+          b.querySelector('button').onclick = () => b.remove(); document.body.appendChild(b);
+        });
+      }).catch(() => { });
+      window.HubApp = { inApp: true, apkShown: () => false, check: hide, download: () => { } };
+      return;
+    }
     // the app download is Outernautica's only, for now
     const apkShown = () => owner() && android;
     // for Outernautica the whole hub page in the browser is the app's download screen (the hub itself is in the app)
@@ -36,6 +58,26 @@
 
   // ---------- in the app ----------
   document.documentElement.classList.add('in-app');
+  // what goes wrong in the app on a phone is sent to the hub's server (errors and phone details only, no saves),
+  // so it can be fixed without guessing
+  const LOGC = '7a1e0c4b9d2f4e6a8b3c5d7e9f1a2b3c', logq = [];
+  const logIt = (kind, msg, where) => { if (logq.length < 60) logq.push({ kind, msg: String(msg).slice(0, 400), where: String(where || '').slice(0, 160) }); };
+  function sendLog(extra) {
+    if (!logq.length && !extra) return;
+    const body = JSON.stringify(Object.assign({ v: A.version ? A.version() : 0, ua: navigator.userAgent, w: innerWidth, h: innerHeight, dpr: devicePixelRatio, who: (account() || {}).name || '', page: location.pathname + location.hash.slice(0, 30), errs: logq.splice(0) }, extra || {}));
+    fetch('api/move/log?c=' + LOGC, { method: 'POST', body, keepalive: true }).catch(() => { });
+  }
+  const watchErr = w => { try { w.addEventListener('error', e => logIt('error', e.message + (e.error && e.error.stack ? ' | ' + e.error.stack.split('\n').slice(0, 3).join(' / ') : ''), (e.filename || '') + ':' + (e.lineno || '')), true); w.addEventListener('unhandledrejection', e => logIt('promise', e.reason && (e.reason.stack || e.reason.message) || e.reason, w.location.pathname)); } catch (e) { } };
+  watchErr(window);
+  setInterval(() => sendLog(), 8000);
+  addEventListener('load', () => setTimeout(() => sendLog({ hello: 1, homeOn: document.body.classList.contains('homeOn'), signedIn: !!account(), acct: !!($('acct') && $('acct').classList.contains('on')), gate: !!($('ytGate') && $('ytGate').classList.contains('on')) }), 4000));
+  // a phone whose Android System WebView is old can't run the hub properly: say how to update it
+  const wv = +((navigator.userAgent.match(/Chrome\/(\d+)/) || [0, 999])[1]);
+  if (wv < 120) addEventListener('load', () => {
+    const b = document.createElement('div'); b.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;background:#3fd6c0;color:#04201b;padding:12px 16px;font:600 15px system-ui,sans-serif';
+    b.innerHTML = 'Your phone\'s Android System WebView is old (version ' + wv + '), so parts of the hub break in the app. Tap here to update it in the Play Store, then open the app again.';
+    b.onclick = () => A.openInBrowser('https://play.google.com/store/apps/details?id=com.google.android.webview'); document.body.appendChild(b);
+  });
   const hideInstall = () => { const hi = $('hubInstall'); if (hi) hi.style.display = 'none'; };
   hideInstall();
 
@@ -57,6 +99,7 @@
   function patch(w) {
     try {
       if (!w || w.__nauticApp) return; w.__nauticApp = 1;
+      if (w !== window) watchErr(w);
       const P = w.HTMLAnchorElement.prototype, click = P.click;
       P.click = function () { if (this.hasAttribute('download') && isData(this.href)) { save(this); return; } return click.call(this); };
       w.document.addEventListener('click', e => { const a = e.target && e.target.closest && e.target.closest('a[download]'); if (a && isData(a.href)) { e.preventDefault(); save(a); } }, true);
