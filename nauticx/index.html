@@ -1198,7 +1198,10 @@ WO('wind_world','wind everywhere (x,y,z)','#wind_world = 20,0,0',(c,a)=>{G.wind=
 reg('Zones','wind','pushes you (x,y,z)','#wind = 0,60,0',(c,a)=>{c.P.f.wind=parseVec(a,[0,60,0]);},{tg:true});reg('Zones','heal_zone','heals over time inside','#heal_zone = 10',(c,a)=>{c.P.f.hz=num(a,10);},{tg:true});
 reg('Zones','damage_zone','hurts over time inside','#damage_zone = 10',(c,a)=>{c.P.f.dz=num(a,10);},{tg:true});reg('Zones','speed_zone','fast inside','#speed_zone = 40',(c,a)=>{c.P.f.sz=num(a,40);},{tg:true});
 reg('Zones','conveyor','moves you while standing on it','#conveyor = 20',(c,a)=>{c.P.f.conv=num(a,20);},{tg:true});reg('Zones','ice','slippery','#ice',(c)=>{c.P.f.ice=1;if(selfSt(c))selfSt(c).Material='Ice';},{tg:true});
-reg('Zones','sticky','slows you a lot','#sticky',(c)=>{c.P.f.sticky=1;},{tg:true});reg('Zones','seat','touch to sit (jump to stand)','#seat',(c)=>{c.P.f.seat=1;},{tg:true});reg('Zones','seat_control','a seat that lets you control something while you sit on it. Jump to get off (no Stop button). With no name it controls the model the seat is in','#seat_control = Car = drive',(c,a)=>{c.P.f.seat=1;c.P.seatCtl=String(a||'');});reg('Zones','spawn','start here','#spawn',(c)=>{c.P.f.spawn=1;},{tg:true});
+reg('Zones','sticky','slows you a lot','#sticky',(c)=>{c.P.f.sticky=1;},{tg:true});reg('Zones','seat','touch to sit (jump to stand)','#seat',(c)=>{c.P.f.seat=1;},{tg:true});reg('Zones','seat_control','a seat that lets you control something while you sit on it. Jump to get off (no Stop button). With no name it controls the model the seat is in','#seat_control = Car = drive',(c,a)=>{/* in a model's own code: its seat part (or a part called Seat) becomes the seat */const L=c.P.kind==='model'?modelSeats(c.P):[c.P];L.forEach(Q=>{Q.f.seat=1;Q.seatCtl=String(a||'');});});
+/* the seat of a model: parts that are seats, else parts called seat, else every part */
+function modelSeats(M){const al=M.parts.filter(Q=>Q.alive!==false);let L=al.filter(Q=>Q.f&&Q.f.seat);if(!L.length)L=al.filter(Q=>Q.o&&/seat/i.test(Q.o.name||''));return L.length?L:al;}
+function modelSeat(M){const L=modelSeats(M);return L.length===M.parts.filter(Q=>Q.alive!==false).length&&L.length>1?(L.slice().sort((a,b)=>(b.st.Position[1]+Math.abs(b.st.Size[1])/2)-(a.st.Position[1]+Math.abs(a.st.Size[1])/2))[0]):L[0];}reg('Zones','spawn','start here','#spawn',(c)=>{c.P.f.spawn=1;},{tg:true});
 /* --- Camera --- */
 const CA=(name,help,ex,fn)=>reg('Camera',name,help,ex,fn);
 CA('camera_shake','shake the camera','#camera_shake = 1s',(c,a)=>{G.shake=parseTime(a||'1');});CA('zoom','camera distance','#zoom = 20',(c,a)=>{cam.dist=clamp(num(a,20),2,200);});CA('fov','field of view','#fov = 90',(c,a)=>{cam.fov=clamp(num(a,70),20,120);});
@@ -1510,11 +1513,15 @@ window.bxAnimSelect=animSelect;
 function moveAnim(owner,name,mem,dt){const A=name?(S.animations||[]).find(a=>a.kind==='parts'&&nrmName(a.name)===nrmName(name)):null;const cur=mem.an;
  if(!cur||!A||cur.A!==A){if(cur&&cur.A)animNudge(owner,cur.A,cur.t,0);mem.an=A?{A,t:0}:null;return;}
  const L=Math.max(0.05,A.len||1);let t1=cur.t+dt*(A.speed||1);if(t1>=L)t1=A.loop===false?L:t1%L;animNudge(owner,A,cur.t,t1);cur.t=t1;}
-function animNudge(owner,A,t0,t1){(A.parts||[]).forEach(id=>{const Q=G.parts.find(P=>P.o&&P.o.id===id);if(!Q||Q.alive===false)return;const sT=window.bxSampleT;if(!sT)return;const a=sT(A,id,t0),b=sT(A,id,t1);if(!a||!b)return;
-  const inM=owner.kind==='model'&&Q.model===owner&&Q.mOff;
-  if(a.P&&b.P){const dp=sub(b.P,a.P);if(inM)Q.mOff=add(Q.mOff,dp);else Q.st.Position=add(Q.st.Position,dp);}
-  if(a.O&&b.O){const dO=sub(b.O,a.O);if(inM&&Q.localOri)Q.localOri=add(Q.localOri,dO);else Q.st.Orientation=add(Q.st.Orientation,dO);}
-  if(b.S)Q.st.Size=b.S.slice();if(b.C)Q.st.Color=b.C;if(b.T!=null)Q.st.Transparency=b.T;try{Q.obb=obbOfSt(Q.st);}catch(e){}});}
+function animNudge(owner,A,t0,t1){(A.parts||[]).forEach(id=>{const Q=G.parts.find(P=>P.o&&P.o.id===id);if(!Q||Q.alive===false)return;const sT=window.bxSampleT;if(!sT)return;const a=sT(A,id,t0),b=sT(A,id,t1);if(!a||!b)return;animDelta(Q,a,b);});}
+/* move a part by how much an animation changed between two moments (a -> b). A part of a model that moves as one piece is moved inside the model, so it keeps going wherever the model goes (flying, driving, following) */
+function animDelta(Q,a,b){const st=Q.st;const M=Q.model;const inM=M&&M.rigid&&M.root&&Q!==M.root&&Q.mOff&&!Q.dyn&&!Q.weld;
+ const dp=a.P&&b.P?sub(b.P,a.P):null,dO=a.O&&b.O?sub(b.O,a.O):null;
+ if(inM){const R=eulerR(M.root.st.Orientation);if(dp){/* the keys were made with the model standing as it was built, so the move turns with the model */const R0=eulerR((M.root.home&&M.root.home.Orientation)||[0,0,0]);const Rt=[[R0[0][0],R0[1][0],R0[2][0]],[R0[0][1],R0[1][1],R0[2][1]],[R0[0][2],R0[1][2],R0[2][2]]];Q.mOff=add(Q.mOff,Rapply(Rt,dp));}if(dO)Q.localOri=add(Q.localOri||[0,0,0],dO);
+  st.Position=add(M.root.st.Position,Rapply(R,Q.mOff));st.Orientation=R2euler(Rmul(R,eulerR(Q.localOri||[0,0,0])));}
+ else{if(dp)st.Position=add(st.Position,dp);if(dO)st.Orientation=add(st.Orientation,dO);}
+ if(b.S)st.Size=b.S.slice();if(b.C)st.Color=b.C;if(b.T!=null)st.Transparency=b.T;try{Q.obb=obbOfSt(st);}catch(e){}}
+window.bxAnimDelta=animDelta;
 /* bots */
 function followBot(h,ai,dt){const props=(h.script&&h.script.o&&h.script.o.props)||{};const O=followOpts(ai.fo||{},props);const T=followTarget(O.tgt,{P:h.script});if(!T||T.me===h)return null;const mem=ai.fmem=ai.fmem||{};
  if(O.pos==='near'&&O.dist==null)O.dist=7;const G2=followGoal(O,T,h.pos,mem,dt);const d=sub(G2.g,h.pos);d[1]=0;const L=len(d);
@@ -2085,7 +2092,7 @@ function frame(now){if(window.BX_MOD&&BX_MOD.hold){last=now;requestAnimationFram
 /* remove the old animation commands (tweens and emotes). Real animations now live in the Animations tab. */
 Object.keys(CMDS).forEach(k=>{const c=CMDS[k].cat;if(c==='Tween'||c==='Emotes')delete CMDS[k];});
 ['Tween','Emotes'].forEach(c=>{const i=CAT_ORDER.indexOf(c);if(i>=0)CAT_ORDER.splice(i,1);});
-TB('sit','sit on this part, or on a seat you name (#sit = player_main = Seat)','#sit',(c,h,a)=>{const n=String(a||'').trim();let Q=n?findPart(n):(c.P.kind==='part'?c.P:null);if(!Q&&n&&G.models){const M=G.models.find(M=>nrmName(M.o.name)===nrmName(n));if(M)Q=M.parts.find(p=>p.alive&&p.f.seat)||M.parts[0];}if(Q&&Q.alive!==false&&!h.dead){h.seat=Q;h.unseatT=0;}});
+TB('sit','sit on this part, or on a seat you name (#sit = player_main = Seat)','#sit',(c,h,a)=>{const n=String(a||'').trim();let Q=n?findPart(n):(c.P.kind==='part'?c.P:c.P.kind==='model'?modelSeat(c.P):null);if(!Q&&n&&G.models){const M=G.models.find(M=>nrmName(M.o.name)===nrmName(n));if(M)Q=M.parts.find(p=>p.alive&&p.f.seat)||M.parts[0];}if(Q&&Q.alive!==false&&!h.dead){h.seat=Q;h.unseatT=0;}});
 
 const US=(name,help,ex,fn,opt)=>reg('Useful',name,help,ex,fn,Object.assign({tg:true},opt||{}));
 function partFwd(st){return Rapply(eulerR(st.Orientation),[0,0,-1]);}
@@ -2143,7 +2150,7 @@ doAct=function(c,op){const C=CMDS[op.name];if(!C)return _doAct(c,op);
  if(c.P&&c.P.kind==='model'&&!op.tgt&&C.fn&&C.tg){runOnModel(c,c.P,op,op.args);return;}
  return _doAct(c,op);};
 function runOnModel(c,M,op,args){const C=CMDS[op.name];const o2=Object.assign({},op,{tgt:null,args});
- if(op.name==='sit'){const Q=M.parts.find(p=>p.alive&&p.f&&p.f.seat)||M.parts.find(p=>p.alive);if(Q)_doAct(Object.assign({},c,{P:Q}),o2);return;}if(op.name==='control'||op.name==='remote_control'){if(/^(off|stop|none)$/i.test(String(args||'').trim())){ctrlGetOff();return;}startControl(M,args,op.name==='remote_control');return;}if(op.name==='delete'){deleteThing(M);return;}if(op.name==='delete_after'){G.later.push([G.t+parseTime(args||'3'),()=>deleteThing(M)]);return;}
+ if(op.name==='sit'){const Q=modelSeat(M);if(Q)_doAct(Object.assign({},c,{P:Q}),o2);return;}if(op.name==='control'||op.name==='remote_control'){if(/^(off|stop|none)$/i.test(String(args||'').trim())){ctrlGetOff();return;}startControl(M,args,op.name==='remote_control');return;}if(op.name==='delete'){deleteThing(M);return;}if(op.name==='delete_after'){G.later.push([G.t+parseTime(args||'3'),()=>deleteThing(M)]);return;}
  if(C.cat==='Move'){M.rigid=true;_doAct(Object.assign({},c,{P:M.root}),o2);return;}
  if(op.name==='shoot'){_doAct(Object.assign({},c,{P:M.root}),o2);return;}
  M.parts.filter(Q=>Q.alive).forEach(Q=>_doAct(Object.assign({},c,{P:Q}),o2));}
@@ -2293,6 +2300,7 @@ function ctrlStyleButtons(O){document.body.classList.toggle('ctrl-left',!!(O&&O.
 window.bxStopControl=()=>ctrlGetOff();window.bxStopControl0=()=>stopControl();
 /* stop controlling and get off the seat (Stop button, jump on a seat, #stop_control, #control = off, #release) */
 function seatControl(Q){const parts=String(Q.seatCtl||'').split(/\s*[=:]\s*/).map(x=>x.trim()).filter(Boolean);let T=null;
+ if(parts.length&&/^(self|this|it|model|my_model)$/i.test(parts[0]))parts.shift();
  if(parts.length&&!CTRL_WORDS[parts[0].toLowerCase()]&&isNaN(parseFloat(parts[0]))){const n=parts.shift();const M=(G.models||[]).find(M=>nrmName(M.o.name)===nrmName(n));T=M||findPart(n);if(!T){showMsg('No part or model called '+n);return;}}
  if(!T)T=Q.model||Q;startControl(T,parts.join(' '));if(G.ctrl){G.ctrl.seatQ=Q;const ex=$('ctrlexit');if(ex)ex.classList.add('ctrlhide');document.body.classList.toggle('ctrl-jumpoff',G.ctrl.mode!=='roll');}}
 window.bxSeatControl=seatControl;
@@ -2822,7 +2830,8 @@ function ceGizDrag(sd,[x,y]){const a=CE&&CE.t.Acc[CE.acc];if(!a)return;const g=s
 /* ---------- Animation editor ---------- */
 function aePose(){if(AE.draft&&Math.abs(AE.draft.t-AE.t)<0.021)return fullKey(AE.draft);return sampleAnim(AE.A,AE.t);}
 function aeKeyAt(t){return AE.A.keys.find(k=>Math.abs(k.t-t)<0.021);}
-function aeKeyHere(){const k=aeKeyAt(AE.t);if(k)return k;if(!AE.draft||Math.abs(AE.draft.t-AE.t)>=0.021){const s=aePose();AE.draft={t:Math.round(AE.t*100)/100,j:clone(s.j),h:s.h,p:clone(s.p),s:clone(s.s)};}return AE.draft;}
+/* like Nautic Studio: a change goes straight into the keyframe at the time line; with none there, a new keyframe is made there from the pose you see */
+function aeKeyHere(){const k=aeKeyAt(AE.t);if(k)return k;const s=aePose();const n={t:Math.round(AE.t*100)/100,j:clone(s.j),h:s.h,p:clone(s.p),s:clone(s.s)};AE.draft=null;AE.A.keys.push(n);AE.A.keys.sort((a,b)=>a.t-b.t);return n;}
 function aeSetPS(kind,j,v){const k=aeKeyHere();const s=aePose();if(!k.p)k.p=s.p;if(!k.s)k.s=s.s;k[kind][j]=v;AE.key=AE.A.keys.indexOf(k);aeSideUI(true);aeTimeUI();}
 function aeSetJoint(j,v,h){let k=aeKeyHere();
  if(v)k.j[j]=v;if(h!=null)k.h=h;AE.key=AE.A.keys.indexOf(k);aeSideUI(true);aeTimeUI();}
@@ -2833,18 +2842,18 @@ function closeStudios(){if(AE)closeAnimEditor();if(CE)closeCharEditor();if(windo
 function buildAE(){const A=AE.A;const d=document.createElement('div');d.id='aed';d.className='studio-ui';
  const whoOpts=['Everyone','Player','Bots'].concat([...new Set(S.items.filter(o=>o.cls==='Bot').map(o=>o.props.DisplayName||o.name))]);
  d.innerHTML=`<div class="stop">
-  <span class="stt">🎬 Animation</span><input id="ae_name" value="${esc(A.name)}" title="Name">
+  <span class="stt">Animation</span><input id="ae_name" value="${esc(A.name)}" title="Name">
   <label>Plays when <select id="ae_trig">${TRIGS.map(([k,l])=>`<option value="${k}"${k===A.trig?' selected':''}>${l}</option>`).join('')}</select></label>
   <label>Who <select id="ae_who">${whoOpts.map(w=>`<option${w===A.who?' selected':''}>${esc(w)}</option>`).join('')}</select></label>
   <label><input type="checkbox" id="ae_loop"${A.loop?' checked':''}> Loop</label>
   <label>Length <input type="number" id="ae_len" min="0.1" max="30" step="0.1" value="${A.len}">s</label>
   <label>Speed <input type="number" id="ae_spd" min="0.1" max="5" step="0.1" value="${A.speed||1}"></label>
   <label>Motion <select id="ae_ease">${[['Sine','Smooth'],['Linear','Even'],['Quad','Speed up'],['Back','Overshoot'],['Bounce','Bounce'],['Elastic','Springy'],['Constant','Snap (no blend)']].map(([v,l])=>`<option value="${v}"${v===(A.ease||'Sine')?' selected':''}>${l}</option>`).join('')}</select></label>
-  <button class="tb sdone" id="ae_done">✔<span class="lbl"> Done</span></button></div>
+  <button class="tb sdone" id="ae_done">Done</button></div>
  <div class="sside" id="ae_side"></div>
- <div class="stime"><div class="sbtns"><button class="tb" id="ae_play">▶<span class="lbl"> Play</span></button><button class="tb" id="ae_add">➕<span class="lbl"> Key</span></button><button class="tb" id="ae_delk">🗑<span class="lbl"> Delete key</span></button><button class="tb" id="ae_copy">⧉<span class="lbl"> Copy pose</span></button><button class="tb" id="ae_paste">📋<span class="lbl"> Paste pose</span></button><span class="stinfo" id="ae_tinfo"></span></div>
+ <div class="stime"><div class="sbtns"><button class="tb" id="ae_play">Play</button><button class="tb" id="ae_add">Key</button><button class="tb" id="ae_delk">Delete key</button><button class="tb" id="ae_copy">Copy pose</button><button class="tb" id="ae_paste">Paste pose</button><span class="stinfo" id="ae_tinfo"></span></div>
   <div class="strack" id="ae_track"><div class="sruler" id="ae_ruler"></div><div class="skeys" id="ae_keys"></div><div class="sheadw"><div class="shead" id="ae_head"><i></i></div></div></div></div>
- <div class="shint">Pick Rotate, Move or Size, tap a body part, then drag its handles. Drag empty space to turn the view. Changes make a new pose. Press Key to save it as a keyframe. Tap the gear between two keyframes to choose how it moves.</div>`;
+ <div class="shint">Pick Rotate, Move or Size, tap a body part, then drag its handles. Drag empty space to turn the view. Changes are saved into the keyframe at the time line (a new keyframe is made there if there is none). Tap the gear between two keyframes to choose how it moves.</div>`;
  $('view').appendChild(d);
  $('ae_done').onclick=closeAnimEditor;$('ae_name').oninput=e=>{A.name=e.target.value.trim()||'Animation';};$('ae_trig').onchange=e=>{A.trig=e.target.value;};$('ae_who').onchange=e=>{A.who=e.target.value;};
  $('ae_loop').onchange=e=>{A.loop=e.target.checked;};$('ae_len').onchange=e=>{const v=clamp(parseFloat(e.target.value)||1,0.1,30);const k=v/A.len;A.keys.forEach(q=>q.t=Math.round(q.t*k*100)/100);A.len=v;AE.t=Math.min(AE.t,v);aeTimeUI();};
@@ -2862,7 +2871,7 @@ function aeSideUI(valuesOnly){if(!AE)return;const s=aePose();const j=AE.j;const 
  const read=`<div class="aeval"><span>Turn</span><b>${r.map(x=>Math.round(x)).join('°, ')}°</b></div><div class="aeval"><span>Move</span><b>${f([o[0],o[1]+(j==='Root'?s.h:0),o[2]])}</b></div><div class="aeval"><span>Size</span><b>${f(sc)}</b></div>`;
  if(valuesOnly&&el.dataset.j===j&&el.dataset.t===AE.tool){const v=$('ae_vals');if(v)v.innerHTML=read;return;}
  el.dataset.j=j;el.dataset.t=AE.tool;
- el.innerHTML=`<div class="sh">Tool</div><div class="aetools">${[['rotate','⟳','Rotate'],['move','✥','Move'],['size','⤡','Size']].map(([k,ic,l])=>`<button class="tb${AE.tool===k?' on':''}" data-tool="${k}">${ic}<span> ${l}</span></button>`).join('')}</div>
+ el.innerHTML=`<div class="sh">Tool</div><div class="aetools">${[['rotate','Rotate'],['move','Move'],['size','Size']].map(([k,l])=>`<button class="tb${AE.tool===k?' on':''}" data-tool="${k}">${l}</button>`).join('')}</div>
   <div class="sh">Body part</div><div class="sparts">${JUI.filter(x=>x[1]==='Root').map(([l,jj])=>`<button class="tb${jj===j?' on':''}" data-j="${jj}">${l}</button>`).join('')}</div>
   <div id="ae_vals">${read}</div>
   <div class="aehelp">${AE.tool==='rotate'?'Drag a colored ring to turn the part.':AE.tool==='move'?'Drag an arrow to move the part.':'Drag a square handle to stretch or shrink the part.'} Tap a body part to pick it.</div>
@@ -2937,7 +2946,7 @@ function aeBuildGraph(cvb,a){const dpr=Math.min(3,devicePixelRatio||1);const W=c
 function aeTimeUI(){if(!AE)return;const A=AE.A;if(AE.draft&&Math.abs(AE.draft.t-AE.t)>=0.021)AE.draft=null;const kd=$('ae_keys');if(!kd)return;const L=A.len;
  kd.innerHTML=A.keys.map((k,i)=>`<div class="skey${Math.abs(k.t-AE.t)<0.021?' on':''}" data-i="${i}" style="left:${k.t/L*100}%"></div>`).join('');
  $('ae_head').style.left=(AE.t/L*100)+'%';const rl=$('ae_ruler');const step=L>6?1:L>2.5?0.5:L>1.2?0.25:0.1;let h='';for(let t=0;t<=L+1e-6;t+=step)h+=`<span style="left:${t/L*100}%">${+t.toFixed(2)}</span>`;if(rl.dataset.k!==L+'|'+step){rl.innerHTML=h;rl.dataset.k=L+'|'+step;}
- $('ae_play').innerHTML=AE.playing?'⏸<span class="lbl"> Pause</span>':'▶<span class="lbl"> Play</span>';$('ae_tinfo').textContent=AE.t.toFixed(2)+'s / '+L+'s · '+A.keys.length+' keys'+(AE.draft?' · new pose not saved: press Key':'');if(AE.playing)aeSideUI(true);aeSegUI();}
+ $('ae_play').textContent=AE.playing?'Pause':'Play';$('ae_tinfo').textContent=AE.t.toFixed(2)+'s / '+L+'s · '+A.keys.length+' keys'+(aeKeyAt(AE.t)?' · on a key: changes go into it':'');if(AE.playing)aeSideUI(true);aeSegUI();}
 
 /* ---------- Character editor ---------- */
 const ACC_PRESETS={
@@ -5418,12 +5427,12 @@ function drawTime(pre,X){const A=X.A();if(!A)return;const L=A.len,kd=$(pre+'_key
  kd.innerHTML=(A.keys||[]).map((k,i)=>`<div class="skey${Math.abs(k.t-X.t)<0.021?' on':''}" data-i="${i}" style="left:${k.t/L*100}%"></div>`).join('');
  $(pre+'_head').style.left=(X.t/L*100)+'%';const rl=$(pre+'_ruler');const step=L>6?1:L>2.5?0.5:L>1.2?0.25:0.1;let h='';for(let t=0;t<=L+1e-6;t+=step)h+=`<span style="left:${t/L*100}%">${+t.toFixed(2)}</span>`;if(rl.dataset.k!==L+'|'+step){rl.innerHTML=h;rl.dataset.k=L+'|'+step;}
  $(pre+'_play').textContent=X.playing?'Pause':'Play';const kAt=keyAt(A,X.t);$(pre+'_mot').textContent='Motion: '+(MOTIONS.find(m=>m[0]===((kAt&&kAt.e)||'smooth'))||MOTIONS[0])[1];
- $(pre+'_pick').textContent=X.itemsLabel();$(pre+'_info').textContent=X.t.toFixed(2)+'s / '+L+'s · '+(A.keys||[]).length+' keys'+(X.draft?' · changes not saved yet: press Key':'');}
+ $(pre+'_pick').textContent=X.itemsLabel();$(pre+'_info').textContent=X.t.toFixed(2)+'s / '+L+'s · '+(A.keys||[]).length+' keys'+(keyAt(A,X.t)?' · on a key: changes go into it':'');}
 const keyAt=(A,t)=>(A.keys||[]).find(k=>Math.abs(k.t-t)<0.021);
 function bindTime(pre,X){const tr=$(pre+'_track');
  tr.onpointerdown=e=>{const A=X.A();if(!A)return;const r=tr.getBoundingClientRect();const kEl=e.target.closest('.skey');const kk=kEl&&A.keys[+kEl.dataset.i];X.playing=false;
   const at=ev=>Math.max(0,Math.min(A.len,Math.round((ev.clientX-r.left)/r.width*A.len*20)/20));let moved=false;const x0=e.clientX;
-  const mv=ev=>{if(Math.abs(ev.clientX-x0)>4)moved=true;const t=at(ev);if(kk&&moved){kk.t=t;}X.seek(t);};const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);if(kk&&moved){A.keys.sort((a,b)=>a.t-b.t);commit();}X.seek(X.t);};
+  const mv=ev=>{if(Math.abs(ev.clientX-x0)>4)moved=true;const t=at(ev);if(kk&&moved){kk.t=t;}X.seek(kk&&!moved?kk.t:t);};const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);if(kk&&moved){A.keys.sort((a,b)=>a.t-b.t);commit();}X.seek(kk&&!moved?kk.t:X.t);};
   addEventListener('pointermove',mv);addEventListener('pointerup',up);mv(e);};
  $(pre+'_play').onclick=()=>{X.playing=!X.playing;X.last=performance.now();if(X.playing){X.draft=false;const A=X.A();if(A&&!A.loop&&X.t>=A.len-0.01)X.t=0;}X.ui();};
  $(pre+'_add').onclick=()=>{const A=X.A();if(!A)return;const v=X.capture();if(!Object.keys(v).length){bxAlert('Pick the items to animate first (press Items).');return;}const k=keyAt(A,X.t);if(k){k.v=v;}else{A.keys.push({t:r2(X.t),v,e:'smooth'});A.keys.sort((a,b)=>a.t-b.t);}X.draft=false;commit();X.ui();};
@@ -5457,23 +5466,32 @@ function paX(){return {get t(){return PA.t;},set t(v){PA.t=v;},get playing(){ret
  A:()=>PA&&byAid(PA.id),ui:()=>drawTime('pa',paX()),
  itemsLabel:()=>{const A=byAid(PA.id);return 'Parts ('+(A?A.parts.length:0)+')';},
  capture:()=>{const A=byAid(PA.id),v={};A.parts.forEach(id=>{const o=byId(id);if(isPart(o))v[id]=PFIELDS(o);});return v;},
- seek:t=>{PA.t=t;PA.draft=false;paApply();const A=byAid(PA.id);if(A)paSig=sig(A);paX().ui();},
+ seek:t=>{PA.t=t;PA.draft=false;paApply();const A=byAid(PA.id);if(A){paSig=sig(A);PA.seen={};}paX().ui();},
  picker:anchor=>paPicker(anchor)};}
 function paApply(){const A=byAid(PA.id);if(!A)return;A.parts.forEach(id=>{const o=byId(id);if(!isPart(o))return;const v=sampleT(A,id,PA.t)||PA.base[id];putProps(o,v);});}
 function paPicker(anchor){const A=byAid(PA.id);if(!A)return;let q='';
  const draw=p=>{const all=S.items.filter(isPart);const L=all.filter(o=>!q||o.name.toLowerCase().includes(q));
   p.innerHTML=`<h4>Which parts move</h4><input class="xq" placeholder="Search parts" value="${esc(q)}"><div class="xwrap"><button class="xpill" data-x="sel">Add the parts I selected (${sel.filter(id=>isPart(byId(id))).length})</button><button class="xpill" data-x="none">Clear</button></div>
   ${L.slice(0,300).map(o=>`<div class="xrow${A.parts.includes(o.id)?' on':''}" data-id="${o.id}"><span class="xbox"></span>${esc(o.name)}</div>`).join('')||'<div class="xnote">No parts yet. Build some parts first.</div>'}
-  <div class="xnote">Pose the ticked parts with the normal Move, Rotate and Scale tools (and Properties for color), then press Key.</div>`;
+  <div class="xnote">Move, turn or size a part with the normal tools (and Properties for color). The change is saved into the key at the time line, or a new key is made there. Moving a part that is not ticked adds it.</div>`;
   const qi=p.querySelector('.xq');qi.oninput=()=>{q=qi.value.toLowerCase();const c=qi.selectionStart;draw(p);const n=p.querySelector('.xq');n.focus();n.setSelectionRange(c,c);};
   p.querySelectorAll('.xrow').forEach(r=>r.onclick=()=>{const id=+r.dataset.id;const i=A.parts.indexOf(id);if(i>=0){A.parts.splice(i,1);A.keys.forEach(k=>{if(k.v)delete k.v[id];});const o=byId(id);if(o&&PA.base[id])putProps(o,PA.base[id]);}else{A.parts.push(id);const o=byId(id);PA.base[id]=PFIELDS(o);}commit();draw(p);paX().ui();});
   p.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{if(b.dataset.x==='sel')sel.forEach(id=>{const o=byId(id);if(isPart(o)&&!A.parts.includes(id)){A.parts.push(id);PA.base[id]=PFIELDS(o);}});else{A.parts.forEach(id=>{const o=byId(id);if(o&&PA.base[id])putProps(o,PA.base[id]);});A.parts=[];A.keys=[];}commit();draw(p);paX().ui();});};
  pop(anchor,'',draw);}
-/* notice when the user moves a ticked part: that makes a new pose (not saved until Key) */
-let paSig='';function paTick(){if(!PA)return;const A=byAid(PA.id);if(!A){paClose();return;}const now=performance.now();
- if(PA.playing){PA.t+=(now-PA.last)/1000*(A.speed||1);if(PA.t>=A.len){if(A.loop)PA.t%=A.len;else{PA.t=A.len;PA.playing=false;}}paApply();paX().ui();paSig=sig(A);}
- else{const s=sig(A);if(paSig&&s!==paSig){PA.draft=true;paX().ui();}paSig=s;}PA.last=now;requestAnimationFrame(paTick);}
-const sig=A=>A.parts.map(id=>{const o=byId(id);return o?JSON.stringify([o.props.Position,o.props.Orientation,o.props.Size,o.props.Color,o.props.Transparency]):'';}).join('|');
+/* like Nautic Studio: when the user moves, turns, sizes or recolors a part, it goes straight into the key at the time line (a new key is made there if there is none). A selected part that is not in the animation yet joins it. */
+let paSig='';const psig=o=>o?JSON.stringify([o.props.Position,o.props.Orientation,o.props.Size,o.props.Color,o.props.Transparency]):'';
+function paTick(){if(!PA)return;const A=byAid(PA.id);if(!A){paClose();return;}const now=performance.now();
+ if(PA.playing){PA.t+=(now-PA.last)/1000*(A.speed||1);if(PA.t>=A.len){if(A.loop)PA.t%=A.len;else{PA.t=A.len;PA.playing=false;}}paApply();paX().ui();paSig=sig(A);PA.seen={};}
+ else{PA.seen=PA.seen||{};const s=sig(A);const changed=[];
+  if(paSig&&s!==paSig)A.parts.forEach(id=>{const o=byId(id);if(o&&PA.seen[id]!=null&&psig(o)!==PA.seen[id])changed.push(id);});
+  sel.forEach(id=>{const o=byId(id);if(!isPart(o)||A.parts.includes(id))return;const q=psig(o);if(PA.seen[id]==null){PA.seen[id]=q;PA.was=PA.was||{};PA.was[id]=PFIELDS(o);return;}
+   if(q!==PA.seen[id]){A.parts.push(id);const w=(PA.was&&PA.was[id])||PFIELDS(o);PA.base[id]=w;if(PA.t>0.021)paKeyPart(A,id,0,w);changed.push(id);}});
+  if(changed.length){changed.forEach(id=>{const o=byId(id);if(PA.t>0.021&&!A.keys.some(k=>k.v&&k.v[id])&&PA.base[id])paKeyPart(A,id,0,PA.base[id]);paKeyPart(A,id,PA.t,PFIELDS(o));});PA.pend=now;paX().ui();}
+  A.parts.forEach(id=>{PA.seen[id]=psig(byId(id));});paSig=sig(A);
+  if(PA.pend&&now-PA.pend>300){PA.pend=0;commit();}}
+ PA.last=now;requestAnimationFrame(paTick);}
+function paKeyPart(A,id,t,v){let k=keyAt(A,t);if(!k){k={t:r2(t),v:{},e:'smooth'};A.keys.push(k);A.keys.sort((a,b)=>a.t-b.t);}k.v=k.v||{};k.v[id]=JSON.parse(JSON.stringify(v));}
+const sig=A=>A.parts.map(id=>psig(byId(id))).join('|');
 function paClose(){if(!PA)return;const A=byAid(PA.id);if(A)A.parts.forEach(id=>{const o=byId(id);if(o&&PA.base[id])putProps(o,PA.base[id]);});PA=null;closePop();const d=$('pae');if(d)d.remove();commit();refreshAll();}
 window.bxOpenPartAnim=paOpen;window.bxPA=()=>PA;
 
@@ -5497,7 +5515,7 @@ function gaOpen(A){const g=guiOf(A);if(!g)return;if(!window.bxGE||bxGE.g!==g){bx
  d.innerHTML=`<div class="stop"><button class="tb sdone" id="ga_done">Done</button><span class="stt">GUI animation</span><input id="ga_name" value="${esc(A.name)}">
   <label>Plays</label>${pillsHTML([['show','When the GUI shows'],['click','When something is clicked'],['custom','Only from code']],A.trig||'show','tr')}<span id="ga_trx"></span>
   <button class="xpill${A.loop?' on':''}" id="ga_loop">Loop</button>${numHTML('ga_len','Length',A.len,'s')}${numHTML('ga_spd','Speed',A.speed||1,'x')}<button class="xpill" id="ga_list">Other animations</button></div>${timeline('ga')}
-  <div class="shint">Tap an item to pick it. Drag it to move, the orange dot turns it and the green dot sizes it. Press Key to save the pose.</div>`;
+  <div class="shint">Tap an item to pick it. Drag it to move, the orange dot turns it and the green dot sizes it. Changes go into the key at the time line (a new key is made there if there is none).</div>`;
  $('view').appendChild(d);bindTop(d,X,'ga');bindTime('ga',X);gaTrigExtra();
  $('ga_list').onclick=e=>gaList(e.currentTarget);const ly=$('bxgui');if(ly)ly.classList.add('ganim');X.seek(0);gaTick();if(!A.els.length)setTimeout(()=>{if(GA)X.picker($('ga_pick'));},60);}
 function gaTrigExtra(){const A=byAid(GA.id),w=$('ga_trx');if(!A||!w)return;const g=guiOf(A);
@@ -5532,7 +5550,10 @@ function gaBindLayer(){const ly=$('bxgui');if(!ly||gaLayerBound===ly)return;gaLa
    else if(mode==='rot'){let r=st.v.r+(Math.atan2(ev.clientY-c[1],ev.clientX-c[0])-a0)*180/Math.PI;if(!ev.shiftKey)r=Math.round(r);v.r=r2(r);}
    else{v.s=r2(Math.max(0.05,st.v.s*Math.hypot(ev.clientX-c[0],ev.clientY-c[1])/d0));}
    applyNode(node,v);GA.draft=true;};
-  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);gaApply();gaX().ui();};addEventListener('pointermove',mv);addEventListener('pointerup',up);},true);}
+  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);
+   /* like Nautic Studio: the change goes straight into the key at the time line (a new key is made there if there is none) */
+   if(moved){if(GA.t>0.021&&!A.keys.some(k=>k.v&&k.v[id]))gaKeyEl(A,id,0,st.v);gaKeyEl(A,id,GA.t,v);GA.draft=false;commit();}gaApply();gaX().ui();};addEventListener('pointermove',mv);addEventListener('pointerup',up);},true);}
+function gaKeyEl(A,id,t,v){let k=keyAt(A,t);if(!k){k={t:r2(t),v:{},e:'smooth'};A.keys.push(k);A.keys.sort((a,b)=>a.t-b.t);}k.v=k.v||{};k.v[id]=Object.assign(GZ(),v);}
 function gaTick(){if(!GA)return;if(!window.bxGE){gaClose();return;}const A=byAid(GA.id);if(!A){gaClose();return;}gaBindLayer();const now=performance.now();
  if(GA.playing){GA.t+=(now-GA.last)/1000*(A.speed||1);if(GA.t>=A.len){if(A.loop)GA.t%=A.len;else{GA.t=A.len;GA.playing=false;}}gaSample();gaApply();gaX().ui();}
  else{const ly=$('bxgui');const n=GA.sel&&ly&&ly.querySelector(`.gx[data-id="${GA.sel}"]`);if(GA.sel&&n&&!n.querySelector('.ga-h'))gaApply();else if(ly&&A.els.some(id=>{const q=ly.querySelector(`.gx[data-id="${id}"]`);return q&&!q.style.transform;}))gaApply();}
@@ -5573,13 +5594,19 @@ function startRun(A){RUN=RUN.filter(r=>r.A.id!==A.id);RUN.push({A,t0:G.t});}
 const _pa=window.playAnim;window.playAnim=function(h,a){const n=String(a||'').split(':')[0].trim();const A=pgByName(n);if(A&&G){startRun(A);return;}return _pa.apply(this,arguments);};
 if(CMDS.stop_animation&&CMDS.stop_animation.hum){const h0=CMDS.stop_animation.hum;CMDS.stop_animation.hum=function(c,h,a){if(a&&String(a).trim()){const A=pgByName(a);if(A){RUN=RUN.filter(r=>r.A.id!==A.id);return;}}return h0.apply(this,arguments);};}
 let openWas={};
-function runStart(){RUN=[];openWas={};ANIMS().forEach(A=>{if(A.kind==='parts'&&A.trig!=='custom')RUN.push({A,t0:0});});}
+/* where each animated part was put last (so a new run carries on from there) */
+let LASTV={};
+function runStart(){RUN=[];openWas={};LASTV={};
+ /* animations picked as a Moving / Still animation already play while it moves or stands still, so they don't also play from the start */
+ const used=new Set();S.items.forEach(o=>{const p=o.props||{};['CtrlAnimMove','CtrlAnimIdle','FollowAnimMove','FollowAnimIdle'].forEach(k=>{if(p[k])used.add(nrmName(p[k]));});});
+ ANIMS().forEach(A=>{if(A.kind==='parts'&&A.trig!=='custom'&&!used.has(nrmName(A.name)))RUN.push({A,t0:0});});}
 const _sp=startPlay;startPlay=function(){const r=_sp.apply(this,arguments);if(G)runStart();return r;};
 const _gs=gameStep;gameStep=function(dt){_gs.apply(this,arguments);if(!G||!RUN.length)return;let map=null;
  RUN.forEach(R=>{if(R.A.kind!=='parts')return;const A=R.A;let t=(G.t-R.t0)*(A.speed||1);if(!A.loop&&t>=A.len){t=A.len;R.done=true;}
   if(!map){map={};G.parts.forEach(P=>{if(P&&P.o&&P.alive!==false)map[P.o.id]=P;});}
-  (A.parts||[]).forEach(id=>{const P=map[id];if(!P)return;const v=sampleT(A,id,t);if(!v)return;if(v.P)P.st.Position=v.P.slice();if(v.O)P.st.Orientation=v.O.slice();if(v.S)P.st.Size=v.S.slice();if(v.C)P.st.Color=v.C;if(v.T!=null)P.st.Transparency=v.T;
-   try{P.obb=obbOfSt(P.st);}catch(e){}if(P.vel)P.vel=[0,0,0];if(P.v&&Array.isArray(P.v))P.v=[0,0,0];});});
+  /* moved by how much the animation changes, not put at fixed spots: a part (or model) that is flown, driven or moved by code still goes where it is going while it animates */
+  (A.parts||[]).forEach(id=>{const P=map[id];if(!P)return;const v=sampleT(A,id,t);if(!v)return;const prev=LASTV[id]||(P.o&&P.o.props?PFIELDS(P.o):v);
+   window.bxAnimDelta(P,prev,v);LASTV[id]=v;if(P.vel)P.vel=[0,0,0];if(P.v&&Array.isArray(P.v))P.v=[0,0,0];});});
  RUN=RUN.filter(R=>!(R.A.kind==='parts'&&R.done));};
 /* GUI animations while playing */
 const _hud=hud;hud=function(){_hud.apply(this,arguments);if(!G||!G.guiData)return;const ly=$('bxgui');
@@ -7906,8 +7933,8 @@ const T=[
  'Press Animate in the GUI editor to make GUI animations.']],
 ['Animations',[
  'Animations tab > Create animation. Choose what moves: Characters, Parts or A GUI.',
- '1. Pose it: drag with the Rotate, Move and Size handles.',
- '2. Add a key on the timeline. Move to a later time, pose again, add another key.',
+ '1. Move the time line to a time, then pose it: drag with the Rotate, Move and Size handles. The pose is saved into the key at the time line, or a new key is made there.',
+ '2. Tap a key on the timeline to go to it. Change the pose and the key changes with it. Move to a later time and pose again for the next key.',
  '3. Play to watch it.',
  'Character animations play by themselves at the right moment: idle, walk, run, jump, fall, land, climb, swim, sit or dead. Set one to "Only when code plays it" and use `#play_animation = Name`.']],
 ['Meshes (your own shapes)',[
