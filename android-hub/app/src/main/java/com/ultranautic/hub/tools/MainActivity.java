@@ -23,7 +23,7 @@ import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 
-// Tools in the UltraNautic Hub app (was the separate UltraNautic Tools app): Screen recorder, Gallery and the tools.
+// Tools in the UltraNautic Hub app: Screen recorder, Gallery and the tools.
 // Opened by the hub's Tools section (NauticApp.openTools) or ultranautic-tools://record?on=1&mode=both, which goes
 // back to the hub once recording starts.
 public class MainActivity extends Activity implements RecorderService.Listener {
@@ -183,25 +183,6 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         if (getIntent() != null && getIntent().hasExtra("tab")) show(getIntent().getIntExtra("tab", 0));
         handle(getIntent());
         // (no update check here any more: Tools is part of the UltraNautic Hub app, which updates itself)
-    }
-
-    // updates come from the hub's own site: tools/version.txt holds the newest versionCode
-    static final String SITE = "https://ultranautic.asadalsyed29.workers.dev/tools/";
-    void checkUpdate() {
-        new Thread(() -> {
-            try {
-                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(SITE + "version.txt").openConnection();
-                c.setUseCaches(false);
-                c.setConnectTimeout(8000);
-                c.setReadTimeout(8000);
-                if (c.getResponseCode() != 200) return;
-                String t;
-                try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream()))) { t = r.readLine(); }
-                long newest = Long.parseLong(t.trim());
-                long mine = getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode();
-                if (newest > mine) runOnUiThread(() -> { if (askBox.getVisibility() == View.GONE && !RecorderService.running) showAsk("A new version of UltraNautic Tools is ready.", "Update", () -> { askBox.setVisibility(View.GONE); startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(SITE + "UltraNauticTools.apk"))); }); });
-            } catch (Throwable e) { }
-        }).start();
     }
 
     Button tabRec, tabGal, tabTools;
@@ -382,7 +363,7 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         if (!need.isEmpty()) { requestPermissions(need.toArray(new String[0]), REQ_PERMS); return; }
         boolean overlays = prefs().getBoolean("penBtn", false) || prefs().getBoolean("faceCam", false) || prefs().getInt("countdown", 0) > 0;
         if (overlays && !Settings.canDrawOverlays(this)) {
-            showAsk("The countdown, pen and face cam show over other apps. Allow \"Display over other apps\" for UltraNautic Tools, then come back.", "Allow", () -> {
+            showAsk("The countdown, pen and face cam show over other apps. Allow \"Display over other apps\" for UltraNautic Hub, then come back.", "Allow", () -> {
                 waitingOverlay = true;
                 startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
             });

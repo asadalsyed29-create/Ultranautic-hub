@@ -13,11 +13,14 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- to offer removing the old separate UltraNautic Tools app (its tools are in this app now) -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:glEsVersion="0x00030000" android:required="false" />
     <queries>
         <package android:name="com.android.chrome" />
+        <package android:name="com.ultranautic.tools" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.BROWSABLE" />
@@ -59,7 +62,7 @@
         <!-- 2.x (which ran through Chrome) started from these: home screen icons made then still open the app -->
         <activity-alias android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"
             android:targetActivity=".MainActivity" android:exported="true" />
-        <!-- Tools (from the UltraNautic Tools app) -->
+        <!-- Tools (part of the hub app) -->
         <activity android:name=".tools.MainActivity" android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" />
         <activity android:name=".tools.PlayerActivity" android:exported="false"
