@@ -15,7 +15,7 @@ const HubHome = (() => {
     { key: 'carrier', name: 'Gulper Night', open: 'carrier/?app=1', img: 'icons/v2/carrier.jpg', verb: 'playing', kind: 'Survival game', when: () => typeof carrierShown !== 'function' || carrierShown() },
     { key: 'music', name: 'Nautic Music', open: 'music/', img: 'icons/v2/music.jpg', verb: 'making', kind: 'Music maker', when: () => typeof studioShown === 'function' && !studioShown() }
   ];
-  const keyOf = u => { const m = String(u || '').match(/^(online\/modmaker|online|studio|nautic|music|nauticx|carrier|garden|tracks)\b/); return !m ? '' : m[1] === 'online/modmaker' ? 'modmaker' : m[1]; };
+  const keyOf = u => { const m = String(u || '').match(/^(online\/modmaker|online|studio|nautic|music|nauticx|carrier|garden|tracks|mimic)\b/); return !m ? '' : m[1] === 'online/modmaker' ? 'modmaker' : m[1]; };
   // the featured row: newest first. Pictures are real screenshots from the games, or the hub's own painted badges.
   const FEATURED = [
     { img: 'hub/home/lorinix.jpg', tag: 'New in Horizons', title: 'Above the clouds!', text: 'Planet Lorinix is open: floating islands, a balloon merchant and the Storm Band.', btn: 'Play Horizons', app: 'online' },

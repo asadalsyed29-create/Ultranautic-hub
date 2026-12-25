@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head><script>/* UltraNautic Hub: every app needs a hub account with a linked YouTube channel; without one (or when banned), go to the hub */try{var A=JSON.parse(localStorage.getItem('ultranautic.account')||'null');if((!A||!A.ytid||A.banned)&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname))(window.top===window?location:top.location).replace('/');}catch(e){}</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Mimic Planets</title>
+<meta name="theme-color" content="#06070f">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="loading"><b>Mimic Planets</b><span id="loadMsg">Loading...</span></div>
+<div id="rotate"><b>Turn your phone sideways</b><span>Mimic Planets plays in landscape</span></div>
+<div id="gate" class="hidden"><b>Mimic Planets</b><span>Coming soon.</span></div>
+<div id="fade"></div>
+
+<div id="menu" class="hidden">
+  <div class="box">
+    <h1>Mimic Planets</h1>
+    <p class="sub">Some of the planets out here aren't planets. They're mimics: they open like flowers and eat whatever they see. Sneak round to the back where they can't see you, cut the nerve seals, slip in through the hatch and calm the brain. A tamed mimic is yours: a base that gives you something new.</p>
+    <p class="who">Playing as <b id="nameShow"></b></p>
+    <div class="look"><canvas id="ballPrev" width="64" height="64"></canvas><button id="wardBtn" class="hidden">Wardrobe</button><span id="progShow" class="hint"></span></div>
+    <div class="row"><button id="playBtn" class="pri">Play</button><button id="howBtn">How to play</button><button id="menuHub" class="hidden">Hub</button></div>
+  </div>
+</div>
+
+<div id="view"></div>
+<div id="hud" class="hidden">
+  <div class="topL"><b>Mimic Planets</b><span id="placeShow"></span><div id="fuelBox"><i>Fuel</i><div class="bar"><div id="fuelFill"></div></div></div></div>
+  <div class="topR"><button id="wardBtn2" class="hidden">Wardrobe</button><button id="mapBtn">Map</button><button id="setBtn">Settings</button><button id="hubBtn" class="hidden">Hub</button></div>
+  <div id="watch" class="hidden"><b id="watchName"></b><span id="watchEyes"></span><div class="bar"><div id="alertFill"></div></div></div>
+  <div id="markers"></div>
+  <div id="arrow" class="hidden"></div>
+  <div id="joy"><div id="joyKnob"></div></div>
+  <div id="footBtns"><button id="actionBtn" class="hidden"></button><button id="jumpBtn">Jump</button></div>
+  <div id="shipBtns" class="hidden"><button id="outBtn" class="hidden">Get out</button><button id="brakeBtn">Brake</button><button id="thrustBtn" class="pri">Thrust</button></div>
+  <div id="speedBox" class="hidden"></div>
+  <div id="toast"></div>
+
+  <div id="mapPanel" class="panel hidden">
+    <div class="pHead"><b>Map</b><span id="mapCount"></span><button class="closeX">Close</button></div>
+    <p class="hint">Pick a planet to follow its arrow. Tamed mimics are your bases: you come back there if you get eaten, and your ship fills up with fuel there.</p>
+    <canvas id="mapCanvas" width="560" height="260"></canvas>
+    <div id="mapList" class="list"></div>
+  </div>
+  <div id="setPanel" class="panel hidden">
+    <div class="pHead"><b>Settings</b><button class="closeX">Close</button></div>
+    <p class="lbl">Graphics</p>
+    <div id="qRow" class="seg"><button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button></div>
+    <p id="qNote" class="hint"></p>
+    <label>Music <input type="range" id="musicVol" min="0" max="1" step="0.05"></label>
+    <label>Sounds <input type="range" id="sfxVol" min="0" max="1" step="0.05"></label>
+    <p class="lbl">Flying: pushing the stick up</p>
+    <div id="invRow" class="seg"><button data-i="0">Points the nose up</button><button data-i="1">Points the nose down</button></div>
+    <div id="paintBox" class="hidden"><p class="lbl">Ship paint (Garage)</p><div id="paintRow" class="sws"></div></div>
+    <p class="hint">Progress: <span id="saveState"></span></p>
+    <p class="hint">Music is played on real recorded instruments; sound effects are real recordings.</p>
+    <button id="restartBtn" class="full">Start the whole game again</button>
+  </div>
+  <div id="howPanel" class="panel hidden">
+    <div class="pHead"><b>How to play</b><button class="closeX">Close</button></div>
+    <div class="how">
+      <p><b>Fly.</b> Steer with the stick, hold Thrust to speed up and Brake to slow down. Fly slowly onto a planet to land, then Get out.</p>
+      <p><b>Spot the mimics.</b> A mimic breathes: watch it swell and shrink. You can see the seams of its petals, and it has a ring of eyes round its mouth.</p>
+      <p><b>Don't be seen.</b> Its eyes open and shut. When they're open it sees anything that moves on its front side, unless you're behind a rock, a tree or a pillar. Stand still and it loses you. The lids twitch just before they open.</p>
+      <p><b>The back is blind.</b> Land round the back. Find the glowing nerve seals (follow the glowing nerves away from the hatch) and cut every one. Then the hatch opens.</p>
+      <p><b>The brain.</b> Inside, wake the brain. Its nodes light up in an order: roll into them in the same order to calm it. Then it's tamed, and it's your base.</p>
+      <p><b>The Colossus.</b> The giant in the middle stays locked until you've tamed all six mimics. Tame it and it becomes your megabase.</p>
+    </div>
+  </div>
+  <div id="eatenPanel" class="over hidden"><div class="box"><h2>You got eaten</h2><p id="eatenLine"></p><button id="againBtn" class="pri">Try again</button></div></div>
+  <div id="rewardPanel" class="over hidden"><div class="box"><h2 id="rewardTitle"></h2><p id="rewardName"></p><p id="rewardLine" class="hint"></p><button id="rewardOk" class="pri">Great</button></div></div>
+</div>
+
+<script src="js/three.min.js?v=r147"></script>
+<script src="js/tex.js?v=1"></script>
+<script src="js/noise.js?v=1"></script>
+<script src="js/planets.js?v=1"></script>
+<script src="js/ship.js?v=1"></script>
+<script src="js/sound.js?v=1"></script>
+<script src="js/save.js?v=1"></script>
+<script src="../online/js/gl.js?v=w1"></script>
+<script src="../online/js/custom.js?v=w1"></script>
+<script src="../online/js/models.js?v=w1"></script>
+<script src="../online/js/fx.js?v=w1"></script>
+<script src="../hub/wardrobe.js?v=2"></script>
+<script src="js/game.js?v=1"></script>
+<script>if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) navigator.serviceWorker.register('sw.js');</script>
+</body>
+</html>

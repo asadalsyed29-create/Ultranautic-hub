@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- Mimic Planets icon and hub picture: a render of the game's own Verdance mimic half open, from the game's models.
+     Open tools/icon.html (icon, 512x512) or tools/icon.html?still (1280x720) on localhost; the picture is in window.__png -->
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}</style></head><body>
+<canvas id="c"></canvas>
+<script src="../js/three.min.js?v=r147"></script>
+<script src="../js/tex.js?v=1"></script>
+<script src="../js/noise.js?v=1"></script>
+<script src="../js/planets.js?v=1"></script>
+<script src="../js/ship.js?v=1"></script>
+<script>
+const still = location.search.includes('still'), W = still ? 1280 : 512, H = still ? 720 : 512;
+const c = document.getElementById('c'), r = new THREE.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H, false);
+r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0; r.shadowMap.enabled = true;
+const scene = new THREE.Scene(); scene.userData.renderer = r;
+const sky = Tex.sky(64, true); const sm = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), new THREE.MeshBasicMaterial({ map: sky, color: 0x6a6a72, side: THREE.BackSide, depthWrite: false })); sm.rotation.set(0.4, 2.2, 0.1); scene.add(sm);
+{ const pm = new THREE.PMREMGenerator(r); const e = sky.clone(); e.mapping = THREE.EquirectangularReflectionMapping; e.needsUpdate = true; scene.environment = pm.fromEquirectangular(e).texture; }
+const sun = new THREE.DirectionalLight(0xfff0dc, 2.0); sun.position.set(200, 160, 120); scene.add(sun); scene.add(new THREE.HemisphereLight(0xa8b8ff, 0x3a3040, 0.6));
+Planets.LIST.splice(1); Planets.LIST[0].pos = [0, 0, 0]; Planets.LIST[0].tilt = [0, 0];
+const [P] = Planets.build(scene, 'high'); P.near = true; P.open = P.openTo = 0.36; P.eyeState = 'open'; P.eyeOpen = 1; P.eyeT = 99;
+P.canEnter = () => false; Planets.update(P, 0.016, 1); P.open = 0.36; Planets.update(P, 0.0001, 1);
+const cam = new THREE.PerspectiveCamera(still ? 40 : 44, W / H, 1, 20000);
+if (still) { cam.position.set(122, 66, 150); cam.lookAt(-14, 6, 0); const s = Ship.build('#d9682a'); s.position.set(92, 52, 108); s.scale.setScalar(1.5); s.lookAt(0, 40, 0); s.rotateY(Math.PI); scene.add(s); }
+else { cam.position.set(130, 120, 160); cam.lookAt(0, 0, 0); }
+r.render(scene, cam); window.__png = c.toDataURL('image/png');
+</script></body></html>
