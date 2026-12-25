@@ -6,7 +6,7 @@
 <title>Carrier Night</title>
 <meta name="theme-color" content="#14181c">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -27,7 +27,8 @@
     <p class="sub">Your carrier can't fly. Take anything you like from the Supply Station, it's all free. Build it into a home, and be inside before night. The Space Gulper hunts anyone left outside.</p>
     <p id="betaTag" class="beta hidden">Beta: only your account can see this until 26 January 2027.</p>
     <label>Your name <input id="nameInput" maxlength="16" autocomplete="off"></label>
-    <div class="colors"><label>Ball colour <input type="color" id="c1"></label><label>Stripes <input type="color" id="c2"></label></div>
+    <div class="colors" id="oldCols"><label>Ball colour <input type="color" id="c1"></label><label>Stripes <input type="color" id="c2"></label></div>
+    <div class="look hidden" id="wardLook"><canvas id="ballPrev" width="64" height="64"></canvas><button id="wardBtn">Wardrobe</button></div>
     <div class="row"><button id="playBtn" class="pri">Play</button><button id="srvBtn">Servers</button><button id="hubBtn" class="hidden">Hub</button></div>
     <p id="menuMsg" class="msg"></p>
   </div>
@@ -44,7 +45,7 @@
     <div id="clock"></div><div class="bar"><div id="clockBar"></div></div>
     <div class="line"><span id="coins"></span><span id="status"></span><span id="online"></span></div>
   </div>
-  <div class="topR"><button id="packBtn">Pack</button><button id="buildBtn">Build</button><button id="homeBtn">Home</button><button id="setBtn">Settings</button></div>
+  <div class="topR"><button id="wardBtn2" class="hidden">Wardrobe</button><button id="packBtn">Pack</button><button id="buildBtn">Build</button><button id="homeBtn">Home</button><button id="setBtn">Settings</button></div>
   <div id="joy"><div id="joyKnob"></div></div>
   <button id="jumpBtn">Jump</button>
   <button id="downBtn" class="hidden">Down</button>
@@ -92,7 +93,12 @@
 <script src="js/sound.js?v=7"></script>
 <script src="js/net.js?v=7"></script>
 <script src="js/servers.js?v=7"></script>
-<script src="js/game.js?v=8"></script>
+<script src="../online/js/gl.js?v=w1"></script>
+<script src="../online/js/custom.js?v=w1"></script>
+<script src="../online/js/models.js?v=w1"></script>
+<script src="../online/js/fx.js?v=w1"></script>
+<script src="../hub/wardrobe.js?v=1"></script>
+<script src="js/game.js?v=9"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

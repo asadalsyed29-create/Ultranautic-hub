@@ -20,7 +20,7 @@
     <h1>Space Track Builder</h1>
     <p class="sub">Every player gets a base with a gate to their own track. Take track parts from the Track Storage booth, they are all free, snap them on, then spawn a spaceship and ride it.</p>
     <p class="who">Playing as <b id="nameShow"></b></p>
-    <div class="look"><canvas id="ballPrev" width="64" height="64"></canvas><div><p class="lbl">Ball and ship colour</p><div id="sw1" class="sws"></div><p class="lbl">Stripes</p><div id="sw2" class="sws"></div></div></div>
+    <div class="look"><canvas id="ballPrev" width="64" height="64"></canvas><button id="wardBtn" class="hidden">Wardrobe</button><div><p class="lbl">Ball and ship colour</p><div id="sw1" class="sws"></div><p class="lbl">Stripes</p><div id="sw2" class="sws"></div></div></div>
     <div class="row"><button id="playBtn" class="pri">Play</button><button id="srvBtn">Servers</button><button id="menuHub" class="hidden">Hub</button></div>
     <p id="menuMsg" class="hint"></p>
   </div>
@@ -34,7 +34,7 @@
 <div id="view"></div>
 <div id="hud" class="hidden">
   <div class="topL"><b>Space Track Builder</b><span id="placeShow"></span><span id="partsShow"></span><span id="online"></span></div>
-  <div class="topR"><button id="slotsBtn">Slots</button><button id="packBtn">Bag</button><button id="setBtn">Settings</button><button id="hubBtn" class="hidden">Hub</button></div>
+  <div class="topR"><button id="wardBtn2" class="hidden">Wardrobe</button><button id="slotsBtn">Slots</button><button id="packBtn">Bag</button><button id="setBtn">Settings</button><button id="hubBtn" class="hidden">Hub</button></div>
   <div id="joy"><div id="joyKnob"></div></div>
   <button id="jumpBtn">Jump</button>
   <button id="actionBtn" class="hidden"></button>
@@ -102,7 +102,12 @@
 <script src="js/world.js?v=4"></script>
 <script src="js/sound.js?v=4"></script>
 <script src="js/save.js?v=4"></script>
-<script src="js/game.js?v=4"></script>
+<script src="../online/js/gl.js?v=w1"></script>
+<script src="../online/js/custom.js?v=w1"></script>
+<script src="../online/js/models.js?v=w1"></script>
+<script src="../online/js/fx.js?v=w1"></script>
+<script src="../hub/wardrobe.js?v=1"></script>
+<script src="js/game.js?v=5"></script>
 <script>if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>

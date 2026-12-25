@@ -22,6 +22,8 @@ input[type=range] { width: 100%; padding: 0; }
 .screen .sub { margin: 0; color: #c4c0b4; }
 .screen label { display: flex; flex-direction: column; gap: 4px; color: #b8b4a8; font-size: 13px; }
 .colors { display: flex; gap: 18px; }
+.look { display: flex; gap: 12px; align-items: center; }
+.look canvas { width: 64px; height: 64px; flex: none; }
 .row { display: flex; gap: 10px; }
 .row button { flex: 1; padding: 11px; }
 .msg { min-height: 18px; margin: 0; color: #e9a94a; }

@@ -44,6 +44,9 @@
   }
   const okCol = c => /^#[0-9a-f]{6}$/i.test(c);
   function ball(c1, c2, r = 0.5) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), ballMaterial(okCol(c1) ? c1 : '#888888', okCol(c2) ? c2 : '#eeeeee')); m.castShadow = true; return m; }
+  // a player: Nautic Online's wardrobe look (skin, hat, trail) when it loaded, else the plain striped ball
+  function playerMesh(c1, c2, w, r = 0.5) { const L = Wardrobe.ok && (w ? Wardrobe.clean(w) : null); return L ? Wardrobe.avatar(L, r) : ball(c1, c2, r); }
+  Wardrobe.setOwner(OWNER); Wardrobe.attach(scene);
   function nameTag(text) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
     let fs = 30; x.font = `bold ${fs}px Arial, sans-serif`; while (x.measureText(text).width > 244 && fs > 14) x.font = `bold ${--fs}px Arial, sans-serif`;
@@ -111,7 +114,7 @@
   function spawnShip() {
     const T = tracks[me.space]; if (!T) return;
     if (ride.ship) { scene.remove(ride.ship); }
-    ride.ship = Ship.build(look.c1, look.c2, 3); ride.seat = ball(look.c1, look.c2, 0.27); ride.seat.position.set(0, 1.12, -0.2); ride.ship.add(ride.seat);
+    const mc = myCols(); ride.ship = Ship.build(mc.c1, mc.c2, 3); ride.seat = playerMesh(mc.c1, mc.c2, Wardrobe.look(), 0.27); ride.seat.position.set(0, 1.12, -0.2); ride.ship.add(ride.seat);
     scene.add(ride.ship); ride.on = true; ride.i = 0; ride.d = 9; ride.v = 0; ride.boost = 0; ride.mode = 'stop'; ride.end = ''; ride.fly = null;
     me.mesh.visible = false; camLag = null; Sound.play('spawn', 0.9); paintSpeed(); showHud();
     toast(T.n < 2 ? 'Your track is only the start station so far. Build some parts first, then the ship has somewhere to go.' : 'Pick a speed on the right to go.');
@@ -412,10 +415,18 @@
   function setOwner(pi, name) { owners[pi] = name || null; World.setGateName(pi, name); if (!name && pi !== me.plot) tracks[pi].reset(); }
   function addOther(id, d) {
     let o = others.get(id); if (o) { scene.remove(o.mesh); if (o.ship) scene.remove(o.ship); }
-    o = { name: String(d.name || 'Player').replace(/[<>]/g, '').slice(0, 16), c1: d.c1, c2: d.c2, plot: d.plot, tp: null, space: -1, ride: null, ship: null };
-    o.mesh = ball(o.c1, o.c2); o.mesh.add(nameTag(o.name)); o.mesh.visible = false; scene.add(o.mesh); others.set(id, o);
+    o = { name: String(d.name || 'Player').replace(/[<>]/g, '').slice(0, 16), c1: d.c1, c2: d.c2, w: Wardrobe.clean(d.w), plot: d.plot, tp: null, space: -1, ride: null, ship: null };
+    o.mesh = playerMesh(o.c1, o.c2, o.w); o.mesh.add(o.tag = nameTag(o.name)); tagUp(o); o.mesh.visible = false; scene.add(o.mesh); others.set(id, o);
     if (o.plot >= 0 && o.plot < World.NPLOT) { setOwner(o.plot, o.name); if (d.trk) { tracks[o.plot].unpack(d.trk); if (View.track === tracks[o.plot]) View.edited(0); } }
     paintOnline();
+  }
+  const tagUp = o => { if (o.tag) o.tag.position.y = o.w && o.w.hat !== 'none' ? 1.45 : 1.1; };
+  // someone changed their look in the wardrobe
+  function lookOther(id, m) {
+    const o = others.get(id); if (!o) return; const w = Wardrobe.clean(m.w); if (!w) return;
+    o.w = w; if (okCol(m.c1)) o.c1 = m.c1; if (okCol(m.c2)) o.c2 = m.c2;
+    const old = o.mesh; o.mesh = playerMesh(o.c1, o.c2, o.w); o.mesh.position.copy(old.position); o.mesh.visible = old.visible; old.remove(o.tag); o.mesh.add(o.tag); tagUp(o); scene.remove(old); scene.add(o.mesh);
+    if (o.ship) { scene.remove(o.ship); o.ship = null; }
   }
   function dropOther(id) {
     const o = others.get(id); if (!o) return; scene.remove(o.mesh); if (o.ship) scene.remove(o.ship); others.delete(id);
@@ -426,7 +437,7 @@
   function syncOther(o) {
     const here = o.space === me.space; o.mesh.visible = here && !!o.tp && !o.ride;
     if (here && o.ride && tracks[o.space]) {
-      if (!o.ship) { o.ship = Ship.build(o.c1, o.c2, 5); const b = ball(o.c1, o.c2, 0.27); b.position.set(0, 1.12, -0.2); o.ship.add(b); const tg = nameTag(o.name); tg.position.y = 2.2; o.ship.add(tg); scene.add(o.ship); }
+      if (!o.ship) { o.ship = Ship.build(o.c1, o.c2, 5); const b = playerMesh(o.c1, o.c2, o.w, 0.27); b.position.set(0, 1.12, -0.2); o.ship.add(b); const tg = nameTag(o.name); tg.position.y = 2.2; o.ship.add(tg); scene.add(o.ship); }
       const T = tracks[o.space], i = Math.max(0, Math.min(T.n - 1, o.ride[0] | 0)), a = Parts.at(T.frame(i), T.types[i], +o.ride[1] || 0);
       o.ship.visible = true; o.ship.position.set(...a.p); o.ship.quaternion.set(...a.q); Ship.tick(o.ship, +o.ride[2] || 0, performance.now() / 1000);
     } else if (o.ship) o.ship.visible = false;
@@ -438,7 +449,7 @@
   const plotTrk = Array(World.NPLOT).fill(''); // keeper: each base's packed track, for players who join later
   function freePlot() { const used = new Set(plotOf.values()); for (let i = 0; i < World.NPLOT; i++) if (!used.has(i)) return i; return -1; }
   function sendTrack() { const d = S.track || myTrack().pack(); if (Net.role === 'guest') Net.toKeeper({ t: 'trk', d }); else if (Net.role === 'keeper') { plotTrk[me.plot] = d; Net.toAll({ t: 'trk', id: 'host', d }); } }
-  const hello = () => ({ name: myName(), c1: look.c1, c2: look.c2, trk: S.track || myTrack().pack() });
+  const hello = () => ({ name: myName(), ...myCols(), w: Wardrobe.look(), trk: S.track || myTrack().pack() });
   const cleanTrk = d => typeof d === 'string' && d.length < 12000000 && /^[A-Za-z0-9+/=]*$/.test(d) ? d : '';
   function gotTrack(o, d) { d = cleanTrk(d); if (!o || !d || o.plot < 0 || o.plot >= World.NPLOT || o.plot === me.plot) return; tracks[o.plot].unpack(d); if (View.track === tracks[o.plot]) View.edited(0); if (me.space === o.plot) showHud(); }
   Net.on({
@@ -453,13 +464,14 @@
           if (pl < 0) { Net.toOne(from, { t: 'full' }); Net.drop(from); return; }
           plotOf.set(from, pl);
           const players = { host: { ...hello(), plot: me.plot } };
-          for (const [id, o] of others) players[id] = { name: o.name, c1: o.c1, c2: o.c2, plot: o.plot, trk: plotTrk[o.plot] };
+          for (const [id, o] of others) players[id] = { name: o.name, c1: o.c1, c2: o.c2, w: o.w, plot: o.plot, trk: plotTrk[o.plot] };
           Net.toOne(from, { t: 'welcome', you: pl, id: from, players });
           const trk = cleanTrk(m.trk); plotTrk[pl] = trk;
-          const d = { name: m.name, c1: m.c1, c2: m.c2, plot: pl, trk };
+          const d = { name: m.name, c1: m.c1, c2: m.c2, w: m.w, plot: pl, trk };
           addOther(from, d); Net.toAll({ t: 'join', id: from, d }, from);
         } else if (m.t === 'st') { const o = others.get(from); if (o) readSt(o, m); }
         else if (m.t === 'trk') { const o = others.get(from); if (o) { const d = cleanTrk(m.d); plotTrk[o.plot] = d; gotTrack(o, d); Net.toAll({ t: 'trk', id: from, d }, from); } }
+        else if (m.t === 'look') { lookOther(from, m); const o = others.get(from); if (o) Net.toAll({ t: 'look', id: from, w: o.w, c1: o.c1, c2: o.c2 }, from); }
         return;
       }
       if (m.t === 'welcome') {
@@ -469,6 +481,7 @@
       } else if (m.t === 'full') { toast('This server is full (6 players). Try another server.'); leaveWorld(); }
       else if (m.t === 'join') { if (m.id !== Net.myId) addOther(m.id, m.d); }
       else if (m.t === 'leave') dropOther(m.id);
+      else if (m.t === 'look') { if (m.id !== Net.myId) lookOther(m.id, m); }
       else if (m.t === 'st') { for (const a of m.all || []) { if (a.id === Net.myId) continue; const o = others.get(a.id); if (o) readSt(o, a); } }
       else if (m.t === 'trk') gotTrack(others.get(m.id), m.d);
     },
@@ -494,7 +507,19 @@
   const COLS = ['#d8452e', '#e8862a', '#f0c63c', '#6fae3c', '#2e8a5a', '#2fa8b8', '#3f6fd8', '#6a4ab8', '#c04a98', '#f2f0e8', '#8a8a86', '#2a2c30'];
   const look = (() => { try { return Object.assign({ c1: '#3f6fd8', c2: '#f2f0e8' }, JSON.parse(localStorage.getItem('tracks.look') || '{}')); } catch (e) { return { c1: '#3f6fd8', c2: '#f2f0e8' }; } })();
   const saveLook = () => { try { localStorage.setItem('tracks.look', JSON.stringify(look)); } catch (e) { } };
+  // your colours: from the wardrobe (the same as Nautic Online), or the old swatches if it didn't load
+  const myCols = () => { const L = Wardrobe.look(); return L ? { c1: L.color, c2: L.color2 } : { c1: look.c1, c2: look.c2 }; };
+  function wardrobeWorn() {
+    paintSwatches();
+    if (!me.mesh) return;
+    const old = me.mesh; me.mesh = playerMesh(look.c1, look.c2, Wardrobe.look()); me.mesh.position.copy(old.position); me.mesh.visible = old.visible; scene.remove(old); scene.add(me.mesh);
+    const c = myCols(), w = Wardrobe.look();
+    if (Net.role === 'guest') Net.toKeeper({ t: 'look', w, ...c }); else if (Net.role === 'keeper') Net.toAll({ t: 'look', id: 'host', w, ...c });
+  }
+  const openWardrobe = () => { Wardrobe.open({ onWear: wardrobeWorn }); Sound.play('click', 0.5); };
+  if (Wardrobe.ok) { $('sw1').parentElement.classList.add('hidden'); $('wardBtn').classList.remove('hidden'); $('wardBtn').onclick = openWardrobe; $('wardBtn2').classList.remove('hidden'); $('wardBtn2').onclick = () => { if (Wardrobe.isOpen()) Wardrobe.close(); else { closePanels(); openWardrobe(); } }; }
   function paintSwatches() {
+    if (Wardrobe.ok) { Wardrobe.preview($('ballPrev')); return; }
     for (const [el, k] of [[$('sw1'), 'c1'], [$('sw2'), 'c2']]) {
       el.innerHTML = COLS.map(c => `<button class="sw${look[k] === c ? ' on' : ''}" data-c="${c}" style="background:${c}"></button>`).join('');
       el.onclick = e => { const b = e.target.closest('.sw'); if (!b) return; look[k] = b.dataset.c; saveLook(); paintSwatches(); Sound.play('click', 0.5); };
@@ -521,7 +546,7 @@
   function entered() { $('menu').classList.add('hidden'); $('srvPanel').classList.add('hidden'); $('hud').classList.remove('hidden'); entering = false; paintOnline(); showHud(); }
   function play(srv) {
     if (entering) return; entering = true; server = srv || null; Sound.start();
-    if (me.mesh) scene.remove(me.mesh); me.mesh = ball(look.c1, look.c2); scene.add(me.mesh);
+    if (me.mesh) scene.remove(me.mesh); me.mesh = playerMesh(look.c1, look.c2, Wardrobe.look()); scene.add(me.mesh); Wardrobe.close();
     if (TEST && params.has('solo')) { solo(); return; }
     connect();
   }
@@ -594,7 +619,8 @@
         acc += dt; while (acc > 1 / 60) { step(1 / 60); acc -= 1 / 60; }
         me.mesh.position.copy(me.p);
         const hv = Math.hypot(me.v.x, me.v.z);
-        if (me.grounded && hv > 0.01) { axis.set(me.v.z, 0, -me.v.x).normalize(); q.setFromAxisAngle(axis, hv * dt / ballR); me.mesh.quaternion.premultiply(q); }
+        if (me.grounded && hv > 0.01) { axis.set(me.v.z, 0, -me.v.x).normalize(); q.setFromAxisAngle(axis, hv * dt / ballR); Wardrobe.roll(me.mesh, q); }
+        Wardrobe.step(me.mesh, dt, me.grounded);
         Sound.loop('roll', me.grounded ? Math.min(0.5, hv / 14) : 0, 0.7 + hv / 18); checkGates(dt);
       } else Sound.loop('roll', 0);
       updateCamera(dt);
@@ -602,7 +628,8 @@
       if ((frames & 31) === 0 && me.space >= 0) showHud();
       netTick(dt);
     } else { const t = now / 1000 * 0.05; camera.up.set(0, 1, 0); camera.position.set(Math.cos(t) * 78, 34, Math.sin(t) * 78); camera.lookAt(0, -4, 0); Sound.loop('roll', 0); }
-    for (const o of others.values()) { if (o.tp) { const bx = o.mesh.position.x, bz = o.mesh.position.z; o.mesh.position.lerp(o.tp, Math.min(1, dt * 10)); const mx = o.mesh.position.x - bx, mz = o.mesh.position.z - bz, l = Math.hypot(mx, mz); if (l > 0.001) { axis.set(mz, 0, -mx).normalize(); q.setFromAxisAngle(axis, l / 0.5); o.mesh.quaternion.premultiply(q); } } syncOther(o); }
+    for (const o of others.values()) { if (o.tp) { const bx = o.mesh.position.x, bz = o.mesh.position.z; o.mesh.position.lerp(o.tp, Math.min(1, dt * 10)); const mx = o.mesh.position.x - bx, mz = o.mesh.position.z - bz, l = Math.hypot(mx, mz); if (l > 0.001) { axis.set(mz, 0, -mx).normalize(); q.setFromAxisAngle(axis, l / 0.5); Wardrobe.roll(o.mesh, q); } } syncOther(o); Wardrobe.step(o.mesh, dt, true); }
+    Wardrobe.update(dt, camera);
     // the sun's shadows follow whatever you are looking at
     const focus = ride.on && ride.ship ? ride.ship.position : build.on ? buildFocus : me.p;
     sun.position.copy(focus).addScaledVector(sun.userData.dir, 80); sun.target.position.copy(focus); sun.target.updateMatrixWorld();
