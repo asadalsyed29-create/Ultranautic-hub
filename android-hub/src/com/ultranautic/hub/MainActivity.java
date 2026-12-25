@@ -111,7 +111,11 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
         s.setSupportMultipleWindows(true);
-        s.setOffscreenPreRaster(true); // draws the page before it scrolls into view: smoother scrolling
+        // look exactly like the hub in Chrome: text at its normal size even when the phone's font size is bigger,
+        // and the hub's own colours (no automatic dark mode)
+        s.setTextZoom(100);
+        if (Build.VERSION.SDK_INT >= 33) s.setAlgorithmicDarkeningAllowed(false);
+        else try { s.setForceDark(WebSettings.FORCE_DARK_OFF); } catch (Throwable e) { }
         s.setUserAgentString(s.getUserAgentString() + " UltraNauticHubApp/" + versionCode());
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
@@ -185,11 +189,14 @@ public class MainActivity extends Activity {
             public boolean onCreateWindow(WebView v, boolean dialog, boolean user, android.os.Message m) {
                 WebView tmp = new WebView(MainActivity.this);
                 tmp.setWebViewClient(new WebViewClient() {
-                    @Override public boolean shouldOverrideUrlLoading(WebView t, WebResourceRequest r) {
-                        Uri u = r.getUrl();
+                    boolean used = false;
+                    void go(WebView t, Uri u) {
+                        if (used || u == null || "about".equals(u.getScheme())) return; used = true;
                         if (HOST.equals(u.getHost())) web.loadUrl(u.toString()); else openOutside(u);
-                        t.destroy(); return true;
+                        t.stopLoading(); t.post(t::destroy);
                     }
+                    @Override public boolean shouldOverrideUrlLoading(WebView t, WebResourceRequest r) { go(t, r.getUrl()); return true; }
+                    @Override public void onPageStarted(WebView t, String url, android.graphics.Bitmap f) { go(t, Uri.parse(url)); }
                 });
                 ((WebView.WebViewTransport) m.obj).setWebView(tmp);
                 m.sendToTarget();
@@ -461,6 +468,17 @@ public class MainActivity extends Activity {
                 : w.startsWith("portrait") ? (w.endsWith("primary") ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT)
                 : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
             runOnUiThread(() -> setRequestedOrientation(v));
+        }
+        // copy and paste (the web clipboard can fail inside apps)
+        @JavascriptInterface public void copy(String t) {
+            runOnUiThread(() -> { android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE); if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("UltraNautic Hub", t == null ? "" : t)); });
+        }
+        @JavascriptInterface public String paste() {
+            try { android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE); if (cm == null || !cm.hasPrimaryClip()) return ""; CharSequence c = cm.getPrimaryClip().getItemAt(0).coerceToText(MainActivity.this); return c == null ? "" : c.toString(); } catch (Exception e) { return ""; }
+        }
+        // navigator.share: the phone's share sheet
+        @JavascriptInterface public void share(String title, String text) {
+            runOnUiThread(() -> { Intent i = new Intent(Intent.ACTION_SEND); i.setType("text/plain"); i.putExtra(Intent.EXTRA_TEXT, text == null ? "" : text); if (title != null && !title.isEmpty()) i.putExtra(Intent.EXTRA_SUBJECT, title); try { startActivity(Intent.createChooser(i, "Share")); } catch (Exception e) { } });
         }
         @JavascriptInterface public void checkUpdate() { runOnUiThread(MainActivity.this::checkUpdate); }
         // a file from the page, sent in base64 pieces, saved to Download/UltraNautic
