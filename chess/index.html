@@ -2628,8 +2628,8 @@ var IDEAS=[
   {g:'Setups',k:'diagsetup',n:'Diagonal setup',d:'Each army starts packed into a corner, facing the other along the long diagonal.',W:8,H:8,place:function(G){iRows(G,[[6,5,3,1],[4,2,1],[2,1],[1]],{point:true})},set:function(S){S.rules.castle=false;S.rules.double=false}},
   {g:'Setups',k:'sidebyside',n:'Side by side',d:'A 16x8 board where the armies start in opposite corners instead of face to face.',W:16,H:8,place:function(G){for(var x=0;x<8;x++){G.b[x]=R8[x];G.b[16+x]=1;G.b[7*16+8+x]=-R8[x];G.b[6*16+8+x]=-1}}},
   {g:'Setups',k:'onlykings',n:'Only kings',d:'Each side has eight kings and nothing else. There is no check: the first to take a king wins.',W:8,H:8,place:function(G){iRows(G,[iFill(8,6)])},set:function(S){S.rules.check=false;S.rules.castle=false;S.ruleText='piece takes king = win'}},
-  {g:'Setups',k:'onlybishops',n:'Only bishops',d:'Every piece but the king and the pawns is a bishop.',W:8,H:8,place:function(G){iStd(G,[3,3,3,3,6,3,3,3])}},
-  {g:'Setups',k:'onlyqueens',n:'Only queens',d:'Every piece but the king and the pawns is a queen.',W:8,H:8,place:function(G){iStd(G,[5,5,5,5,6,5,5,5])}},
+  {g:'Setups',k:'onlybishops',n:'Only bishops',d:'Every piece but the king is a bishop, even in the front row.',W:8,H:8,place:function(G){iStd(G,[3,3,3,3,6,3,3,3],3)}},
+  {g:'Setups',k:'onlyqueens',n:'Only queens',d:'Every piece but the king is a queen, even in the front row.',W:8,H:8,place:function(G){iStd(G,[5,5,5,5,6,5,5,5],5)}},
   {g:'Setups',k:'onlypawns',n:'Only pawns',d:'A king and fifteen pawns each.',W:8,H:8,place:function(G){iStd(G,[1,1,1,1,6,1,1,1])}},
   {g:'Setups',k:'noqueen',n:'No queens',d:'Normal chess without the queens.',W:8,H:8,place:function(G){iStd(G,iSwap(R8,5,0))}},
   {g:'Setups',k:'nopawns',n:'No pawns',d:'Normal chess without any pawns.',W:8,H:8,place:function(G){iRows(G,[R8])}},
@@ -2675,7 +2675,7 @@ var ONLYX=(function(){var out=[],PAWNY={1:1,10:1,40:1,42:1,56:1,58:1,60:1,70:1},
   POOL=[11,12,13,14,15,16,17,18,19,21,22,23,24,25,26,27,28,29,30,32,33,34,36,39,41,49,50,51,53,54,55,57,59,62,63,64,65,66,67,68,69,7,8,9];
   TYPES.forEach(function(t){if(skip[t])return;var nm=TNAME[t];if(!nm)return;var pl=/s$/.test(nm)?nm:nm.toLowerCase()==='mirror'?'Mirrors':nm+'s',pln=pl.charAt(0).toLowerCase()+pl.slice(1);if(/y$/.test(nm)&&!/[aeiou]y$/.test(nm))pln=pln.slice(0,-2)+'ies';
     if(nm==='Universe')pln='Universes';
-    if(!have[t])out.push({g:'Only',k:'only'+t,n:'Only '+pln,d:PAWNY[t]?'Every piece but the king is a '+nm.toLowerCase()+'.':'Every piece but the king and the pawns is a '+nm.toLowerCase()+'.',W:8,H:8,place:function(G){iStd(G,[t,t,t,t,6,t,t,t],PAWNY[t]?t:1)},set:function(S){S.rules.castle=false;if(PAWNY[t])['you','bot'].forEach(function(r){S.promo[r].from=[t]});var i=(S.off||[]).indexOf(t);if(i>=0)S.off.splice(i,1)},ic:["#46593a","p:"+t+"w:15:30:18","p:"+t+"w:33:30:18","p:"+t+"w:24:17:18"]});
+    if(!have[t])out.push({g:'Only',k:'only'+t,n:'Only '+pln,d:'Every piece but the king is a '+nm.toLowerCase()+', even in the front row.',W:8,H:8+2*({36:1,39:1,57:1,41:2}[t]||0),place:function(G){var ex={36:1,39:1,57:1,41:2}[t]||0,rows=[[t,t,t,t,6,t,t,t]];for(var r=0;r<=ex;r++)rows.push(iFill(8,t));iRows(G,rows)},set:function(S){S.rules.castle=false;if(PAWNY[t])['you','bot'].forEach(function(r){S.promo[r].from=[t]});var i=(S.off||[]).indexOf(t);if(i>=0)S.off.splice(i,1)},ic:["#46593a","p:"+t+"w:15:30:18","p:"+t+"w:33:30:18","p:"+t+"w:24:17:18"]});
     if(nohave[t])return;
     if(t>=2&&t<=4)out.push({g:'Only',k:'no'+t,n:'No '+pln,d:'Normal chess, but without '+pln+'.',W:8,H:8,place:function(G){iStd(G,R8.map(function(x){return x===t?0:x}))},ic:["#5b3a3a","p:"+t+"w:22:25:30","m:x:37:37:14"]});
     else{var row=[],pool=POOL.filter(function(x){return x!==t});for(var i=0;i<11;i++)row.push(pool[(i*7+t)%pool.length]);row.splice(6,0,6);
