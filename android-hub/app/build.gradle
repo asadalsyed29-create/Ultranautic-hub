@@ -1,0 +1,30 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.ultranautic.hub'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.ultranautic.hub'
+        minSdk 29
+        targetSdk 35
+        versionCode 9
+        versionName '3.1'
+    }
+    signingConfigs {
+        upload {
+            storeFile file(System.getenv('HUB_KEYSTORE') ?: 'none')
+            storePassword System.getenv('HUB_KEYPASS') ?: ''
+            keyAlias 'hub'
+            keyPassword System.getenv('HUB_KEYPASS') ?: ''
+        }
+    }
+    buildTypes {
+        // no code shrinking: R8 broke the 2.0 build on the owner's phone
+        release { minifyEnabled false; shrinkResources false; signingConfig signingConfigs.upload }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies {
+    // Firebase Cloud Messaging: the app's own notifications (free, no limits). Set up in code (Hub.java), no google-services file
+    implementation platform('com.google.firebase:firebase-bom:33.7.0')
+    implementation 'com.google.firebase:firebase-messaging'
+}

@@ -59,7 +59,7 @@ public class MainActivity extends Activity {
     static final String SITE = "https://ultranautic.asadalsyed29.workers.dev/";
     static final String HOST = "ultranautic.asadalsyed29.workers.dev";
     static final int BG = 0xff071a33, PANEL = 0xff0d2442, LINE = 0xff21406a, TX = 0xffeef4fb, ACC = 0xff3fd6c0, ACC2 = 0xff04201b;
-    static final int REQ_FILE = 1, REQ_WEBPERMS = 4;
+    static final int REQ_FILE = 1, REQ_WEBPERMS = 4, REQ_NOTIFY = 5;
 
     FrameLayout root;
     WebView web;
@@ -229,6 +229,11 @@ public class MainActivity extends Activity {
             } catch (Exception e) { openOutside(Uri.parse(url)); }
         });
 
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            && !getSharedPreferences("hub", MODE_PRIVATE).getBoolean("notifyAsked", false)) {
+            getSharedPreferences("hub", MODE_PRIVATE).edit().putBoolean("notifyAsked", true).apply();
+            requestPermissions(new String[]{ Manifest.permission.POST_NOTIFICATIONS }, REQ_NOTIFY);
+        }
         if (b != null) web.restoreState(b);
         if (!handle(getIntent()) && b == null) web.loadUrl(SITE);
     }
@@ -240,7 +245,7 @@ public class MainActivity extends Activity {
         super.onResume();
         if (web != null) web.onResume();
         if (wantUpdate && canInstall()) { wantUpdate = false; startUpdate(); }
-        else if (System.currentTimeMillis() - lastUpdateCheck > 3600000) checkUpdate();
+        else if (System.currentTimeMillis() - lastUpdateCheck > 600000) checkUpdate();
     }
     @Override protected void onPause() { super.onPause(); if (web != null) web.onPause(); }
 
@@ -263,6 +268,15 @@ public class MainActivity extends Activity {
         return new android.webkit.WebResourceResponse("text/plain", null, 404, "Not Found", null, new java.io.ByteArrayInputStream(new byte[0]));
     }
 
+    void askNotify() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            && !getSharedPreferences("hub", MODE_PRIVATE).getBoolean("notifyAsked", false)) {
+            getSharedPreferences("hub", MODE_PRIVATE).edit().putBoolean("notifyAsked", true).apply();
+            requestPermissions(new String[]{ Manifest.permission.POST_NOTIFICATIONS }, REQ_NOTIFY); return;
+        }
+        try { startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())); } catch (Exception e) { }
+    }
+
     long versionCode() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode(); } catch (Exception e) { return 0; } }
 
     void immersive() {
@@ -279,7 +293,7 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (fullView != null) { web.getWebChromeClient().onHideCustomView(); return; }
-        if (askBox.getVisibility() == View.VISIBLE && !updating) { askBox.setVisibility(View.GONE); return; }
+        if (askBox.getVisibility() == View.VISIBLE && !updating && askClose.getVisibility() == View.VISIBLE) { askBox.setVisibility(View.GONE); return; }
         if (web != null && web.canGoBack()) { web.goBack(); return; }
         moveTaskToBack(true); // keep the hub open in the background instead of closing it
     }
@@ -323,6 +337,13 @@ public class MainActivity extends Activity {
     // ultranautic-hub://move?c=..&k=..  saves sent from the browser (locked; c = where they wait, k = the key)
     // ultranautic-hub://signin          S.t = the Google pass after signing in with Google in the browser
     boolean handle(Intent i) {
+        if (i != null && i.hasExtra("hubGo")) {
+            String js = "setTimeout(function(){window.HubChat&&HubChat.go({hubGo:" + JSONObject.quote(i.getStringExtra("hubGo")) + ",who:" + JSONObject.quote(String.valueOf(i.getStringExtra("who"))) + "})},1200)";
+            i.removeExtra("hubGo");
+            if (pageReady && web.getUrl() != null && web.getUrl().startsWith(SITE)) web.evaluateJavascript(js, null);
+            else { pendingJs = js; if (web.getUrl() == null) web.loadUrl(SITE); }
+            return true;
+        }
         Uri u = i == null ? null : i.getData();
         if (u == null || !"ultranautic-hub".equals(u.getScheme())) return false;
         String host = u.getHost() == null ? "" : u.getHost();
@@ -421,7 +442,9 @@ public class MainActivity extends Activity {
                 if (c.getResponseCode() != 200) return;
                 String t;
                 try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream()))) { t = r.readLine(); }
-                if (Long.parseLong(t.trim()) > versionCode()) runOnUiThread(() -> { if (!updating && askBox.getVisibility() == View.GONE) ask("A new version of the UltraNautic Hub app is ready. Your stuff stays.", "Update", this::update); });
+                // a new version updates by itself: it downloads straight away and installs (after the first update made
+                // by the app itself, Android lets it install the next ones with no question at all)
+                if (Long.parseLong(t.trim()) > versionCode()) runOnUiThread(() -> { if (!updating) update(); });
             } catch (Throwable e) { }
         }).start();
     }
@@ -429,11 +452,12 @@ public class MainActivity extends Activity {
     void update() {
         if (canInstall()) { startUpdate(); return; }
         // Android asks once: allow this app to install its own updates
-        ask("Allow UltraNautic Hub to install its updates: turn on \"Allow from this source\", then come back.", "Allow", () -> {
+        ask("A new version of UltraNautic Hub is ready. Allow the app to install its updates: turn on \"Allow from this source\", then come back.", "Allow", () -> {
             askBox.setVisibility(View.GONE); wantUpdate = true;
             try { startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))); }
             catch (Exception e) { wantUpdate = false; openOutside(Uri.parse(SITE + "app/UltraNauticHub.apk")); }
         });
+        askClose.setVisibility(View.GONE);
     }
     void startUpdate() {
         if (updating) return;
@@ -469,11 +493,11 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> askText.setText("Installing the update…"));
             } catch (Throwable e) {
                 if (session != null) try { session.abandon(); } catch (Throwable x) { }
-                runOnUiThread(() -> { updating = false; ask("The update did not download. Check your internet and try again.", "Try again", this::startUpdate); });
+                runOnUiThread(() -> { updating = false; ask("The update did not download. Check your internet and try again.", "Try again", this::startUpdate); askClose.setVisibility(View.GONE); });
             }
         }).start();
     }
-    void updateFailed(String why) { updating = false; ask("The update did not install" + (why == null || why.isEmpty() ? "." : ": " + why), "Try again", this::startUpdate); }
+    void updateFailed(String why) { updating = false; ask("The update did not install" + (why == null || why.isEmpty() ? "." : ": " + why), "Try again", this::startUpdate); askClose.setVisibility(View.GONE); }
     static MainActivity live;
     @Override protected void onStart() { super.onStart(); live = this; }
 
@@ -511,6 +535,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void share(String title, String text) {
             runOnUiThread(() -> { Intent i = new Intent(Intent.ACTION_SEND); i.setType("text/plain"); i.putExtra(Intent.EXTRA_TEXT, text == null ? "" : text); if (title != null && !title.isEmpty()) i.putExtra(Intent.EXTRA_SUBJECT, title); try { startActivity(Intent.createChooser(i, "Share")); } catch (Exception e) { } });
         }
+        // notifications: this phone's address for the hub's server, whether they're allowed, and asking for them
+        @JavascriptInterface public String fcmToken() { return Hub.token; }
+        @JavascriptInterface public boolean notifyOn() {
+            android.app.NotificationManager nm = getSystemService(android.app.NotificationManager.class);
+            return nm != null && nm.areNotificationsEnabled();
+        }
+        @JavascriptInterface public void askNotify() { runOnUiThread(MainActivity.this::askNotify); }
         @JavascriptInterface public void checkUpdate() { runOnUiThread(MainActivity.this::checkUpdate); }
         // a file from the page, sent in base64 pieces, saved to Download/UltraNautic
         @JavascriptInterface public boolean saveStart(String name, String mime) {
