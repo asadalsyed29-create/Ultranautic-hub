@@ -1,0 +1,18 @@
+<!doctype html><html><body style="margin:0;background:#000"><canvas id=c width=512 height=512></canvas>
+<!-- Renders the app icon from the game's own models: the ship riding a loop in front of the game's sky. ?still renders the hub picture (800x375). -->
+<script src="../js/three.min.js"></script><script src="../js/tex.js"></script><script src="../js/parts.js"></script><script src="../js/trackmesh.js"></script><script src="../js/ship.js"></script>
+<script>
+const still=location.search.includes('still');if(still){c.width=800;c.height=375;}
+const R=new THREE.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;
+const S=new THREE.Scene();const skyT=Tex.sky(64,false);const sky=new THREE.Mesh(new THREE.SphereGeometry(400,48,24),new THREE.MeshBasicMaterial({map:skyT,side:THREE.BackSide}));sky.rotation.set(0.9,0.4,0.5);S.add(sky);
+const pm=new THREE.PMREMGenerator(R);const e=skyT.clone();e.mapping=THREE.EquirectangularReflectionMapping;e.needsUpdate=true;S.environment=pm.fromEquirectangular(e).texture;
+const pl=Tex.planet(77);const p=new THREE.Mesh(new THREE.SphereGeometry(30,48,24),new THREE.MeshStandardMaterial({map:pl.map,color:0x9a948c}));p.position.set(-70,-10,-160);S.add(p);
+S.add(new THREE.HemisphereLight(0x9aaeff,0x3a2c36,0.6));const d=new THREE.DirectionalLight(0xfff0dc,2.2);d.position.set(30,40,20);S.add(d);
+// a loop between straights, the ship near the top of it
+const T=Parts.Track();T.insert(1,1,2);T.insert(3,14,1);T.insert(4,1,2);
+for(let c2=0;c2<T.chunks();c2++){const g=TrackMesh.chunk(T,c2);g.position.set(...g.userData.o);S.add(g);}
+const ship=Ship.build('#3f6fd8','#f2f0e8',3);const a=still?Parts.at(T.frame(3),14,15):Parts.at(T.frame(2),1,3);ship.position.set(...a.p);ship.quaternion.set(...a.q);Ship.tick(ship,30,0.3);S.add(ship);
+const cam=new THREE.PerspectiveCamera(still?40:46,c.width/c.height,0.1,1000);
+const look=new THREE.Vector3(...a.p);if(still){cam.position.set(a.p[0]+22,a.p[1]-2,a.p[2]+14);look.y-=3;}else{cam.position.set(a.p[0]+3.1,a.p[1]+1.9,a.p[2]-6.0);look.y+=1.6;look.z+=4;look.x-=0.6;}cam.lookAt(look);
+R.render(S,cam);document.title='done';
+</script></body></html>
