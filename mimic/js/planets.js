@@ -239,7 +239,7 @@ const Planets = (() => {
         // the nerve to the hatch, lying along the ground (drawn on the body: only while the mimic is shut)
         const pts = []; const back = V(0, -1, 0);
         for (let i = 0; i <= 48; i++) { const t = i / 48, d = s.dir.clone().lerp(back, t); if (d.lengthSq() < 1e-6) d.set(1e-3, -1, 0); d.normalize(); const wob = Math.sin(t * 17 + s.phi * 3) * 0.04 * (1 - t) * Math.sin(t * PI); d.applyAxisAngle(V(0, 1, 0), wob).normalize(); pts.push(d.multiplyScalar(P.ground(d) + 0.12)); }
-        const nerveM = new THREE.MeshStandardMaterial({ color: 0x6a1a1c, emissive: 0xc02a10, emissiveIntensity: 0.7, roughness: 0.35, bumpMap: mats.flesh.bumpMap, bumpScale: 0.4 });
+        const nerveM = new THREE.MeshStandardMaterial({ color: 0x4a0e12, emissive: 0x901808, emissiveIntensity: 0.5, roughness: 0.6, bumpMap: mats.flesh.bumpMap, bumpScale: 0.4 });
         const nerve = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 96, def.boss ? 0.38 : 0.24, 6), nerveM); P.body.add(nerve);
         Object.assign(s, { g, knot, knotM, glow, nerve, nerveM, pos: gp });
       }
@@ -459,7 +459,7 @@ const Planets = (() => {
     // seals and hatch
     for (const [i, s] of P.seals.entries()) {
       const tgt = s.cut ? 0 : 1; s.knotM.emissiveIntensity += (tgt * (2 + Math.sin(t * 4 + i) * 0.6) - s.knotM.emissiveIntensity) * Math.min(1, dt * 4);
-      s.glow.material.opacity = s.cut ? 0 : 0.6 + Math.sin(t * 4 + i) * 0.2; s.nerveM.emissiveIntensity = s.cut ? 0.02 : 0.55 + Math.sin(t * 3 - i) * 0.25; if (s.cut) s.nerveM.color.setHex(0x2a1414);
+      s.glow.material.opacity = s.cut ? 0 : 0.6 + Math.sin(t * 4 + i) * 0.2; s.nerveM.emissiveIntensity = s.cut ? 0.02 : 0.45 + Math.sin(t * 3 - i) * 0.25; if (s.cut) s.nerveM.color.setHex(0x2a1414);
       s.knot.rotation.y += dt * (s.cut ? 0 : 0.8);
       if (P.locks[i]) P.locks[i].material.emissive.setHex(s.cut ? 0x40ffd0 : 0xff4020);
     }
