@@ -41,7 +41,7 @@
     // Outernautica only for now; ?iphone=1 shows Outernautica the screen on any phone to look at it
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const home = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-    const iosShown = () => owner() && ((ios && !home) || /[?&]iphone=1/.test(location.search));
+    const iosShown = () => (ios && !home) || (owner() && /[?&]iphone=1/.test(location.search));
     function iosPage() {
       if ($('iosPage')) return;
       const chromeIos = /CriOS/.test(navigator.userAgent);
@@ -55,14 +55,14 @@
       const miss = ['Instant notifications from the app. On iPhone, notifications only work once the hub is on your Home Screen.', 'Tools: the screen recorder and the other tools are in the Android app only.', 'Automatic app updates (the hub on your Home Screen still gets every new version by itself).', 'Safe saves: Safari can delete saved games after about a week without opening the hub. On the Home Screen, or signed in, your stuff stays.', 'Some speed in big 3D games like Nautic Online: iPhone browsers draw graphics a bit slower.'];
       pg.innerHTML = '<div style="max-width:440px;margin:0 auto"><img src="icons/v2/hub2-512.png" alt="" style="width:104px;height:104px;display:block;margin:0 auto 14px;border-radius:22px"><h1 style="margin:0 0 4px;font-size:26px;text-align:center">UltraNautic Hub</h1><p style="margin:0 0 20px;color:#a9bcd3;text-align:center">Put the hub on your Home Screen. It opens full screen like an app.</p>'
         + '<div style="background:#0d2442;border:1px solid #21406a;padding:14px 16px"><h2 style="margin:0 0 8px;font-size:18px">How to add it</h2><ol style="margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px">' + steps.map(t => '<li>' + t + '</li>').join('') + '</ol></div>'
-        + '<div style="margin-top:14px;background:#0d2442;border:1px solid #21406a;padding:14px 16px"><h2 style="margin:0 0 4px;font-size:18px">What you miss on iPhone</h2><p style="margin:0 0 8px;color:#a9bcd3">The Android app has a few things an iPhone can\'t do:</p><ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;color:#d9e4f1">' + miss.map(t => '<li>' + t + '</li>').join('') + '</ul><p style="margin:10px 0 0;color:#a9bcd3">Everything else, like the games, chat, profiles and NauticX, works the same.</p></div></div>';
-      document.body.appendChild(pg);
+        + '<div style="margin-top:14px;background:#0d2442;border:1px solid #21406a;padding:14px 16px"><h2 style="margin:0 0 4px;font-size:18px">What you miss on iPhone</h2><p style="margin:0 0 8px;color:#a9bcd3">The Android app has a few things an iPhone can\'t do:</p><ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;color:#d9e4f1">' + miss.map(t => '<li>' + t + '</li>').join('') + '</ul><p style="margin:10px 0 0;color:#a9bcd3">Everything else, like the games, chat, profiles and NauticX, works the same.</p></div>' + (owner() ? '' : '<button id="iosX" style="display:block;width:100%;margin-top:16px;min-height:46px;background:none;border:1px solid #3a5f8c;color:#eef4fb;font-size:15px">Keep using the hub in the browser</button>') + '</div>';
+      document.body.appendChild(pg); if ($('iosX')) $('iosX').onclick = () => { pg.remove(); try { localStorage.setItem('hub.platSeen', '1'); } catch (e) { } };
     }
     // Windows PCs: the Windows app (desktop/UltraNauticHub.exe, built from windows-hub/). Outernautica only for now;
     // ?windows=1 shows Outernautica the screen on any device to look at it
     const EXE = 'desktop/UltraNauticHub.exe';
     const pc = /Windows NT/.test(navigator.userAgent) && !/Windows Phone/.test(navigator.userAgent);
-    const winShown = () => owner() && (pc || /[?&]windows=1/.test(location.search));
+    const winShown = () => pc || (owner() && /[?&]windows=1/.test(location.search));
     function winPage() {
       if ($('winPage')) return;
       const edge = /Edg\//.test(navigator.userAgent);
@@ -77,13 +77,16 @@
       pg.innerHTML = '<div style="max-width:520px;margin:0 auto"><img src="icons/v2/hub2-512.png" alt="" style="width:112px;height:112px;display:block;margin:0 auto 14px;border-radius:22px"><h1 style="margin:0 0 4px;font-size:28px;text-align:center">UltraNautic Hub for Windows</h1><p style="margin:0 0 20px;color:#a9bcd3;text-align:center">Every app and game of the hub in its own window. It updates by itself.</p>'
         + '<button class="pri" id="winGo" style="width:100%;min-height:52px;font-size:17px">Download for Windows</button><p id="winSt" style="color:#a9bcd3;text-align:center;margin:8px 0 0"></p>'
         + '<div style="margin-top:18px;background:#0d2442;border:1px solid #21406a;padding:14px 16px"><h2 style="margin:0 0 8px;font-size:18px">How to install</h2><ol style="margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px">' + steps.map(t => '<li>' + t + '</li>').join('') + '</ol></div>'
-        + '<p style="color:#a9bcd3;font-size:13.5px;margin:12px 0 0">Needs Windows 10 or 11. To remove it: Settings, Apps, UltraNautic Hub, Uninstall.</p></div>';
-      document.body.appendChild(pg);
+        + '<p style="color:#a9bcd3;font-size:13.5px;margin:12px 0 0">Needs Windows 10 or 11. To remove it: Settings, Apps, UltraNautic Hub, Uninstall.</p>' + (owner() ? '' : '<button id="winX" style="display:block;width:100%;margin-top:16px;min-height:46px;background:none;border:1px solid #3a5f8c;color:#eef4fb;font-size:15px">Keep using the hub in the browser</button>') + '</div>';
+      document.body.appendChild(pg); if ($('winX')) $('winX').onclick = () => { pg.remove(); try { localStorage.setItem('hub.platSeen', '1'); } catch (e) { } };
       $('winGo').onclick = () => { const a = document.createElement('a'); a.href = EXE; a.download = 'UltraNauticHub.exe'; document.body.appendChild(a); a.click(); a.remove(); $('winSt').textContent = 'Downloading… then follow the steps below.'; };
     }
     function check() {
-      if (iosShown()) { iosPage(); return; }
-      if (winShown()) { winPage(); return; }
+      // everyone on iPhone/Windows sees the screen once (Outernautica always); the Download button opens it again
+      let seen = false; try { seen = !!localStorage.getItem('hub.platSeen'); } catch (e) { }
+      const auto = owner() || !seen || /[?&](iphone|windows)=1/.test(location.search);
+      if (iosShown()) { const b = $('hubInstall'); if (b) b.style.display = ''; if (auto) iosPage(); return; }
+      if (winShown()) { const b = $('hubInstall'); if (b) b.style.display = ''; if (auto) winPage(); return; }
       const b = $('hubInstall'); if (b && apkShown()) b.style.display = '';
       if (!apkShown() || !owner() || /[?&](appsignin|move)=/.test(location.search) || $('apkPage')) return;
       const pg = document.createElement('div'); pg.id = 'apkPage';
@@ -96,7 +99,7 @@
       const a = document.createElement('a'); a.href = APK; a.download = 'UltraNauticHub.apk'; document.body.appendChild(a); a.click(); a.remove();
       if (window.show) show('Downloading the app', 'Open UltraNauticHub.apk when it has downloaded and tap Install. Then open the app and tap “Bring my stuff from my browser”: your account, games and saves come with you.');
     }
-    window.HubApp = { inApp: false, apkShown, check, download };
+    window.HubApp = { inApp: false, apkShown, check, download, platPage: () => iosShown() ? (iosPage(), true) : winShown() ? (winPage(), true) : false };
     addEventListener('storage', check);
     return;
   }
