@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">UltraNautic Hub</string>
-    <string name="launch_url">https://ultranautic.asadalsyed29.workers.dev/?twa=4</string>
+    <string name="launch_url">https://ultranautic.asadalsyed29.workers.dev/?twa=5</string>
     <string name="channel_name">Hub alerts</string>
     <string name="asset_statements" translatable="false">[{ \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": { \"namespace\": \"web\", \"site\": \"https://ultranautic.asadalsyed29.workers.dev\" } }]</string>
 </resources>

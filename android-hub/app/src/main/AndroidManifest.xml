@@ -38,6 +38,11 @@
             </intent-filter>
         </activity>
 
+        <!-- app 1.x opened from com.ultranautic.hub.MainActivity: home screen icons made then still point here -->
+        <activity-alias android:name="com.ultranautic.hub.MainActivity"
+            android:targetActivity="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:exported="true" />
+
         <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" />
 
         <activity android:name="com.google.androidbrowserhelper.trusted.WebViewFallbackActivity"
