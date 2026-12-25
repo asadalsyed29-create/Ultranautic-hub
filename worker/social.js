@@ -327,6 +327,35 @@ export class SocialStore extends DurableObject {
     v.jwt.set(aud, { exp, h });
     return h;
   }
+  // ---------- notifications for the Android app (Firebase Cloud Messaging, free with no limits) ----------
+  // The app's address is saved in subs as "fcm:<token>". Google's key for sending (a Firebase service account) is kept
+  // here, given once through /api/social/fcm-setup: only a real key of the hub's own Firebase project is taken.
+  fcmKey() { const r = this.rows(`SELECT v FROM pushkey WHERE k = 'fcm'`)[0]; return r ? JSON.parse(r.v) : null; }
+  async fcmAuth(sa) {
+    const now = Math.floor(Date.now() / 1000);
+    if (!sa && this.ft && this.ft.exp - now > 300) return this.ft.t;
+    sa = sa || this.fcmKey(); if (!sa) return null;
+    const enc = o => b64u(new TextEncoder().encode(JSON.stringify(o)));
+    const body = enc({ alg: 'RS256', typ: 'JWT' }) + '.' + enc({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 });
+    const der = Uint8Array.from(atob(String(sa.private_key).replace(/-----[A-Z ]+-----|\s/g, '')), c => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+    const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(body));
+    const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=' + body + '.' + b64u(sig) });
+    const j = await r.json().catch(() => ({}));
+    if (!j.access_token) return null;
+    this.ft = { t: j.access_token, exp: now + (j.expires_in || 3600) };
+    return j.access_token;
+  }
+  async fcmSend(ep, kind, who, name) {
+    const t = await this.fcmAuth(); if (!t) return;
+    const go = kind === 'msg' ? 'chat' : ['bug', 'idea', 'reply', 'report', 'freport', 'appeal'].includes(kind) ? 'feedback' : ['appealdone', 'warned'].includes(kind) ? 'apps' : kind === 'online' ? 'u=' + who : 'friends';
+    const text = String(name) + (NOTE_TEXT[kind] || '');
+    // data only: the app shows it itself (black hole sound, the UltraNautic Notifications ball, opens the right place)
+    const message = { token: ep.slice(4), data: { title: 'UltraNautic Hub', body: text, go, who: String(who || ''), tag: kind + ':' + who }, android: { priority: 'HIGH', ttl: '86400s' } };
+    const r = await fetch('https://fcm.googleapis.com/v1/projects/ultranautic-a5f48/messages:send', { method: 'POST', headers: { authorization: 'Bearer ' + t, 'content-type': 'application/json' }, body: JSON.stringify({ message }) });
+    if (r.status === 404 || r.status === 400) { const e = await r.text(); if (/UNREGISTERED|INVALID_ARGUMENT|not a valid FCM/.test(e)) this.sql.exec(`DELETE FROM subs WHERE ep = ?`, ep); }
+    else if (!r.ok) console.log('fcm', r.status, await r.text());
+  }
   // tells someone's phones that something happened, unless they are looking at the hub right now
   async notify(uid, kind, who, name) {
     if (this.ctx.getWebSockets(uid).some(ws => (ws.deserializeAttachment() || {}).vis)) return;
@@ -336,6 +365,7 @@ export class SocialStore extends DurableObject {
     if (Math.random() < 0.02) this.sql.exec(`DELETE FROM notes WHERE at < ?`, Date.now() - 2 * 86400000);
     await Promise.all(subs.map(async ({ ep }) => {
       try {
+        if (ep.startsWith('fcm:')) return await this.fcmSend(ep, kind, who, name);
         const r = await fetch(ep, { method: 'POST', headers: { TTL: '86400', Urgency: 'high', Authorization: await this.pushAuth(ep), 'Content-Length': '0' } });
         if (r.status === 404 || r.status === 410) this.sql.exec(`DELETE FROM subs WHERE ep = ?`, ep);
         else if (!r.ok) console.log('push', r.status, await r.text());
@@ -416,6 +446,16 @@ export class SocialStore extends DurableObject {
     // these two need no sign-in: the phone's notification helper has no sign-in, only its own secret push address
     if (path === '/api/social/vapid') return json({ key: (await this.vapid()).pub });
     if (path === '/api/social/namekey') return json((await this.namekey()).pub);
+    // the Firebase key for app notifications: taken only if Google accepts it as a key of the hub's own project
+    if (path === '/api/social/fcm-setup' && req.method === 'POST') {
+      let sa = null; try { sa = JSON.parse(await req.text()); } catch (e) { }
+      if (!sa || !/@ultranautic-a5f48\.iam\.gserviceaccount\.com$/.test(String(sa.client_email || '')) || !sa.private_key) return json({ error: 'not a key of this project' }, 400);
+      sa = { client_email: sa.client_email, private_key: sa.private_key };
+      let t = null; try { t = await this.fcmAuth(sa); } catch (e) { }
+      if (!t) return json({ error: 'Google did not accept this key' }, 400);
+      this.sql.exec(`INSERT OR REPLACE INTO pushkey VALUES ('fcm', ?)`, JSON.stringify(sa));
+      return json({ ok: true });
+    }
     if (path === '/api/social/inbox' && req.method === 'POST') {
       let ep = ''; try { ep = String(JSON.parse(await req.text() || '{}').ep || ''); } catch (e) { }
       const s = this.rows(`SELECT uid, seen FROM subs WHERE ep = ?`, ep)[0];
@@ -526,7 +566,7 @@ export class SocialStore extends DurableObject {
         // phone notifications: save or forget this phone's push address; vis = the hub is on screen right now
         case 'push-on': {
           const ep = String(m.ep || '');
-          if (!okEndpoint(ep)) return re({ error: 'This browser can\'t get notifications.' });
+          if (!okEndpoint(ep) && !/^fcm:[A-Za-z0-9_:-]{60,400}$/.test(ep)) return re({ error: 'This browser can\'t get notifications.' });
           const top = this.rows(`SELECT MAX(id) AS n FROM notes WHERE uid = ?`, uid)[0];
           const s = this.rows(`SELECT uid FROM subs WHERE ep = ?`, ep)[0];
           if (!s || s.uid !== uid) this.sql.exec(`INSERT OR REPLACE INTO subs VALUES (?, ?, ?, ?)`, ep, uid, (top && top.n) || 0, Date.now());

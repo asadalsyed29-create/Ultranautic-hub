@@ -50,7 +50,7 @@ export default {
     // chat, friends and profiles (worker/social.js); the live connection can't send headers, so its token comes as ?t=
     if (u.pathname.startsWith('/api/social/')) {
       // phone notifications: the push key and the notes a phone fetches with its own push address (no sign-in on a phone's helper)
-      if (u.pathname === '/api/social/vapid' || u.pathname === '/api/social/inbox' || u.pathname === '/api/social/namekey') return env.SOCIAL.get(env.SOCIAL.idFromName('social')).fetch(new Request(u.origin + u.pathname, { method: req.method, body: req.method === 'POST' ? await req.text() : undefined }));
+      if (u.pathname === '/api/social/vapid' || u.pathname === '/api/social/inbox' || u.pathname === '/api/social/namekey' || u.pathname === '/api/social/fcm-setup') return env.SOCIAL.get(env.SOCIAL.idFromName('social')).fetch(new Request(u.origin + u.pathname, { method: req.method, body: req.method === 'POST' ? await req.text() : undefined }));
       let t = null; try { t = await checkToken((req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '') || u.searchParams.get('t')); } catch (e) { }
       if (!t) return json({ error: 'Your sign-in ran out. Sign in again.' }, 401);
       const h = new Headers(req.headers); h.set('x-uid', t.sub); h.set('x-admin', (await isAdmin(t)) ? '1' : '0');

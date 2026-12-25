@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.ultranautic.hub"
-    android:versionCode="8"
-    android:versionName="3.0">
-    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -24,6 +21,7 @@
     <!-- appCategory game + isGame: phones list the hub as a game, so Xiaomi Game Turbo and Android's game mode
          can give it full speed; the WebView draws with the GPU -->
     <application
+        android:name=".Hub"
         android:label="UltraNautic Hub"
         android:icon="@mipmap/ic_launcher"
         android:appCategory="game"
@@ -56,5 +54,12 @@
         <activity-alias android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"
             android:targetActivity=".MainActivity" android:exported="true" />
         <receiver android:name=".InstallDone" android:exported="false" />
+        <!-- notifications from the hub's server (friend requests, messages, replies) -->
+        <service android:name=".HubMessaging" android:exported="false">
+            <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
+        </service>
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="hub_blackhole_loud" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_notify" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@android:color/holo_blue_light" />
     </application>
 </manifest>

@@ -96,7 +96,7 @@ const HubChat = (() => {
   function pushPaint() {
     const show = pushCan() && !(pushWanted() && perm() === 'granted');
     for (const id of ['chatPush', 'frPush']) if ($(id)) $(id).style.display = show ? '' : 'none';
-    if ($('setPushT') && inApp()) { $('setPushT').textContent = 'In the app, notifications come through Chrome: turn them on once in the hub in Chrome and they keep coming.'; $('setPush').textContent = 'Turn on'; $('setPush').disabled = true; return; }
+    if ($('setPushT') && inApp()) { const A = window.NauticApp, on = !!(A && A.notifyOn && A.notifyOn()); $('setPushT').textContent = on ? 'On for this app.' : 'Off. Tap Turn on and allow notifications for UltraNautic Hub.'; $('setPush').textContent = on ? 'Phone settings' : 'Turn on'; $('setPush').disabled = !(A && A.askNotify); return; }
     if ($('setPushT')) { $('setPushT').textContent = !pushCan() ? 'This browser can\'t show notifications. On iPhone, add the hub to your Home Screen first.' : pushWanted() && perm() === 'granted' ? 'On for this phone.' : perm() === 'denied' ? 'Blocked. Allow notifications for this site in your browser settings.' : 'Off.'; $('setPush').textContent = pushWanted() && perm() === 'granted' ? 'Turn off' : 'Turn on'; $('setPush').disabled = !pushCan(); }
   }
   // a phone's push service can hang with no answer at all, so every step gives up after a while
@@ -132,14 +132,18 @@ const HubChat = (() => {
     pushPaint();
   }
   // on every connect: make sure this phone's address belongs to whoever is signed in now
-  async function pushSync() { try { if (pushCan() && pushWanted() && perm() === 'granted') { const sub = await pushSub(true); if (sub) await call('push-on', { ep: sub.endpoint }); } } catch (e) { } }
+  async function pushSync() {
+    // the Android app: its own notifications through Firebase (the app hands over its address when it has one)
+    if (inApp()) { const A = window.NauticApp; for (let i = 0; i < 10 && A && A.fcmToken; i++) { const t = A.fcmToken(); if (t) { try { await call('push-on', { ep: 'fcm:' + t }); } catch (e) { } return; } await new Promise(r => setTimeout(r, 3000)); } return; }
+    try { if (pushCan() && pushWanted() && perm() === 'granted') { const sub = await pushSub(true); if (sub) await call('push-on', { ep: sub.endpoint }); } } catch (e) { } }
   // tapping a notification opens the right tab (and the chat with that friend)
-  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
-    const d = e.data || {}; if (!d.hubGo) return;
+  function hubGo(d) {
+    d = d || {}; if (!d.hubGo) return;
     if (/^u=/.test(d.hubGo)) { profile(d.hubGo.slice(2)); return; }
     location.hash = d.hubGo;
     if (d.hubGo === 'chat' && d.who) ask('profile', { uid: d.who }).then(r => openChat(d.who, r.person.name, r.person)).catch(() => { });
-  });
+  }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => hubGo(e.data));
   // notifications are required: the hub stays covered until they are on. Only a phone that really can't get them
   // (no support at all, or its push service keeps failing) gets a way past, and it is told why.
   // step-by-step help for turning notifications on, for each kind of phone and computer
@@ -227,7 +231,7 @@ const HubChat = (() => {
     'Still blocked? In Chrome, tap the three dots, then Settings, then Site settings, then Notifications. Find ultranautic.asadalsyed29.workers.dev under Blocked and set it to Allow.',
     'Come back to the hub. It checks by itself, or tap Check again.',
   ];
-  function pushToggle() { (pushWanted() && perm() === 'granted' ? pushOff() : pushOn()).catch(e => { toast(e.message); pushPaint(); }); }
+  function pushToggle() { if (inApp()) { if (window.NauticApp && NauticApp.askNotify) NauticApp.askNotify(); setTimeout(pushPaint, 1500); return; } (pushWanted() && perm() === 'granted' ? pushOff() : pushOn()).catch(e => { toast(e.message); pushPaint(); }); }
   // ---------- friend chats sent while the lock was on (18 Dec 2026) ----------
   // The lock was taken off the same day; this only opens the few messages sent locked, with the key from log in.
   const Lock = (() => {
@@ -724,5 +728,5 @@ const HubChat = (() => {
   const home = () => ask('home');
   const person = uid => ask('profile', { uid }).then(r => r.person);
   const find = q => ask('search', { q }).then(r => r.people);
-  return { rpc: ask, ban: p => safety('ban', p), warn: p => safety('warn', p), init, shown, profile, profileByName, gate, pushToggle, pushPaint, askPush, here, app, home, person, find, avatar, connect, openChat: (uid, name) => ask('profile', { uid }).then(r => openChat(uid, name, r.person)) };
+  return { go: hubGo, rpc: ask, ban: p => safety('ban', p), warn: p => safety('warn', p), init, shown, profile, profileByName, gate, pushToggle, pushPaint, askPush, here, app, home, person, find, avatar, connect, openChat: (uid, name) => ask('profile', { uid }).then(r => openChat(uid, name, r.person)) };
 })();
