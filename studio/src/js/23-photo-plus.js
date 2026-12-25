@@ -1,4 +1,4 @@
-/* ================= Nautic Studio: Photo extras ================= */
+/* ================= Studio Prism: Photo extras ================= */
 /* one-panel light and color edit, color mixer, color grading, looks, retouch brushes, portrait blur, perspective fix,
    sky, borders, collage, before / after */
 

@@ -8,10 +8,10 @@ const HubHome2 = (() => {
   // released to everyone (user, 2026-12-19)
   const on = () => true;
   const APPS = [
-    { key: 'online', name: 'Nautic Online', open: 'online/?app=1', poster: 'hub/home/poster-online.jpg?v=3', icon: 'icons/v2/online.jpg', still: 'hub/home/lorinix.jpg', verb: 'playing', kind: 'Online world' },
-    { key: 'studio', name: 'Nautic Studio', open: 'studio/', poster: 'hub/home/poster-studio.jpg?v=3', icon: 'icons/v2/studio.jpg', verb: 'making', kind: 'Video, drawing, 3D and music' },
-    { key: 'nauticx', name: 'NauticX', open: 'nauticx/index.html', poster: 'hub/home/poster-nauticx.jpg?v=3', icon: 'icons/v2/nauticx.jpg', verb: 'building', kind: 'Game maker' },
-    { key: 'carrier', name: 'Carrier Night', open: 'carrier/?app=1', poster: 'hub/home/poster-carrier.jpg?v=3', icon: 'icons/v2/carrier.jpg', still: 'hub/home/carrier.jpg', verb: 'playing', kind: 'Survival game', when: () => typeof carrierShown !== 'function' || carrierShown() }
+    { key: 'online', name: 'Horizons', open: 'online/?app=1', poster: 'hub/home/poster-online.jpg?v=3', icon: 'icons/v2/online.jpg', still: 'hub/home/lorinix.jpg', verb: 'playing', kind: 'Online world' },
+    { key: 'studio', name: 'Studio Prism', open: 'studio/', poster: 'hub/home/poster-studio.jpg?v=3', icon: 'icons/v2/studio.jpg', verb: 'making', kind: 'Video, drawing, 3D and music' },
+    { key: 'nauticx', name: 'BuildX', open: 'nauticx/index.html', poster: 'hub/home/poster-nauticx.jpg?v=3', icon: 'icons/v2/nauticx.jpg', verb: 'building', kind: 'Game maker' },
+    { key: 'carrier', name: 'Gulper Night', open: 'carrier/?app=1', poster: 'hub/home/poster-carrier.jpg?v=3', icon: 'icons/v2/carrier.jpg', still: 'hub/home/carrier.jpg', verb: 'playing', kind: 'Survival game', when: () => typeof carrierShown !== 'function' || carrierShown() }
   ];
   const CARRIER_AT = Date.UTC(2027, 0, 25, 21, 0, 0);
   const app = k => APPS.find(a => a.key === k);
@@ -73,13 +73,13 @@ const HubHome2 = (() => {
   }
   function paintGames() {
     if (!$('h2Games')) return; // games by players are only on the Games tab
-    $('h2Games').innerHTML = games.length ? games.slice(0, 12).map(HubGames.tile).join('') + `<button class="gmTile gmMake" data-open="nauticx/index.html?library=1"><div class="im"><b>+</b></div><b>Publish yours</b><i>Make it in NauticX</i></button>`
-      : `<p class="note" style="margin:0">No games yet. Make one in NauticX and tap Publish to the hub in My Games.</p>`;
+    $('h2Games').innerHTML = games.length ? games.slice(0, 12).map(HubGames.tile).join('') + `<button class="gmTile gmMake" data-open="nauticx/index.html?library=1"><div class="im"><b>+</b></div><b>Publish yours</b><i>Make it in BuildX</i></button>`
+      : `<p class="note" style="margin:0">No games yet. Make one in BuildX and tap Publish to the hub in My Games.</p>`;
   }
   // events: things coming up, with a countdown
   function paintEvents() {
     const L = [];
-    if (Date.now() < CARRIER_AT) L.push({ img: 'hub/home/carrier.jpg', at: CARRIER_AT, tag: 'Coming 26 January', title: 'Carrier Night opens', text: 'Your carrier can\'t fly. Be inside before the Space Gulper comes.' });
+    if (Date.now() < CARRIER_AT) L.push({ img: 'hub/home/carrier.jpg', at: CARRIER_AT, tag: 'Coming 26 January', title: 'Gulper Night opens', text: 'Your carrier can\'t fly. Be inside before the Space Gulper comes.' });
     $('h2Events').innerHTML = L.length ? `<div class="hmHead"><h3>Events</h3></div>` + L.map(e => `<div class="h2Ev" style="background-image:url('${esc(e.img)}')"><div class="cd" data-at="${e.at}"></div><div class="in"><div class="hmTag">${esc(e.tag)}</div><b>${esc(e.title)}</b><div>${esc(e.text)}</div></div></div>`).join('') : '';
     tick();
   }
@@ -95,7 +95,7 @@ const HubHome2 = (() => {
     const acts = (data && data.acts) || [];
     if (!data) return;
     $('h2Friends').innerHTML = F.length ? F.slice(0, 12).map(f => {
-      const where = f.here ? 'Nautic Online' : f.app && app(f.app) ? app(f.app).name : f.app === 'modmaker' ? 'Mods' : f.inHub ? 'In the hub' : '';
+      const where = f.here ? 'Horizons' : f.app && app(f.app) ? app(f.app).name : f.app === 'modmaker' ? 'Mods' : f.inHub ? 'In the hub' : '';
       const last = acts.find(a => a.who && a.who.uid === f.uid && a.kind === 'badge'), b = last && HubBadges.get(last.ref);
       const line = where || (b ? 'Earned ' + b.name + ', ' + ago(last.at) : 'Offline');
       return `<div class="hmAct" data-uid="${esc(f.uid)}"><div class="h2Av${f.inHub ? ' on' : ''}">${HubChat.avatar(f, 40)}</div><div class="t"><b>${esc(f.name)}</b><div>${esc(line)}</div></div>${f.here ? `<button class="pri" data-join="${esc(f.here)}">Join</button>` : f.inHub ? `<button data-chat="${esc(f.uid)}" data-name="${esc(f.name)}">Message</button>` : ''}</div>`;

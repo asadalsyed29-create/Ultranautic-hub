@@ -1,4 +1,4 @@
-// Space Fruit Garden: the 650 base seeds and how seeds combine into fruits.
+// Star Garden: the 650 base seeds and how seeds combine into fruits.
 // A base seed = one of 25 alien fruit families (plus space orange, watermelon and banana, the user's picks) x one of 20 space kinds. A combined seed is any 1 to 10 base seeds
 // (repeats allowed); its key is the sorted list of base numbers, e.g. "12.12.305". Everything about the fruit
 // (shape, skin, colours, pattern, glow, plant, name) comes from that key, so the same recipe always grows the same fruit.

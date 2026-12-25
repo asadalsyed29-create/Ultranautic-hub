@@ -1,4 +1,4 @@
-// Space Track Builder: turns track parts into 3D models. Every part is modelled the same way a steel coaster
+// Cosmic Coaster: turns track parts into 3D models. Every part is modelled the same way a steel coaster
 // is put together: two polished running rails, a round painted spine pipe under them, and braces from the
 // rails down to the spine every metre. Special parts add their own pieces (boost lights, launch fins,
 // brake fins, tunnel frames, ring gates). Geometry is built per chunk of 64 parts around the chunk's own

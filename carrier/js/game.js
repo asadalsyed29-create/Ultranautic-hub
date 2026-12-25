@@ -1,4 +1,4 @@
-// Carrier Night: survive on a grounded carrier. Grab things from the depot by day, build and furnish your
+// Gulper Night: survive on a grounded carrier. Grab things from the depot by day, build and furnish your
 // carrier, and be inside before night, when the Space Gulper comes down for anyone still outside.
 (() => {
   const $ = id => document.getElementById(id);
@@ -606,7 +606,7 @@
     return b.slice(0, 400).filter(e => e && (e.t === 'f' || e.t === 'e') && infoOf(e.t, e.id) && isFinite(e.x) && isFinite(e.z) && isFinite(e.y) && isFinite(e.r)).map(e => ({ t: e.t, id: e.id, x: Math.max(-P.W / 2 - 8, Math.min(P.W / 2 + 8, +e.x)), z: Math.max(-5, Math.min(P.D + 10, +e.z)), y: Math.max(0, Math.min(40, +e.y)), r: +e.r }));
   }
   const hello = () => ({ name: save.name, c1: save.c1, c2: save.c2, w: Wardrobe.look(), build: save.build });
-  // a player: Nautic Online's wardrobe look (skin, hat, trail) when it loaded, else the plain striped ball
+  // a player: Horizons's wardrobe look (skin, hat, trail) when it loaded, else the plain striped ball
   const okCol = c => /^#[0-9a-f]{6}$/i.test(c);
   function playerMesh(c1, c2, w) { const L = Wardrobe.ok && (w ? Wardrobe.clean(w) : null); return L ? Wardrobe.avatar(L) : Models.ball(okCol(c1) ? c1 : '#888888', okCol(c2) ? c2 : '#eeeeee'); }
   Wardrobe.setOwner(OWNER); Wardrobe.attach(scene);
@@ -677,7 +677,7 @@
   function myName() { return (OWNER ? account.name : ($('nameInput').value || '').trim().replace(/[<>]/g, '').slice(0, 16)) || ''; }
   if (account && account.name) { $('nameInput').value = account.name; $('nameInput').disabled = true; } else $('nameInput').value = save.name || '';
   $('c1').value = save.c1; $('c2').value = save.c2;
-  // the wardrobe: the same look, coins and unlocks as Nautic Online (the colour boxes stay only if it didn't load)
+  // the wardrobe: the same look, coins and unlocks as Horizons (the colour boxes stay only if it didn't load)
   function wardrobeWorn() {
     const L = Wardrobe.look(); save.c1 = L.color; save.c2 = L.color2; store(); Wardrobe.preview($('ballPrev'));
     if (!me.mesh) return;
@@ -735,7 +735,7 @@
   setInterval(() => { if (server && Net.role === 'keeper') Servers.advertise(server, others.size + 1); }, 20000);
   if (params.get('server')) { const id = params.get('server').split('.')[0]; if (/^[a-z0-9]{6,16}$/.test(id)) server = Servers.get(id) || Servers.put({ id, name: 'Server', vis: 'link', made: Date.now() }); $('playBtn').textContent = 'Join server'; $('playBtn').onclick = () => play(server); }
   Servers.warm();
-  // leave when the app goes to the background for a while, rejoin on return (like Nautic Online)
+  // leave when the app goes to the background for a while, rejoin on return (like Horizons)
   let hiddenT = 0;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { hiddenT = setTimeout(() => { if (Net.role !== 'solo') { Net.leave(); Servers.lobbyLeave(true); Net.role = 'away'; } }, 15000); }

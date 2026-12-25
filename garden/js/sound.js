@@ -1,4 +1,4 @@
-// Space Fruit Garden sound: one looping music track and short sound effects (Web Audio, starts on the first tap).
+// Star Garden sound: one looping music track and short sound effects (Web Audio, starts on the first tap).
 const Sound = (() => {
   const FILES = ['garden', 'take', 'plant', 'harvest', 'combine', 'discover', 'click', 'open', 'grown', 'roll', 'jump', 'land'];
   let ctx = null, musicG, sfxG, buf = {}, music = null, vol = { music: 0.6, sfx: 0.8 };

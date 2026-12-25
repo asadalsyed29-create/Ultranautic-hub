@@ -1,6 +1,6 @@
 // UltraNautic Hub: the reworked Apps section (Outernautica's beta, like the reworked Home). A big swipeable showcase,
 // Games / Create filters, every app as a full card (live players, your badges for it, when you last opened it, what's
-// new), then games by players and mods for Nautic Online. Data: HubChat.home (live counts), HubBadges, HubGames, /api/mods/gallery.
+// new), then games by players and mods for Horizons. Data: HubChat.home (live counts), HubBadges, HubGames, /api/mods/gallery.
 const HubApps2 = (() => {
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -11,19 +11,19 @@ const HubApps2 = (() => {
   const num = n => (n | 0).toLocaleString();
   function ago(t) { const s = Math.max(0, (Date.now() - t) / 1000); if (s < 3600) return 'Opened ' + Math.max(1, Math.floor(s / 60)) + ' min ago'; if (s < 86400) return 'Opened ' + Math.floor(s / 3600) + ' h ago'; const d = Math.floor(s / 86400); return d === 1 ? 'Opened yesterday' : 'Opened ' + d + ' days ago'; }
   const APPS = [
-    { key: 'online', group: 'games', name: 'Nautic Online', kind: 'Online world', open: 'online/?app=1', icon: 'icons/v2/online.jpg', still: 'hub/home/lorinix.jpg', verb: 'playing', btn: 'Play',
+    { key: 'online', group: 'games', name: 'Horizons', kind: 'Online world', open: 'online/?app=1', icon: 'icons/v2/online.jpg', still: 'hub/home/lorinix.jpg', verb: 'playing', btn: 'Play',
       line: 'Explore a big world and floating islands with your friends.', about: 'A big online world: Berekor, the floating isles of Lorinix and secret places to find. Join any server, or make your own.' },
-    { key: 'carrier', group: 'games', name: 'Carrier Night', kind: 'Survival game', open: 'carrier/?app=1', icon: 'icons/v2/carrier.jpg', still: 'hub/home/carrier.jpg', verb: 'playing', btn: 'Play',
+    { key: 'carrier', group: 'games', name: 'Gulper Night', kind: 'Survival game', open: 'carrier/?app=1', icon: 'icons/v2/carrier.jpg', still: 'hub/home/carrier.jpg', verb: 'playing', btn: 'Play',
       line: 'Build your carrier into a home before the Space Gulper comes.', about: 'Your carrier can\'t fly. Grab supplies by day, build rooms and floors, and be inside before night.', when: () => typeof carrierShown !== 'function' || carrierShown() },
     { key: 'chess', group: 'games', name: 'Chess Multiverse', kind: 'Board game', open: 'chess/', icon: 'icons/v2/chess.jpg', still: 'hub/home/chess.jpg', verb: 'playing', btn: 'Play',
       line: 'Play a bot you set up, or break every rule.', about: 'Pick any bot and Elo, move anywhere, spawn and transform pieces, grow the board and watch famous checkmates.' },
-    { key: 'garden', group: 'games', name: 'Space Fruit Garden', kind: 'Garden game', open: 'garden/', icon: 'icons/v2/garden.jpg', still: 'hub/home/garden.jpg', verb: 'gardening', btn: 'Play',
+    { key: 'garden', group: 'games', name: 'Star Garden', kind: 'Garden game', open: 'garden/', icon: 'icons/v2/garden.jpg', still: 'hub/home/garden.jpg', verb: 'gardening', btn: 'Play',
       line: 'Combine space seeds and grow fruits nobody has seen yet.', about: 'Roll round a garden island in space with up to 6 players. 650 free seeds, a combiner for 2 to 10 seeds, and a plot of your own to grow brand new alien fruits.', when: () => typeof gardenShown === 'function' && gardenShown() },
-    { key: 'tracks', group: 'games', name: 'Space Track Builder', kind: 'Building game', open: 'tracks/', icon: 'icons/v2/tracks.jpg', still: 'hub/home/tracks.jpg', verb: 'building tracks', btn: 'Play',
+    { key: 'tracks', group: 'games', name: 'Cosmic Coaster', kind: 'Building game', open: 'tracks/', icon: 'icons/v2/tracks.jpg', still: 'hub/home/tracks.jpg', verb: 'building tracks', btn: 'Play',
       line: 'Build your own space track and ride it in a little spaceship.', about: 'Every player gets a base with a gate to their own track. Free snap-on parts (loops, vertical, boosts and more), up to 5 million of them, and a ship with six speeds.', when: () => typeof tracksShown === 'function' && tracksShown() },
-    { key: 'nauticx', group: 'make', name: 'NauticX', kind: 'Game maker', open: 'nauticx/index.html', icon: 'icons/v2/nauticx.jpg', still: 'hub/home/poster-nauticx.jpg?v=3', verb: 'building', btn: 'Open',
+    { key: 'nauticx', group: 'make', name: 'BuildX', kind: 'Game maker', open: 'nauticx/index.html', icon: 'icons/v2/nauticx.jpg', still: 'hub/home/poster-nauticx.jpg?v=3', verb: 'building', btn: 'Open',
       line: 'Make your own 3D games and publish them to the hub.', about: 'Parts, bots, one-line code, models, animations and GUIs. Publish a game and everyone in the hub can play it.' },
-    { key: 'studio', group: 'make', name: 'Nautic Studio', kind: 'Video, drawing, 3D and music', open: 'studio/', icon: 'icons/v2/studio.jpg', still: 'hub/home/poster-studio.jpg?v=3', verb: 'making', btn: 'Open',
+    { key: 'studio', group: 'make', name: 'Studio Prism', kind: 'Video, drawing, 3D and music', open: 'studio/', icon: 'icons/v2/studio.jpg', still: 'hub/home/poster-studio.jpg?v=3', verb: 'making', btn: 'Open',
       line: 'Animate, draw, edit photos, model in 3D and make music.', about: 'Video editing with keyframes, painting with rulers and symmetry, pro photo tools, 3D models and a music maker, all in one.' }
   ];
   const shownApps = () => APPS.filter(a => !a.when || a.when());
@@ -38,7 +38,7 @@ const HubApps2 = (() => {
       <div class="ap2Head"><h2>Apps and games</h2><span class="hmLive" id="ap2Live"></span></div>
       <div class="ap2Seg" id="ap2Seg"><button data-g="all" class="on">All</button><button data-g="games">Games</button><button data-g="make">Create</button></div>
       <div id="ap2List"></div>
-      <div class="hmHead"><h3>Mods for Nautic Online</h3><button class="hmLink" data-go="mods">Mod Gallery</button></div>
+      <div class="hmHead"><h3>Mods for Horizons</h3><button class="hmLink" data-go="mods">Mod Gallery</button></div>
       <div class="ap2Mods" id="ap2Mods"><p class="note">Loading…</p></div>
     </div>`);
     p.addEventListener('click', onClick);
@@ -77,8 +77,8 @@ const HubApps2 = (() => {
   }
   function paintGames() {
     if (!$('ap2Games')) return; // games by players are only on the Games tab
-    $('ap2Games').innerHTML = games.length ? games.slice(0, 12).map(HubGames.tile).join('') + `<button class="gmTile gmMake" data-open="nauticx/index.html?library=1"><div class="im"><b>+</b></div><b>Publish yours</b><i>Make it in NauticX</i></button>`
-      : `<p class="note" style="margin:0">No games yet. Make one in NauticX and tap Publish to the hub in My Games.</p>`;
+    $('ap2Games').innerHTML = games.length ? games.slice(0, 12).map(HubGames.tile).join('') + `<button class="gmTile gmMake" data-open="nauticx/index.html?library=1"><div class="im"><b>+</b></div><b>Publish yours</b><i>Make it in BuildX</i></button>`
+      : `<p class="note" style="margin:0">No games yet. Make one in BuildX and tap Publish to the hub in My Games.</p>`;
   }
   function paintMods() {
     $('ap2Mods').innerHTML = mods.length ? mods.slice(0, 6).map(m => `<button class="ap2Mod" data-go="mods">${/^data:image\/(jpeg|png|webp);base64,/.test(m.thumb || '') ? `<img src="${esc(m.thumb)}" alt="">` : '<div class="ph"></div>'}<span><b>${esc(m.name)}</b><i>by ${esc(m.by)}</i></span></button>`).join('')

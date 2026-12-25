@@ -1,4 +1,4 @@
-// Space Fruit Garden: floating islands in space. The middle island's stone plaza holds the Seed Storage booth and
+// Star Garden: floating islands in space. The middle island's stone plaza holds the Seed Storage booth and
 // the Seed Combiner; round it float 6 garden islands (one per player in a server), each with a fenced plot of
 // 12 soil beds, joined to the middle by a wooden bridge.
 // Also the sky with its nebula and ringed planet, lanterns, grass and other islands drifting by.

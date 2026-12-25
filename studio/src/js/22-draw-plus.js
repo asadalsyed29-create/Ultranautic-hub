@@ -1,4 +1,4 @@
-/* ================= Nautic Studio: Draw extras ================= */
+/* ================= Studio Prism: Draw extras ================= */
 /* side bar with size / opacity sliders and colors, canvas turn and flip, symmetry, perspective and radial rulers,
    quick straight lines, comic frames, screentones, reference window, time-lapse, more tools */
 

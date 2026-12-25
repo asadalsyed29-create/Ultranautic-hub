@@ -1,4 +1,4 @@
-/* ================= Nautic Studio: sections (Animate, Draw, Photo, 3D Model, 3D Animate, Music) ================= */
+/* ================= Studio Prism: sections (Animate, Draw, Photo, 3D Model, 3D Animate, Music) ================= */
 const STUDIO_SECS = [['animate', 'Animate', 'video'], ['draw', 'Draw', 'dbrush'], ['photo', 'Photo', 'image'], ['model', '3D Model', 'cube3'], ['anim3d', '3D Animate', 'orbit3'], ['music', 'Music', 'audio']];
 Object.assign(ICONS, {
   cube3: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',

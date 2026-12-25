@@ -1,4 +1,4 @@
-# Space Fruit Garden music: played by real recorded instruments (the MuseScore General sample set through fluidsynth).
+# Star Garden music: played by real recorded instruments (the MuseScore General sample set through fluidsynth).
 # A seamless garden loop plus short stings for growing, combining and finding a new fruit.
 # usage: python3 tools/music.py audio   (needs: pip mido, apt fluidsynth fluid-soundfont-gm, ffmpeg, numpy)
 import mido, random, subprocess, sys, os, numpy as np, wave

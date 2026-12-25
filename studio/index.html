@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#121316">
-<title>Nautic Studio</title>
+<title>Studio Prism</title>
 <link rel="icon" href="icons/nautic10-192.png">
 <link rel="apple-touch-icon" href="icons/nautic10-touch.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -373,7 +373,7 @@ textarea.txt{height:76px;padding:6px 7px;resize:vertical;line-height:1.35}
 #wbar .wlab{font-size:12px;color:var(--tx);background:rgba(20,22,26,.88);padding:5px 8px;border:1px solid var(--line)}
 #wbar .wstep{width:30px;padding:0}
 
-/* ================= Nautic Studio look: plain, flat, square ================= */
+/* ================= Studio Prism look: plain, flat, square ================= */
 :root{
   --bg:#0f1012;--p1:#16171a;--p2:#1b1d21;--p3:#24272c;--p4:#2e3238;--line:#2a2d33;--line2:#3a3e46;
   --tx:#e8e9ec;--dim:#959aa3;--dim2:#666b74;--acc:#4c9dff;--acc-d:#3478c8;--acc-t:#06192e;--warn:#ff6a4d;
@@ -555,7 +555,7 @@ textarea.txt{height:76px;padding:6px 7px;resize:vertical;line-height:1.35}
 /* ---------- Music ---------- */
 #smusic{position:fixed;inset:0;z-index:650;background:var(--bg);display:flex;flex-direction:column}
 .musframe{flex:1;width:100%;border:0;display:block;background:var(--bg)}
-/* ---------- Nautic Online export ---------- */
+/* ---------- Horizons export ---------- */
 .nxcode{width:100%;min-height:120px;background:var(--p2);border:1px solid var(--line);color:var(--tx);font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;padding:7px;resize:vertical;outline:0;margin:6px 0}
 .nxmsg div{font-size:12px;padding:2px 0}
 .nxmsg .ok{color:#5abf7a}.nxmsg .bad{color:#ff6b5f}.nxmsg .warn{color:#e3b04a}
@@ -573,7 +573,7 @@ textarea.txt{height:76px;padding:6px 7px;resize:vertical;line-height:1.35}
 <div id="app">
   <header id="top">
     <button class="tb" id="bHub" title="Back to the hub" style="display:none;width:auto;padding:0 10px">Hub</button>
-    <div class="brand"><img src="icons/nautic10-64.png" alt=""><span>Nautic Studio</span></div>
+    <div class="brand"><img src="icons/nautic10-64.png" alt=""><span>Studio Prism</span></div>
     <input id="pname" value="Untitled project" spellcheck="false">
     <button class="tb" id="bUndo" title="Undo (Ctrl+Z)" data-i="undo"></button>
     <button class="tb" id="bRedo" title="Redo (Ctrl+Shift+Z)" data-i="redo"></button>
@@ -7132,9 +7132,9 @@ function editorStart(mode) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
 })();
 
-/* ================= Nautic Studio: shell (name, storage, tool rail) ================= */
+/* ================= Studio Prism: shell (name, storage, tool rail) ================= */
 const STUDIO_VER = 22;
-document.title = 'Nautic Studio';
+document.title = 'Studio Prism';
 Object.assign(ICONS, {
   shape: 'M4 4h7v7H4zM17.5 4.5l3.5 6h-7zM17.5 20a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM4 14h7v6H4z',
   cam: 'M3 7h11v10H3zM14 10l7-3v10l-7-3',
@@ -7271,7 +7271,7 @@ function insScrollTo(title) {
 /* ---------- the header: name, version ---------- */
 (function studioHeader() {
   const go = () => {
-    const br = $('#top .brand span'); if (br) br.textContent = 'Nautic Studio';
+    const br = $('#top .brand span'); if (br) br.textContent = 'Studio Prism';
     const v = h('span', { class: 'betatag' }, 'Beta'); const brand = $('#top .brand'); if (brand && !$('.betatag')) brand.append(v);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
@@ -7296,7 +7296,7 @@ function insScrollTo(title) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && AC && AC.state !== 'running') go(); });
 })();
 
-/* ================= Nautic Studio: Animate extras ================= */
+/* ================= Studio Prism: Animate extras ================= */
 /* shape layers, camera layer, follow (parenting), motion blur, mask-the-layer-below, voice effects, markers, beats, guides */
 
 /* ---------- shape layers ---------- */
@@ -7586,7 +7586,7 @@ function drawGuides(x, ox, oy, w, hh) {
   x.restore();
 }
 
-/* ================= Nautic Studio: Draw extras ================= */
+/* ================= Studio Prism: Draw extras ================= */
 /* side bar with size / opacity sliders and colors, canvas turn and flip, symmetry, perspective and radial rulers,
    quick straight lines, comic frames, screentones, reference window, time-lapse, more tools */
 
@@ -7925,7 +7925,7 @@ async function tlRender(secs, how) {
   else { const m = await addMedia(blob, 'Time-lapse.' + ext); if (m) { const old = T; addMediaClip(m, false); T = old; toast('Time-lapse is on the video timeline'); } }
 }
 
-/* ================= Nautic Studio: Photo extras ================= */
+/* ================= Studio Prism: Photo extras ================= */
 /* one-panel light and color edit, color mixer, color grading, looks, retouch brushes, portrait blur, perspective fix,
    sky, borders, collage, before / after */
 
@@ -8133,7 +8133,7 @@ buildDrawUI = (orig => function () {
 })(buildDrawUI);
 openDraw = (orig => async function () { DW.orig = null; DW.comparing = false; return orig.apply(this, arguments); })(openDraw);
 
-/* ================= 3D shapes and whole-mesh tools (from NauticX's mesh maker) ================= */
+/* ================= 3D shapes and whole-mesh tools (from BuildX's mesh maker) ================= */
 const M3 = (function () {
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
  cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],len=a=>Math.hypot(a[0],a[1],a[2]),norm=a=>{const l=len(a)||1;return [a[0]/l,a[1]/l,a[2]/l];},
@@ -8250,7 +8250,7 @@ const ONE={
 return {SHAPES,ICON,NAMES,TOOLS,ONE,fit,lathe,extrude,sweep,cubeMesh,subdivide,normals};
 })();
 
-/* ================= Nautic Studio: 3D Model and 3D Animate ================= */
+/* ================= Studio Prism: 3D Model and 3D Animate ================= */
 /* one shared scene: build it in 3D Model, move it over time in 3D Animate. Everything stays on this device. */
 const S3 = { on: false, mode: 'model', scene: null, sel: null, tool: 'move', axis: 'free', snap: false, undo: [], redo: [], t: 0, playing: false, pts: false, soft: 30 };
 function s3New() { return { v: 1, objs: [], cam: { tx: 0, ty: .6, tz: 0, yaw: .7, pitch: .45, dist: 7, fov: 50 }, camKf: [], dur: 6, fps: 30, sky: 'day', ground: true, sun: 60, sunAng: 40 }; }
@@ -8649,7 +8649,7 @@ function s3FileMenu(anchor) {
 function s3World(o) { const me = S3T.meshes.get(o.id); me.updateMatrixWorld(); const M = o.mesh || M3.SHAPES[o.shape].make(o.q), w = new THREE.Vector3(); return { v: M.v.map(p => { w.set(...p).applyMatrix4(me.matrixWorld); return [w.x, w.y, w.z]; }), t: M.t }; }
 function s3Export(kind) {
   const objs = S3.scene.objs.filter(o => o.vis !== false && !s3IsHelper(o)); if (!objs.length) return toast('Nothing to save');
-  if (kind === 'obj') { let s = '# Nautic Studio\n', base = 1; for (const o of objs) { const W = s3World(o); s += 'o ' + o.name.replace(/\s+/g, '_') + '\n'; for (const p of W.v) s += 'v ' + p.map(x => x.toFixed(5)).join(' ') + '\n'; for (const t of W.t) s += 'f ' + t.map(i => i + base).join(' ') + '\n'; base += W.v.length; } downloadBlob(new Blob([s], { type: 'text/plain' }), 'model.obj'); }
+  if (kind === 'obj') { let s = '# Studio Prism\n', base = 1; for (const o of objs) { const W = s3World(o); s += 'o ' + o.name.replace(/\s+/g, '_') + '\n'; for (const p of W.v) s += 'v ' + p.map(x => x.toFixed(5)).join(' ') + '\n'; for (const t of W.t) s += 'f ' + t.map(i => i + base).join(' ') + '\n'; base += W.v.length; } downloadBlob(new Blob([s], { type: 'text/plain' }), 'model.obj'); }
   else { let n = 0; const tris = []; for (const o of objs) { const W = s3World(o); for (const t of W.t) tris.push(t.map(i => W.v[i])); } const buf = new ArrayBuffer(84 + tris.length * 50), dv = new DataView(buf); dv.setUint32(80, tris.length, true); let off = 84; for (const [a, b, c] of tris) { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; for (const f of [nx / l, -nz / l, ny / l, a[0], -a[2], a[1], b[0], -b[2], b[1], c[0], -c[2], c[1]]) { dv.setFloat32(off, f, true); off += 4; } off += 2; } downloadBlob(new Blob([buf], { type: 'model/stl' }), 'model.stl'); }
   toast('Saved');
 }
@@ -8760,7 +8760,7 @@ async function s3VideoDone(how, blob, ext) {
   else { let m = null; try { m = await addMedia(blob, '3D animation.' + ext); } catch (e) { toast('The video could not be opened here, so it was saved to your device'); downloadBlob(blob, '3d-animation.' + ext); return; } close3D(); studioGo('animate'); if (m) addMediaClip(m, false); toast('The 3D animation is on the timeline'); }
 }
 
-/* ================= Nautic Studio: sections (Animate, Draw, Photo, 3D Model, 3D Animate, Music) ================= */
+/* ================= Studio Prism: sections (Animate, Draw, Photo, 3D Model, 3D Animate, Music) ================= */
 const STUDIO_SECS = [['animate', 'Animate', 'video'], ['draw', 'Draw', 'dbrush'], ['photo', 'Photo', 'image'], ['model', '3D Model', 'cube3'], ['anim3d', '3D Animate', 'orbit3'], ['music', 'Music', 'audio']];
 Object.assign(ICONS, {
   cube3: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
@@ -8962,8 +8962,8 @@ s3PWorld = (orig => function (b) {
 // Points work on smooth and low poly shapes
 s3ToolBar = (orig => function () { orig.apply(this, arguments); if (s3Style() === 'block') { const b = [...$$('.s3chip', S3.root)].find(x => x.textContent === 'Points'); if (b) b.remove(); } })(s3ToolBar);
 
-/* ================= 3D: send models to Nautic Online ================= */
-/* ---------- the real NauticX command list (every command in the model code is checked) ---------- */
+/* ================= 3D: send models to Horizons ================= */
+/* ---------- the real BuildX command list (every command in the model code is checked) ---------- */
 let NX_CMDS = null;
 async function nxCmds() {
   if (NX_CMDS) return NX_CMDS;
@@ -8975,11 +8975,11 @@ async function nxCheck(text) {
   const C = await nxCmds(), errs = [];
   String(text || '').split('\n').forEach((raw, i) => { const s = raw.trim(); if (!s || s.startsWith('--') || s.startsWith('//')) return; if (!s.startsWith('#')) { errs.push(`Line ${i + 1}: starts without #`); return; }
     let p = s.slice(1).split('=').map(x => x.trim()), name = p[0].toLowerCase().replace(/\s+/g, '_'); if (/^line\d+$/.test(name)) name = (p[2] || '').toLowerCase();
-    if (!C.has(name)) { errs.push(`Line ${i + 1}: #${p[0]} is not a NauticX command`); return; }
-    if ((name === 'if' || name === 'on') && p.length >= 4) { const c = (p[name === 'if' ? 3 : 2] || '').toLowerCase(); if (c && !C.has(c)) errs.push(`Line ${i + 1}: #${c} is not a NauticX command`); } });
+    if (!C.has(name)) { errs.push(`Line ${i + 1}: #${p[0]} is not a BuildX command`); return; }
+    if ((name === 'if' || name === 'on') && p.length >= 4) { const c = (p[name === 'if' ? 3 : 2] || '').toLowerCase(); if (c && !C.has(c)) errs.push(`Line ${i + 1}: #${c} is not a BuildX command`); } });
   return { errs };
 }
-/* ---------- the scene as blocks (for the Blocky Nautic Online export) ---------- */
+/* ---------- the scene as blocks (for the Blocky Horizons export) ---------- */
 // each visible object becomes cubes in world space; same-colour cubes are joined into bigger boxes
 function s3SceneBoxes(res) {
   const out = [];
@@ -9008,25 +9008,25 @@ function s3Greedy(G) {
 
 function s3NxPick(onPick) {
   nxCmds().then(C => {
-    const box = h('div'), q = h('input', { class: 'txt', placeholder: 'Search NauticX commands' }), list = h('div', { class: 'nxlist' }); let m_;
+    const box = h('div'), q = h('input', { class: 'txt', placeholder: 'Search BuildX commands' }), list = h('div', { class: 'nxlist' }); let m_;
     const fill = () => { list.innerHTML = ''; const s = q.value.toLowerCase().trim(); let n = 0; const names = [...C.keys()].sort(); for (const k of names) { if (s && !k.includes(s)) continue; if (n++ > 150) break; list.append(h('div', { class: 'opt', onclick: () => { m_.close(); onPick('#' + k); } }, '#' + k, h('small', null, C.get(k)))); } };
     q.addEventListener('input', fill); q.addEventListener('keydown', e => e.stopPropagation()); box.append(q, list); fill();
-    m_ = modal('NauticX commands (' + C.size + ')', box, [{ l: 'Close' }], { width: 440 });
+    m_ = modal('BuildX commands (' + C.size + ')', box, [{ l: 'Close' }], { width: 440 });
   }).catch(() => toast('Could not load the command list'));
 }
 
-/* ---------- Nautic Online: the model becomes a NauticX mod, which Nautic Online runs ---------- */
+/* ---------- Horizons: the model becomes a BuildX mod, which Horizons runs ---------- */
 async function s3OnlineExport() {
   const objs = S3.scene.objs.filter(o => o.vis !== false && !s3IsHelper(o)); if (!objs.length) { toast('Add a shape first'); return; }
   let code = ''; try { code = (JSON.parse(await dbGet('kv', 'mcopts') || '{}').rules) || ''; } catch (e) { }
   let name = (s3SelObj() || objs[0]).name, U = 4;
   const ta = h('textarea', { class: 'nxcode', spellcheck: 'false' }); ta.value = code; ta.addEventListener('keydown', e => e.stopPropagation());
-  const msg = h('div', { class: 'nxmsg' }), check = async () => { const r = await nxCheck(ta.value); msg.innerHTML = ''; for (const e of r.errs) msg.append(h('div', { class: 'bad' }, e)); if (!r.errs.length) msg.append(h('div', { class: 'ok' }, 'All commands are real NauticX commands')); };
+  const msg = h('div', { class: 'nxmsg' }), check = async () => { const r = await nxCheck(ta.value); msg.innerHTML = ''; for (const e of r.errs) msg.append(h('div', { class: 'bad' }, e)); if (!r.errs.length) msg.append(h('div', { class: 'ok' }, 'All commands are real BuildX commands')); };
   ta.addEventListener('input', () => { clearTimeout(ta._t); ta._t = setTimeout(check, 300); }); check();
   const ni = h('input', { class: 'txt', value: name }); ni.addEventListener('input', () => name = ni.value); ni.addEventListener('keydown', e => e.stopPropagation());
-  modal('Make it a Nautic Online model', h('div', null, row('Name', ni), rangeRow('Studs per unit', { min: 1, max: 20, step: .5, value: U, dec: 1, onInput: v => U = v }),
-    h('div', { class: 'hint' }, 'NauticX code for the model (every command is checked). It runs in Nautic Online and NauticX.'), ta, h('div', { class: 'brow' }, h('button', { class: 'btn sm', onclick: () => s3NxPick(c => { ta.value += (ta.value && !ta.value.endsWith('\n') ? '\n' : '') + c; check(); }) }, 'Insert a NauticX command')), msg,
-    h('div', { class: 'hint' }, 'It is saved to My Mods, so you can turn it on in Nautic Online (and open it in NauticX). Blocky models become block parts, Normal and Low poly models become mesh parts.')),
+  modal('Make it a Horizons model', h('div', null, row('Name', ni), rangeRow('Studs per unit', { min: 1, max: 20, step: .5, value: U, dec: 1, onInput: v => U = v }),
+    h('div', { class: 'hint' }, 'BuildX code for the model (every command is checked). It runs in Horizons and BuildX.'), ta, h('div', { class: 'brow' }, h('button', { class: 'btn sm', onclick: () => s3NxPick(c => { ta.value += (ta.value && !ta.value.endsWith('\n') ? '\n' : '') + c; check(); }) }, 'Insert a BuildX command')), msg,
+    h('div', { class: 'hint' }, 'It is saved to My Mods, so you can turn it on in Horizons (and open it in BuildX). Blocky models become block parts, Normal and Low poly models become mesh parts.')),
     [{ l: 'Cancel' }, { l: 'Save to My Mods', pri: 1, onClick: async () => { const r = await nxCheck(ta.value); if (r.errs.length) { toast(r.errs[0]); return; } s3OnlineSave(name, U, ta.value); } }], { width: 520 });
 }
 function s3OnlineSave(name, U, code) {
@@ -9035,7 +9035,7 @@ function s3OnlineSave(name, U, code) {
   let minY = Infinity;
   if (s3Style() === 'block') {
     for (const g of s3SceneBoxes(S3.scene.vox || 16)) for (const b of g.boxes) { minY = Math.min(minY, b.y); items.push({ id: nid++, cls: 'Part', name: g.o.name, parent: model.id, props: Object.assign({}, base, { Shape: 'Block', Position: [(b.x + b.w / 2) * U, (b.y + b.h / 2) * U, (b.z + b.d / 2) * U], Size: [b.w * U, b.h * U, b.d * U], Orientation: [0, 0, 0], Color: '#' + b.c.toString(16).padStart(6, '0') }), code: '' }); }
-    if (items.length > 3001) { toast('Too many blocks for Nautic Online. Lower Cubes per unit in World.'); return; }
+    if (items.length > 3001) { toast('Too many blocks for Horizons. Lower Cubes per unit in World.'); return; }
   } else {
     for (const o of S3.scene.objs) {
       if (o.vis === false || s3IsHelper(o)) continue; const M = s3MeshFor(o); let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (const p of M.v) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p[k]); mx[k] = Math.max(mx[k], p[k]); }
@@ -9051,11 +9051,11 @@ function s3OnlineSave(name, U, code) {
   let L = []; try { L = JSON.parse(localStorage.getItem('nauticx-mod-library') || '[]'); } catch (e) { }
   const thumb = (() => { try { const c = s3Shot(320, 180); return c.toDataURL('image/jpeg', .62); } catch (e) { return ''; } })();
   L.unshift({ id, name: name || 'Model', date: Date.now(), thumb, data: JSON.stringify({ S, nextId: nid }), parts: items.length - 1, bots: 0 });
-  try { localStorage.setItem('nauticx-mod-library', JSON.stringify(L)); toast('Saved to My Mods. Turn it on in Nautic Online.', 4000); } catch (e) { toast('Not enough space on this device to save it'); }
+  try { localStorage.setItem('nauticx-mod-library', JSON.stringify(L)); toast('Saved to My Mods. Turn it on in Horizons.', 4000); } catch (e) { toast('Not enough space on this device to save it'); }
 }
-// File menu and Send get the Nautic Online choice
-s3FileMenu = (orig => function (anchor) { orig.apply(this, arguments); const list = $('.phmenu', curPop && curPop.el || document); if (!list) return; list.prepend(h('div', { class: 'opt', onclick: () => { closePop(); s3OnlineExport(); } }, 'Make it a Nautic Online model')); })(s3FileMenu);
-s3SendMenu = (orig => function () { orig.apply(this, arguments); const g = $('.modal:last-of-type .ebigs') || [...$$('.modal .ebigs')].pop(); if (!g) return; const big = (ic, l, sub, f) => h('button', { class: 'ebig', onclick: () => { const bg = g.closest('.modal-bg'); if (bg) bg.remove(); f(); } }, h('span', { html: icon(ic) }), h('b', null, l), h('small', null, sub)); g.append(big('cube3', 'Nautic Online', 'As a model in My Mods', s3OnlineExport)); })(s3SendMenu);
+// File menu and Send get the Horizons choice
+s3FileMenu = (orig => function (anchor) { orig.apply(this, arguments); const list = $('.phmenu', curPop && curPop.el || document); if (!list) return; list.prepend(h('div', { class: 'opt', onclick: () => { closePop(); s3OnlineExport(); } }, 'Make it a Horizons model')); })(s3FileMenu);
+s3SendMenu = (orig => function () { orig.apply(this, arguments); const g = $('.modal:last-of-type .ebigs') || [...$$('.modal .ebigs')].pop(); if (!g) return; const big = (ic, l, sub, f) => h('button', { class: 'ebig', onclick: () => { const bg = g.closest('.modal-bg'); if (bg) bg.remove(); f(); } }, h('span', { html: icon(ic) }), h('b', null, l), h('small', null, sub)); g.append(big('cube3', 'Horizons', 'As a model in My Mods', s3OnlineExport)); })(s3SendMenu);
 
 /* ================= Effects pack: many more effects and transitions, each its own small GPU program ================= */
 // An effect here has: n (name), cat (group), ps / ch / col like the older effects, and g = the body of
@@ -9433,7 +9433,7 @@ photoApply = (orig => function (src, op, v) { if (op === 'chroma') return chroma
 // Photo: a filter
 FILT.chroma = { g: 'Other', n: 'Chroma key', ps: [PC('col', 'Color to remove', '#00ff00'), P_('sim', 'Range', 0, 100, 35, '%'), P_('soft', 'Edge softness', 0, 100, 20, '%'), P_('spill', 'Clean colored edges', 0, 100, 50, '%')], c: (cv, p) => chromaKeyCanvas(cv, p.col, p.sim, p.soft, p.spill) };
 
-/* ================= Nautic Studio: 3D lights and particles ================= */
+/* ================= Studio Prism: 3D lights and particles ================= */
 /* lights (bulb and spot) and particle makers are scene objects with no faces of their own: exports, joins and the
    blocky look skip them; a small marker shows where they are while editing and hides in pictures and videos */
 
@@ -9599,7 +9599,7 @@ s3PObj = (orig => function (b, o) {
 // no material or mesh tabs for lights and particles
 s3Panel = (orig => function () { const o = s3SelObj(); if (o && s3IsHelper(o) && (S3TAB === 'mat' || S3TAB === 'tools')) S3TAB = 'obj'; orig.apply(this, arguments); if (o && s3IsHelper(o) && S3.side) for (const bt of $$('.s3tabs button', S3.side)) if (bt.textContent === 'Material' || bt.textContent === 'Mesh') bt.remove(); })(s3Panel);
 
-/* ================= Nautic Studio: speed curves (speed ramps) for video clips ================= */
+/* ================= Studio Prism: speed curves (speed ramps) for video clips ================= */
 /* c.ramp = { id, pts: [[x 0..1 along the clip, speed multiplier], ...] }; the clip keeps the same piece of the source,
    so the clip gets longer or shorter when the curve is slower or faster on average */
 
@@ -9716,7 +9716,7 @@ speedRow = (orig => function (c) {
   const wrap = h('div', null, r, rampRow(c)); return wrap;
 })(speedRow);
 
-/* ================= Nautic Studio: frame-by-frame animation in Draw ================= */
+/* ================= Studio Prism: frame-by-frame animation in Draw ================= */
 /* every layer is a frame unless it is marked "Show on every frame" (backgrounds, ground lines);
    onion skin shows the frame before in red and the frame after in blue; the result goes to Animate as a looping clip */
 
@@ -9840,7 +9840,7 @@ async function dwAnimSave() {
   const blob = await makeApng(await dwAnimFrames(), DW.anim.fps || 12), a = h('a', { href: URL.createObjectURL(blob), download: (DW.name || 'animation') + '.png' }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
-/* ================= Nautic Studio: motion tracking ================= */
+/* ================= Studio Prism: motion tracking ================= */
 /* pick a spot in a video, the app follows it frame by frame (patch matching on a small grey copy),
    then the chosen layer gets position keys so it sticks to that spot */
 
@@ -9951,7 +9951,7 @@ insMotion = (orig => function (b, c) {
     (c.kf.x && c.kf.x.length > 2) ? h('button', { class: 'btn sm', style: { marginLeft: '6px' }, onclick: () => { c.kf.x = []; c.kf.y = []; chg(true); renderInspector(); } }, 'Clear position keys') : null]));
 })(insMotion);
 
-/* ================= Nautic Studio: auto captions ================= */
+/* ================= Studio Prism: auto captions ================= */
 /* speech to text runs on the phone (Whisper through transformers.js, downloaded once and kept by the browser),
    so it is free with no limits; each spoken line becomes a text layer on a captions track */
 
@@ -10037,7 +10037,7 @@ function capDialog(c) {
 }
 panelText = (orig => function (b) { orig.apply(this, arguments); const first = b.firstChild; b.insertBefore(h('button', { class: 'btn wide', style: { marginTop: '6px' }, onclick: () => capDialog(selClip && selClip()) }, 'Auto captions from speech'), first ? first.nextSibling : null); })(panelText);
 
-/* ================= Nautic Studio: joints for posing (simple bones) ================= */
+/* ================= Studio Prism: joints for posing (simple bones) ================= */
 /* any part can be attached to another part and given a joint point: turning the parent part swings everything
    attached to it around its joint, so arms, legs, heads and tails can be posed and keyed in 3D Animate.
    An attached part's Place and Turn are measured from its parent's joint. */
@@ -10134,7 +10134,7 @@ s3Snap = (orig => function () {
   try { return orig.apply(this, arguments); } finally { d.o.pos = w.pos; d.o.rot = w.rot; d.o.parent = null; }
 })(s3Snap);
 
-/* ================= Nautic Studio: layer groups ================= */
+/* ================= Studio Prism: layer groups ================= */
 /* a group is an invisible layer that its members follow: move, turn, size, fade or keyframe the group and
    every layer in it goes along. Pick two or more layers and tap Group. Ungroup keeps them where they are. */
 
@@ -10255,7 +10255,7 @@ renderInspector = (orig => function () {
   return orig.apply(this, arguments);
 })(renderInspector);
 
-/* ================= Nautic Studio: value graph (keyframe curve editor over the whole clip) ================= */
+/* ================= Studio Prism: value graph (keyframe curve editor over the whole clip) ================= */
 /* shows how a property changes over the clip: every keyframe is a square you can drag sideways (time) and
    up and down (value). Tap the line to add a key, tap a key twice to remove it. The curve between keys
    still follows each key's own motion (Even, Smooth, Slow start...). */
@@ -10308,7 +10308,7 @@ insKeys = (orig => function (b, c) {
   if (first) first.append(btn); else b.append(btn);
 })(insKeys);
 
-/* ================= Nautic Studio: smooth skin (one mesh that bends over joints) ================= */
+/* ================= Studio Prism: smooth skin (one mesh that bends over joints) ================= */
 /* build a character from joint parts (the "bones"), put one smooth body mesh over them and tap Bend with the
    joints: from then on every point of the body follows the nearby joints, blended softly where two meet, so
    elbows and knees bend in a smooth curve instead of two hard pieces. */
@@ -10415,7 +10415,7 @@ s3PObj = (orig => function (b, o) {
   b.append(grp('Smooth skin', rows));
 })(s3PObj);
 
-/* ================= Nautic Studio: cloth and water ================= */
+/* ================= Studio Prism: cloth and water ================= */
 /* Cloth: a sheet that falls, drapes over other parts, lands on the ground, flaps in the wind and can hang from
    its top edge, its corners or from another part (a cape on a character). Water: a surface with calm waves
    that ripples and makes wakes when parts move through it. Both are worked out in 3D Animate from the start of
@@ -10609,7 +10609,7 @@ s3PObj = (orig => function (b, o) {
   on('runExport', () => earn('studio.export'));
 })();
 
-/* ================= Nautic Studio: Draw > Trace ================= */
+/* ================= Studio Prism: Draw > Trace ================= */
 /* Add a picture the normal way (Draw on a photo, Draw on picture, or Photo > Place a photo as a new layer),
    then pick the part of it to trace (tap a shape or draw around it) and trace it onto a new layer.
    DW.trSrc = id of the layer traced from, DW.trPick = { m: 0/1 per pixel, cv: preview } */
@@ -10831,7 +10831,7 @@ function trSmooth(p) {
 }
 openDraw = (orig => function () { DW.trPick = null; DW.trSrc = null; DW.trLasso = null; return orig.apply(this, arguments); })(openDraw);
 
-/* ================= Nautic Studio: Draw / Photo gallery (shown in the UltraNautic Hub's Gallery tab too) ================= */
+/* ================= Studio Prism: Draw / Photo gallery (shown in the UltraNautic Hub's Gallery tab too) ================= */
 /* Done saves the picture (all its layers) to the Gallery on this device. It only goes into the video when you
    press "Add to video", or when it came from the video in the first place (Draw on picture / Edit drawing).
    Gallery = IndexedDB 'nautic-studio-gallery', store 'art': { id, name, mode, w, h, at, thumb, flat (the finished picture), anim, layers: [{ ...meta, png, maskPng }] } */
@@ -10998,7 +10998,7 @@ for (const k of ['clone', 'healb']) PH_H[k].down = (orig => function (p, e) {
   return orig.apply(this, arguments);
 })(PH_H[k].down);
 
-/* ================= 3D: send the model to NauticX (it shows in NauticX's Toolbox > Nautic Studio) ================= */
+/* ================= 3D: send the model to BuildX (it shows in BuildX's Toolbox > Studio Prism) ================= */
 // Both apps live on the same site, so they share this IndexedDB. One record per model name (sending again replaces it).
 const NXM_DB = 'nauticx-studio-models';
 function nxmDb() {
@@ -11011,7 +11011,7 @@ async function nxmPut(rec) {
   try { const bc = new BroadcastChannel(NXM_DB); bc.postMessage('changed'); bc.close(); } catch (e) { }
 }
 
-/* ---- texture: NauticX puts a mesh texture on a sheet of 6 squares (top / left front right back / bottom).
+/* ---- texture: BuildX puts a mesh texture on a sheet of 6 squares (top / left front right back / bottom).
    Each square is the part seen straight on from that side, so we draw the model from each side into its square. ---- */
 const NXM_CELL = { '+y': [1, 0], '-x': [0, 1], '+z': [1, 1], '+x': [2, 1], '-z': [3, 1], '-y': [1, 2] };
 const NXM_VIEW = { // where the camera sits, its up, and which axes go across / up the square
@@ -11027,7 +11027,7 @@ function nxmBake(o, mn, mx) {
   const geo = s3Geom(o), mesh = new THREE.Mesh(geo, mat), sc = new THREE.Scene(); sc.add(mesh);
   const rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 });
   const oldRT = R.getRenderTarget(), oldCol = new THREE.Color(), oldA = R.getClearAlpha(); R.getClearColor(oldCol);
-  const ctr = [0, 1, 2].map(k => (mn[k] + mx[k]) / 2), sz = [0, 1, 2].map(k => Math.max(1e-4, mx[k] - mn[k])), grow = 1 + 2 * (.02 / .96); // NauticX leaves a 2% edge in each square
+  const ctr = [0, 1, 2].map(k => (mn[k] + mx[k]) / 2), sz = [0, 1, 2].map(k => Math.max(1e-4, mx[k] - mn[k])), grow = 1 + 2 * (.02 / .96); // BuildX leaves a 2% edge in each square
   R.setRenderTarget(rt); R.setClearColor(keyed ? 0x000000 : new THREE.Color(o.mat.color), keyed ? 0 : 1); R.clear();
   rt.scissorTest = true;
   for (const side in NXM_CELL) {
@@ -11049,7 +11049,7 @@ function nxmBake(o, mn, mx) {
   return keyed ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', .9);
 }
 
-/* ---- the model as NauticX parts (same parts as the Nautic Online export, but placed round the middle so it lands where you put it) ---- */
+/* ---- the model as BuildX parts (same parts as the Horizons export, but placed round the middle so it lands where you put it) ---- */
 function nxmParts(U) {
   const parts = [], base = { Anchored: true, CanCollide: true, CanTouch: true, Locked: false, Transparency: 0, Reflectance: 0, Material: 'Plastic', Density: .7, Friction: .3, Elasticity: .5 };
   const r3 = x => Math.round(x * 1e4) / 1e4;
@@ -11064,7 +11064,7 @@ function nxmParts(U) {
       const sz = mx.map((v, k) => Math.max(1e-4, v - mn[k])), mid = mx.map((v, k) => (v + mn[k]) / 2);
       const me = S3T.meshes.get(o.id); me.updateMatrixWorld(); me.matrixWorld.decompose(P, Q, Sc);
       const wc = new THREE.Vector3(...mid).applyMatrix4(me.matrixWorld);
-      E.setFromQuaternion(Q, 'YXZ'); // NauticX turns parts Y, then X, then Z (like Roblox)
+      E.setFromQuaternion(Q, 'YXZ'); // BuildX turns parts Y, then X, then Z (like Roblox)
       const props = Object.assign({}, base, {
         Shape: 'Mesh', Mesh: { v: M.v.map(p => p.map((x, k) => r3((x - mid[k]) / sz[k]))), t: M.t }, Position: [wc.x * U, wc.y * U, wc.z * U],
         Size: [sz[0] * Math.abs(Sc.x) * U, sz[1] * Math.abs(Sc.y) * U, sz[2] * Math.abs(Sc.z) * U].map(r3), Orientation: [E.x, E.y, E.z].map(a => r3(a * 180 / Math.PI)),
@@ -11098,25 +11098,25 @@ async function s3NauticXExport() {
   let name = objs.length > 1 ? 'My model' : objs[0].name, U = 4;
   try { const k = localStorage.getItem('studio-nxm-studs'); if (k) U = +k || 4; } catch (e) { }
   const ni = h('input', { class: 'txt', value: name }); ni.addEventListener('input', () => name = ni.value); ni.addEventListener('keydown', e => e.stopPropagation());
-  const sizeEl = h('div', { class: 'hint' }), showSize = () => { const s = nxmSize(U); sizeEl.textContent = s ? 'Size in NauticX: ' + s.join(' x ') + ' studs' : ''; };
+  const sizeEl = h('div', { class: 'hint' }), showSize = () => { const s = nxmSize(U); sizeEl.textContent = s ? 'Size in BuildX: ' + s.join(' x ') + ' studs' : ''; };
   showSize();
-  modal('Send to NauticX', h('div', null, row('Name', ni), rangeRow('Studs per unit', { min: 1, max: 20, step: .5, value: U, dec: 1, onInput: v => { U = v; showSize(); } }), sizeEl,
-    h('div', { class: 'hint' }, 'In NauticX it is in the Toolbox under Nautic Studio. Tap it to put it in your game. Sending a model with the same name again replaces the old one.')),
-    [{ l: 'Cancel' }, { l: 'Send to NauticX', pri: 1, onClick: async () => {
+  modal('Send to BuildX', h('div', null, row('Name', ni), rangeRow('Studs per unit', { min: 1, max: 20, step: .5, value: U, dec: 1, onInput: v => { U = v; showSize(); } }), sizeEl,
+    h('div', { class: 'hint' }, 'In BuildX it is in the Toolbox under Studio Prism. Tap it to put it in your game. Sending a model with the same name again replaces the old one.')),
+    [{ l: 'Cancel' }, { l: 'Send to BuildX', pri: 1, onClick: async () => {
       const nm = (name || '').trim() || 'Model';
       try { localStorage.setItem('studio-nxm-studs', String(U)); } catch (e) { }
-      let parts; try { parts = nxmParts(U); } catch (e) { console.error(e); toast('That model could not be made into NauticX parts'); return; }
+      let parts; try { parts = nxmParts(U); } catch (e) { console.error(e); toast('That model could not be made into BuildX parts'); return; }
       if (!parts.length) { toast('Add a shape first'); return; }
-      if (parts.length > 3000) { toast('Too many blocks for NauticX. Lower Cubes per unit in World.'); return; }
+      if (parts.length > 3000) { toast('Too many blocks for BuildX. Lower Cubes per unit in World.'); return; }
       const thumb = (() => { try { return s3Shot(256, 256).toDataURL('image/jpeg', .8); } catch (e) { return ''; } })();
       const spec = parts.length === 1 ? Object.assign(parts[0], { name: nm }) : { cls: 'Model', name: nm, parts };
-      try { await nxmPut({ key: nm.toLowerCase(), name: nm, date: Date.now(), thumb, parts: parts.length, spec }); toast('Sent to NauticX. It is in the Toolbox under Nautic Studio.', 4500); }
+      try { await nxmPut({ key: nm.toLowerCase(), name: nm, date: Date.now(), thumb, parts: parts.length, spec }); toast('Sent to BuildX. It is in the Toolbox under Studio Prism.', 4500); }
       catch (e) { console.error(e); toast('Not enough space on this device to send it'); }
     } }], { width: 480 });
 }
-// File menu and Send get the NauticX choice
-s3FileMenu = (orig => function (anchor) { orig.apply(this, arguments); const list = $('.phmenu', curPop && curPop.el || document); if (!list) return; list.prepend(h('div', { class: 'opt', onclick: () => { closePop(); s3NauticXExport(); } }, 'Send to NauticX')); })(s3FileMenu);
-s3SendMenu = (orig => function () { orig.apply(this, arguments); const g = [...$$('.modal .ebigs')].pop(); if (!g) return; const b = h('button', { class: 'ebig', onclick: () => { const bg = g.closest('.modal-bg'); if (bg) bg.remove(); s3NauticXExport(); } }, h('span', { html: icon('cube3') }), h('b', null, 'NauticX'), h('small', null, 'As a model in the Toolbox')); g.append(b); })(s3SendMenu);
+// File menu and Send get the BuildX choice
+s3FileMenu = (orig => function (anchor) { orig.apply(this, arguments); const list = $('.phmenu', curPop && curPop.el || document); if (!list) return; list.prepend(h('div', { class: 'opt', onclick: () => { closePop(); s3NauticXExport(); } }, 'Send to BuildX')); })(s3FileMenu);
+s3SendMenu = (orig => function () { orig.apply(this, arguments); const g = [...$$('.modal .ebigs')].pop(); if (!g) return; const b = h('button', { class: 'ebig', onclick: () => { const bg = g.closest('.modal-bg'); if (bg) bg.remove(); s3NauticXExport(); } }, h('span', { html: icon('cube3') }), h('b', null, 'BuildX'), h('small', null, 'As a model in the Toolbox')); g.append(b); })(s3SendMenu);
 
 // inside UltraNautic Hub: the Hub button goes back to the hub
 (() => { const b = document.getElementById('bHub'); if (!b || parent === window) return; b.style.display = ''; b.onclick = () => { try { parent.postMessage({ t: 'ultranautic' }, location.origin); } catch (e) { } }; })();

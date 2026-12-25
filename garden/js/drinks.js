@@ -1,4 +1,4 @@
-// Space Fruit Garden drinks: the Fruit Blender on the middle island turns 1 to 3 picked fruits into a smoothie.
+// Star Garden drinks: the Fruit Blender on the middle island turns 1 to 3 picked fruits into a smoothie.
 // What it does comes from the space kinds in the fruits (a Lunar fruit makes you float, a Comet fruit makes you fast...).
 // A drink is kept as an id: its effects and its colour, "float.fast~a4c860".
 const Drinks = (() => {

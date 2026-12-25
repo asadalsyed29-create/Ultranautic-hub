@@ -1,4 +1,4 @@
-/* Nautic Online */
+/* Horizons */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--accent:#48d6ac;--accent-ink:#06261c;--warm:#ffc45a;--panel:rgba(10,16,34,.62);--solid:rgba(14,20,40,.95);
   --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
@@ -452,7 +452,7 @@ body.baseEd3 #sideBtns,body.baseEd3 #baseBtns,body.baseEd3 #quick,body.baseEd3 #
 #clock.tap{cursor:pointer}
 #tempT{font-weight:600}
 
-/* inventory slots: your items and a NauticX mod's items, styled like the side buttons */
+/* inventory slots: your items and a BuildX mod's items, styled like the side buttons */
 #invBar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(10px + var(--sb));display:flex;gap:8px;pointer-events:auto;max-width:calc(100vw - 420px);overflow-x:auto;scrollbar-width:none;padding:2px 2px 6px}
 #invBar::-webkit-scrollbar{display:none}
 #invBar button{flex:none;position:relative;width:50px;height:50px;padding:0;border-radius:14px;background:var(--panel);color:#fff;display:flex;align-items:center;justify-content:center;border:2px solid transparent}

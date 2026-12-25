@@ -1,4 +1,4 @@
-// Space Fruit Garden progress: kept on the phone and on the hub's server with your hub account
+// Star Garden progress: kept on the phone and on the hub's server with your hub account
 // (worker/social.js garden-get / garden-put, only ever your own), so any device you sign in on gets your garden.
 const Save = (() => {
   const KEY = 'garden.save.v1', BEDS = 12; // 12 beds on your plot

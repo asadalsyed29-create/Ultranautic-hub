@@ -104,7 +104,7 @@ body:not(.phone) #jumpBtn { display: none; }
 @media (max-height: 420px) { #menu .box { padding: 10px 12px; gap: 5px; } #menu h1 { font-size: 20px; } #menu .sub { font-size: 13px; } }
 #actionBtn2 { position: absolute; right: 130px; bottom: 34px; padding: 12px 16px; font-size: 15px; background: rgba(26,32,32,0.9); }
 body:not(.phone) #actionBtn2 { right: 20px; bottom: 30px; }
-/* Space Track Builder */
+/* Cosmic Coaster */
 #hud .topL #placeShow { color: #9ff4ff; }
 #fade { position: fixed; inset: 0; z-index: 45; background: #c8f4ff; opacity: 0; pointer-events: none; }
 #fade.go { animation: fade 0.55s ease-out; }

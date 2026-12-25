@@ -1,4 +1,4 @@
-/* ================= 3D: send the model to NauticX (it shows in NauticX's Toolbox > Nautic Studio) ================= */
+/* ================= 3D: send the model to BuildX (it shows in BuildX's Toolbox > Studio Prism) ================= */
 // Both apps live on the same site, so they share this IndexedDB. One record per model name (sending again replaces it).
 const NXM_DB = 'nauticx-studio-models';
 function nxmDb() {
@@ -11,7 +11,7 @@ async function nxmPut(rec) {
   try { const bc = new BroadcastChannel(NXM_DB); bc.postMessage('changed'); bc.close(); } catch (e) { }
 }
 
-/* ---- texture: NauticX puts a mesh texture on a sheet of 6 squares (top / left front right back / bottom).
+/* ---- texture: BuildX puts a mesh texture on a sheet of 6 squares (top / left front right back / bottom).
    Each square is the part seen straight on from that side, so we draw the model from each side into its square. ---- */
 const NXM_CELL = { '+y': [1, 0], '-x': [0, 1], '+z': [1, 1], '+x': [2, 1], '-z': [3, 1], '-y': [1, 2] };
 const NXM_VIEW = { // where the camera sits, its up, and which axes go across / up the square
@@ -27,7 +27,7 @@ function nxmBake(o, mn, mx) {
   const geo = s3Geom(o), mesh = new THREE.Mesh(geo, mat), sc = new THREE.Scene(); sc.add(mesh);
   const rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 });
   const oldRT = R.getRenderTarget(), oldCol = new THREE.Color(), oldA = R.getClearAlpha(); R.getClearColor(oldCol);
-  const ctr = [0, 1, 2].map(k => (mn[k] + mx[k]) / 2), sz = [0, 1, 2].map(k => Math.max(1e-4, mx[k] - mn[k])), grow = 1 + 2 * (.02 / .96); // NauticX leaves a 2% edge in each square
+  const ctr = [0, 1, 2].map(k => (mn[k] + mx[k]) / 2), sz = [0, 1, 2].map(k => Math.max(1e-4, mx[k] - mn[k])), grow = 1 + 2 * (.02 / .96); // BuildX leaves a 2% edge in each square
   R.setRenderTarget(rt); R.setClearColor(keyed ? 0x000000 : new THREE.Color(o.mat.color), keyed ? 0 : 1); R.clear();
   rt.scissorTest = true;
   for (const side in NXM_CELL) {
@@ -49,7 +49,7 @@ function nxmBake(o, mn, mx) {
   return keyed ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', .9);
 }
 
-/* ---- the model as NauticX parts (same parts as the Nautic Online export, but placed round the middle so it lands where you put it) ---- */
+/* ---- the model as BuildX parts (same parts as the Horizons export, but placed round the middle so it lands where you put it) ---- */
 function nxmParts(U) {
   const parts = [], base = { Anchored: true, CanCollide: true, CanTouch: true, Locked: false, Transparency: 0, Reflectance: 0, Material: 'Plastic', Density: .7, Friction: .3, Elasticity: .5 };
   const r3 = x => Math.round(x * 1e4) / 1e4;
@@ -64,7 +64,7 @@ function nxmParts(U) {
       const sz = mx.map((v, k) => Math.max(1e-4, v - mn[k])), mid = mx.map((v, k) => (v + mn[k]) / 2);
       const me = S3T.meshes.get(o.id); me.updateMatrixWorld(); me.matrixWorld.decompose(P, Q, Sc);
       const wc = new THREE.Vector3(...mid).applyMatrix4(me.matrixWorld);
-      E.setFromQuaternion(Q, 'YXZ'); // NauticX turns parts Y, then X, then Z (like Roblox)
+      E.setFromQuaternion(Q, 'YXZ'); // BuildX turns parts Y, then X, then Z (like Roblox)
       const props = Object.assign({}, base, {
         Shape: 'Mesh', Mesh: { v: M.v.map(p => p.map((x, k) => r3((x - mid[k]) / sz[k]))), t: M.t }, Position: [wc.x * U, wc.y * U, wc.z * U],
         Size: [sz[0] * Math.abs(Sc.x) * U, sz[1] * Math.abs(Sc.y) * U, sz[2] * Math.abs(Sc.z) * U].map(r3), Orientation: [E.x, E.y, E.z].map(a => r3(a * 180 / Math.PI)),
@@ -98,22 +98,22 @@ async function s3NauticXExport() {
   let name = objs.length > 1 ? 'My model' : objs[0].name, U = 4;
   try { const k = localStorage.getItem('studio-nxm-studs'); if (k) U = +k || 4; } catch (e) { }
   const ni = h('input', { class: 'txt', value: name }); ni.addEventListener('input', () => name = ni.value); ni.addEventListener('keydown', e => e.stopPropagation());
-  const sizeEl = h('div', { class: 'hint' }), showSize = () => { const s = nxmSize(U); sizeEl.textContent = s ? 'Size in NauticX: ' + s.join(' x ') + ' studs' : ''; };
+  const sizeEl = h('div', { class: 'hint' }), showSize = () => { const s = nxmSize(U); sizeEl.textContent = s ? 'Size in BuildX: ' + s.join(' x ') + ' studs' : ''; };
   showSize();
-  modal('Send to NauticX', h('div', null, row('Name', ni), rangeRow('Studs per unit', { min: 1, max: 20, step: .5, value: U, dec: 1, onInput: v => { U = v; showSize(); } }), sizeEl,
-    h('div', { class: 'hint' }, 'In NauticX it is in the Toolbox under Nautic Studio. Tap it to put it in your game. Sending a model with the same name again replaces the old one.')),
-    [{ l: 'Cancel' }, { l: 'Send to NauticX', pri: 1, onClick: async () => {
+  modal('Send to BuildX', h('div', null, row('Name', ni), rangeRow('Studs per unit', { min: 1, max: 20, step: .5, value: U, dec: 1, onInput: v => { U = v; showSize(); } }), sizeEl,
+    h('div', { class: 'hint' }, 'In BuildX it is in the Toolbox under Studio Prism. Tap it to put it in your game. Sending a model with the same name again replaces the old one.')),
+    [{ l: 'Cancel' }, { l: 'Send to BuildX', pri: 1, onClick: async () => {
       const nm = (name || '').trim() || 'Model';
       try { localStorage.setItem('studio-nxm-studs', String(U)); } catch (e) { }
-      let parts; try { parts = nxmParts(U); } catch (e) { console.error(e); toast('That model could not be made into NauticX parts'); return; }
+      let parts; try { parts = nxmParts(U); } catch (e) { console.error(e); toast('That model could not be made into BuildX parts'); return; }
       if (!parts.length) { toast('Add a shape first'); return; }
-      if (parts.length > 3000) { toast('Too many blocks for NauticX. Lower Cubes per unit in World.'); return; }
+      if (parts.length > 3000) { toast('Too many blocks for BuildX. Lower Cubes per unit in World.'); return; }
       const thumb = (() => { try { return s3Shot(256, 256).toDataURL('image/jpeg', .8); } catch (e) { return ''; } })();
       const spec = parts.length === 1 ? Object.assign(parts[0], { name: nm }) : { cls: 'Model', name: nm, parts };
-      try { await nxmPut({ key: nm.toLowerCase(), name: nm, date: Date.now(), thumb, parts: parts.length, spec }); toast('Sent to NauticX. It is in the Toolbox under Nautic Studio.', 4500); }
+      try { await nxmPut({ key: nm.toLowerCase(), name: nm, date: Date.now(), thumb, parts: parts.length, spec }); toast('Sent to BuildX. It is in the Toolbox under Studio Prism.', 4500); }
       catch (e) { console.error(e); toast('Not enough space on this device to send it'); }
     } }], { width: 480 });
 }
-// File menu and Send get the NauticX choice
-s3FileMenu = (orig => function (anchor) { orig.apply(this, arguments); const list = $('.phmenu', curPop && curPop.el || document); if (!list) return; list.prepend(h('div', { class: 'opt', onclick: () => { closePop(); s3NauticXExport(); } }, 'Send to NauticX')); })(s3FileMenu);
-s3SendMenu = (orig => function () { orig.apply(this, arguments); const g = [...$$('.modal .ebigs')].pop(); if (!g) return; const b = h('button', { class: 'ebig', onclick: () => { const bg = g.closest('.modal-bg'); if (bg) bg.remove(); s3NauticXExport(); } }, h('span', { html: icon('cube3') }), h('b', null, 'NauticX'), h('small', null, 'As a model in the Toolbox')); g.append(b); })(s3SendMenu);
+// File menu and Send get the BuildX choice
+s3FileMenu = (orig => function (anchor) { orig.apply(this, arguments); const list = $('.phmenu', curPop && curPop.el || document); if (!list) return; list.prepend(h('div', { class: 'opt', onclick: () => { closePop(); s3NauticXExport(); } }, 'Send to BuildX')); })(s3FileMenu);
+s3SendMenu = (orig => function () { orig.apply(this, arguments); const g = [...$$('.modal .ebigs')].pop(); if (!g) return; const b = h('button', { class: 'ebig', onclick: () => { const bg = g.closest('.modal-bg'); if (bg) bg.remove(); s3NauticXExport(); } }, h('span', { html: icon('cube3') }), h('b', null, 'BuildX'), h('small', null, 'As a model in the Toolbox')); g.append(b); })(s3SendMenu);

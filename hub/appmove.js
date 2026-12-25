@@ -1,7 +1,7 @@
 // Bringing a player's stuff from the hub in their phone's browser into the UltraNautic Hub Android app.
 // The app keeps its own storage, apart from the browser's, so everything (all localStorage + IndexedDB: the
-// signed-in account, Nautic Online saves, NauticX games and mods, Carrier Night, gardens, tracks, music,
-// Nautic Studio projects, settings) is packed in the browser (app/send.html) and unpacked in the app (app/move.html).
+// signed-in account, Horizons saves, BuildX games and mods, Gulper Night, gardens, tracks, music,
+// Studio Prism projects, settings) is packed in the browser (app/send.html) and unpacked in the app (app/move.html).
 // On the way it waits on the hub's server for a few minutes, LOCKED (AES-GCM) with a key that only travels inside
 // the link from the browser to the app: the server never sees the key, so it can't read anything.
 (() => {

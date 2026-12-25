@@ -562,11 +562,11 @@ const HubChat = (() => {
     let r; try { r = await ask('profile', byName ? { name: byName } : { uid }); } catch (e) { $('profBody').innerHTML = `<p class="note">${esc(e.message)}</p>`; return; }
     const p = profP = r.person, mine = p.state === 'me', bg = badgeGrid(p);
     $('profBody').innerHTML = `<div class="pban${p.owner || p.supporter ? ' gx' : ''}"></div>
-      <div class="prof">${avatar(p, 96)}<div><h2>${esc(p.name)}</h2>${tag(p)}${p.user && p.user !== p.name ? `<div style="color:var(--dim)">Username: ${esc(p.user)}</div>` : ''}${p.here ? '<div class="phere">Playing Nautic Online now</div>' : ''}</div></div>
+      <div class="prof">${avatar(p, 96)}<div><h2>${esc(p.name)}</h2>${tag(p)}${p.user && p.user !== p.name ? `<div style="color:var(--dim)">Username: ${esc(p.user)}</div>` : ''}${p.here ? '<div class="phere">Playing Horizons now</div>' : ''}</div></div>
       <div class="bar pacts">${p.blocked ? '' : stateButtons(p)}${p.state === 'friend' ? `<button data-act="remove" data-uid="${esc(p.uid)}">Remove friend</button>` : ''}
-        ${p.here && !mine ? '<button class="pri" data-x="join">Join in Nautic Online</button>' : ''}
+        ${p.here && !mine ? '<button class="pri" data-x="join">Join in Horizons</button>' : ''}
         ${p.yt ? `<a class="yt" href="${esc(ytUrl(p.yt))}" target="_blank" rel="noopener noreferrer">${YT_ICON}Visit channel${p.yt[0] === '@' ? ` <span>${esc(p.yt)}</span>` : ''}</a>` : ''}
-        ${!mine ? `<button data-x="watch">${p.watching ? 'Stop telling me when they play Nautic Online' : 'Tell me when they play Nautic Online'}</button>` : ''}
+        ${!mine ? `<button data-x="watch">${p.watching ? 'Stop telling me when they play Horizons' : 'Tell me when they play Horizons'}</button>` : ''}
         ${mine ? '<button data-x="link">Copy my profile link</button>' : ''}
         ${mine && !p.owner && !p.supporter ? `<button data-x="banner">${p.banner ? 'Change banner' : 'Add a banner'}</button>${p.banner ? '<button data-x="unbanner">Remove banner</button>' : ''}` : ''}</div>
       ${p.state === 'me' ? '' : `<div class="bar safe">${p.blocked ? `<button data-act="unblock">Unblock</button>` : `<button data-act="block">Block</button>`}<button data-act="report">Report</button>${me && (me.admin || me.owner) && !p.admin && !p.owner ? `<button data-act="warn">Warn</button>` + (p.banned ? `<button data-act="unban">Unban</button>` : `<button class="bad" data-act="ban">Ban</button>`) : ''}</div>${p.banned ? '<p class="check bad">Banned from the hub.</p>' : ''}${p.warns && p.warns.length ? `<div class="pwarns"><b>Warnings (${p.warns.length})</b>${p.warns.map(w => `<div class="pwarn"><span>${esc(new Date(w.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }))} by ${esc(w.by)}${w.seen ? '' : ' (not seen yet)'}</span>${esc(w.why)}</div>`).join('')}</div>` : ''}${p.blocked ? '<p class="check">You blocked this player.</p>' : ''}`}
@@ -606,7 +606,7 @@ const HubChat = (() => {
         const on = !p.watching; await ask('watch', { uid: p.uid, on });
         // the note comes as a phone notification, so turn those on if they aren't yet
         if (on && pushCan() && !(pushWanted() && perm() === 'granted') && perm() !== 'denied') pushOn().catch(() => { });
-        toast(on ? 'You\'ll get a notification when ' + p.name + ' plays Nautic Online.' : 'Okay, no more notifications about ' + p.name + '.');
+        toast(on ? 'You\'ll get a notification when ' + p.name + ' plays Horizons.' : 'Okay, no more notifications about ' + p.name + '.');
         return profile(p.uid, true);
       }
     } catch (e) { toast(e.message); }
@@ -720,7 +720,7 @@ const HubChat = (() => {
     if (t === 'friends') { paintFriends(); paintAll(); }
   }
   function init() { build(); gateInit(); }
-  // where you are playing: the hub tells the server when Nautic Online joins or leaves a server
+  // where you are playing: the hub tells the server when Horizons joins or leaves a server
   let hereNow = '';
   function here(link) { link = String(link || ''); if (link === hereNow) return; hereNow = link; if (ws && ws.readyState === 1) call('here', { link }).catch(() => { }); else if (link) connect().catch(() => { }); }
   HubBadges.onSend(ids => { if (ws && ws.readyState === 1) call('badges', { ids }).catch(() => { }); else connect().catch(() => { }); });

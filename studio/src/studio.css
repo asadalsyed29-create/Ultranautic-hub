@@ -1,5 +1,5 @@
 
-/* ================= Nautic Studio look: plain, flat, square ================= */
+/* ================= Studio Prism look: plain, flat, square ================= */
 :root{
   --bg:#0f1012;--p1:#16171a;--p2:#1b1d21;--p3:#24272c;--p4:#2e3238;--line:#2a2d33;--line2:#3a3e46;
   --tx:#e8e9ec;--dim:#959aa3;--dim2:#666b74;--acc:#4c9dff;--acc-d:#3478c8;--acc-t:#06192e;--warn:#ff6a4d;
@@ -181,7 +181,7 @@
 /* ---------- Music ---------- */
 #smusic{position:fixed;inset:0;z-index:650;background:var(--bg);display:flex;flex-direction:column}
 .musframe{flex:1;width:100%;border:0;display:block;background:var(--bg)}
-/* ---------- Nautic Online export ---------- */
+/* ---------- Horizons export ---------- */
 .nxcode{width:100%;min-height:120px;background:var(--p2);border:1px solid var(--line);color:var(--tx);font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;padding:7px;resize:vertical;outline:0;margin:6px 0}
 .nxmsg div{font-size:12px;padding:2px 0}
 .nxmsg .ok{color:#5abf7a}.nxmsg .bad{color:#ff6b5f}.nxmsg .warn{color:#e3b04a}

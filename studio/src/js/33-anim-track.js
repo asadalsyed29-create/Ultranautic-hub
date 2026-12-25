@@ -1,4 +1,4 @@
-/* ================= Nautic Studio: motion tracking ================= */
+/* ================= Studio Prism: motion tracking ================= */
 /* pick a spot in a video, the app follows it frame by frame (patch matching on a small grey copy),
    then the chosen layer gets position keys so it sticks to that spot */
 

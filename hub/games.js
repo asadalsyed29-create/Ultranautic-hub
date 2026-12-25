@@ -1,6 +1,6 @@
-// Games by players: games made in NauticX that players publish to the hub. A player taps "Publish to the hub" in
-// NauticX's My Games, picks an icon, and the game waits for Outernautica's review. Accepted games show on the Home
-// screen and in the Games page, and anyone can play them (NauticX opens them with ?game=<id>, play only).
+// Games by players: games made in BuildX that players publish to the hub. A player taps "Publish to the hub" in
+// BuildX's My Games, picks an icon, and the game waits for Outernautica's review. Accepted games show on the Home
+// screen and in the Games page, and anyone can play them (BuildX opens them with ?game=<id>, play only).
 // Kept by the hub's Cloudflare Worker at /api/mods/games/ (worker/worker.js, ModStore). No Firebase.
 const HubGames = (() => {
   const $ = id => document.getElementById(id);
@@ -21,10 +21,10 @@ const HubGames = (() => {
   let list = null, loading = null;
   function all(fresh) { if (list && !fresh) return Promise.resolve(list); if (!loading) loading = call('').then(j => (list = j.games || [])).finally(() => { loading = null; }); return loading; }
 
-  // NauticX calls these (it runs inside the hub, on the same site)
+  // BuildX calls these (it runs inside the hub, on the same site)
   async function send(g) { const j = await call('send', g); return j.again ? 'Your newer version replaced the one waiting for review.' : 'Sent! Outernautica will look at it. If it is accepted, everyone can play it in the hub.'; }
   const mine = () => call('mine', null, true).then(j => j.sent || []);
-  // the game NauticX should play: a published game, or (for Outernautica) one waiting for review.
+  // the game BuildX should play: a published game, or (for Outernautica) one waiting for review.
   // edit: Outernautica's Open in editor (look-only copy; the server only gives it to Outernautica, and no play is counted)
   async function load(kind, id, edit) {
     if (edit && kind !== 'req') { const j = await call('edit/' + encodeURIComponent(id), null, true); return { name: j.name, data: j.data, by: j.by }; }
@@ -42,8 +42,8 @@ const HubGames = (() => {
   async function page() {
     const el = $('p-games'); if (!el) return;
     el.innerHTML = `<div class="hmHead"><h3>Games by players</h3></div>
-      <p class="note" style="margin:0 0 10px">Make a game in NauticX, save it in My Games, then tap Publish to the hub.</p>
-      <div class="bar" style="margin:0 0 12px"><button class="pri" data-open="nauticx/index.html?library=1">Make a game in NauticX</button></div>
+      <p class="note" style="margin:0 0 10px">Make a game in BuildX, save it in My Games, then tap Publish to the hub.</p>
+      <div class="bar" style="margin:0 0 12px"><button class="pri" data-open="nauticx/index.html?library=1">Make a game in BuildX</button></div>
       <div id="gmReq"></div><div class="gmGrid" id="gmAll"><p class="note">Loading…</p></div>`;
     el.onclick = onClick;
     // Outernautica gets Open in editor under every game

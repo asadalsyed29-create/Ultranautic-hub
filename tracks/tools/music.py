@@ -1,4 +1,4 @@
-# Space Track Builder music and sounds: every note and every effect is a real recording, from the MuseScore General
+# Cosmic Coaster music and sounds: every note and every effect is a real recording, from the MuseScore General
 # sample set (recorded instruments, drum kits and its recorded sound effects) played through fluidsynth.
 # A seamless music loop, short stings, and the sound effects (clicks, snaps, the ship's wind and rail rattle).
 # usage: python3 tools/music.py audio   (needs: pip mido, apt fluidsynth fluid-soundfont-gm, ffmpeg, numpy)

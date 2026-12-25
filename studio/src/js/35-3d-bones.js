@@ -1,4 +1,4 @@
-/* ================= Nautic Studio: joints for posing (simple bones) ================= */
+/* ================= Studio Prism: joints for posing (simple bones) ================= */
 /* any part can be attached to another part and given a joint point: turning the parent part swings everything
    attached to it around its joint, so arms, legs, heads and tails can be posed and keyed in 3D Animate.
    An attached part's Place and Turn are measured from its parent's joint. */

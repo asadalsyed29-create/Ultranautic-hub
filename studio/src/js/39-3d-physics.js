@@ -1,4 +1,4 @@
-/* ================= Nautic Studio: cloth and water ================= */
+/* ================= Studio Prism: cloth and water ================= */
 /* Cloth: a sheet that falls, drapes over other parts, lands on the ground, flaps in the wind and can hang from
    its top edge, its corners or from another part (a cape on a character). Water: a surface with calm waves
    that ripples and makes wakes when parts move through it. Both are worked out in 3D Animate from the start of

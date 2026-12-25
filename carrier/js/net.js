@@ -1,4 +1,4 @@
-// Multiplayer with PeerJS (WebRTC), the same server system as Nautic Online.
+// Multiplayer with PeerJS (WebRTC), the same server system as Horizons.
 // The first player online runs the world for everyone ("keeper"); everyone else
 // connects to them. If the keeper leaves, someone else takes over automatically.
 const Net = (() => {

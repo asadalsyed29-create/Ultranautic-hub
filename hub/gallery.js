@@ -1,5 +1,5 @@
-// Gallery tab: the drawings and photos saved with Done in Nautic Studio (Draw / Photo), kept on this device.
-// Nautic Studio writes them to IndexedDB 'nautic-studio-gallery' (same site), store 'art'.
+// Gallery tab: the drawings and photos saved with Done in Studio Prism (Draw / Photo), kept on this device.
+// Studio Prism writes them to IndexedDB 'nautic-studio-gallery' (same site), store 'art'.
 (() => {
   const $ = id => document.getElementById(id);
   const db = () => new Promise((res, rej) => { const r = indexedDB.open('nautic-studio-gallery', 1); r.onupgradeneeded = () => r.result.createObjectStore('art', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
@@ -16,7 +16,7 @@
     nb.innerHTML = '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16"/><path d="M3 17l5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="8.5" r="1.5"/></svg>Gallery';
     $('bnav').appendChild(nb);
     const p = document.createElement('div'); p.className = 'page'; p.id = 'p-gallery';
-    p.innerHTML = '<h2 style="margin:0">Gallery</h2><p style="opacity:.75;margin:6px 0 0">Your drawings and photos from Nautic Studio. Press Done in Draw or Photo to save one here.</p><div id="galGrid"></div>';
+    p.innerHTML = '<h2 style="margin:0">Gallery</h2><p style="opacity:.75;margin:6px 0 0">Your drawings and photos from Studio Prism. Press Done in Draw or Photo to save one here.</p><div id="galGrid"></div>';
     $('p-help').parentNode.insertBefore(p, $('p-help'));
     for (const x of [b, nb]) x.addEventListener('click', page);
   }
@@ -43,7 +43,7 @@
     }
   }
   build();
-  // coming back from Nautic Studio: show what was just saved
+  // coming back from Studio Prism: show what was just saved
   addEventListener('popstate', () => setTimeout(() => { if ($('p-gallery') && $('p-gallery').classList.contains('on')) page(); }, 50));
   window.HubGallery = { page };
 })();

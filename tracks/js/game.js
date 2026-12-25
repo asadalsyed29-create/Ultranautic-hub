@@ -1,8 +1,8 @@
-// Space Track Builder: the game. You are a rolling ball on a plaza in space. Every player gets a base
+// Cosmic Coaster: the game. You are a rolling ball on a plaza in space. Every player gets a base
 // platform with a gate showing whose it is; the gate is a portal to that player's track. Take track parts
 // from the Track Storage booth (free, never runs out), snap them onto your track (up to 5 million parts, no
 // height or width limit), then spawn a little spaceship at the start station and ride it.
-// Servers like Space Fruit Garden: one base per player, up to 6 players.
+// Servers like Star Garden: one base per player, up to 6 players.
 (() => {
   const $ = id => document.getElementById(id), PI = Math.PI;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -44,7 +44,7 @@
   }
   const okCol = c => /^#[0-9a-f]{6}$/i.test(c);
   function ball(c1, c2, r = 0.5) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), ballMaterial(okCol(c1) ? c1 : '#888888', okCol(c2) ? c2 : '#eeeeee')); m.castShadow = true; return m; }
-  // a player: Nautic Online's wardrobe look (skin, hat, trail) when it loaded, else the plain striped ball
+  // a player: Horizons's wardrobe look (skin, hat, trail) when it loaded, else the plain striped ball
   function playerMesh(c1, c2, w, r = 0.5) { const L = Wardrobe.ok && (w ? Wardrobe.clean(w) : null); return L ? Wardrobe.avatar(L, r) : ball(c1, c2, r); }
   Wardrobe.setOwner(OWNER); Wardrobe.attach(scene);
   function nameTag(text) {
@@ -440,7 +440,7 @@
     } else if (o.ship) o.ship.visible = false;
   }
 
-  // ---------- networking (PeerJS, the same server system as Nautic Online and Space Fruit Garden) ----------
+  // ---------- networking (PeerJS, the same server system as Horizons and Star Garden) ----------
   Net.role = 'off';
   const plotOf = new Map(); // keeper: id -> plot ('host' is the keeper)
   const plotTrk = Array(World.NPLOT).fill(''); // keeper: each base's packed track, for players who join later
@@ -504,7 +504,7 @@
   const COLS = ['#d8452e', '#e8862a', '#f0c63c', '#6fae3c', '#2e8a5a', '#2fa8b8', '#3f6fd8', '#6a4ab8', '#c04a98', '#f2f0e8', '#8a8a86', '#2a2c30'];
   const look = (() => { try { return Object.assign({ c1: '#3f6fd8', c2: '#f2f0e8' }, JSON.parse(localStorage.getItem('tracks.look') || '{}')); } catch (e) { return { c1: '#3f6fd8', c2: '#f2f0e8' }; } })();
   const saveLook = () => { try { localStorage.setItem('tracks.look', JSON.stringify(look)); } catch (e) { } };
-  // your colours: from the wardrobe (the same as Nautic Online), or the old swatches if it didn't load
+  // your colours: from the wardrobe (the same as Horizons), or the old swatches if it didn't load
   const myCols = () => { const L = Wardrobe.look(); return L ? { c1: L.color, c2: L.color2 } : { c1: look.c1, c2: look.c2 }; };
   function wardrobeWorn() {
     paintSwatches();

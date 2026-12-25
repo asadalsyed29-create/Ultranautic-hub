@@ -1,4 +1,4 @@
-// Space Fruit Garden: builds a fruit (skin, shape, bunch) and the plant that grows it, from Seeds.fruit(key).
+// Star Garden: builds a fruit (skin, shape, bunch) and the plant that grows it, from Seeds.fruit(key).
 // Skins are painted per fruit on a 256x128 canvas wrapped round the fruit (left/right edges join).
 const Fruit = (() => {
   const W = 256, H = 128, PI = Math.PI, TAU = PI * 2;

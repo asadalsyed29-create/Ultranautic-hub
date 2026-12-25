@@ -1,4 +1,4 @@
-/* ================= Nautic Studio: auto captions ================= */
+/* ================= Studio Prism: auto captions ================= */
 /* speech to text runs on the phone (Whisper through transformers.js, downloaded once and kept by the browser),
    so it is free with no limits; each spoken line becomes a text layer on a captions track */
 

@@ -1,4 +1,4 @@
-/* ================= Nautic Studio: layer groups ================= */
+/* ================= Studio Prism: layer groups ================= */
 /* a group is an invisible layer that its members follow: move, turn, size, fade or keyframe the group and
    every layer in it goes along. Pick two or more layers and tap Group. Ungroup keeps them where they are. */
 

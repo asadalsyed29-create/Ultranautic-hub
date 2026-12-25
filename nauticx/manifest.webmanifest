@@ -1,6 +1,6 @@
 {
-  "name": "NauticX",
-  "short_name": "NauticX",
+  "name": "BuildX",
+  "short_name": "BuildX",
   "description": "Build and play your own games: parts, bots, code and more.",
   "start_url": "./index.html",
   "scope": "./",

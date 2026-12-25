@@ -1,4 +1,4 @@
-// Space Track Builder: the places. The plaza is a round deck in space with the Track Storage booth in the
+// Cosmic Coaster: the places. The plaza is a round deck in space with the Track Storage booth in the
 // middle and six base platforms around it, one per player; each base has a gate with its owner's name, and
 // the gate is a portal to that player's track. A track space is open space with a start pad: the start
 // station, a Track Storage booth and a gate back to the plaza. Only the place you are in is drawn.
