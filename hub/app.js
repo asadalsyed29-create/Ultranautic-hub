@@ -14,7 +14,17 @@
   if (!A) {
     // the app download is Outernautica's only, for now
     const apkShown = () => owner() && android;
-    function check() { const b = $('hubInstall'); if (b && apkShown()) b.style.display = ''; }
+    // for Outernautica the whole hub page in the browser is the app's download screen (the hub itself is in the app)
+    function check() {
+      const b = $('hubInstall'); if (b && apkShown()) b.style.display = '';
+      if (!apkShown() || /[?&](appsignin|move)=/.test(location.search) || $('apkPage')) return;
+      const pg = document.createElement('div'); pg.id = 'apkPage';
+      pg.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#071a33 linear-gradient(180deg,#071a33 0%,#0b3558 45%,#12506f 100%);color:#eef4fb;display:flex;align-items:center;justify-content:center;padding:24px;font:15px/1.5 system-ui,sans-serif;text-align:center';
+      pg.innerHTML = '<div style="width:min(420px,100%)"><img src="icons/v2/hub2-512.png" alt="" style="width:132px;height:132px;display:block;margin:0 auto 18px;border-radius:24px"><h1 style="margin:0 0 6px;font-size:28px">UltraNautic Hub</h1><p style="margin:0 0 22px;color:#a9bcd3">Every app and game of the hub in one Android app.</p><button id="apkGo" style="width:100%;min-height:58px;font:700 19px system-ui,sans-serif;background:#3fd6c0;border:0;color:#04201b;cursor:pointer">Download the app</button><p id="apkSt" style="margin:14px 0 0;color:#a9bcd3"></p><p style="margin:26px 0 0"><a href="#" id="apkWeb" style="color:#a9bcd3;font-size:13px">Use the hub in the browser instead</a></p></div>';
+      document.body.appendChild(pg);
+      $('apkGo').onclick = () => { const a = document.createElement('a'); a.href = APK; a.download = 'UltraNauticHub.apk'; document.body.appendChild(a); a.click(); a.remove(); $('apkSt').textContent = 'Open UltraNauticHub.apk when it has downloaded and tap Install. Then open the app and tap “Bring my stuff from my browser”.'; };
+      $('apkWeb').onclick = e => { e.preventDefault(); pg.remove(); };
+    }
     function download() {
       const a = document.createElement('a'); a.href = APK; a.download = 'UltraNauticHub.apk'; document.body.appendChild(a); a.click(); a.remove();
       if (window.show) show('Downloading the app', 'Open UltraNauticHub.apk when it has downloaded and tap Install. Then open the app and tap “Bring my stuff from my browser”: your account, games and saves come with you.');
