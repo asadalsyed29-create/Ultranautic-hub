@@ -9,7 +9,8 @@
         android:theme="@android:style/Theme.Translucent.NoTitleBar"
         android:supportsRtl="true"
         android:appCategory="game"
-        android:isGame="true">
+        android:isGame="true"
+        android:manageSpaceActivity="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity">
 
         <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
 
@@ -42,6 +43,12 @@
         <activity-alias android:name="com.ultranautic.hub.MainActivity"
             android:targetActivity="com.google.androidbrowserhelper.trusted.LauncherActivity"
             android:exported="true" />
+
+        <!-- LauncherActivity turns this on at every start (site settings shortcut); missing = crash -->
+        <activity android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
+            android:exported="false">
+            <meta-data android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL" android:value="@string/launch_url" />
+        </activity>
 
         <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" />
 
