@@ -359,8 +359,10 @@ export class SocialStore extends DurableObject {
   // tells someone's phones that something happened, unless they are looking at the hub right now
   async notify(uid, kind, who, name) {
     if (this.ctx.getWebSockets(uid).some(ws => (ws.deserializeAttachment() || {}).vis)) return;
-    const subs = this.rows(`SELECT ep FROM subs WHERE uid = ?`, uid);
+    let subs = this.rows(`SELECT ep FROM subs WHERE uid = ?`, uid);
     if (!subs.length) return;
+    // someone with the app gets the app's notifications only (not Chrome's as well, which open in the browser)
+    if (subs.some(x => x.ep.startsWith('fcm:'))) subs = subs.filter(x => x.ep.startsWith('fcm:'));
     this.sql.exec(`INSERT INTO notes (uid, at, kind, who, name) VALUES (?, ?, ?, ?, ?)`, uid, Date.now(), kind, who, String(name).slice(0, 100));
     if (Math.random() < 0.02) this.sql.exec(`DELETE FROM notes WHERE at < ?`, Date.now() - 2 * 86400000);
     await Promise.all(subs.map(async ({ ep }) => {
@@ -571,6 +573,14 @@ export class SocialStore extends DurableObject {
           const s = this.rows(`SELECT uid FROM subs WHERE ep = ?`, ep)[0];
           if (!s || s.uid !== uid) this.sql.exec(`INSERT OR REPLACE INTO subs VALUES (?, ?, ?, ?)`, ep, uid, (top && top.n) || 0, Date.now());
           return re({ on: true });
+        }
+        // the app's "Send a test notification": straight to this account's app(s), even while the hub is open
+        case 'push-test': {
+          const subs = this.rows(`SELECT ep FROM subs WHERE uid = ? AND ep LIKE 'fcm:%'`, uid);
+          if (!subs.length) return re({ sent: 0 });
+          if (!this.fcmKey()) return re({ sent: 0, error: 'no key' });
+          await Promise.all(subs.map(({ ep }) => this.fcmSend(ep, 'test', '', 'This is a test notification from UltraNautic Hub.').catch(() => { })));
+          return re({ sent: subs.length });
         }
         case 'push-off': { this.sql.exec(`DELETE FROM subs WHERE ep = ? AND uid = ?`, String(m.ep || ''), uid); return re({ on: false }); }
         case 'vis': { me.vis = !!m.on; ws.serializeAttachment(me); return; }
