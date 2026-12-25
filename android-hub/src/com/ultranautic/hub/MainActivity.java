@@ -111,7 +111,11 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
         s.setSupportMultipleWindows(true);
-        s.setOffscreenPreRaster(true); // draws the page before it scrolls into view: smoother scrolling
+        // look exactly like the hub in Chrome: text at its normal size even when the phone's font size is bigger,
+        // and the hub's own colours (no automatic dark mode)
+        s.setTextZoom(100);
+        if (Build.VERSION.SDK_INT >= 33) s.setAlgorithmicDarkeningAllowed(false);
+        else try { s.setForceDark(WebSettings.FORCE_DARK_OFF); } catch (Throwable e) { }
         s.setUserAgentString(s.getUserAgentString() + " UltraNauticHubApp/" + versionCode());
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
