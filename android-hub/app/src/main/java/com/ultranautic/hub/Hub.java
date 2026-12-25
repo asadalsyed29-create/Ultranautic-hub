@@ -14,7 +14,7 @@ import com.google.firebase.messaging.FirebaseMessaging;
 // Starts Firebase (only for notifications) with the hub's project written here, so the app needs no google-services
 // file, makes the notification channel with the black hole sound, and fetches this phone's notification address.
 public class Hub extends Application {
-    static final String CHANNEL = "hub_blackhole_loud"; // a channel's sound can't change later: a new sound needs a new id
+    static final String CHANNEL = "hub_blackhole_louder"; // a channel's sound can't change later: a new sound needs a new id
     static volatile String token = "", tokenError = "";
     static volatile long asked = 0;
 
@@ -46,10 +46,12 @@ public class Hub extends Application {
 
     static void channel(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
-        if (nm == null || nm.getNotificationChannel(CHANNEL) != null) return;
+        if (nm == null) return;
+        for (String old : new String[] { "hub_blackhole_loud" }) if (nm.getNotificationChannel(old) != null) nm.deleteNotificationChannel(old); // older, quieter sounds
+        if (nm.getNotificationChannel(CHANNEL) != null) return;
         NotificationChannel ch = new NotificationChannel(CHANNEL, "Friends and messages", NotificationManager.IMPORTANCE_HIGH);
         ch.setDescription("Friend requests, messages and answers to your bug reports and ideas");
-        ch.setSound(Uri.parse("android.resource://" + c.getPackageName() + "/" + R.raw.blackhole_loud),
+        ch.setSound(Uri.parse("android.resource://" + c.getPackageName() + "/" + R.raw.blackhole_louder),
             new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
         ch.enableVibration(true);
         nm.createNotificationChannel(ch);
