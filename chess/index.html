@@ -134,18 +134,13 @@ input[type=range]{flex:1;accent-color:#81b64c}
 
 #geo{position:fixed;inset:0;background:#302e2b;z-index:40;display:none;flex-direction:column;overflow:auto;color:#fff}
 #geo.on{display:flex}
-#geo .gtop{display:flex;gap:4px;align-items:center;padding:8px 10px 4px}
-#geo .gback{background:none;border:0;color:#e7e6e3;width:38px;height:38px;display:flex;align-items:center;justify-content:center;padding:0}
-#geo .gback svg{width:24px;height:24px}
-#geo .gtools{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px 14px;margin-top:auto}
-#geo .gtop b{font-size:17px}
-#geo .gbar{display:flex;gap:10px;align-items:center;padding:8px 12px;font-size:17px}
-#geo .gbar .av{width:40px;height:40px;border-radius:4px;overflow:hidden;background:#3c3a36}
-#geo .gbar .av img{width:100%;height:100%}
-#geo .think{width:10px;height:10px;border-radius:50%;background:#81b64c;display:inline-block;animation:gpulse 1s infinite}
+#geo .gapp{display:flex;flex-direction:column;justify-content:center;min-height:100%;max-width:820px;width:100%;margin:0 auto}
+#geo .gtools{display:flex;flex-wrap:wrap;gap:6px;padding:6px 10px}
+#geoB{display:flex;justify-content:center}
 @keyframes gpulse{50%{opacity:.25}}
 #geoB{padding:4px 6px;touch-action:manipulation}
-#geoMsg{text-align:center;font-weight:800;font-size:18px;padding:10px;min-height:20px}
+#geoMsg{text-align:center;font-weight:800;font-size:18px;padding:6px 10px}
+#geoMsg:empty{display:none}
 .vchips.wrap{flex-wrap:wrap;overflow:visible}
 .vrules{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;padding:8px 0}
 .vrule{background:#302e2b;border:0;border-radius:6px;padding:9px 10px;color:#fff;font-family:inherit;text-align:left;display:flex;gap:10px;align-items:center}
@@ -3040,19 +3035,18 @@ var GEO=(function(){
   // ---- game UI ----
   var g=null,lastPU=0;
   function el(){var o=document.getElementById('geo');if(o)return o;o=document.createElement('div');o.id='geo';
-    o.innerHTML='<div class="gtop"><button class="gback" data-g="back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><b id="geoT"></b></div>'+
-      '<div class="gbar" id="geoTop"></div><div id="geoB"></div><div class="gbar" id="geoBot"></div><div id="geoMsg"></div>'+
-      '<div class="gtools"><button class="tb" data-g="undo">'+ICON.undo+'Take back</button><button class="tb" data-g="new">'+ICON.plus+'New</button></div>';
+    o.innerHTML='<div class="gapp"><div class="pbar" id="geoTop"></div><div id="geoB"></div><div class="pbar" id="geoBot"></div><div id="geoMsg"></div>'+
+      '<div class="gtools"><button class="tb" data-g="vars">'+ICON.vars+'Variants</button><button class="tb" data-g="undo" aria-label="Take back">'+ICON.undo+'</button><button class="tb" data-g="new">'+ICON.plus+'New</button><button class="tb" data-g="back">Back</button></div></div>';
     document.body.appendChild(o);
     o.addEventListener('click',function(e){var b=e.target.closest('[data-g]');if(b){var a=b.getAttribute('data-g');
-        if(a==='back'){o.classList.remove('on');g=null;return}if(a==='new'){start(g.k);return}
+        if(a==='back'){o.classList.remove('on');g=null;return}if(a==='vars'){o.classList.remove('on');g=null;openSettings('variants');return}if(a==='new'){start(g.k);return}
         if(a==='undo'){if(!g.hist.length||g.busy)return;var back=g.P.turn===g.me?2:1;while(back--&&g.hist.length){var h=g.hist.pop();g.P.b=h.b;g.P.turn=h.turn;g.last=h.last}g.over=null;g.sel=-1;draw();return}}
       if(Date.now()-lastPU<600)return;var c=e.target.closest('[data-c]');if(c)tap(+c.getAttribute('data-c'))});
     // phones: pick the square under the finger when it lifts, even if the board was redrawn meanwhile
     o.addEventListener('pointerup',function(e){if(!g||e.button>0)return;var t=document.elementFromPoint(e.clientX,e.clientY),c=t&&t.closest&&t.closest('#geoB [data-c]');if(!c)return;lastPU=Date.now();e.preventDefault();tap(+c.getAttribute('data-c'))});return o}
   window.addEventListener('resize',function(){if(g&&document.getElementById('geo')&&document.getElementById('geo').classList.contains('on'))draw()});
   function start(k){var B=board(k),P={b:new Int8Array(B.n),turn:1};B.setup(P.b);P.st=P.b.slice();
-    g={k:k,B:B,P:P,me:1,sel:-1,tg:[],last:null,hist:[],over:null,busy:false};var o=el();o.classList.add('on');document.getElementById('geoT').textContent=BOARDS[k].n;draw()}
+    g={k:k,B:B,P:P,me:1,sel:-1,tg:[],last:null,hist:[],over:null,busy:false};var o=el();o.classList.add('on');draw()}
   function imgOf(v){var t=v<0?-v:v;if(t===7)t=1;return img(t*(v<0?-1:1))}
   function draw(){var B=g.B,P=g.P,C=B.cells,minx=1e9,maxx=-1e9,miny=1e9,maxy=-1e9;C.forEach(function(c){c.poly.forEach(function(p){minx=Math.min(minx,p[0]);maxx=Math.max(maxx,p[0]);miny=Math.min(miny,p[1]);maxy=Math.max(maxy,p[1])})});
     var vw=window.innerWidth||document.documentElement.clientWidth||360,vh=window.innerHeight||document.documentElement.clientHeight||640,Wp=Math.max(220,Math.min(vw-12,620)),Hp=Math.max(220,Math.min(vh-230,Wp*1.15)),sc=Math.min(Wp/(maxx-minx),Hp/(maxy-miny)),W=(maxx-minx)*sc,H=(maxy-miny)*sc;
@@ -3068,7 +3062,7 @@ var GEO=(function(){
     C.forEach(function(c,i){var v=P.b[i];if(!v)return;var s=ps*sc,ty=c.y;h+='<image href="'+imgOf(v)+'" x="'+(X(c.x)-s/2)+'" y="'+(Y(ty)-s/2)+'" width="'+s+'" height="'+s+'" pointer-events="none"/>'});
     g.tg.forEach(function(t){var c=C[t];h+=P.b[t]?'<circle cx="'+X(c.x)+'" cy="'+Y(c.y)+'" r="'+(sc*0.36)+'" fill="none" stroke="rgba(0,0,0,.22)" stroke-width="'+(sc*0.08)+'" pointer-events="none"/>':'<circle cx="'+X(c.x)+'" cy="'+Y(c.y)+'" r="'+(sc*0.13)+'" fill="rgba(0,0,0,.2)" pointer-events="none"/>'});
     h+='</svg>';document.getElementById('geoB').innerHTML=h;
-    var bar=function(id,nm,el2,pic,side){document.getElementById(id).innerHTML='<div class="av">'+picHTML(pic)+'</div><div><b>'+esc(nm)+'</b>'+(el2!=null?' <span class="pelo">('+esc(String(el2))+')</span>':'')+'</div>'+(g.busy&&side!==g.me?'<i class="think on"></i>':'')};
+    var bar=function(id,nm,el2,pic,side){document.getElementById(id).innerHTML='<div class="av">'+picHTML(pic)+'</div><div class="pinfo"><div style="display:flex;align-items:center"><div class="pname">'+esc(nm)+(el2!=null&&el2!==''?'<span class="pelo">('+esc(String(el2))+')</span>':'')+'</div><span class="think'+(g.busy&&side!==g.me?' on':'')+'">thinking…</span></div></div>'};
     bar('geoTop',live.bot.name,live.bot.elo,live.bot.pic,-g.me);bar('geoBot',live.you.name,live.you.elo,live.you.pic,g.me);
     document.getElementById('geoMsg').textContent=g.over||''}
   function tap(i){if(g.busy||g.over||g.P.turn!==g.me)return;var v=g.P.b[i];
