@@ -89,6 +89,8 @@ const TrackMesh = (() => {
     if ((idx & 3) === 0) beam(L.glowW, F[0], -0.05, SY - SR - 0.02, 0.05, SY - SR - 0.02, 0.06, 0.1);
     const fl = P.flag;
     if (fl === 'boost') for (let k = 1; k < n; k += 2) { const fr = F[k]; beam(L.glowC, fr, 0, -0.2, 0.38, -0.2, 0.05, 0.08, -0.14); beam(L.glowC, fr, 0, -0.2, -0.38, -0.2, 0.05, 0.08, -0.14); beam(L.glowC, fr, 0.16, -0.2, 0.38, -0.2, 0.05, 0.3, 0.04); beam(L.glowC, fr, -0.16, -0.2, -0.38, -0.2, 0.05, 0.3, 0.04); }
+    if (fl === 'mega') for (let k = 1; k < n; k++) { const fr = F[k]; beam(L.glowM, fr, 0, -0.2, 0.38, -0.2, 0.06, 0.08, -0.14); beam(L.glowM, fr, 0, -0.2, -0.38, -0.2, 0.06, 0.08, -0.14); if (k % 2) { beam(L.glowM, fr, 0.16, -0.2, 0.42, -0.2, 0.06, 0.34, 0.04); beam(L.glowM, fr, -0.16, -0.2, -0.42, -0.2, 0.06, 0.34, 0.04); } }
+    if (fl === 'ramp') for (let k = Math.round(n * 0.5); k <= n; k += 2) { beam(L.glowR, F[k], 0.62, 0.02, 0.78, 0.02, 0.06, 0.12); beam(L.glowR, F[k], -0.62, 0.02, -0.78, 0.02, 0.06, 0.12); }
     if (fl === 'launch') { tube(L.glowC, F, 0.26, SY, 0.035, 5); tube(L.glowC, F, -0.26, SY, 0.035, 5); for (let k = 0; k < n; k += 1) beam(L.dark, F[k], 0, SY - 0.1, 0, SY - 0.42, 0.04, 0.3); }
     if (fl === 'brake') for (let k = 0; k < n; k++) { beam(L.copper, F[k], 0.12, SY + 0.02, 0.12, SY - 0.4, 0.025, 0.42); beam(L.copper, F[k], -0.12, SY + 0.02, -0.12, SY - 0.4, 0.025, 0.42); if (k % 4 === 0) beam(L.glowR, F[k], 0.3, -0.25, 0.4, -0.25, 0.08, 0.08); }
     if (fl === 'tunnel') {

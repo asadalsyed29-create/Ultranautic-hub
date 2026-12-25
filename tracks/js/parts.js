@@ -45,6 +45,51 @@ const Parts = (() => {
     P(34, 'Launch', 'Special', 24, { flag: 'launch' }),
     P(35, 'Tunnel', 'Special', 12, { flag: 'tunnel' }),
     P(36, 'Ring gate', 'Special', 8, { flag: 'ring' }),
+    // more parts (user, 2026-12-25: "add more parts we need to build more")
+    P(37, 'Very long straight', 'Straights', 64),
+    P(38, 'Mega straight', 'Straights', 200),
+    P(39, 'Tiny straight', 'Straights', 0.5),
+    P(40, 'Medium climb', 'Hills', 11, { pitch: u => 30 * ss(u) }),
+    P(41, 'Medium drop', 'Hills', 11, { pitch: u => -30 * ss(u) }),
+    P(42, 'Level out from steep climb', 'Hills', 12, { pitch: u => -45 * ss(u) }),
+    P(43, 'Level out from steep drop', 'Hills', 12, { pitch: u => 45 * ss(u) }),
+    P(44, 'Bunny hop', 'Hills', 16, { pitch: u => 16 * Math.sin(2 * Math.PI * u) }),
+    P(45, 'Airtime hill', 'Hills', 56, { pitch: u => 40 * Math.sin(2 * Math.PI * u) }),
+    P(46, 'Wave hills', 'Hills', 60, { pitch: u => 20 * Math.sin(6 * Math.PI * u) }),
+    P(47, 'Giant hill', 'Hills', 110, { pitch: u => 70 * Math.sin(2 * Math.PI * u) }),
+    P(48, 'Big drop', 'Hills', 70, { pitch: u => -75 * bell(u) }),
+    P(49, 'Valley', 'Hills', 40, { pitch: u => -32 * Math.sin(2 * Math.PI * u) }),
+    P(50, 'Level out from vertical up', 'Vertical', 14, { pitch: u => -90 * ss(u) }),
+    P(51, 'Level out from vertical down', 'Vertical', 14, { pitch: u => 90 * ss(u) }),
+    P(52, 'Tower', 'Vertical', 90, { pitch: u => u < 0.5 ? 90 * ss(u * 2) : 90 - 180 * ss((u - 0.5) * 2) }),
+    P(53, 'Over the top', 'Vertical', 40, { pitch: u => 180 * ss(u), roll: u => 180 * ss(Math.max(0, (u - 0.55) / 0.45)) }),
+    P(54, 'Big loop', 'Loops', 90, { pitch: u => 360 * (u * 0.7 + ss(u) * 0.3), shift: u => [4.4 * ss(u), 0] }),
+    P(55, 'Double loop', 'Loops', 100, { pitch: u => 720 * (u * 0.8 + ss(u) * 0.2), shift: u => [6.4 * ss(u), 0] }),
+    P(56, 'Immelmann', 'Loops', 36, { pitch: u => 180 * ss(Math.min(1, u / 0.7)), roll: u => 180 * ss(Math.max(0, (u - 0.6) / 0.4)) }),
+    P(57, 'Dive loop', 'Loops', 36, { pitch: u => -180 * ss(Math.max(0, (u - 0.3) / 0.7)), roll: u => 180 * ss(Math.min(1, u / 0.4)) }),
+    P(58, 'Inline twist', 'Loops', 20, { roll: u => 360 * ss(u) }),
+    P(59, 'Zero-g roll', 'Loops', 36, { roll: u => 360 * ss(u), shift: u => [0, 5 * bell(u)] }),
+    P(60, 'Double corkscrew', 'Loops', 50, { roll: u => 720 * ss(u), shift: u => [0, 2.6 * Math.abs(Math.sin(2 * Math.PI * u))] }),
+    P(61, 'Sharp turn left', 'Turns', 10, { yaw: u => 90 * ss(u), roll: u => -40 * bell(u) }),
+    P(62, 'Sharp turn right', 'Turns', 10, { yaw: u => -90 * ss(u), roll: u => 40 * bell(u) }),
+    P(63, 'Wide turn left', 'Turns', 44, { yaw: u => 90 * ss(u), roll: u => -18 * bell(u) }),
+    P(64, 'Wide turn right', 'Turns', 44, { yaw: u => -90 * ss(u), roll: u => 18 * bell(u) }),
+    P(65, 'Slight bend left', 'Turns', 8, { yaw: u => 15 * ss(u), roll: u => -8 * bell(u) }),
+    P(66, 'Slight bend right', 'Turns', 8, { yaw: u => -15 * ss(u), roll: u => 8 * bell(u) }),
+    P(67, 'Big helix up left', 'Turns', 140, { yaw: u => 720 * u, roll: u => -32 * bell(u), pitch: u => 9 * bell(u) }),
+    P(68, 'Big helix down right', 'Turns', 140, { yaw: u => -720 * u, roll: u => 32 * bell(u), pitch: u => -9 * bell(u) }),
+    P(69, 'Climbing turn left', 'Turns', 24, { yaw: u => 90 * ss(u), roll: u => -25 * bell(u), pitch: u => 14 * bell(u) }),
+    P(70, 'Climbing turn right', 'Turns', 24, { yaw: u => -90 * ss(u), roll: u => 25 * bell(u), pitch: u => 14 * bell(u) }),
+    P(71, 'Diving turn left', 'Turns', 24, { yaw: u => 90 * ss(u), roll: u => -25 * bell(u), pitch: u => -14 * bell(u) }),
+    P(72, 'Diving turn right', 'Turns', 24, { yaw: u => -90 * ss(u), roll: u => 25 * bell(u), pitch: u => -14 * bell(u) }),
+    P(73, 'Full roll', 'Rolls', 22, { roll: u => 360 * ss(u) }),
+    P(74, 'Sideways left', 'Rolls', 10, { roll: u => -90 * ss(u) }),
+    P(75, 'Sideways right', 'Rolls', 10, { roll: u => 90 * ss(u) }),
+    P(76, 'Mega boost', 'Special', 12, { flag: 'mega' }),
+    P(77, 'Long boost', 'Special', 32, { flag: 'boost' }),
+    P(78, 'Long tunnel', 'Special', 48, { flag: 'tunnel' }),
+    P(79, 'Long brake', 'Special', 24, { flag: 'brake' }),
+    P(80, 'Jump ramp', 'Special', 14, { pitch: u => 30 * ss(u), flag: 'ramp' }), // put it last: the ship flies off into the void
   ];
   const N = LIST.length;
   const GROUPS = ['Straights', 'Hills', 'Vertical', 'Loops', 'Turns', 'Rolls', 'Special'];
@@ -63,9 +108,11 @@ const Parts = (() => {
   // ---------- each part sampled once: local positions and orientations along it ----------
   // a placed part is a "kind": its type plus a tilt (Rotate in Build) in 15 degree steps. kind = type + N * z, where
   // z = 0 is no tilt (so plain type numbers are untilted parts), 1..12 tilt up, 13..24 tilt down
-  const TILT = 12, KINDS = N * (2 * TILT + 1);
-  const kindOf = (t, tilt) => { tilt = Math.max(-TILT, Math.min(TILT, tilt | 0)); return t + N * (tilt >= 0 ? tilt : TILT - tilt); };
-  const def = k => LIST[k % N], base = k => k % N, tiltOf = k => { const z = Math.floor(k / N); return z <= TILT ? z : TILT - z; };
+  // kind = type + S * z (S = 256 so new parts never change saved kinds; PR 196 saves used 37 and are converted on load)
+  const TILT = 12, S = 256, KINDS = S * (2 * TILT + 1);
+  const kindOf = (t, tilt) => { tilt = Math.max(-TILT, Math.min(TILT, tilt | 0)); return t + S * (tilt >= 0 ? tilt : TILT - tilt); };
+  const def = k => LIST[k % S], base = k => k % S, tiltOf = k => { const z = Math.floor(k / S); return z <= TILT ? z : TILT - z; };
+  const okKind = k => k >= 0 && k < KINDS && k % S < N;
   // each kind sampled once (when first used): local positions and orientations along it
   const SAMPS = new Array(KINDS);
   function samp(k) { return SAMPS[k] || (SAMPS[k] = sampleKind(k)); }
@@ -100,7 +147,7 @@ const Parts = (() => {
   }
 
   // ---------- a whole track ----------
-  // types: Uint8Array of part ids; chunk start frames are kept every CH parts so any part's frame is quick to find
+  // types: Uint16Array of part kinds; chunk start frames are kept every CH parts so any part's frame is quick to find
   function Track() {
     const T = { n: 0, len: 0, types: new Uint16Array(256), ver: 0, starts: new Float64Array(8 * 4), bounds: new Float64Array(4 * 4), lens: null };
     T.origin = { p: [3.5, 0.72, -8], q: [0, 0, 0, 1] }; // where the start station sits on the start pad
@@ -137,22 +184,23 @@ const Parts = (() => {
       if (at <= 0 || at >= T.n) return []; count = Math.min(count, T.n - at);
       const gone = Array.from(T.types.subarray(at, at + count)); for (const t of gone) T.len -= def(t).L; T.types.copyWithin(at, at + count, T.n); T.n -= count; T.rebuild(at); return gone;
     };
-    T.setKind = (i, k) => { if (i <= 0 || i >= T.n || k < 0 || k >= KINDS) return; T.types[i] = k; T.rebuild(i); };
+    T.setKind = (i, k) => { if (i <= 0 || i >= T.n || !okKind(k)) return; T.types[i] = k; T.rebuild(i); };
     T.length = () => T.len; // metres, kept up to date by every change
     // run-length packed for saving and sending: [type, count as varint]... -> base64
     // packed for saving and sending: byte 255, then runs of [kind, count] as varints -> base64
     // (old saves without the 255 have one byte per type and no tilt; they still load)
     const vput = (out, c) => { do { let b = c & 127; c = Math.floor(c / 128); if (c) b |= 128; out.push(b); } while (c); };
     T.pack = () => {
-      const out = [255]; let i = 0;
+      const out = [254]; let i = 0;
       while (i < T.n) { const t = T.types[i]; let j = i + 1; while (j < T.n && T.types[j] === t) j++; vput(out, t); vput(out, j - i); i = j; }
       let s = ''; const u = Uint8Array.from(out); for (let k = 0; k < u.length; k += 0x8000) s += String.fromCharCode.apply(null, u.subarray(k, k + 0x8000)); return btoa(s);
     };
     T.unpack = str => {
       try {
-        const b = atob(String(str || '')), v2 = b.charCodeAt(0) === 255; let i = v2 ? 1 : 0, n = 0; const parts = [];
+        // 254 = kinds with stride 256, 255 = kinds with stride 37 (one day only, PR 196), else one byte per type
+        const b = atob(String(str || '')), m0 = b.charCodeAt(0), v3 = m0 === 254, v2 = v3 || m0 === 255; let i = v2 ? 1 : 0, n = 0; const parts = [];
         const vget = () => { let c = 0, m = 1, x; do { x = b.charCodeAt(i++); c += (x & 127) * m; m *= 128; } while (x & 128 && i < b.length); return c; };
-        while (i < b.length) { const t = v2 ? vget() : b.charCodeAt(i++), c0 = vget(); if (t >= (v2 ? KINDS : N) || c0 <= 0) return false; const c = Math.min(c0, MAX - n); parts.push([t, c]); n += c; if (n >= MAX) break; }
+        while (i < b.length) { let t = v2 ? vget() : b.charCodeAt(i++); const c0 = vget(); if (v2 && !v3) t = t >= 37 * 25 ? -1 : (t % 37) + S * Math.floor(t / 37); if (!okKind(t) || c0 <= 0) return false; const c = Math.min(c0, MAX - n); parts.push([t, c]); n += c; if (n >= MAX) break; }
         const a = new Uint16Array(n); let k = 0; for (const [t, c] of parts) { a.fill(t, k, k + c); k += c; }
         T.set(a, n); return true;
       } catch (e) { return false; }

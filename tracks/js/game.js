@@ -60,7 +60,7 @@
     sc.add(new THREE.HemisphereLight(0xdde6ff, 0x40383a, 0.8)); const k = new THREE.DirectionalLight(0xfff2e0, 2.0); k.position.set(3, 5, 2); sc.add(k);
     const done = new Map(), box3 = new THREE.Box3(), sph = new THREE.Sphere();
     function shoot(t) {
-      const g = TrackMesh.single(t); sc.add(g); box3.setFromObject(g); box3.getBoundingSphere(sph);
+      const g = TrackMesh.single(t), P = Parts.def(t); if (P.group === 'Straights' && P.L > 24) g.scale.z = 24 / P.L; sc.add(g); g.updateMatrixWorld(true); box3.setFromObject(g); box3.getBoundingSphere(sph);
       const d = sph.radius / Math.sin(15 * PI / 180) * 1.02; cm.position.set(sph.center.x + d * 0.72, sph.center.y + d * 0.45, sph.center.z - d * 0.52); cm.lookAt(sph.center);
       r.render(sc, cm); sc.remove(g); TrackMesh.dispose(g); return c.toDataURL('image/png');
     }
@@ -112,11 +112,12 @@
     const T = tracks[me.space]; if (!T) return;
     if (ride.ship) { scene.remove(ride.ship); }
     ride.ship = Ship.build(look.c1, look.c2, 3); ride.seat = ball(look.c1, look.c2, 0.27); ride.seat.position.set(0, 1.12, -0.2); ride.ship.add(ride.seat);
-    scene.add(ride.ship); ride.on = true; ride.i = 0; ride.d = 9; ride.v = 0; ride.boost = 0; ride.mode = 'stop'; ride.end = '';
+    scene.add(ride.ship); ride.on = true; ride.i = 0; ride.d = 9; ride.v = 0; ride.boost = 0; ride.mode = 'stop'; ride.end = ''; ride.fly = null;
     me.mesh.visible = false; camLag = null; Sound.play('spawn', 0.9); paintSpeed(); showHud();
     toast(T.n < 2 ? 'Your track is only the start station so far. Build some parts first, then the ship has somewhere to go.' : 'Pick a speed on the right to go.');
   }
   function getOut() {
+    ride.fly = null;
     if (ride.ship) { scene.remove(ride.ship); ride.ship = null; } ride.on = false; Sound.loop('wind', 0); Sound.loop('rattle', 0);
     me.mesh.visible = true; me.p.set(1.6, 1.2, -6); me.v.set(0, 0, 0); camYaw = PI; camTarget.copy(me.p); showHud();
   }
@@ -124,8 +125,21 @@
   // a point on the track some metres ahead of (or behind) the ship, so the camera always sits above the rails
   function trackPoint(off) { const T = tracks[me.space]; let i = ride.i, d = ride.d + off; while (d < 0 && i > 0) { i--; d += Parts.def(T.types[i]).L; } while (i < T.n - 1 && d > Parts.def(T.types[i]).L) { d -= Parts.def(T.types[i]).L; i++; } const a = Parts.at(T.frame(i), T.types[i], Math.max(0, Math.min(Parts.def(T.types[i]).L, d))), L = Parts.def(T.types[i]).L, over = d < 0 ? d : d > L ? d - L : 0;
     if (over) { const f = Parts.qRot(a.q, [0, 0, over]); a.p = [a.p[0] + f[0], a.p[1] + f[1], a.p[2] + f[2]]; } return a; }
+  // off the end of the track: the ship keeps going, tumbles away into the void, then a new one waits at the station
+  const flyV = new THREE.Vector3(), flySpin = new THREE.Vector3(), flyQ = new THREE.Quaternion();
+  function startFly(f, v) {
+    const fw = Parts.qRot(f.q, [0, 0, 1]); flyV.set(fw[0], fw[1], fw[2]).multiplyScalar(Math.max(8, v));
+    flySpin.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(1.2 + Math.random() * 1.5);
+    ride.fly = { t: 0 }; Sound.play('boost', 1, 0.7); toast('Off the end of the track and into the void!');
+  }
+  function stepFly(dt) {
+    const fl = ride.fly; fl.t += dt; flyV.y -= 7 * dt; ride.ship.position.addScaledVector(flyV, dt); ride.v = flyV.length();
+    const a = flySpin.length(); if (a) { flyQ.setFromAxisAngle(tmpV.copy(flySpin).divideScalar(a), a * dt); ride.ship.quaternion.premultiply(flyQ); }
+    if (fl.t > 4.5) { ride.fly = null; ride.i = 0; ride.d = 9; ride.v = 0; ride.mode = 'stop'; ride.end = ''; camLag = null; paintSpeed(); Sound.play('spawn', 0.9); toast('A new ship is waiting at the start station.'); stepRide(0); }
+  }
   function stepRide(dt) {
     const T = tracks[me.space]; if (!T || !ride.ship) return;
+    if (ride.fly) { stepFly(dt); return; }
     if (ride.i >= T.n) { ride.i = T.n - 1; ride.d = Parts.def(T.types[ride.i]).L; }
     const t0 = T.types[ride.i], P = Parts.def(t0);
     const target = SPEEDS.find(s => s[0] === ride.mode)[2], dirS = Math.sign(ride.v || target);
@@ -134,15 +148,17 @@
     ride.v += -9.8 * fwd[1] * dt * 0.55;
     const rate = target === 0 ? 18 : 14; ride.v += Math.max(-rate * dt, Math.min(rate * dt, target - ride.v));
     if (P.flag === 'boost' && target !== 0) { if (ride.boost <= 0) Sound.play('boost', 0.9); ride.boost = 3; }
+    if (P.flag === 'mega' && target !== 0) { if (ride.boost <= 0) Sound.play('boost', 1, 1.2); ride.boost = 3; ride.v += Math.sign(target) * 60 * dt; }
     if (P.flag === 'launch' && target !== 0) { if (ride.boost <= 0) Sound.play('boost', 1, 0.8); ride.boost = 3; ride.v += Math.sign(target) * 40 * dt; }
     if (ride.boost > 0) { ride.boost -= dt; ride.v += dirS * 18 * dt * Math.max(0, ride.boost / 3); }
     if (P.flag === 'brake' && Math.abs(ride.v) > 7) { ride.v -= Math.sign(ride.v) * 30 * dt; if (!ride.braking) Sound.play('brake', 0.8); ride.braking = true; } else ride.braking = false;
     ride.v = Math.max(-120, Math.min(160, ride.v));
     // move along, part by part
-    ride.d += ride.v * dt; let end = '';
+    ride.d += ride.v * dt; let end = ''; const vWas = ride.v;
     while (ride.d > Parts.def(T.types[ride.i]).L) { if (ride.i + 1 >= T.n) { ride.d = Parts.def(T.types[ride.i]).L - 0.01; end = 'end'; break; } ride.d -= Parts.def(T.types[ride.i]).L; ride.i++; }
     while (ride.d < 0) { if (ride.i === 0) { ride.d = 0.01; end = 'start'; break; } ride.i--; ride.d += Parts.def(T.types[ride.i]).L; }
-    if (end) { if (Math.abs(ride.v) > 3) Sound.play('land', 0.9, 0.7); ride.v = 0; if (ride.end !== end) toast(end === 'end' ? 'End of the track. Pick Reverse to go back, or build more.' : 'Back at the start station.'); }
+    if (end === 'end' && vWas > 0) { const L = Parts.def(T.types[ride.i]).L, a = Parts.at(T.frame(ride.i), T.types[ride.i], L); ride.ship.position.set(...a.p); ride.ship.quaternion.set(...a.q); ride.end = ''; startFly(a, vWas); return; }
+    if (end) { if (Math.abs(ride.v) > 3) Sound.play('land', 0.9, 0.7); ride.v = 0; if (ride.end !== end) toast('Back at the start station.'); }
     ride.end = end;
     const a = Parts.at(T.frame(ride.i), T.types[ride.i], ride.d);
     ride.ship.position.set(a.p[0], a.p[1], a.p[2]); tmpQ.set(a.q[0], a.q[1], a.q[2], a.q[3]); ride.ship.quaternion.copy(tmpQ);
@@ -151,7 +167,7 @@
     $('speedBox').innerHTML = SPEEDS.map(s => `<button data-m="${s[0]}" class="${ride.mode === s[0] ? 'on' : ''}">${s[1]}</button>`).join('');
     $('rideCam').textContent = 'Camera: ' + ({ behind: 'behind', cockpit: 'cockpit', free: 'free look' }[settings.cam] || 'behind');
   }
-  $('speedBox').onclick = e => { const b = e.target.closest('button'); if (!b) return; ride.mode = b.dataset.m; Sound.play('click', 0.6); paintSpeed(); };
+  $('speedBox').onclick = e => { const b = e.target.closest('button'); if (!b || ride.fly) return; ride.mode = b.dataset.m; Sound.play('click', 0.6); paintSpeed(); };
   $('rideOut').onclick = () => { Sound.play('click', 0.6); getOut(); };
   const CAMS = ['behind', 'cockpit', 'free'];
   $('rideCam').onclick = () => {
@@ -228,6 +244,11 @@
       const s = ride.ship, q = s.quaternion;
       ride.seat.visible = settings.cam !== 'cockpit';
       if (settings.cam === 'cockpit') { camera.position.copy(s.position).add(tmpV.set(0, 1.45, 0.05).applyQuaternion(q)); camera.quaternion.copy(q).multiply(tmpQ.setFromAxisAngle(tmpD.set(0, 1, 0), PI)); camera.rotateX(-0.08); camera.up.set(0, 1, 0).applyQuaternion(q); return; }
+      if (ride.fly && settings.cam === 'behind') {
+        const want = tmpV.copy(s.position).addScaledVector(tmpD.copy(flyV).normalize(), -11).add(tmpD.set(0, 3, 0));
+        if (!camLag) camLag = want.clone(); else camLag.lerp(want, Math.min(1, dt * 4));
+        camera.position.copy(camLag); camera.up.lerp(upV.set(0, 1, 0), Math.min(1, dt * 3)).normalize(); camera.lookAt(s.position); return;
+      }
       if (settings.cam === 'free') {
         const cp = Math.cos(rideCam.pitch); tmpD.set(Math.sin(rideCam.yaw) * cp, Math.sin(rideCam.pitch), Math.cos(rideCam.yaw) * cp);
         const want = tmpV.copy(s.position).addScaledVector(tmpD, rideCam.dist); camera.up.set(0, 1, 0); camera.position.copy(want); camera.lookAt(s.position); return;
@@ -434,7 +455,7 @@
     o.space = Number.isInteger(m.s) && m.s >= -1 && m.s < World.NPLOT ? m.s : -1;
     o.ride = Array.isArray(m.r) ? [+m.r[0] || 0, +m.r[1] || 0, +m.r[2] || 0] : null;
   }
-  const myState = () => ({ p: [+me.p.x.toFixed(2), +me.p.y.toFixed(2), +me.p.z.toFixed(2)], s: me.space, r: ride.on ? [ride.i, +ride.d.toFixed(2), +ride.v.toFixed(1)] : null });
+  const myState = () => ({ p: [+me.p.x.toFixed(2), +me.p.y.toFixed(2), +me.p.z.toFixed(2)], s: me.space, r: ride.on && !ride.fly ? [ride.i, +ride.d.toFixed(2), +ride.v.toFixed(1)] : null });
   let netTimer = 0;
   function netTick(dt) {
     netTimer += dt; if (netTimer < 0.1) return; netTimer = 0;
