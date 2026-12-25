@@ -25,6 +25,7 @@ window.NXRun = (() => {
     if (!run) return null; const c = game.cam;
     try { return run.frame(dt, { eye: c.eye, tgt: c.target, fov: game.fov }, { p: body.p, v: body.v, r: body.r, grounded }, (players || []).filter(q => q && q.p).map(q => [q.p[0], q.p[1], q.p[2], q.r || 0.45]), inp); } catch (e) { console.error('NauticX mod', e); return null; }
   };
+  R.invPick = n => { if (run && run.invPick) run.invPick(n); };
   R.tap = (x, y) => { if (!run) return false; try { return run.tap(x, y); } catch (e) { return false; } };
   return R;
 })();

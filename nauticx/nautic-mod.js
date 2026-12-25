@@ -459,7 +459,7 @@
   css.textContent = `html,body{background:transparent!important}body.bxrun>*:not(#app){display:none!important}body.bxrun #app>*:not(#main){display:none!important}body.bxrun #app{position:fixed!important;inset:0!important;display:block!important;background:transparent!important}
 body.bxrun #main{position:fixed!important;inset:0!important;display:block!important}body.bxrun #view{position:absolute!important;inset:0!important;background:transparent!important}
 body.bxrun #left,body.bxrun #right,body.bxrun #dock,body.bxrun .edge,body.bxrun #keyshelp,body.bxrun #hpw,body.bxrun #lb,body.bxrun #joyb,body.bxrun #jumpb,body.bxrun #stopb,body.bxrun #pmbtn,body.bxrun #pmenu,body.bxrun #downb,body.bxrun #ctrlup,body.bxrun #ctrldn,body.bxrun #ctrlexit,body.bxrun #gmenu,body.bxrun #dead,body.bxrun #chatlog,body.bxrun #output{display:none!important}
-body.bxrun #gl,body.bxrun #ov{pointer-events:none!important}`;
+body.bxrun #gl,body.bxrun #ov{pointer-events:none!important}body.bxrun #bxinv,body.bxrun #bxhot,body.bxrun #bxinvwin{display:none!important}`;
   document.head.appendChild(css);
   M.map = host.map; M.on = true; M.hold = true;
   save = function () {}; // never write the game's copy over the mod you are building
@@ -516,6 +516,8 @@ body.bxrun #gl,body.bxrun #ov{pointer-events:none!important}`;
         if (Math.hypot(P.vel[0] - wv[0], P.vel[1] - wv[1], P.vel[2] - wv[2]) > 2) out.vel = P.vel.map(v => v / K);
       }
       M.started = true;
+      // the mod's items go into Nautic Online's own slots (sent only when they change)
+      if (window.bxInvApi) { try { const inv = bxInvApi.state(), sg2 = JSON.stringify(inv.map(o => [o.id, o.k, o.on, o.c, o.sh, o.ic.length])); if (sg2 !== M.invSig) { M.invSig = sg2; out.inv = inv; } } catch (e) { } }
       out.speed = (P.walk || baseWalk) / baseWalk; out.jump = (P.jp || baseJp) / baseJp; out.frozen = P.frozen > 0 || !!C;
       try { render(false); drawOverlay(); } catch (e) { console.error(e); }
       return out;
@@ -552,6 +554,7 @@ body.bxrun #gl,body.bxrun #ov{pointer-events:none!important}`;
       const px = (x - r.left) * cv.width / r.width, py = (y - r.top) * cv.height / r.height, hit = pick(px, py);
       if (hit && hit.P && hit.P.kind === 'part') { tapQ.push([px, py]); return true; } return false;
     },
+    invPick(n) { try { if (window.bxInvApi) bxInvApi.pick(n); M.invSig = ''; } catch (e) { } },
     stop() { try { stopPlay(); } catch (e) {} },
   };
   if (host.ready) host.ready(window.BX_RUN);

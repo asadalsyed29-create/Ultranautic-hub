@@ -452,7 +452,7 @@
   function loadMods(server) {
     if (!G || !G.game) return;
     const all = server && Array.isArray(server.mods) ? server.mods : [], mods = all.filter(m => !m.nx), nxMods = all.filter(m => m.nx);
-    if (window.NXRun) { NXRun.load(nxMods, G.game, nxApi()); G.nxGrav = null; G.nxQuest = null; G.nxPow = null; }
+    if (window.NXRun) { NXRun.load(nxMods, G.game, nxApi()); G.nxGrav = null; G.nxQuest = null; G.nxPow = null; G.nxInv = null; G.slots = null; }
     const sig = JSON.stringify(mods.map(m => [m.id, m.edited || 0, (m.items || []).length, (m.code || '').length]));
     if (sig === modSig && G.game.mods) return; modSig = sig;
     G.game.mods = null; G.modPow = {}; G.modMusic = null;
@@ -461,6 +461,22 @@
     mods.forEach((m, i) => { const pre = 'm' + i + '_'; for (const d of m.items || []) merged.items.push(Object.assign({}, d, { id: pre + d.id, parent: d.parent ? pre + d.parent : null })); merged.codes.push(m.code || ''); });
     try { const W = new ModKit.World(merged, modHost(), { T: G.game.T, live: true }); G.game.mods = W; W.start(); if (W.errors.length && G.test) setTimeout(() => sys('Mod code problem: ' + W.errors[0].owner + ' line ' + W.errors[0].line + ': ' + W.errors[0].msg), 1200); }
     catch (e) { console.error('mods', e); }
+  }
+  // the server's owner changed its mods in My servers: send them to the world (the keeper checks it really is the owner)
+  async function ownerModsCheck() {
+    if (!G || !G.server || G.test) return;
+    const mine = Servers.get(G.server.id); if (!mine || !mine.modsAt) return;
+    const id = await myIdentity().catch(() => null); if (!G || !G.server || !id || id.fp !== G.server.owner) return;
+    const sig = l => JSON.stringify((l || []).map(m => [m.id, (m.nx || '').length]));
+    if (sig(mine.mods) !== sig(G.server.mods)) Net.toKeeper({ t: 'srvmods', mods: mine.mods || [] });
+    Servers.put(Object.assign({}, Servers.get(G.server.id), { modsAt: 0 }));
+  }
+  function setServerMods(raw, who) {
+    if (!G || !G.server) return null;
+    const sv = Servers.clean(Object.assign({}, G.server, { mods: Array.isArray(raw) ? raw : [] })); if (!sv) return null;
+    G.server = Servers.put(Object.assign({}, G.server, { mods: sv.mods, modsAt: 0 })); modSig = ''; loadMods(G.server);
+    sys((who ? who + ' changed the mods. ' : '') + (sv.mods.length ? 'Mods in this server: ' + sv.mods.map(m => m.name).join(', ') + '.' : 'No mods in this server now.'));
+    return sv.mods;
   }
   function modsHello() {
     if (!G || !G.server || !G.server.mods.length) return;
@@ -558,7 +574,25 @@
     s = Servers.clean(s) ? Object.assign(Servers.clean(s), { pwh: s.pwh || '' }) : null; if (!s) return;
     Servers.put(s); $('srvScreen').classList.add('hidden'); play(s);
   }
-  let pwFor = null;
+  let pwFor = null, myFp = '';
+  // change the mods of a server you made (it already exists): saved here, and sent to the world when you join it
+  function editServerMods(sv) {
+    const body = $('srvBody'); body.textContent = ''; srvMsg('');
+    body.append(el('p', 'srvNote', 'Mods in ' + sv.name + '. They change for everyone the next time you join it.'));
+    const lib = Object.values(ModKit.loadAll().mods).filter(m => m.nauticx), list = [...lib], picked = new Set((sv.mods || []).map(m => m.id));
+    for (const m of sv.mods || []) if (!list.some(x => x.id === m.id)) list.push(m); // a mod in the server that isn't on this device stays pickable
+    list.sort((a, b) => (picked.has(b.id) - picked.has(a.id)) || ((b.edited || 0) - (a.edited || 0)));
+    if (!list.length) body.append(el('p', 'srvNote', 'No mods yet. Make some in the Mods tab of UltraNautic Hub.'));
+    for (const m of list) { const r = el('label', 'srvMod'), c = el('input'); c.type = 'checkbox'; c.checked = picked.has(m.id); c.onchange = () => c.checked ? picked.add(m.id) : picked.delete(m.id); r.append(c, el('span', '', m.name)); body.append(r); }
+    const save = el('button', 'big', 'Save mods'), back = el('button', 'mini ghost', 'Back');
+    save.onclick = () => {
+      const mods = list.filter(m => picked.has(m.id)).slice(0, 10).map(m => { const fresh = lib.find(x => x.id === m.id); return ModKit.clean(fresh || m); }).filter(Boolean);
+      Servers.put(Object.assign({}, Servers.get(sv.id) || sv, { mods, modsAt: Date.now() }));
+      showToast('Mods saved. Join the server to use them.', 2200); renderServers();
+    };
+    back.onclick = () => renderServers();
+    body.append(save, back);
+  }
   function renderServers() {
     const body = $('srvBody'); body.textContent = ''; srvMsg('');
     document.querySelectorAll('#srvTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === srvTab));
@@ -590,7 +624,8 @@
       const mine = Object.values(Servers.all()).sort((a, b) => (b.seen || b.made || 0) - (a.seen || a.made || 0));
       if (!mine.length) body.append(el('p', 'srvNote', 'Servers you make or join show up here.'));
       for (const m of mine) body.append(srvRow(m.name, { public: 'Public', link: 'Only people with the link', private: 'Private (password)' }[m.vis] + (m.mods && m.mods.length ? ' · Mods: ' + m.mods.map(x => x.name).join(', ') : ''),
-        [['Join', () => joinServer(m)], ['Copy link', () => copyLink(m)], ['Remove', () => { Servers.remove(m.id); renderServers(); }]]));
+        [['Join', () => joinServer(m)], ...(myFp && m.owner === myFp ? [['Mods', () => editServerMods(m)]] : []), ['Copy link', () => copyLink(m)], ['Remove', () => { Servers.remove(m.id); renderServers(); }]]));
+      if (!myFp) myIdentity().then(i => { if (i && i.fp && !myFp) { myFp = i.fp; if (srvTab === 'mine') renderServers(); } }).catch(() => {});
       return;
     }
     // make a server
@@ -1060,11 +1095,13 @@
       return;
     }
     if (!p) return;
+    if (m.t === 'srvmods') { if (G.server && p.fp && p.fp === G.server.owner) { if (p.idOk) { const mods = setServerMods(m.mods, p.name); if (mods) Net.toAll({ t: 'srvmods', mods }); } else p.wantMods = m.mods; } return; }
     if (m.t === 'idsig') {
       const nonce = G.nonces.get('id' + id); G.nonces.delete('id' + id);
       if (!nonce || typeof m.sig !== 'string' || !p.pub) return;
       idVerify(p.pub, 'id:' + nonce, m.sig).then(ok => {
         if (!G || G.players.get(id) !== p) return;
+        if (ok && p.wantMods && G.server && p.fp === G.server.owner) { const mods = setServerMods(p.wantMods, p.name); p.wantMods = null; if (mods) Net.toAll({ t: 'srvmods', mods }); }
         if (ok) { p.idOk = true; const key = nameKey(p.name); if (!G.names.has(key) && !isRandomName(p.name) && !reservedName(p.name)) { G.names.set(key, p.fp); G.dirty = true; Net.toAll({ t: 'names', add: [[key, p.fp]] }); } }
         else renamePlayer(p, 'The name check failed');
       });
@@ -1176,6 +1213,7 @@
     if (m.t === 'tp') { const v = vec(m.p); if (okVec(v)) { G.body.p = v; G.body.v = [0, 0, 0]; } return; }
     if (m.t === 'launch') { const up = num(m.v, 0, 120), h = vec(m.h) || [0, 0, 0]; if (up != null) { G.body.v = [clamp(h[0], -40, 40), up, clamp(h[2], -40, 40)]; G.body.grounded = false; G.body.p[1] += 0.3; if (m.why !== 'boss') showToast('Wheee! The owner launched you', 1500); } return; }
     if (m.t === 'give') { const n = num(m.coins, 0, 100000) | 0; if (n) { prog.give(n); prog.save(); showToast('The owner gave you ' + coinsX(n) + ' coins!', 2500); Sound.play('quest'); renderBag(); } if (ITEMS[m.item] && m.item !== 'trophy') { const k = Math.max(1, Math.min(20, m.n | 0 || 1)); for (let i = 0; i < k; i++) gotItem(m.item); showToast('The owner gave you ' + k + ' × ' + ITEMS[m.item].name, 2500); } if (HATS[m.hat] && !ownerOnly('hat', m.hat)) { const o = prog.own.hat || (prog.own.hat = {}); if (!o[m.hat]) { o[m.hat] = 1; prog.dirty = true; prog.save(); } showToast('The owner gave you the ' + HATS[m.hat].name + '! Find it in the wardrobe', 3000); Sound.play('quest'); } return; }
+    if (m.t === 'srvmods' && !self) { setServerMods(m.mods, 'The owner'); return; }
     if (self) { if (m.t === 'sys') sys(cleanText(m.text)); return; }
     if (m.t === 'welcome') {
       const first = !G.myId;
@@ -1185,7 +1223,7 @@
       if (m.renamed) setTimeout(() => sys('The name "' + cleanText(m.renamed) + '" is already taken, so you are ' + G.me.name + ' for now. Pick a new name in the menu!'), 1200);
       addNames(m.names); takeGrants(m.ng);
       G.drops = new Map((Array.isArray(m.drops) ? m.drops : []).filter(d => d && ITEMS[d.type] && okVec(vec(d.p))).map(d => [String(d.id), { id: String(d.id), type: d.type, p: vec(d.p) }])); syncDrops(); setWeather(m.wx); if (Array.isArray(m.clouds)) G.game.addClouds(m.clouds); gotOwnState(m.own);
-      idSign('id:' + m.nonce).then(sig => { if (sig && G) Net.toKeeper({ t: 'idsig', sig }); });
+      idSign('id:' + m.nonce).then(sig => { if (sig && G) Net.toKeeper({ t: 'idsig', sig }); if (first) ownerModsCheck(); });
       if (BUILDING) G.B.load(m.parts || [], m.wires || []); G.dirty = true; G.game.allPartsChanged(); G.game.setPower(new Set(m.power || []));
       G.bans = new Set((m.bans || []).filter(b => typeof b === 'string'));
       G.taken = new Map((m.taken || []).map(i => [i, 0]));
@@ -1275,6 +1313,39 @@
     G.effects[it.eff] = performance.now() + it.time * 1000;
     showToast(it.name + ': ' + it.use, 2000); renderBag();
   }
+  // ---------- inventory slots (bottom of the screen): your items and a NauticX mod's items, each keeps its slot ----------
+  const GEM = c => '<svg viewBox="0 0 32 28" width="28" height="24"><path d="M8 2h16l7 8-15 17L1 10z" fill="' + c + '"/><path d="M8 2l-7 8h30l-7-8M1 10l15 17 15-17" fill="none" stroke="rgba(0,0,0,.28)" stroke-width="1"/><path d="M8 2h16l-4 8h-8z" fill="rgba(255,255,255,.38)"/></svg>';
+  const CRYS = c => '<svg viewBox="0 0 20 32" width="17" height="27"><path d="M10 1l7 8v15l-7 7-7-7V9z" fill="' + c + '"/><path d="M10 1v30M3 9l7 4 7-4" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="1"/><path d="M10 1L3 9l7 4z" fill="rgba(255,255,255,.35)"/></svg>';
+  const hashCol = n => { let h = 0; for (const ch of String(n)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return 'hsl(' + (h % 360) + ',62%,55%)'; };
+  const okCol = c => typeof c === 'string' && /^(#[0-9a-f]{3,8}|hsl\(\d{1,3},\d{1,3}%,\d{1,3}%\)|rgba?\([\d.,\s%]+\))$/i.test(c.trim()) ? c.trim() : '#9aa3b5';
+  function renderSlots() {
+    const bar = $('invBar'); if (!bar || !G) return;
+    const have = new Map();
+    for (const t of Object.keys(G.inv || {})) if (ITEMS[t] && G.inv[t] > 0) have.set('n:' + t, { k: G.inv[t], c: ITEMS[t].color, name: ITEMS[t].name, ic: '', use: () => { if (ITEMS[t].time) useItem(t); else showToast(ITEMS[t].name + ': ' + ITEMS[t].use, 1600); } });
+    for (const o of G.nxInv || []) if (o && typeof o.id === 'string') have.set('m:' + o.id, { k: +o.k || 0, c: o.c ? okCol(o.c) : hashCol(o.id), sh: String(o.sh || ''), ic: typeof o.ic === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,/.test(o.ic) ? o.ic : '', on: !!o.on, name: String(o.n || o.id).slice(0, 40), use: () => { if (window.NXRun) NXRun.invPick(o.id); } });
+    const SL = G.slots || (G.slots = []);
+    for (let i = 0; i < SL.length; i++) if (SL[i] && !have.has(SL[i])) SL[i] = null;
+    for (const k of have.keys()) if (!SL.includes(k)) { const e = SL.indexOf(null); if (e >= 0) SL[e] = k; else SL.push(k); }
+    while (SL.length > 5 && SL[SL.length - 1] === null) SL.pop();
+    while (have.size && SL.length < 5) SL.push(null);
+    const sig = JSON.stringify(SL.map(k => { const it = k && have.get(k); return it ? [k, it.k, it.on, it.c, it.sh, it.ic.length] : 0; }));
+    if (sig === renderSlots.sig && bar.childElementCount) return; renderSlots.sig = sig; // only rebuild when something changed, so taps aren't lost
+    bar.classList.toggle('hidden', !have.size); bar.textContent = ''; if (!have.size) return;
+    SL.forEach((key, i) => {
+      const b = document.createElement('button'), it = key && have.get(key);
+      b.innerHTML = i < 9 ? '<span class="k">' + (i + 1) + '</span>' : '';
+      if (!it) { b.className = 'empty'; bar.appendChild(b); return; }
+      if (it.on) b.className = 'on';
+      if (it.ic) { const im = document.createElement('img'); im.src = it.ic; im.alt = ''; b.appendChild(im); }
+      else if (it.sh === 'Gem' || it.sh === 'EmeraldCut' || it.sh === 'Heart') b.insertAdjacentHTML('beforeend', GEM(it.c));
+      else if (it.sh === 'Crystal') b.insertAdjacentHTML('beforeend', CRYS(it.c));
+      else { const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = it.c; b.appendChild(sw); }
+      if (it.k > 1) { const n = document.createElement('span'); n.className = 'n'; n.textContent = it.k > 999 ? '999+' : it.k; b.appendChild(n); }
+      b.title = it.name; b.onclick = e => { e.stopPropagation(); it.use(); };
+      bar.appendChild(b);
+    });
+  }
+  addEventListener('keydown', e => { if (!G || !/^[1-9]$/.test(e.key) || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '') || document.body.classList.contains('building')) return; const b = $('invBar') && $('invBar').children[+e.key - 1]; if (b && !b.classList.contains('empty') && !$('invBar').classList.contains('hidden')) b.click(); });
   function renderBag() {
     if (!G) return;
     const box = $('bagItems'); box.textContent = '';
@@ -1288,6 +1359,7 @@
       if (it.time) b.onclick = () => useItem(t);
       box.appendChild(b);
     }
+    renderSlots();
     $('bagCoins').textContent = prog.coins;
     const qb = $('quests'); qb.textContent = '';
     const qs = [...QUESTS].sort((a, b) => (!!prog.done[a.id] - !!prog.done[b.id]) || (prog.value(b) / b.goal - prog.value(a) / a.goal));
@@ -2341,6 +2413,7 @@
     if (window.NXRun && NXRun.on) { // a NauticX mod: run its frame and do what it did to the player
       const o = NXRun.frame(dt, G.game, b, b.grounded, [{ p: b.p, r: b.r }, ...G.players.values()].filter(q => q !== G.me), G.nxInp);
       if (o) {
+        if (o.inv) { G.nxInv = o.inv; renderSlots(); }
         G.me.nxHide = !!(o.ride && o.hide);
         if (o.ride) { b.p = o.ride; b.v = [0, 0, 0]; b.grounded = true; b.tpCool = 0.5; } // driving something in the mod: your ball rides on it
         else if (o.dead) respawn();

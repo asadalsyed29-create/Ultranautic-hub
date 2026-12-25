@@ -6226,6 +6226,8 @@ function hotSlots(){const h=G.player,I=inv(),N=Math.max(1,Math.min(10,hotUI().Sl
  for(let i=0;i<A.length;i++)if(A[i]&&!(I[A[i]]>0))A[i]=null;Object.keys(I).forEach(n=>{if(!(I[n]>0)||A.includes(n))return;let e=-1;for(let i=0;i<N;i++)if(!A[i]){e=i;break;}if(e>=0)A[e]=n;});A.length=N;for(let i=0;i<N;i++)if(A[i]===undefined)A[i]=null;return A;}
 function hold(n){if(!G||!G.player||!n)return;const h=G.player;if(h.bxHeld===n){CMDS.unequip&&CMDS.unequip.hum(null,h,'');}else{if(!canHold(n)){toastMsg(n+' can\'t be held');return;}CMDS.equip&&CMDS.equip.hum(null,h,n);}hsig='';wsig='';draw();}
 window.bxHoldItem=hold;
+/* for mods inside Nautic Online: the game shows these items in its own slots (plain data, no HTML) */
+window.bxInvApi={state(){if(!G||!G.player||!hotUI().Show)return [];const I=inv();return hotSlots().filter(n=>n&&I[n]>0).map(n=>{const o=srcOf(n),p=o&&o.props||{};const c=typeof p.Color==='string'?p.Color:'';return {n:disp(n),id:n,k:I[n],c,sh:p.Shape||'',ic:typeof p.Icon==='string'&&/^data:image\/(png|jpeg|webp|gif);base64,/.test(p.Icon)?p.Icon:'',on:G.player.bxHeld===n};});},pick:hold};
 let hsig='',wsig='';
 function draw(){const on=!!(G&&G.player);
  /* hotbar */const H=hotUI();const showH=on&&H.Show&&!(window.bxHasSlots&&bxHasSlots());
@@ -8529,7 +8531,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
  if(__inst){__inst.prompt();__inst.userChoice.finally(()=>{__inst=null;b.style.display='none';});}});
 window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_install');if(b)b.style.display='none';});
 </script>
-<script>if(window.BX_MODMODE)document.write('<script src="nautic-mod.js?v=15"><\/script>');</script>
+<script>if(window.BX_MODMODE)document.write('<script src="nautic-mod.js?v=16"><\/script>');</script>
 <script>
 // UltraNautic Hub badges: what you build here earns badges on your hub profile (not while looking at someone else's mod)
 (function(){
