@@ -2328,7 +2328,7 @@
     if (keys.has('w') || keys.has('arrowup')) iy--; if (keys.has('s') || keys.has('arrowdown')) iy++;
     if (keys.has('q')) cam.yaw += dt * 2; if (keys.has('e')) cam.yaw -= dt * 2;
     if (stick.id !== null) { ix = stick.x; iy = stick.y; }
-    G.nxInp = { ix, iy, up: keys.has(' ') || jumpHeld, down: keys.has('shift') || downHeld }; // a NauticX mod's #control steers with these
+    G.nxInp = { ix, iy, up: keys.has(' ') || jumpHeld, down: keys.has('shift') || downHeld, pitch: G.game.cam.pitch }; // a NauticX mod's #control steers with these
     const blind = arenaStep(now, dt);
     const MP = G.nxPow ? Object.assign({}, G.modPow || {}, G.nxPow) : G.modPow || {};
     if (G.frozen || blind || MP.frozen) ix = iy = 0;

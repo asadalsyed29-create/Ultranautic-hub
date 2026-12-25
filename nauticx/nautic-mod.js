@@ -497,10 +497,13 @@ body.bxrun #gl,body.bxrun #ov{pointer-events:none!important}body.bxrun #bxinv,bo
       if (C) {
         if (inp) { joy.x = inp.ix || 0; joy.y = inp.iy || 0; ctrlUpHeld = !!inp.up; ctrlDnHeld = !!inp.down; }
         const fx = view.tgt[0] - view.eye[0], fz = view.tgt[2] - view.eye[2]; if (Math.hypot(fx, fz) > 1e-4) cam.yaw = Math.atan2(-fx, -fz);
+        // tilt: the game's normal camera angle means level flight, look up to climb and down to dive (it sank before)
+        if (inp && typeof inp.pitch === 'number') cam.pitch = inp.pitch - 0.42;
       } else if (!M.wasCtrl) { P.pos = want.slice(); P.vel = wv.slice(); P.ground = !!me.grounded; }
       try { gameStep(dt); hud(); } catch (e) { console.error(e); }
       C = driving();
       if (C) {
+        M.balls = M.balls.slice(1); // your own ball rides inside what you drive: it must not cut a see-through hole in it
         const st = C.P.kind === 'model' ? C.P.root.st : C.P.st; out.ride = [st.Position[0] / K, st.Position[1] / K, st.Position[2] / K]; out.hide = !!(C.opt && C.opt.hide); M.wasCtrl = true;
       } else if (M.wasCtrl) { // stopped driving: back to where your character is (it waited there, like in NauticX)
         M.wasCtrl = false; joy.x = joy.y = 0; ctrlUpHeld = ctrlDnHeld = false;
