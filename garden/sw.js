@@ -1,8 +1,8 @@
 // Space Fruit Garden: plays offline from a saved copy; a new CACHE name downloads the new version
-const CACHE = 'space-garden-v17';
+const CACHE = 'space-garden-v18';
 const clean = r => r && r.redirected ? r.blob().then(b => new Response(b, { status: r.status, statusText: r.statusText, headers: r.headers })) : Promise.resolve(r);
 // Nautic Online's wardrobe (shared with Nautic Online, see hub/wardrobe.js)
-const SHARED = ['../online/js/gl.js?v=w1', '../online/js/custom.js?v=w1', '../online/js/models.js?v=w1', '../online/js/fx.js?v=w1', '../hub/wardrobe.js?v=1'];
+const SHARED = ['../online/js/gl.js?v=w1', '../online/js/custom.js?v=w1', '../online/js/models.js?v=w1', '../online/js/fx.js?v=w1', '../hub/wardrobe.js?v=2'];
 const FILES = [...SHARED, './', './index.html', './style.css?v=8', './js/three.min.js?v=r147', './js/three-post.js?v=r147', ...['phys', 'net', 'servers', 'sound'].map(f => './js/' + f + '.js?v=2'), './js/seeds.js?v=7', './js/tex.js?v=2', './js/fruit.js?v=5', './js/save.js?v=6', './js/drinks.js?v=2', './js/world.js?v=7', './js/game.js?v=11', './icons/icon-192.png',
   ...['garden', 'take', 'plant', 'harvest', 'combine', 'discover', 'click', 'open', 'grown', 'roll', 'jump', 'land'].map(f => './audio/' + f + '.mp3')];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(u => fetch(new Request(u, { cache: 'reload' })).then(r => r.ok && clean(r).then(x => c.put(u, x))).catch(() => {})))).then(() => self.skipWaiting())); });
