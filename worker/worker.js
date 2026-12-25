@@ -57,6 +57,8 @@ export default {
       u.searchParams.delete('t');
       return env.SOCIAL.get(env.SOCIAL.idFromName('social')).fetch(new Request(u.toString(), { method: req.method, headers: h, body: req.method === 'POST' ? await req.text() : undefined }));
     }
+    // moving a player's stuff from the browser into the Android app (no sign-in: saves exist before signing in)
+    if (u.pathname.startsWith('/api/move/')) return env.SOCIAL.get(env.SOCIAL.idFromName('moves')).fetch(new Request(u.toString(), { method: req.method, body: req.method === 'POST' ? await req.arrayBuffer() : undefined }));
     if (!u.pathname.startsWith('/api/mods/')) return env.ASSETS.fetch(req);
     const h = new Headers();
     const auth = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');

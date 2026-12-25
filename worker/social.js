@@ -377,9 +377,36 @@ export class SocialStore extends DurableObject {
     return true;
   }
 
+  // ---------- moving a player's stuff from their browser into the Android app ----------
+  // Runs in its own copy of this store (idFromName('moves')), so it never touches chat or friends.
+  // The browser locks the stuff with a key that only goes to the app inside the link, so this only ever
+  // holds locked bytes it can't read. Pieces are 1 MB; everything is gone after the app takes it, or after an hour.
+  async move(req) {
+    const u = new URL(req.url), path = u.pathname, c = String(u.searchParams.get('c') || ''), i = +u.searchParams.get('i');
+    if (!/^[a-f0-9]{32}$/.test(c)) return json({ error: 'bad code' }, 400);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS moves (c TEXT, i INTEGER, n INTEGER, at INTEGER, data BLOB, PRIMARY KEY (c, i)) WITHOUT ROWID`);
+    this.sql.exec(`DELETE FROM moves WHERE at < ?`, Date.now() - 3600000);
+    if (path === '/api/move/put' && req.method === 'POST') {
+      const n = +u.searchParams.get('n');
+      if (!Number.isInteger(n) || n < 1 || n > 200 || !Number.isInteger(i) || i < 0 || i >= n) return json({ error: 'bad piece' }, 400);
+      const b = await req.arrayBuffer();
+      if (b.byteLength > 1100000) return json({ error: 'piece too big' }, 413);
+      this.sql.exec(`INSERT OR REPLACE INTO moves VALUES (?, ?, ?, ?, ?)`, c, i, n, Date.now(), b);
+      return json({ ok: true });
+    }
+    if (path === '/api/move/take') {
+      const r = this.rows(`SELECT n, data FROM moves WHERE c = ? AND i = ?`, c, Number.isInteger(i) ? i : 0)[0];
+      if (!r) return json({ error: 'gone' }, 404);
+      return new Response(r.data, { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'x-pieces': String(r.n) } });
+    }
+    if (path === '/api/move/done' && req.method === 'POST') { this.sql.exec(`DELETE FROM moves WHERE c = ?`, c); return json({ ok: true }); }
+    return json({ error: 'not found' }, 404);
+  }
+
   // ---------- HTTP: opening the live connection, and the hello that puts you in search ----------
   async fetch(req) {
     const path = new URL(req.url).pathname;
+    if (path.startsWith('/api/move/')) return this.move(req);
     // these two need no sign-in: the phone's notification helper has no sign-in, only its own secret push address
     if (path === '/api/social/vapid') return json({ key: (await this.vapid()).pub });
     if (path === '/api/social/namekey') return json((await this.namekey()).pub);

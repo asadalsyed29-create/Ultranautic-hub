@@ -336,6 +336,7 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
 <script src="hub/sky.js"></script>
 <script src="hub/move.js"></script>
 <script src="hub/tools.js"></script>
+<script src="hub/app.js"></script>
 <script src="hub/gallery.js"></script>
 <script src="hub/modreview.js"></script>
 <script src="hub/badges.js"></script>
@@ -352,7 +353,8 @@ let evt = null;
 const $ = id => document.getElementById(id);
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-if (standalone) $('hubInstall').style.display = 'none';
+if (standalone || window.NauticApp) $('hubInstall').style.display = 'none';
+HubApp.check(); // Outernautica's Download button gets the Android app (hub/app.js)
 const APPS = [['nautic/sw.js', 'nautic/'], ['music/sw.js', 'music/'], ['nauticx/sw.js', 'nauticx/'], ['online/sw.js', 'online/']];
 // Carrier Night: only Outernautica sees it until it opens for everyone on 26 January 2027 (midnight, Riyadh time)
 const CARRIER_OPEN = Date.UTC(2027, 0, 25, 21, 0, 0);
@@ -390,12 +392,13 @@ async function getApps() {
   await Promise.all(APPS.map(([sw, scope]) => navigator.serviceWorker.register(sw, { scope, updateViaCache: 'none' }).then(r => new Promise(res => { const w = r.installing || r.waiting; if (!w) return res(); w.addEventListener('statechange', () => { if (w.state === 'activated' || w.state === 'redundant') res(); }); })).then(() => ok++).catch(() => { })));
   $('dlState').textContent = ok === APPS.length ? 'All apps are ready to play offline.' : 'Some apps need internet the first time you open them.';
 }
-if (standalone) addEventListener('load', getApps);
+if (standalone || window.NauticApp) addEventListener('load', getApps);
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); evt = e; });
 addEventListener('appinstalled', () => { evt = null; $('hubInstall').style.display = 'none'; show('Downloaded', 'UltraNautic Hub is on your home screen now, with all its apps.'); getApps(); });
 function show(t, p) { $('dlgT').textContent = t; $('dlgP').textContent = p; $('dlgCode').style.display = 'none'; $('dlg').classList.add('on'); }
 $('dlgOk').onclick = () => $('dlg').classList.remove('on');
 $('hubInstall').onclick = async () => {
+  if (HubApp.apkShown()) { HubApp.download(); return; }
   getApps();
   if (evt) { const e = evt; evt = null; e.prompt(); try { await e.userChoice; } catch (er) { } return; }
   if (ios) show('Download UltraNautic Hub', 'In Safari, tap the Share button, then “Add to Home Screen”.');
@@ -422,7 +425,7 @@ fetch('online/modmaker/', { method: 'HEAD', cache: 'no-store' }).then(r => { if 
 HubTools.check(); addEventListener('storage', HubTools.check); setInterval(HubTools.check, 60000);
 HubModReview.check(); addEventListener('storage', HubModReview.check); setInterval(HubModReview.check, 60000);
 // the old github.io copy only shows the move screens (move.js): it has no server, so sign-in, YouTube and notifications can't run there
-if (!HubMove.oldSite) HubAccount.init(() => HubChat.gate(() => { HubStanding.start(); showCarrier(); showChess(); showGarden(); showTracks(); showStudio(); showHome(); HubFeedback.check(); HubTools.check(); HubModReview.check(); fromHash(); addEventListener('hashchange', fromHash); HubChat.askPush(); }));
+if (!HubMove.oldSite) HubAccount.init(() => HubChat.gate(() => { HubStanding.start(); showCarrier(); showChess(); showGarden(); showTracks(); showStudio(); showHome(); HubFeedback.check(); HubTools.check(); HubApp.check(); HubModReview.check(); fromHash(); addEventListener('hashchange', fromHash); HubChat.askPush(); }));
 // an app asks the hub to show one of its tabs
 addEventListener('message', e => { if (e.origin !== location.origin || !e.data || e.data.t !== 'ultranautic') return;
   // Nautic Online says which server you are playing in ('' = left), for your profile's Join button

@@ -105,7 +105,11 @@ const HubAccount = (() => {
       dispatchEvent(new CustomEvent('hubpassword', { detail: p })); // opens locked friend chats on this device (chat.js)
     });
   }
+  const APP_LINK = t => 'intent://signin#Intent;scheme=ultranautic-hub;package=com.ultranautic.hub;S.t=' + encodeURIComponent(t) + ';end';
   async function google() {
+    // Google doesn't let apps sign in inside their own web view, so in the Android app the phone's browser signs in
+    // with Google and hands the app the Google pass (fromApp below)
+    if (window.NauticApp) { NauticApp.openHub('?appsignin=1', false); msg('Log in with Google in your browser, then you come back here.', true); return; }
     await run(async () => {
       const pr = new firebase.auth.GoogleAuthProvider(); pr.setCustomParameters({ prompt: 'select_account' });
       let cred;
@@ -120,6 +124,27 @@ const HubAccount = (() => {
     const fresh = cred.additionalUserInfo && cred.additionalUserInfo.isNewUser;
     if (fresh) await user.delete().catch(() => auth.signOut()); else await auth.signOut();
     throw { code: 'no-google-account' };
+  }
+  // in the app: the Google pass came back from the browser
+  async function fromApp(token) {
+    if (saved()) return; // already signed in here
+    $('acct').classList.add('on'); view('acMain');
+    await run(async () => { await afterGoogle(await auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(token))); });
+  }
+  // in the browser, opened by the app's "Log in with Google": sign in with Google, then hand the pass to the app
+  async function forApp() {
+    view('acMain'); $('acct').classList.add('on');
+    const box = $('acMain'); box.innerHTML = '<p style="margin:0 0 12px;color:var(--dim)">Log in with Google for the UltraNautic Hub app. You go back to the app after.</p><button class="pri" id="acAppG" style="width:100%">Log in with Google</button>';
+    // a second, separate sign-in, so the browser's own account in the hub stays as it is
+    let a2 = null;
+    const second = async () => { if (!a2) { a2 = (firebase.apps.find(x => x.name === 'forapp') || firebase.initializeApp(FIREBASE_CONFIG, 'forapp')).auth(); await a2.setPersistence(firebase.auth.Auth.Persistence.SESSION); } return a2; };
+    const send = c => { const t = c && c.credential && c.credential.idToken; if (!t) throw {}; a2.signOut().catch(() => { }); msg('Logged in. Going back to the app…', true); const b = $('acAppG'); b.textContent = 'Go back to the app'; b.onclick = () => { location.href = APP_LINK(t); }; location.href = APP_LINK(t); };
+    try { if (await start()) { const r = await (await second()).getRedirectResult(); if (r && r.user) { send(r); return; } } } catch (e) { msg(why(e)); }
+    $('acAppG').onclick = () => run(async () => {
+      const x = await second(), pr = new firebase.auth.GoogleAuthProvider(); pr.setCustomParameters({ prompt: 'select_account' });
+      let c; try { c = await x.signInWithPopup(pr); } catch (e) { if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') { await x.signInWithRedirect(pr); return; } throw e; }
+      send(c);
+    });
   }
   // Settings: change the password (or add one). Needs a fresh sign-in: Google if the account has it, or the current password.
   async function changePassword(pw, old) {
@@ -148,6 +173,7 @@ const HubAccount = (() => {
   // shows the sign-in screen unless already signed in; calls ready(account) once signed in
   async function init(ready) {
     paintBar();
+    if (!window.NauticApp && /[?&]appsignin=1/.test(location.search)) { forApp(); return; }
     $('acSignUp').onclick = signUp; $('acLogIn').onclick = logIn; $('acGoogle').onclick = google; $('acPickOk').onclick = pick;
     $('acPickBack').onclick = () => { if (auth) auth.signOut(); view('acMain'); };
     $('acPass').onkeydown = e => { if (e.key === 'Enter') logIn(); };
@@ -168,6 +194,6 @@ const HubAccount = (() => {
   // (not on the old github.io copy, which only moves people: wiping the account there would leave it out of the move)
   async function needSignIn() { if (window.HubMove && HubMove.oldSite) return; save(null); paintBar(); onReady = () => location.reload(); view('acMain'); $('acct').classList.add('on'); }
   function rename(a) { save(Object.assign(saved() || {}, a)); paintBar(); }
-  return { init, get: saved, signOut, changePassword, why, checkName, user, needSignIn, rename, start, get db() { return db; }, get fs() { return firebase.firestore; } };
+  return { init, fromApp, get: saved, signOut, changePassword, why, checkName, user, needSignIn, rename, start, get db() { return db; }, get fs() { return firebase.firestore; } };
 })();
 window.HubAccount = HubAccount; // apps inside the hub (same site) use it to ask the Worker for things with your sign-in
