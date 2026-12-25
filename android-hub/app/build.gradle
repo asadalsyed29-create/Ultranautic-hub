@@ -1,0 +1,25 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.ultranautic.hub'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.ultranautic.hub'
+        minSdk 26
+        targetSdk 36
+        versionCode 4
+        versionName '2.0'
+    }
+    signingConfigs {
+        upload {
+            storeFile file(System.getenv('HUB_KEYSTORE') ?: 'none')
+            storePassword System.getenv('HUB_KEYPASS') ?: ''
+            keyAlias 'hub'
+            keyPassword System.getenv('HUB_KEYPASS') ?: ''
+        }
+    }
+    buildTypes {
+        release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'); signingConfig signingConfigs.upload }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0' }

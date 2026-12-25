@@ -399,6 +399,12 @@ export class SocialStore extends DurableObject {
       if (!r) return json({ error: 'gone' }, 404);
       return new Response(r.data, { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'x-pieces': String(r.n) } });
     }
+    // what the Android app sends when something goes wrong on a phone (errors, WebView version, screen), last 400 kept
+    if (path === '/api/move/log') {
+      this.sql.exec(`CREATE TABLE IF NOT EXISTS applog (id INTEGER PRIMARY KEY, at INTEGER, text TEXT)`);
+      if (req.method === 'POST') { const t = (await req.text()).slice(0, 6000); this.sql.exec(`INSERT INTO applog (at, text) VALUES (?, ?)`, Date.now(), t); this.sql.exec(`DELETE FROM applog WHERE id <= (SELECT MAX(id) FROM applog) - 400`); return json({ ok: true }); }
+      return json({ log: this.rows(`SELECT at, text FROM applog ORDER BY id DESC LIMIT 200`) });
+    }
     if (path === '/api/move/done' && req.method === 'POST') { this.sql.exec(`DELETE FROM moves WHERE c = ?`, c); return json({ ok: true }); }
     return json({ error: 'not found' }, 404);
   }
