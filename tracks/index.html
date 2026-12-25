@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head><script>/* UltraNautic Hub: every app needs a hub account with a linked YouTube channel; without one (or when banned), go to the hub */try{var A=JSON.parse(localStorage.getItem('ultranautic.account')||'null');if((!A||!A.ytid||A.banned)&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname))(window.top===window?location:top.location).replace('/');}catch(e){}</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Space Track Builder</title>
+<meta name="theme-color" content="#070814">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="loading"><b>Space Track Builder</b><span>Loading...</span></div>
+<div id="rotate"><b>Turn your phone sideways</b><span>Space Track Builder plays in landscape</span></div>
+<div id="gate" class="hidden"><b>Space Track Builder</b><span>Coming soon.</span></div>
+<div id="fade"></div>
+
+<div id="menu">
+  <div class="box">
+    <h1>Space Track Builder</h1>
+    <p class="sub">Every player gets a base with a gate to their own track. Take track parts from the Track Storage booth, they are all free, snap them on, then spawn a spaceship and ride it.</p>
+    <p class="who">Playing as <b id="nameShow"></b></p>
+    <div class="look"><canvas id="ballPrev" width="64" height="64"></canvas><div><p class="lbl">Ball and ship colour</p><div id="sw1" class="sws"></div><p class="lbl">Stripes</p><div id="sw2" class="sws"></div></div></div>
+    <div class="row"><button id="playBtn" class="pri">Play</button><button id="srvBtn">Servers</button><button id="menuHub" class="hidden">Hub</button></div>
+    <p id="menuMsg" class="hint"></p>
+  </div>
+</div>
+<div id="srvPanel" class="panel hidden">
+  <div class="pHead"><b>Servers</b><span>Up to 6 builders each</span><button id="srvClose" class="closeX">Close</button></div>
+  <div id="srvList" class="list"></div>
+  <div class="make"><input id="srvName" maxlength="30" placeholder="Server name" autocomplete="off"><div id="srvVis" class="seg"><button data-v="public" class="on">Public</button><button data-v="link">Link only</button></div><button id="srvMake">Make server</button></div>
+</div>
+
+<div id="view"></div>
+<div id="hud" class="hidden">
+  <div class="topL"><b>Space Track Builder</b><span id="placeShow"></span><span id="partsShow"></span><span id="online"></span></div>
+  <div class="topR"><button id="packBtn">Bag</button><button id="setBtn">Settings</button><button id="hubBtn" class="hidden">Hub</button></div>
+  <div id="joy"><div id="joyKnob"></div></div>
+  <button id="jumpBtn">Jump</button>
+  <button id="actionBtn" class="hidden"></button>
+  <button id="actionBtn2" class="hidden"></button>
+  <div id="toast"></div>
+
+  <div id="rideBar" class="hidden">
+    <div id="speedBox"></div>
+    <div class="gap"></div>
+    <button id="rideCam"></button>
+    <button id="rideOut">Get out</button>
+  </div>
+
+  <div id="buildBar" class="hidden">
+    <div id="buildInfo"></div>
+    <div id="buildParts"></div>
+    <div class="bRow">
+      <button id="bStart">Start</button><button id="bBack10">Back 10</button><button id="bBack">Back</button><button id="bNext">Next</button><button id="bNext10">Next 10</button><button id="bEnd">End</button>
+      <button id="bRemove">Remove</button><button id="bRemove10">Remove 10</button>
+      <button id="bPlace" class="pri">Snap on</button><button id="bPlace10">Snap on 10</button><button id="bPlace100">Snap on 100</button><button id="bDone">Done</button>
+    </div>
+  </div>
+
+  <div id="boothPanel" class="panel hidden">
+    <div class="pHead"><b>Track Storage</b><span>Every part, free, never runs out</span><button class="closeX">Close</button></div>
+    <div id="boothTabs" class="seg"></div>
+    <div id="boothGrid" class="grid"></div>
+  </div>
+  <div id="packPanel" class="panel hidden">
+    <div class="pHead"><b>Bag</b><span id="packCount"></span><button class="closeX">Close</button></div>
+    <p class="hint">Parts you took from the Track Storage. Snap them on in Build at your start station.</p>
+    <div id="packGrid" class="grid"></div>
+  </div>
+  <div id="setPanel" class="panel hidden">
+    <div class="pHead"><b>Settings</b><button class="closeX">Close</button></div>
+    <p class="lbl">Graphics</p>
+    <div id="qRow" class="seg"><button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button></div>
+    <p id="qNote" class="hint"></p>
+    <label>Music <input type="range" id="musicVol" min="0" max="1" step="0.05"></label>
+    <label>Sounds <input type="range" id="sfxVol" min="0" max="1" step="0.05"></label>
+    <p class="hint">Your track: <span id="saveState"></span></p>
+    <p class="hint">Music and sounds are played on real recorded instruments and recordings.</p>
+    <button id="clearBtn" class="full">Take my whole track apart</button>
+    <button id="leaveBtn" class="full">Leave this server</button>
+  </div>
+</div>
+
+<script src="js/three.min.js?v=r147"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="js/tex.js?v=1"></script>
+<script src="js/phys.js?v=1"></script>
+<script src="js/net.js?v=1"></script>
+<script src="js/servers.js?v=1"></script>
+<script src="js/parts.js?v=1"></script>
+<script src="js/trackmesh.js?v=1"></script>
+<script src="js/ship.js?v=1"></script>
+<script src="js/world.js?v=1"></script>
+<script src="js/sound.js?v=1"></script>
+<script src="js/save.js?v=1"></script>
+<script src="js/game.js?v=1"></script>
+<script>if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) navigator.serviceWorker.register('sw.js');</script>
+</body>
+</html>
