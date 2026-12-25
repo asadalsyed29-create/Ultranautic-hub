@@ -38,7 +38,9 @@ const DetailProps = window.DetailProps = {
     m.castShadow = !noShadow;
     if (sh) m.add(sh);
     let ro = 0; Object.defineProperty(m, 'renderOrder', { get: () => ro, set: v => { ro = v; for (const k of kids) k.renderOrder = v; }, configurable: true });
-    const gd = g.dispose.bind(g); g.dispose = () => { gd(); for (const k of kids) k.geometry.dispose(); if (sh) { sh.geometry.dispose(); const GX = window.Detail && Detail.gfx; if (GX && GX.shadowOnly) GX.shadowOnly.delete(sh); } };
+    // seen from far away (js/detail-world.js swaps them by distance): a much simpler copy, the same shape to within ~30 cm
+    const far = b.I.length / 3 > 4000 ? this.farCopy(b, mat) : null; if (far) { m.far = far; Object.defineProperty(far, 'renderOrder', { get: () => ro, set: () => {} }); }
+    const gd = g.dispose.bind(g); g.dispose = () => { gd(); for (const k of kids) k.geometry.dispose(); if (far) { if (far.parent) far.parent.remove(far); far.geometry.dispose(); } if (sh) { sh.geometry.dispose(); const GX = window.Detail && Detail.gfx; if (GX && GX.shadowOnly) GX.shadowOnly.delete(sh); } };
     return m;
   },
   // an instanced mesh's bounds round all its copies, so it is skipped when it's off screen (or out of the shadow)
@@ -69,6 +71,28 @@ const DetailProps = window.DetailProps = {
     }
     const parts = out.filter(o => o.I.length).map(o => [o.P, o.N, o.U, o.C, o.I]);
     return parts.length > 1 ? parts : null;
+  },
+  // the far-away copy: points closer than the cell are merged (positions, normals, colours and picture spots averaged)
+  farCopy(b, mat, cell = 0.3) {
+    const T = THREE, nV = b.P.length / 3, id = new Int32Array(nV), keys = new Map(), A = [];
+    const x0 = b.P[0], y0 = b.P[1], z0 = b.P[2];
+    for (let v = 0; v < nV; v++) {
+      const ix = Math.floor((b.P[v * 3] - x0) / cell) + 65536, iy = Math.floor((b.P[v * 3 + 1] - y0) / cell) + 65536, iz = Math.floor((b.P[v * 3 + 2] - z0) / cell) + 65536;
+      const k = (ix * 131072 + iy) * 131072 + iz;
+      let j = keys.get(k); if (j === undefined) { j = A.length / 13; keys.set(k, j); for (let q = 0; q < 13; q++) A.push(0); }
+      const o = j * 13; A[o] += b.P[v * 3]; A[o + 1] += b.P[v * 3 + 1]; A[o + 2] += b.P[v * 3 + 2]; A[o + 3] += b.N[v * 3]; A[o + 4] += b.N[v * 3 + 1]; A[o + 5] += b.N[v * 3 + 2];
+      A[o + 6] += b.U[v * 2]; A[o + 7] += b.U[v * 2 + 1]; A[o + 8] += b.C[v * 4]; A[o + 9] += b.C[v * 4 + 1]; A[o + 10] += b.C[v * 4 + 2]; A[o + 11] += b.C[v * 4 + 3]; A[o + 12]++; id[v] = j;
+    }
+    const nC = A.length / 13, P = new Float32Array(nC * 3), N = new Float32Array(nC * 3), U = new Float32Array(nC * 2), C = new Float32Array(nC * 4);
+    for (let j = 0; j < nC; j++) { const o = j * 13, n = A[o + 12], l = Math.hypot(A[o + 3], A[o + 4], A[o + 5]) || 1;
+      P[j * 3] = A[o] / n; P[j * 3 + 1] = A[o + 1] / n; P[j * 3 + 2] = A[o + 2] / n; N[j * 3] = A[o + 3] / l; N[j * 3 + 1] = A[o + 4] / l; N[j * 3 + 2] = A[o + 5] / l;
+      U[j * 2] = A[o + 6] / n; U[j * 2 + 1] = A[o + 7] / n; C[j * 4] = A[o + 8] / n; C[j * 4 + 1] = A[o + 9] / n; C[j * 4 + 2] = A[o + 10] / n; C[j * 4 + 3] = A[o + 11] / n; }
+    const I = [];
+    for (let t = 0; t < b.I.length; t += 3) { const a = id[b.I[t]], c = id[b.I[t + 1]], d = id[b.I[t + 2]]; if (a !== c && c !== d && a !== d) I.push(a, c, d); }
+    if (I.length > b.I.length * 0.7 || !I.length) return null;
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('uv', new T.BufferAttribute(U, 2)); g.setAttribute('color', new T.BufferAttribute(C, 4));
+    g.setIndex(nC > 65535 ? new T.Uint32BufferAttribute(I, 1) : new T.Uint16BufferAttribute(I, 1)); g.computeBoundingSphere();
+    const f = new T.Mesh(g, mat); f.castShadow = false; f.receiveShadow = true; f.matrixAutoUpdate = false; f.visible = false; return f;
   },
   // the copy that only casts the shadow: points closer together than a shadow-map pixel are merged into one, and the
   // triangles that shrink away are dropped. Drawn into the shadow map only (gl3.js shows it just for that), never on screen.

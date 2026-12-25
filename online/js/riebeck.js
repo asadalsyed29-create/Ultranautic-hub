@@ -3,8 +3,8 @@
 // Ship model: "Outer Wilds : The ship" by courgeon (https://sketchfab.com/courgeon), CC-BY-NC-4.0.
 // Riebeck model: the rigged model the owner was sent (models/riebeck.glb).
 // the detailed zone round him and the ship: the world leaves its own trees, bushes and flowers out of this circle (see terrain.js)
-// (with the detailed world on, js/detail-world.js does the whole world round you instead, so the zone isn't needed)
-if (window.NAUTIC_BETA && !(window.Detail && Detail.wanted())) window.RB_ZONE = { x: 51, z: 4.5, r: 22 };
+// (the detailed grass and trees all round you are off since 2026-12-25 for speed, so this zone is always the detailed one)
+if (window.NAUTIC_BETA) window.RB_ZONE = { x: 51, z: 4.5, r: 22 };
 const Riebeck = window.Riebeck = {
   maskU: { value: 1 }, on: false, h: null, gfx: null, group: null, rb: null, ship: null, p: null, yaw: 0, near: false, talking: false,
   // where they stand in Berekor: on the grass east of the main plaza, the ship behind him
@@ -92,8 +92,9 @@ const Riebeck = window.Riebeck = {
     const me = G.body.p, d = Math.hypot(me[0] - this.p[0], me[1] - this.p[1] - 1.2, me[2] - this.p[2]);
     // he turns to look at you when you come close
     if (this.group) {
-      const far = Math.hypot(me[0] - this.p[0], me[2] - this.p[2]) > 700;
+      const dd = Math.hypot(me[0] - this.p[0], me[2] - this.p[2]), far = dd > 450;
       this.group.visible = !far && !gm.under;
+      if (this.zone) this.zone.group.visible = dd < 260; // the detailed grass round him only when you're near enough to see it
       if (this.rb) { this.rb.position.set(this.p[0], this.p[1], this.p[2]); this.rb.rotation.set(0, this.yaw, 0); this.rb.scale.setScalar(A.scale); }
       // the log he sits on: across under him, a little behind his knees
       if (this.log) { const bx = -Math.sin(this.yaw) * 0.12, bz = -Math.cos(this.yaw) * 0.12; this.log.position.set(this.p[0] + bx, this.p[1] + 0.27, this.p[2] + bz); this.log.rotation.set(0, this.yaw, Math.PI / 2); }
