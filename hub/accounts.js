@@ -105,7 +105,8 @@ const HubAccount = (() => {
       dispatchEvent(new CustomEvent('hubpassword', { detail: p })); // opens locked friend chats on this device (chat.js)
     });
   }
-  const APP_LINK = t => 'intent://signin#Intent;scheme=ultranautic-hub;package=com.ultranautic.hub;S.t=' + encodeURIComponent(t) + ';end';
+  // the Windows app takes ultranautic-hub:// links straight; Android needs an intent link
+  const APP_LINK = t => /android/i.test(navigator.userAgent) ? 'intent://signin#Intent;scheme=ultranautic-hub;package=com.ultranautic.hub;S.t=' + encodeURIComponent(t) + ';end' : 'ultranautic-hub://signin?t=' + encodeURIComponent(t);
   async function google() {
     // Google doesn't let apps sign in inside their own web view, so in the Android app the phone's browser signs in
     // with Google and hands the app the Google pass (fromApp below)

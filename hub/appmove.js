@@ -33,7 +33,8 @@
       }
       const mb = zipped.length / 1048576;
       st('Ready (' + (mb < 0.1 ? 'less than 0.1' : mb.toFixed(1)) + ' MB). Tap Open the app to finish. This works for the next hour.');
-      const link = 'intent://move?c=' + code + '&k=' + b64u(raw) + '#Intent;scheme=ultranautic-hub;package=com.ultranautic.hub;end';
+      // Android app: an intent link; Windows app: an ultranautic-hub:// link (the app registers it when installed)
+      const link = /android/i.test(navigator.userAgent) ? 'intent://move?c=' + code + '&k=' + b64u(raw) + '#Intent;scheme=ultranautic-hub;package=com.ultranautic.hub;end' : 'ultranautic-hub://move?c=' + code + '&k=' + b64u(raw);
       const go = $('go'); go.dataset.link = link; go.textContent = 'Open the app'; go.onclick = () => { location.href = link; }; show('go', true);
     } catch (e) {
       st('That did not work. Check your internet and try again.');

@@ -58,8 +58,32 @@
         + '<div style="margin-top:14px;background:#0d2442;border:1px solid #21406a;padding:14px 16px"><h2 style="margin:0 0 4px;font-size:18px">What you miss on iPhone</h2><p style="margin:0 0 8px;color:#a9bcd3">The Android app has a few things an iPhone can\'t do:</p><ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;color:#d9e4f1">' + miss.map(t => '<li>' + t + '</li>').join('') + '</ul><p style="margin:10px 0 0;color:#a9bcd3">Everything else, like the games, chat, profiles and NauticX, works the same.</p></div></div>';
       document.body.appendChild(pg);
     }
+    // Windows PCs: the Windows app (desktop/UltraNauticHub.exe, built from windows-hub/). Outernautica only for now;
+    // ?windows=1 shows Outernautica the screen on any device to look at it
+    const EXE = 'desktop/UltraNauticHub.exe';
+    const pc = /Windows NT/.test(navigator.userAgent) && !/Windows Phone/.test(navigator.userAgent);
+    const winShown = () => owner() && (pc || /[?&]windows=1/.test(location.search));
+    function winPage() {
+      if ($('winPage')) return;
+      const edge = /Edg\//.test(navigator.userAgent);
+      const pg = document.createElement('div'); pg.id = 'winPage';
+      pg.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#071a33 linear-gradient(180deg,#071a33 0%,#0b3558 45%,#12506f 100%);color:#eef4fb;overflow:auto;padding:36px 20px 48px;font:15px/1.5 system-ui,sans-serif';
+      const steps = [
+        'Click <b>Download for Windows</b>.',
+        edge ? 'If Edge says the file isn\'t commonly downloaded: point at the download, click <b>…</b>, then <b>Keep</b>, then <b>Show more</b> and <b>Keep anyway</b>.' : 'If your browser warns about the file: in the downloads list click <b>Keep</b> (in Edge: <b>…</b>, <b>Keep</b>, <b>Show more</b>, <b>Keep anyway</b>).',
+        'Open <b>UltraNauticHub.exe</b>. If a blue box says <b>Windows protected your PC</b>, click <b>More info</b>, then <b>Run anyway</b>. Windows shows this for apps from small makers. It\'s safe.',
+        'The app installs itself, puts an icon on your Desktop and in the Start menu, and opens.',
+        'In the app, click <b>Bring my stuff from my browser</b> so your account, games and saves come with you.'];
+      pg.innerHTML = '<div style="max-width:520px;margin:0 auto"><img src="icons/v2/hub2-512.png" alt="" style="width:112px;height:112px;display:block;margin:0 auto 14px;border-radius:22px"><h1 style="margin:0 0 4px;font-size:28px;text-align:center">UltraNautic Hub for Windows</h1><p style="margin:0 0 20px;color:#a9bcd3;text-align:center">Every app and game of the hub in its own window. It updates by itself.</p>'
+        + '<button class="pri" id="winGo" style="width:100%;min-height:52px;font-size:17px">Download for Windows</button><p id="winSt" style="color:#a9bcd3;text-align:center;margin:8px 0 0"></p>'
+        + '<div style="margin-top:18px;background:#0d2442;border:1px solid #21406a;padding:14px 16px"><h2 style="margin:0 0 8px;font-size:18px">How to install</h2><ol style="margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px">' + steps.map(t => '<li>' + t + '</li>').join('') + '</ol></div>'
+        + '<p style="color:#a9bcd3;font-size:13.5px;margin:12px 0 0">Needs Windows 10 or 11. To remove it: Settings, Apps, UltraNautic Hub, Uninstall.</p></div>';
+      document.body.appendChild(pg);
+      $('winGo').onclick = () => { const a = document.createElement('a'); a.href = EXE; a.download = 'UltraNauticHub.exe'; document.body.appendChild(a); a.click(); a.remove(); $('winSt').textContent = 'Downloading… then follow the steps below.'; };
+    }
     function check() {
       if (iosShown()) { iosPage(); return; }
+      if (winShown()) { winPage(); return; }
       const b = $('hubInstall'); if (b && apkShown()) b.style.display = '';
       if (!apkShown() || /[?&](appsignin|move)=/.test(location.search) || $('apkPage')) return;
       const pg = document.createElement('div'); pg.id = 'apkPage';
@@ -177,7 +201,12 @@
       } catch (e) { }
       // a WebView has no web notifications: code that reads Notification.permission must not crash
       if (!('Notification' in w)) try { const N = function () { throw new TypeError('no notifications in the app'); }; N.permission = 'denied'; N.requestPermission = () => Promise.resolve('denied'); w.Notification = N; } catch (e) { }
-      font(w);
+      if (!A.desktop) font(w); // Windows draws system-ui with its own font, like Chrome there
+      // on Windows a game asking for full screen makes the app's window full screen (F11 or Esc to leave)
+      if (A.desktop) {
+        const top = window; w.Element.prototype.requestFullscreen = function () { top.__ndF = true; if (top.__ndFull) top.__ndFull(true); return Promise.resolve(); };
+        try { w.document.exitFullscreen = function () { top.__ndF = false; if (top.__ndFull) top.__ndFull(false); return Promise.resolve(); }; } catch (e) { }
+      } else
       w.Element.prototype.requestFullscreen = function () { return Promise.resolve(); };
       if (w.Element.prototype.webkitRequestFullscreen) w.Element.prototype.webkitRequestFullscreen = function () { };
       if (w.screen && w.screen.orientation) {

@@ -96,6 +96,7 @@ const HubChat = (() => {
   function pushPaint() {
     const show = pushCan() && !(pushWanted() && perm() === 'granted');
     for (const id of ['chatPush', 'frPush']) if ($(id)) $(id).style.display = show ? '' : 'none';
+    if ($('setPushT') && inApp() && window.NauticApp.desktop) { $('setPushT').textContent = 'Notifications aren\'t in the Windows app yet. You get them in the phone app.'; $('setPush').disabled = true; return; }
     if ($('setPushT') && inApp()) { const A = window.NauticApp, on = !!(A && A.notifyOn && A.notifyOn()); $('setPushT').textContent = on ? 'On for this app.' : 'Off. Tap Turn on and allow notifications for UltraNautic Hub.'; $('setPush').textContent = on ? 'Phone settings' : 'Turn on'; $('setPush').disabled = !(A && A.askNotify); return; }
     if ($('setPushT')) { $('setPushT').textContent = !pushCan() ? 'This browser can\'t show notifications. On iPhone, add the hub to your Home Screen first.' : pushWanted() && perm() === 'granted' ? 'On for this phone.' : perm() === 'denied' ? 'Blocked. Allow notifications for this site in your browser settings.' : 'Off.'; $('setPush').textContent = pushWanted() && perm() === 'granted' ? 'Turn off' : 'Turn on'; $('setPush').disabled = !pushCan(); }
   }
