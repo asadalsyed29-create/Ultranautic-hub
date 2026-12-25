@@ -115,7 +115,8 @@
   const watchErr = w => { try { w.addEventListener('error', e => logIt('error', e.message + (e.error && e.error.stack ? ' | ' + e.error.stack.split('\n').slice(0, 3).join(' / ') : ''), (e.filename || '') + ':' + (e.lineno || '')), true); w.addEventListener('unhandledrejection', e => logIt('promise', e.reason && (e.reason.stack || e.reason.message) || e.reason, w.location.pathname)); } catch (e) { } };
   watchErr(window);
   setInterval(() => sendLog(), 8000);
-  addEventListener('load', () => setTimeout(() => sendLog({ hello: 1, homeOn: document.body.classList.contains('homeOn'), signedIn: !!account(), acct: !!($('acct') && $('acct').classList.contains('on')), gate: !!($('ytGate') && $('ytGate').classList.contains('on')) }), 4000));
+  addEventListener('load', () => setTimeout(() => sendLog({ fcmLater: 1, fcm: !!(A.fcmToken && A.fcmToken()), fcmErr: (A.fcmError && A.fcmError()) || '' }), 45000));
+  addEventListener('load', () => setTimeout(() => sendLog({ hello: 1, homeOn: document.body.classList.contains('homeOn'), signedIn: !!account(), acct: !!($('acct') && $('acct').classList.contains('on')), gate: !!($('ytGate') && $('ytGate').classList.contains('on')), fcm: !!(A.fcmToken && A.fcmToken()), fcmErr: (A.fcmError && A.fcmError()) || '' }), 4000));
   // a phone whose Android System WebView is old can't run the hub properly: say how to update it
   const wv = +((navigator.userAgent.match(/Chrome\/(\d+)/) || [0, 999])[1]);
   if (wv < 120) addEventListener('load', () => {

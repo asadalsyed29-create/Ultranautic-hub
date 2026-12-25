@@ -148,15 +148,20 @@ public class MainActivity extends Activity implements RecorderService.Listener {
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(20), dp(10), dp(12), 0);
-        top.addView(text("Tools", 22, TX, true), new LinearLayout.LayoutParams(0, -2, 1));
+        // opened from the hub's Tools page for one thing (Screen recorder or Gallery): just that, no tabs
+        boolean only = getIntent() != null && getIntent().getBooleanExtra("only", false);
+        int onlyTab = getIntent() != null ? getIntent().getIntExtra("tab", 0) : 0;
+        top.addView(text(only ? (onlyTab == 1 ? "Gallery" : "Screen recorder") : "Tools", 22, TX, true), new LinearLayout.LayoutParams(0, -2, 1));
         page.addView(top);
         LinearLayout tabs = new LinearLayout(this);
         tabs.setPadding(dp(8), 0, dp(8), 0);
         tabRec = tab("Recorder"); tabGal = tab("Gallery"); tabTools = tab("Tools");
         tabs.addView(tabRec); tabs.addView(tabGal); tabs.addView(tabTools);
         page.addView(tabs);
+        if (only) tabs.setVisibility(View.GONE);
         View line = new View(this); line.setBackgroundColor(LINE);
         page.addView(line, new LinearLayout.LayoutParams(-1, 2));
+        if (only) line.setVisibility(View.GONE);
         FrameLayout content = new FrameLayout(this);
         content.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
         gallery = new Gallery(this);

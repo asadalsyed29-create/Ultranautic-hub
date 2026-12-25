@@ -15,7 +15,19 @@ import com.google.firebase.messaging.FirebaseMessaging;
 // file, makes the notification channel with the black hole sound, and fetches this phone's notification address.
 public class Hub extends Application {
     static final String CHANNEL = "hub_blackhole_loud"; // a channel's sound can't change later: a new sound needs a new id
-    static volatile String token = "";
+    static volatile String token = "", tokenError = "";
+    static volatile long asked = 0;
+
+    // this phone's notification address; asks Google again (at most every 20 s) until it has one
+    static void fetchToken() {
+        if (!token.isEmpty() || System.currentTimeMillis() - asked < 20000) return;
+        asked = System.currentTimeMillis();
+        try {
+            FirebaseMessaging.getInstance().getToken()
+                .addOnSuccessListener(t -> { token = t == null ? "" : t; tokenError = ""; })
+                .addOnFailureListener(e -> tokenError = String.valueOf(e.getMessage()));
+        } catch (Throwable e) { tokenError = String.valueOf(e.getMessage()); }
+    }
 
     @Override
     public void onCreate() {
@@ -27,7 +39,7 @@ public class Hub extends Application {
                 .setProjectId("ultranautic-a5f48")
                 .setGcmSenderId("204998280679")
                 .build());
-            FirebaseMessaging.getInstance().getToken().addOnSuccessListener(t -> token = t == null ? "" : t);
+            fetchToken();
         } catch (Throwable e) { }
         channel(this);
     }
