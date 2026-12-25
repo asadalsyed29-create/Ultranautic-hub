@@ -96,6 +96,8 @@ void main(){
       if (!c.isConnected) return;
       requestAnimationFrame(frame);
       if (c.closest('.ov') && !c.closest('.ov').classList.contains('on')) return;
+      // not while an app is open over the hub (it kept the phone's graphics chip busy under the game), or while it isn't shown
+      { const run = document.getElementById('run'); if (document.hidden || (run && run.classList.contains('on')) || !c.offsetParent) return; }
       const dpr = Math.min(devicePixelRatio || 1, 1.5), w = Math.round(c.clientWidth * dpr), hh = Math.round(c.clientHeight * dpr);
       if (!w || !hh) return;
       if (c.width !== w || c.height !== hh) { c.width = w; c.height = hh; gl.viewport(0, 0, w, hh); }
