@@ -1,7 +1,7 @@
 // Space Track Builder: plays offline from a saved copy; a new CACHE name downloads the new version
-const CACHE = 'space-tracks-v2';
+const CACHE = 'space-tracks-v3';
 const clean = r => r && r.redirected ? r.blob().then(b => new Response(b, { status: r.status, statusText: r.statusText, headers: r.headers })) : Promise.resolve(r);
-const FILES = ['./', './index.html', './style.css?v=2', './js/three.min.js?v=r147', ...['tex', 'phys', 'net', 'servers', 'parts', 'trackmesh', 'ship', 'world', 'sound', 'save', 'game'].map(f => './js/' + f + '.js?v=2'), './icons/icon-192.png',
+const FILES = ['./', './index.html', './style.css?v=3', './js/three.min.js?v=r147', ...['tex', 'phys', 'net', 'servers', 'parts', 'trackmesh', 'ship', 'world', 'sound', 'save', 'game'].map(f => './js/' + f + '.js?v=2'), './icons/icon-192.png',
   ...['tracks', 'click', 'open', 'take', 'snap', 'remove', 'portal', 'spawn', 'boost', 'brake', 'wind', 'rattle', 'jump', 'land', 'roll'].map(f => './audio/' + f + '.mp3')];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(u => fetch(new Request(u, { cache: 'reload' })).then(r => r.ok && clean(r).then(x => c.put(u, x))).catch(() => {})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('space-tracks-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
