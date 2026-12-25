@@ -86,7 +86,7 @@
     function edited(i) { dirtyFrom = Math.min(dirtyFrom, Math.floor(i / Parts.CH)); }
     function makeLine() {
       const n = T.n, pts = [], f0 = T.origin;
-      if (n < 30000) { let f = f0; for (let i = 0; i < n; i++) { const t = T.types[i], k = Math.max(1, Math.round(Parts.LIST[t].L / 8)); for (let j = 1; j <= k; j++) { const a = Parts.at(f, t, Parts.LIST[t].L * j / k); const d = Parts.qRot(a.q, [0, -0.5, 0]); pts.push(a.p[0] + d[0], a.p[1] + d[1], a.p[2] + d[2]); } f = Parts.step(f, t); } }
+      if (n < 200000) { const fine = n < 5000; let f = f0; for (let i = 0; i < n; i++) { const t = T.types[i], L = Parts.def(t).L, k = fine ? Math.max(1, Math.round(L / 2)) : 1; for (let j = 1; j <= k; j++) { const a = Parts.at(f, t, L * j / k); const d = Parts.qRot(a.q, [0, -0.5, 0]); pts.push(a.p[0] + d[0], a.p[1] + d[1], a.p[2] + d[2]); } f = Parts.step(f, t); } }
       else { const nc = T.chunks(); for (let c = 0; c <= nc; c++) { const f = c < nc ? T.chunkStart(c) : T.endF; const d = Parts.qRot(f.q, [0, -0.5, 0]); pts.push(f.p[0] + d[0], f.p[1] + d[1], f.p[2] + d[2]); } }
       if (line) { scene.remove(line); line.geometry.dispose(); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); line = new THREE.Line(g, lineM); line.frustumCulled = false; scene.add(line); lineVer = T.ver;
@@ -112,9 +112,9 @@
     const T = tracks[me.space]; if (!T) return;
     if (ride.ship) { scene.remove(ride.ship); }
     ride.ship = Ship.build(look.c1, look.c2, 3); ride.seat = ball(look.c1, look.c2, 0.27); ride.seat.position.set(0, 1.12, -0.2); ride.ship.add(ride.seat);
-    scene.add(ride.ship); ride.on = true; ride.i = 0; ride.d = 2.5; ride.v = 0; ride.boost = 0; ride.mode = 'stop'; ride.end = '';
+    scene.add(ride.ship); ride.on = true; ride.i = 0; ride.d = 9; ride.v = 0; ride.boost = 0; ride.mode = 'stop'; ride.end = '';
     me.mesh.visible = false; camLag = null; Sound.play('spawn', 0.9); paintSpeed(); showHud();
-    toast('Pick a speed on the right to go.');
+    toast(T.n < 2 ? 'Your track is only the start station so far. Build some parts first, then the ship has somewhere to go.' : 'Pick a speed on the right to go.');
   }
   function getOut() {
     if (ride.ship) { scene.remove(ride.ship); ride.ship = null; } ride.on = false; Sound.loop('wind', 0); Sound.loop('rattle', 0);
@@ -122,11 +122,12 @@
   }
   const tmpQ = new THREE.Quaternion(), tmpQ2 = new THREE.Quaternion();
   // a point on the track some metres ahead of (or behind) the ship, so the camera always sits above the rails
-  function trackPoint(off) { const T = tracks[me.space]; let i = ride.i, d = ride.d + off; while (d < 0 && i > 0) { i--; d += Parts.LIST[T.types[i]].L; } while (i < T.n - 1 && d > Parts.LIST[T.types[i]].L) { d -= Parts.LIST[T.types[i]].L; i++; } return Parts.at(T.frame(i), T.types[i], d); }
+  function trackPoint(off) { const T = tracks[me.space]; let i = ride.i, d = ride.d + off; while (d < 0 && i > 0) { i--; d += Parts.def(T.types[i]).L; } while (i < T.n - 1 && d > Parts.def(T.types[i]).L) { d -= Parts.def(T.types[i]).L; i++; } const a = Parts.at(T.frame(i), T.types[i], Math.max(0, Math.min(Parts.def(T.types[i]).L, d))), L = Parts.def(T.types[i]).L, over = d < 0 ? d : d > L ? d - L : 0;
+    if (over) { const f = Parts.qRot(a.q, [0, 0, over]); a.p = [a.p[0] + f[0], a.p[1] + f[1], a.p[2] + f[2]]; } return a; }
   function stepRide(dt) {
     const T = tracks[me.space]; if (!T || !ride.ship) return;
-    if (ride.i >= T.n) { ride.i = T.n - 1; ride.d = Parts.LIST[T.types[ride.i]].L; }
-    const t0 = T.types[ride.i], P = Parts.LIST[t0];
+    if (ride.i >= T.n) { ride.i = T.n - 1; ride.d = Parts.def(T.types[ride.i]).L; }
+    const t0 = T.types[ride.i], P = Parts.def(t0);
     const target = SPEEDS.find(s => s[0] === ride.mode)[2], dirS = Math.sign(ride.v || target);
     // slopes help or hold back a little, then the ship's own drive pulls back to the speed you picked
     const f = Parts.at(T.frame(ride.i), t0, ride.d), fwd = Parts.qRot(f.q, [0, 0, 1]);
@@ -139,8 +140,8 @@
     ride.v = Math.max(-120, Math.min(160, ride.v));
     // move along, part by part
     ride.d += ride.v * dt; let end = '';
-    while (ride.d > Parts.LIST[T.types[ride.i]].L) { if (ride.i + 1 >= T.n) { ride.d = Parts.LIST[T.types[ride.i]].L - 0.01; end = 'end'; break; } ride.d -= Parts.LIST[T.types[ride.i]].L; ride.i++; }
-    while (ride.d < 0) { if (ride.i === 0) { ride.d = 0.01; end = 'start'; break; } ride.i--; ride.d += Parts.LIST[T.types[ride.i]].L; }
+    while (ride.d > Parts.def(T.types[ride.i]).L) { if (ride.i + 1 >= T.n) { ride.d = Parts.def(T.types[ride.i]).L - 0.01; end = 'end'; break; } ride.d -= Parts.def(T.types[ride.i]).L; ride.i++; }
+    while (ride.d < 0) { if (ride.i === 0) { ride.d = 0.01; end = 'start'; break; } ride.i--; ride.d += Parts.def(T.types[ride.i]).L; }
     if (end) { if (Math.abs(ride.v) > 3) Sound.play('land', 0.9, 0.7); ride.v = 0; if (ride.end !== end) toast(end === 'end' ? 'End of the track. Pick Reverse to go back, or build more.' : 'Back at the start station.'); }
     ride.end = end;
     const a = Parts.at(T.frame(ride.i), T.types[ride.i], ride.d);
@@ -148,11 +149,17 @@
   }
   function paintSpeed() {
     $('speedBox').innerHTML = SPEEDS.map(s => `<button data-m="${s[0]}" class="${ride.mode === s[0] ? 'on' : ''}">${s[1]}</button>`).join('');
-    $('rideCam').textContent = settings.cam === 'behind' ? 'Camera: behind' : 'Camera: cockpit';
+    $('rideCam').textContent = 'Camera: ' + ({ behind: 'behind', cockpit: 'cockpit', free: 'free look' }[settings.cam] || 'behind');
   }
   $('speedBox').onclick = e => { const b = e.target.closest('button'); if (!b) return; ride.mode = b.dataset.m; Sound.play('click', 0.6); paintSpeed(); };
   $('rideOut').onclick = () => { Sound.play('click', 0.6); getOut(); };
-  $('rideCam').onclick = () => { settings.cam = settings.cam === 'behind' ? 'cockpit' : 'behind'; saveSettings(); paintSpeed(); };
+  const CAMS = ['behind', 'cockpit', 'free'];
+  $('rideCam').onclick = () => {
+    settings.cam = CAMS[(CAMS.indexOf(settings.cam) + 1) % CAMS.length]; saveSettings(); paintSpeed(); Sound.play('click', 0.5); camLag = null;
+    if (settings.cam === 'free') { freeCam(); toast('Drag to look around the ship. Pinch or scroll to zoom.'); }
+  };
+  function freeCam() { rideCam.dist = 9; rideCam.pitch = 0.35; if (ride.ship) { tmpV.set(0, 0, 1).applyQuaternion(ride.ship.quaternion); rideCam.yaw = Math.atan2(-tmpV.x, -tmpV.z); } }
+  const rideCam = { yaw: 0, pitch: 0.35, dist: 9 };
 
   // ---------- building ----------
   const build = { on: false, cur: 0, sel: 0, ghost: null, ghostT: -1, mark: null };
@@ -169,13 +176,14 @@
     if (build.ghostT !== build.sel) { if (build.ghost) { scene.remove(build.ghost); TrackMesh.dispose(build.ghost); build.ghost = null; } if (build.sel) { build.ghost = TrackMesh.single(build.sel, ghostM); scene.add(build.ghost); } build.ghostT = build.sel; }
     if (build.ghost) { build.ghost.position.set(...f.p); build.ghost.quaternion.set(...f.q); build.ghost.visible = !!S.bag[build.sel]; }
     buildFocus.set(...f.p);
-    const P = T.n; $('buildInfo').textContent = `Part ${fmt(build.cur + 1)} of ${fmt(P)}  ·  ${fmt(P)} / ${fmt(Parts.MAX)} parts  ·  ${fmt(T.length())} m`;
+    const P = T.n, tl = build.cur > 0 ? Parts.tiltOf(T.types[build.cur]) * 15 : 0;
+    $('buildInfo').textContent = `Part ${fmt(build.cur + 1)} of ${fmt(P)}${tl ? `  ·  rotated ${tl > 0 ? 'up' : 'down'} ${Math.abs(tl)}°` : ''}  ·  ${fmt(P)} / ${fmt(Parts.MAX)} parts  ·  ${fmt(T.length())} m`;
   }
   function paintBuild() {
     pickFirst(); const ids = Object.keys(S.bag).map(Number).filter(k => S.bag[k] > 0).sort((a, b) => a - b);
     $('buildParts').innerHTML = ids.length ? ids.map(k => `<button class="bp${k === build.sel ? ' on' : ''}" data-k="${k}"><img src="${Thumbs.get(k)}" alt=""><div><span>${esc(Parts.LIST[k].name)}</span><small>${fmt(S.bag[k])}</small></div></button>`).join('') : '<p class="empty">Your bag is empty. Take parts from the Track Storage booth on your start pad.</p>';
     const n = S.bag[build.sel] || 0; for (const [id, c] of [['bPlace', 1], ['bPlace10', 10], ['bPlace100', 100]]) $(id).disabled = n < 1;
-    $('bRemove').disabled = build.cur <= 0; $('bRemove10').disabled = build.cur <= 0;
+    for (const id of ['bRemove', 'bRemove10', 'bTiltUp', 'bTiltDown', 'bFlat']) $(id).disabled = build.cur <= 0;
   }
   $('buildParts').onclick = e => { const b = e.target.closest('.bp'); if (!b) return; build.sel = +b.dataset.k; Sound.play('click', 0.5); paintBuild(); placeGhost(); };
   function place(count) {
@@ -185,13 +193,29 @@
   }
   function removeAt(count) {
     const T = myTrack(); if (build.cur <= 0) return; const from = Math.max(1, build.cur - count + 1), gone = T.remove(from, build.cur - from + 1);
-    for (const t of gone) S.bag[t] = (S.bag[t] || 0) + 1; build.cur = from - 1; View.edited(from); trackChanged(); Sound.play('remove', 0.8); paintBuild(); placeGhost();
+    for (const k of gone) { const t = Parts.base(k); S.bag[t] = (S.bag[t] || 0) + 1; } build.cur = from - 1; View.edited(from); trackChanged(); Sound.play('remove', 0.8); paintBuild(); placeGhost();
   }
   const move = d => { const T = myTrack(); build.cur = Math.max(0, Math.min(T.n - 1, build.cur + d)); Sound.play('click', 0.35); paintBuild(); placeGhost(); };
   $('bPlace').onclick = () => place(1); $('bPlace10').onclick = () => place(10); $('bPlace100').onclick = () => place(100);
   $('bRemove').onclick = () => removeAt(1); $('bRemove10').onclick = () => removeAt(10);
   $('bBack').onclick = () => move(-1); $('bNext').onclick = () => move(1); $('bBack10').onclick = () => move(-10); $('bNext10').onclick = () => move(10);
   $('bStart').onclick = () => move(-1e9); $('bEnd').onclick = () => move(1e9);
+  // Rotate: tilts the part at the cursor up or down 15° a step (it bends smoothly along the part), so a straight after a climb can level it out
+  function setTilt(tl) {
+    const T = myTrack(), i = build.cur; if (i <= 0) return; const k = T.types[i], b = Parts.base(k);
+    tl = Math.max(-Parts.TILT, Math.min(Parts.TILT, tl)); if (tl === Parts.tiltOf(k)) { toast(tl ? 'That part is rotated as far as it goes.' : 'That part is already flat.'); return; }
+    T.setKind(i, Parts.kindOf(b, tl)); View.edited(i); trackChanged(); Sound.play('snap', 0.6, 0.8 + tl * 0.01); paintBuild(); placeGhost();
+  }
+  function makeFlat() {
+    // the rotation that leaves the end of this part level and the right way up
+    const T = myTrack(), i = build.cur; if (i <= 0) return; const f = T.frame(i), b = Parts.base(T.types[i]); let best = 0, bs = 1e9;
+    for (let tl = -Parts.TILT; tl <= Parts.TILT; tl++) { const e = Parts.step(f, Parts.kindOf(b, tl)), fy = Parts.qRot(e.q, [0, 0, 1])[1], uy = Parts.qRot(e.q, [0, 1, 0])[1], sc = Math.abs(fy) + (uy < 0 ? 2 : 0) + Math.abs(tl) * 1e-4; if (sc < bs) { bs = sc; best = tl; } }
+    if (bs > 0.2) toast('This part can\'t level the track out on its own. Try a straight or a climb after it.');
+    setTilt(best);
+  }
+  $('bTiltUp').onclick = () => setTilt(Parts.tiltOf(myTrack().types[build.cur]) + 1);
+  $('bTiltDown').onclick = () => setTilt(Parts.tiltOf(myTrack().types[build.cur]) - 1);
+  $('bFlat').onclick = makeFlat;
   $('bDone').onclick = () => { Sound.play('click', 0.5); stopBuild(); };
   let sendT = 0;
   function trackChanged() { S.track = myTrack().pack(); Save.changed(); clearTimeout(sendT); sendT = setTimeout(sendTrack, 700); }
@@ -204,6 +228,10 @@
       const s = ride.ship, q = s.quaternion;
       ride.seat.visible = settings.cam !== 'cockpit';
       if (settings.cam === 'cockpit') { camera.position.copy(s.position).add(tmpV.set(0, 1.45, 0.05).applyQuaternion(q)); camera.quaternion.copy(q).multiply(tmpQ.setFromAxisAngle(tmpD.set(0, 1, 0), PI)); camera.rotateX(-0.08); camera.up.set(0, 1, 0).applyQuaternion(q); return; }
+      if (settings.cam === 'free') {
+        const cp = Math.cos(rideCam.pitch); tmpD.set(Math.sin(rideCam.yaw) * cp, Math.sin(rideCam.pitch), Math.cos(rideCam.yaw) * cp);
+        const want = tmpV.copy(s.position).addScaledVector(tmpD, rideCam.dist); camera.up.set(0, 1, 0); camera.position.copy(want); camera.lookAt(s.position); return;
+      }
       // behind the ship, along the track's own up, smoothed so loops and rolls swing round nicely
       const back = ride.v < -0.5 ? -1 : 1, b = trackPoint(-7 * back), want = tmpV.set(b.p[0], b.p[1], b.p[2]).add(tmpD.set(0, 2.5, 0).applyQuaternion(tmpQ2.set(...b.q)));
       if (!camLag) camLag = want.clone(); else camLag.lerp(want, Math.min(1, dt * 10));
@@ -233,17 +261,19 @@
     Sound.start(); touches.set(e.pointerId, [e.clientX, e.clientY]);
     if (touches.size === 2) { const [a, b] = [...touches.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); }
     if (!build.on && !ride.on && isPhone && e.pointerType === 'touch' && e.clientX < innerWidth * 0.4 && joy.id === null) { joy.id = e.pointerId; joy.cx = e.clientX; joy.cy = e.clientY; $('joy').style.left = (e.clientX - 60) + 'px'; $('joy').style.top = (e.clientY - 60) + 'px'; $('joy').classList.add('on'); view.setPointerCapture(e.pointerId); return; }
-    if (!drag) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; view.setPointerCapture(e.pointerId); }
+    if (!drag) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; view.setPointerCapture(e.pointerId); }
   });
   view.addEventListener('pointermove', e => {
     if (touches.has(e.pointerId)) touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (touches.size === 2 && ride.on) { const [a, b] = [...touches.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) rideCam.dist = Math.max(3, Math.min(80, rideCam.dist * pinch / d)); pinch = d; return; }
     if (touches.size === 2 && build.on) { const [a, b] = [...touches.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) camDist = Math.max(5, Math.min(400, camDist * pinch / d)); pinch = d; return; }
     if (e.pointerId === joy.id) { let dx = e.clientX - joy.cx, dy = e.clientY - joy.cy; const l = Math.hypot(dx, dy); if (l > 50) { dx *= 50 / l; dy *= 50 / l; } joy.x = dx / 50; joy.y = dy / 50; $('joyKnob').style.transform = `translate(${dx}px,${dy}px)`; return; }
+    if (drag && e.pointerId === drag.id && ride.on) { rideCam.yaw -= (e.clientX - drag.x) * 0.0065; rideCam.pitch = Math.max(-1.45, Math.min(1.45, rideCam.pitch + (e.clientY - drag.y) * 0.0065)); drag.x = e.clientX; drag.y = e.clientY; if (settings.cam !== 'free' && Math.abs(e.clientX - drag.x0) + Math.abs(e.clientY - drag.y0) > 30) { settings.cam = 'free'; freeCam(); saveSettings(); paintSpeed(); } return; }
     if (drag && e.pointerId === drag.id) { camYaw -= (e.clientX - drag.x) * 0.0055; camPitch = Math.max(build.on ? -1.2 : -0.2, Math.min(build.on ? 1.5 : 1.3, camPitch + (e.clientY - drag.y) * 0.0055)); drag.x = e.clientX; drag.y = e.clientY; }
   });
   const endPtr = e => { touches.delete(e.pointerId); pinch = 0; if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; $('joyKnob').style.transform = ''; $('joy').classList.remove('on'); } if (drag && e.pointerId === drag.id) drag = null; };
   view.addEventListener('pointerup', endPtr); view.addEventListener('pointercancel', endPtr);
-  view.addEventListener('wheel', e => { if (build.on) camDist = Math.max(5, Math.min(400, camDist * (1 + e.deltaY * 0.001))); else camDist = Math.max(3, Math.min(14, camDist + e.deltaY * 0.01)); }, { passive: true });
+  view.addEventListener('wheel', e => { if (ride.on) rideCam.dist = Math.max(3, Math.min(80, rideCam.dist * (1 + e.deltaY * 0.001))); else if (build.on) camDist = Math.max(5, Math.min(400, camDist * (1 + e.deltaY * 0.001))); else camDist = Math.max(3, Math.min(14, camDist + e.deltaY * 0.01)); }, { passive: true });
   $('jumpBtn').addEventListener('pointerdown', e => { jumpReq = true; e.preventDefault(); });
 
   // ---------- things you walk up to ----------
@@ -328,7 +358,7 @@
   $('musicVol').oninput = e => Sound.set({ music: +e.target.value }); $('sfxVol').oninput = e => Sound.set({ sfx: +e.target.value });
   $('leaveBtn').onclick = () => { closePanels(); leaveWorld(); };
   $('clearBtn').onclick = () => { const b = $('clearBtn'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to put every part back'; return; } delete b.dataset.sure; b.textContent = 'Take my whole track apart';
-    const T = myTrack(); for (let i = 1; i < T.n; i++) { const t = T.types[i]; S.bag[t] = Math.min(Parts.MAX, (S.bag[t] || 0) + 1); } T.reset(); View.edited(0); trackChanged(); toast('Your track is back in your bag.'); showHud(); };
+    const T = myTrack(); for (let i = 1; i < T.n; i++) { const t = Parts.base(T.types[i]); S.bag[t] = Math.min(Parts.MAX, (S.bag[t] || 0) + 1); } T.reset(); View.edited(0); trackChanged(); toast('Your track is back in your bag.'); showHud(); };
 
   let toastT = 0; function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 3000); }
   function paintOnline() { $('online').textContent = Net.role === 'solo' ? 'Playing on your own' : (others.size + 1) + ' on this server'; }

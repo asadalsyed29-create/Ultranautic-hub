@@ -6,7 +6,7 @@
 <title>Space Track Builder</title>
 <meta name="theme-color" content="#070814">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -54,6 +54,7 @@
     <div class="bRow">
       <button id="bStart">Start</button><button id="bBack10">Back 10</button><button id="bBack">Back</button><button id="bNext">Next</button><button id="bNext10">Next 10</button><button id="bEnd">End</button>
       <button id="bRemove">Remove</button><button id="bRemove10">Remove 10</button>
+      <button id="bTiltUp">Rotate up</button><button id="bTiltDown">Rotate down</button><button id="bFlat">Make flat</button>
       <button id="bPlace" class="pri">Snap on</button><button id="bPlace10">Snap on 10</button><button id="bPlace100">Snap on 100</button><button id="bDone">Done</button>
     </div>
   </div>
@@ -84,17 +85,17 @@
 
 <script src="js/three.min.js?v=r147"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/tex.js?v=1"></script>
-<script src="js/phys.js?v=1"></script>
-<script src="js/net.js?v=1"></script>
-<script src="js/servers.js?v=1"></script>
-<script src="js/parts.js?v=1"></script>
-<script src="js/trackmesh.js?v=1"></script>
-<script src="js/ship.js?v=1"></script>
-<script src="js/world.js?v=1"></script>
-<script src="js/sound.js?v=1"></script>
-<script src="js/save.js?v=1"></script>
-<script src="js/game.js?v=1"></script>
+<script src="js/tex.js?v=2"></script>
+<script src="js/phys.js?v=2"></script>
+<script src="js/net.js?v=2"></script>
+<script src="js/servers.js?v=2"></script>
+<script src="js/parts.js?v=2"></script>
+<script src="js/trackmesh.js?v=2"></script>
+<script src="js/ship.js?v=2"></script>
+<script src="js/world.js?v=2"></script>
+<script src="js/sound.js?v=2"></script>
+<script src="js/save.js?v=2"></script>
+<script src="js/game.js?v=2"></script>
 <script>if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>
