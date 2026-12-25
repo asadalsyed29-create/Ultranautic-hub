@@ -7,6 +7,9 @@
 // Everything here is drawn with the game's own world shader (lighting, fog, shadows, the glow mask), so it matches the world.
 const Detail = window.Detail = {
   TILE: 24, CELL: 4,
+  // the detailed ground, grass blades, flowers and trees round you: off (user 2026-12-25: too laggy on phones; the world stays simple,
+  // the structures stay detailed, and Riebeck keeps his own detailed zone, js/riebeck-zone.js)
+  TILES: false,
   active: false, gfx: null, T: null, tiles: new Map(), jobs: [], group: null, mats: null,
   zT: [0, 0, 0, 0.7], zG: [0, 0, 0, 0.72], // circles: [x, z, radius, where the fade starts]
   // ---------- on or off ----------
@@ -284,13 +287,14 @@ void main(){
     this.group.visible = !!here;
     const C = this.cfg(), p = G.body.p;
     // the circles follow you; with nothing to draw (under water, in a cave...) they close so the plain world shows
-    const R = here ? C.R : 0, RT = here ? C.RT : 0;
+    const R = here && this.TILES ? C.R : 0, RT = here && this.TILES ? C.RT : 0;
     this.zG[0] = this.zT[0] = p[0]; this.zG[1] = this.zT[1] = p[2]; this.zG[2] = R; this.zT[2] = RT;
     this.U.uDZoneG.value.fromArray(this.zG); this.U.uDZoneT.value.fromArray(this.zT); this.U.uDPl.value.set(p[0], p[1], p[2]);
     const fogD = gfx.S ? gfx.S.fogD : 0; for (const m of this.allMats) m.uniforms.uFogD.value = fogD;
     this.gm0 = gm; this.props(gm, here, p);
     this.structs(gm, here, p);
-    if (!here) return;
+    if (!this.TILES) { for (const t of [...this.tiles.values()]) this.drop(t); this.jobs.length = 0; }
+    if (!here || !this.TILES) return;
     // load the tiles you're near, closest first; drop the ones far behind
     const TL = this.TILE, cx = Math.floor(p[0] / TL), cz = Math.floor(p[2] / TL), n = Math.ceil(C.R / TL) + 1, dTile = (ix, iz) => Math.hypot(Math.max(ix * TL - p[0], 0, p[0] - (ix + 1) * TL), Math.max(iz * TL - p[2], 0, p[2] - (iz + 1) * TL));
     for (let iz = cz - n; iz <= cz + n; iz++) for (let ix = cx - n; ix <= cx + n; ix++) {
@@ -323,8 +327,12 @@ void main(){
     // Tobin's wooden ramp up to his basket, beside the plaza
     const tb = home && here && gm.landmarks && gm.landmarks.find(s => s && s.key === 'tobin-plaza' && s.merchant);
     if (tb && !this.tobinObjs) { try { this.tobinObjs = DetailProps.tobinRamp(this, tb, gm.T).objs; for (const o of this.tobinObjs) { o.matrixAutoUpdate = false; o.updateMatrixWorld(true); this.group.add(o); } } catch (e) { console.warn('detail ramp', e); this.tobinObjs = []; } }
-    this.tobinOn = !!(tb && this.tobinObjs && this.tobinObjs.length); if (this.tobinObjs) for (const o of this.tobinObjs) o.visible = this.tobinOn;
-    if (this.plazaObjs) for (const o of this.plazaObjs) o.visible = this.plazaOn;
+    this.tobinOn = !!(tb && this.tobinObjs && this.tobinObjs.length);
+    // close up the full detail; from farther away the simpler copies (DetailProps.farCopy), which look the same at that distance
+    const show = (list, on, d) => { if (d > 550) on = false; /* lost in the fog by then */ for (const o of list || []) { const f = o.far, near = !f || d < 130; o.visible = on && near;
+      if (f) { if (f.parent !== this.group) { f.updateMatrixWorld(true); this.group.add(f); } f.visible = on && !near; } } };
+    show(this.tobinObjs, this.tobinOn, tb ? Math.hypot(p[0] - tb.x, p[2] - tb.z) : 0);
+    show(this.plazaObjs, this.plazaOn, Math.hypot(p[0], p[2]));
     this.plazaSolid(gm, this.plazaOn);
     if (this.bPool && this.bFrame !== undefined && this.gfx.frames - this.bFrame > 1) for (const b of this.bPool) b.visible = false; // not drawn last frame
   },

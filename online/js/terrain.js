@@ -317,7 +317,7 @@ function* buildTerrainChunkSteps(gl, T, cx, cz, decos) {
   // decorations (their own mesh, drawn with cartoon shading)
   const colliders = [], dmb = new MeshBuilder(), lmb = new MeshBuilder(); lmb.lod = true; // full detail for close, simple for far
   // with the detailed world on (js/detail-world.js), the trees, grass tufts and flowers it redraws in detail go in meshes of their own, which step aside near you
-  const split = typeof Detail !== 'undefined' && Detail.active, rmbT = split ? new MeshBuilder() : null, rmbG = split ? new MeshBuilder() : null;
+  const split = typeof Detail !== 'undefined' && Detail.active && Detail.TILES, rmbT = split ? new MeshBuilder() : null, rmbG = split ? new MeshBuilder() : null;
   const noCol = [];
   const N = T.N;
   yield;
