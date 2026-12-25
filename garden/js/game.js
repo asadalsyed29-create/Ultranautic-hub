@@ -40,6 +40,9 @@
   }
   const okCol = c => /^#[0-9a-f]{6}$/i.test(c);
   function ball(c1, c2) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.5, 32, 20), ballMaterial(okCol(c1) ? c1 : '#888888', okCol(c2) ? c2 : '#eeeeee')); m.castShadow = true; return m; }
+  // a player: Nautic Online's wardrobe look (skin, hat, trail) when it loaded, else the plain striped ball
+  function playerMesh(c1, c2, w) { const L = Wardrobe.ok && (w ? Wardrobe.clean(w) : null); return L ? Wardrobe.avatar(L) : ball(c1, c2); }
+  Wardrobe.setOwner(!!account && String(account.name || '').toLowerCase() === 'outernautica'); Wardrobe.attach(scene);
   function nameTag(text) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
     let fs = 30; x.font = `bold ${fs}px Arial, sans-serif`; while (x.measureText(text).width > 244 && fs > 14) x.font = `bold ${--fs}px Arial, sans-serif`;
@@ -390,13 +393,13 @@
     const want = fxHas('tiny') ? 0.25 : fxHas('big') ? 1.0 : 0.5;
     if (Math.abs(ballR - want) > 0.001) { const nr = ballR + (want - ballR) * Math.min(1, dt * 4); me.p.y += nr - ballR; ballR = Math.abs(nr - want) < 0.002 ? want : nr; }
     if (me.mesh) {
-      me.mesh.scale.setScalar(ballR / 0.5); const m = me.mesh.material;
+      me.mesh.scale.setScalar(ballR / 0.5); const m = Wardrobe.ballOf(me.mesh).material;
       if (fxHas('rainbow')) { m.emissive.setHSL((now / 1000 * 0.25) % 1, 0.9, 0.45); m.emissiveIntensity = 0.7; }
       else if (fxHas('glow')) { m.emissive.setRGB(fx.col[0] / 255, fx.col[1] / 255, fx.col[2] / 255).convertSRGBToLinear(); m.emissiveIntensity = 1.1 + Math.sin(now / 300) * 0.15; }
       else m.emissiveIntensity = 0;
     }
     const gl = fxHas('glow') || fxHas('rainbow'); glowLight.intensity = gl ? 2.2 : 0;
-    if (gl && me.mesh) { glowLight.position.copy(me.p); glowLight.color.copy(me.mesh.material.emissive); }
+    if (gl && me.mesh) { glowLight.position.copy(me.p); glowLight.color.copy(Wardrobe.ballOf(me.mesh).material.emissive); }
     const left = Math.max(0, Math.ceil((fx.until - Date.now()) / 1000));
     $('fxShow').textContent = live && fx.on.length ? fx.on.map(f => Drinks.FX[f].adj).join(', ') + ' ' + left + ' s' : '';
   }
@@ -471,10 +474,17 @@
   const bedsMsg = () => S.beds.slice(0, BEDS).map(b => b ? [b.k, Date.now() - b.at, b.took || 0] : null);
   function addOther(id, d) {
     let o = others.get(id); if (o) scene.remove(o.mesh);
-    o = { name: String(d.name || 'Player').replace(/[<>]/g, '').slice(0, 16), c1: d.c1, c2: d.c2, plot: d.plot, tp: null };
-    o.mesh = ball(o.c1, o.c2); o.mesh.add(nameTag(o.name)); o.mesh.visible = false; scene.add(o.mesh); others.set(id, o);
+    o = { name: String(d.name || 'Player').replace(/[<>]/g, '').slice(0, 16), c1: d.c1, c2: d.c2, w: Wardrobe.clean(d.w), plot: d.plot, tp: null };
+    o.mesh = playerMesh(o.c1, o.c2, o.w); o.mesh.add(o.tag = nameTag(o.name)); tagUp(o); o.mesh.visible = false; scene.add(o.mesh); others.set(id, o);
     if (o.plot >= 0 && o.plot < World.NPLOT) { setOwner(o.plot, o.name); plotBeds[o.plot] = cleanBeds(d.beds); plotDeco[o.plot] = cleanDeco(d.deco); showDeco(o.plot); }
     paintOnline();
+  }
+  const tagUp = o => { if (o.tag) o.tag.position.y = o.w && o.w.hat !== 'none' ? 1.45 : 1.1; };
+  // someone changed their look in the wardrobe
+  function lookOther(id, m) {
+    const o = others.get(id); if (!o) return; const w = Wardrobe.clean(m.w); if (!w) return;
+    o.w = w; if (okCol(m.c1)) o.c1 = m.c1; if (okCol(m.c2)) o.c2 = m.c2;
+    const old = o.mesh; o.mesh = playerMesh(o.c1, o.c2, o.w); o.mesh.position.copy(old.position); o.mesh.visible = old.visible; old.remove(o.tag); o.mesh.add(o.tag); tagUp(o); scene.remove(old); scene.add(o.mesh);
   }
   function dropOther(id) {
     const o = others.get(id); if (!o) return; scene.remove(o.mesh); others.delete(id);
@@ -487,7 +497,7 @@
   const plotOf = new Map(); // keeper: id -> plot ('host' is the keeper)
   function freePlot() { const used = new Set(plotOf.values()); for (let i = 0; i < World.NPLOT; i++) if (!used.has(i)) return i; return -1; }
   function sendBeds() { if (Net.role === 'guest') Net.toKeeper({ t: 'beds', beds: bedsMsg(), deco: S.deco }); else if (Net.role === 'keeper') Net.toAll({ t: 'beds', id: 'host', beds: bedsMsg(), deco: S.deco }); }
-  const hello = () => ({ name: myName(), c1: look.c1, c2: look.c2, beds: bedsMsg(), deco: S.deco });
+  const hello = () => ({ name: myName(), ...myCols(), w: Wardrobe.look(), beds: bedsMsg(), deco: S.deco });
   Net.on({
     join() { },
     leave(id) { plotOf.delete(id); dropOther(id); Net.toAll({ t: 'leave', id }); },
@@ -500,12 +510,13 @@
           if (pl < 0) { Net.toOne(from, { t: 'full' }); Net.drop(from); return; }
           plotOf.set(from, pl);
           const players = { host: { ...hello(), plot: me.plot } };
-          for (const [id, o] of others) players[id] = { name: o.name, c1: o.c1, c2: o.c2, plot: o.plot, beds: plotBeds[o.plot].map(b => b ? [b.k, Date.now() - b.at, b.took || 0] : null), deco: plotDeco[o.plot] };
+          for (const [id, o] of others) players[id] = { name: o.name, c1: o.c1, c2: o.c2, w: o.w, plot: o.plot, beds: plotBeds[o.plot].map(b => b ? [b.k, Date.now() - b.at, b.took || 0] : null), deco: plotDeco[o.plot] };
           Net.toOne(from, { t: 'welcome', you: pl, id: from, players });
-          const d = { name: m.name, c1: m.c1, c2: m.c2, plot: pl, beds: m.beds, deco: cleanDeco(m.deco) };
+          const d = { name: m.name, c1: m.c1, c2: m.c2, w: m.w, plot: pl, beds: m.beds, deco: cleanDeco(m.deco) };
           addOther(from, d); Net.toAll({ t: 'join', id: from, d }, from);
         } else if (m.t === 'st') { const o = others.get(from); if (o && Array.isArray(m.p)) o.tp = (o.tp || new THREE.Vector3()).set(+m.p[0] || 0, +m.p[1] || 0, +m.p[2] || 0); }
         else if (m.t === 'beds') { const o = others.get(from); if (o) { plotBeds[o.plot] = cleanBeds(m.beds); const dc = cleanDeco(m.deco); if (JSON.stringify(dc) !== JSON.stringify(plotDeco[o.plot])) { plotDeco[o.plot] = dc; showDeco(o.plot); } Net.toAll({ t: 'beds', id: from, beds: m.beds, deco: dc }, from); } }
+        else if (m.t === 'look') { lookOther(from, m); const o = others.get(from); if (o) Net.toAll({ t: 'look', id: from, w: o.w, c1: o.c1, c2: o.c2 }, from); }
         return;
       }
       if (m.t === 'welcome') {
@@ -515,6 +526,7 @@
       } else if (m.t === 'full') { toast('This garden is full (6 players). Try another server.'); leaveWorld(); }
       else if (m.t === 'join') { if (m.id !== Net.myId) addOther(m.id, m.d); }
       else if (m.t === 'leave') dropOther(m.id);
+      else if (m.t === 'look') { if (m.id !== Net.myId) lookOther(m.id, m); }
       else if (m.t === 'st') { for (const a of m.all || []) { if (a[0] === Net.myId) continue; const o = others.get(a[0]); if (o) o.tp = (o.tp || new THREE.Vector3()).set(a[1], a[2], a[3]); } }
       else if (m.t === 'beds') { const o = others.get(m.id); if (o) { plotBeds[o.plot] = cleanBeds(m.beds); const dc = cleanDeco(m.deco); if (JSON.stringify(dc) !== JSON.stringify(plotDeco[o.plot])) { plotDeco[o.plot] = dc; showDeco(o.plot); } } }
     },
@@ -535,7 +547,19 @@
   const COLS = ['#d8452e', '#e8862a', '#f0c63c', '#6fae3c', '#2e8a5a', '#2fa8b8', '#3f6fd8', '#6a4ab8', '#c04a98', '#f2f0e8', '#8a8a86', '#2a2c30'];
   const look = (() => { try { return Object.assign({ c1: '#e8862a', c2: '#2e8a5a', name: '' }, JSON.parse(localStorage.getItem('garden.look') || '{}')); } catch (e) { return { c1: '#e8862a', c2: '#2e8a5a', name: '' }; } })();
   const saveLook = () => { try { localStorage.setItem('garden.look', JSON.stringify(look)); } catch (e) { } };
+  // your colours: from the wardrobe (the same as Nautic Online), or the old swatches if it didn't load
+  const myCols = () => { const L = Wardrobe.look(); return L ? { c1: L.color, c2: L.color2 } : { c1: look.c1, c2: look.c2 }; };
+  function wardrobeWorn() {
+    paintSwatches();
+    if (!me.mesh) return;
+    const old = me.mesh; me.mesh = playerMesh(look.c1, look.c2, Wardrobe.look()); me.mesh.position.copy(old.position); scene.remove(old); scene.add(me.mesh);
+    const c = myCols(), w = Wardrobe.look();
+    if (Net.role === 'guest') Net.toKeeper({ t: 'look', w, ...c }); else if (Net.role === 'keeper') Net.toAll({ t: 'look', id: 'host', w, ...c });
+  }
+  const openWardrobe = () => { Wardrobe.open({ onWear: wardrobeWorn }); Sound.play('click', 0.5); };
+  if (Wardrobe.ok) { $('sw1').parentElement.classList.add('hidden'); $('wardBtn').classList.remove('hidden'); $('wardBtn').onclick = openWardrobe; $('wardBtn2').classList.remove('hidden'); $('wardBtn2').onclick = () => { if (Wardrobe.isOpen()) Wardrobe.close(); else { closePanels(); openWardrobe(); } }; }
   function paintSwatches() {
+    if (Wardrobe.ok) { Wardrobe.preview($('ballPrev')); return; }
     for (const [el, k] of [[$('sw1'), 'c1'], [$('sw2'), 'c2']]) {
       el.innerHTML = COLS.map(c => `<button class="sw${look[k] === c ? ' on' : ''}" data-c="${c}" style="background:${c}"></button>`).join('');
       el.onclick = e => { const b = e.target.closest('.sw'); if (!b) return; look[k] = b.dataset.c; saveLook(); paintSwatches(); Sound.play('click', 0.5); };
@@ -560,7 +584,7 @@
   function entered() { for (let i = 0; i < World.NPLOT; i++) { World.setCombSeeds(i, []); World.showOutSeed(i, null); } $('menu').classList.add('hidden'); $('srvPanel').classList.add('hidden'); $('hud').classList.remove('hidden'); entering = false; paintOnline(); showComb(); World.showOutSeed(me.plot, S.out ? Seeds.fruit(S.out).pal[0] : null); plotDeco[me.plot] = S.deco.slice(); showDeco(me.plot); if (!S.order) newOrder(); World.alienWant(Seeds.fruit(S.order.k).pal[0]); }
   function play(srv) {
     if (entering) return; entering = true; server = srv || null; Sound.start();
-    if (me.mesh) scene.remove(me.mesh); me.mesh = ball(look.c1, look.c2); scene.add(me.mesh);
+    if (me.mesh) scene.remove(me.mesh); me.mesh = playerMesh(look.c1, look.c2, Wardrobe.look()); scene.add(me.mesh); Wardrobe.close();
     if (TEST && params.has('solo')) { solo(); return; }
     connect();
   }
@@ -632,7 +656,8 @@
       acc += dt; while (acc > 1 / 60) { step(1 / 60); acc -= 1 / 60; }
       me.mesh.position.copy(me.p);
       const hv = Math.hypot(me.v.x, me.v.z);
-      if (me.grounded && hv > 0.01) { axis.set(me.v.z, 0, -me.v.x).normalize(); q.setFromAxisAngle(axis, hv * dt / ballR); me.mesh.quaternion.premultiply(q); }
+      if (me.grounded && hv > 0.01) { axis.set(me.v.z, 0, -me.v.x).normalize(); q.setFromAxisAngle(axis, hv * dt / ballR); Wardrobe.roll(me.mesh, q); }
+      Wardrobe.step(me.mesh, dt, me.grounded);
       Sound.loop('roll', me.grounded ? Math.min(0.6, hv / 12) : 0, 0.75 + hv / 18);
       updateCamera(dt); fxTick(dt, now);
       if (placing) { movePlacing(); action = action2 = null; actionBtn.classList.add('hidden'); actionBtn2.classList.add('hidden'); } else if ((frames & 7) === 0) { action = findAction(); actionBtn.classList.toggle('hidden', !action); if (action) { actionBtn.textContent = action.label; actionBtn.disabled = !!action.off; } actionBtn2.classList.toggle('hidden', !action2); if (action2) actionBtn2.textContent = action2.label; }
@@ -643,8 +668,10 @@
     for (const o of others.values()) {
       if (!o.tp) continue; o.mesh.visible = true;
       const bx = o.mesh.position.x, bz = o.mesh.position.z; o.mesh.position.lerp(o.tp, Math.min(1, dt * 10));
-      const mx = o.mesh.position.x - bx, mz = o.mesh.position.z - bz, l = Math.hypot(mx, mz); if (l > 0.001) { axis.set(mz, 0, -mx).normalize(); q.setFromAxisAngle(axis, l / 0.5); o.mesh.quaternion.premultiply(q); }
+      const mx = o.mesh.position.x - bx, mz = o.mesh.position.z - bz, l = Math.hypot(mx, mz); if (l > 0.001) { axis.set(mz, 0, -mx).normalize(); q.setFromAxisAngle(axis, l / 0.5); Wardrobe.roll(o.mesh, q); }
+      Wardrobe.step(o.mesh, dt, true);
     }
+    Wardrobe.update(dt, camera);
     if (S) { if (playing) plotBeds[me.plot] = S.beds.slice(0, BEDS); for (let pi = 0; pi < World.NPLOT; pi++) for (let i = 0; i < BEDS; i++) syncBed(pi, i); }
     tickFly(now); World.tick(now / 1000, dt, playing ? me.p : null); Fruit.tickLive(now / 1000, dt, playing ? me.p : null);
     renderer.render(scene, camera);

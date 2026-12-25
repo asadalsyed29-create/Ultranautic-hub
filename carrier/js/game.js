@@ -479,7 +479,7 @@
     x.putImageData(im, 0, 0); return thumbs[key] = cv.toDataURL();
   }
   function togglePanel(which) { const el = $(which + 'Panel'), open = el.classList.contains('hidden'); closePanels(); if (open) { el.classList.remove('hidden'); if (which === 'pack') renderPack(); if (which === 'build') renderBuild(); } }
-  function closePanels() { for (const p of ['pack', 'build', 'settings', 'lift']) $(p + 'Panel').classList.add('hidden'); }
+  function closePanels() { for (const p of ['pack', 'build', 'settings', 'lift']) $(p + 'Panel').classList.add('hidden'); Wardrobe.close(); }
   // the pack has no limit; the same things are shown once with how many you have
   function packGroups() { const m = new Map(); save.pack.forEach((p, i) => { const key = p.t + ':' + p.id; if (!m.has(key)) m.set(key, { t: p.t, id: p.id, i, n: 0 }); m.get(key).n++; }); return [...m.values()]; }
   function renderPack() {
@@ -591,7 +591,7 @@
   function addOther(id, d) {
     let o = others.get(id); if (o) { scene.remove(o.mesh); }
     o = { name: String(d.name || 'Player').slice(0, 16), c1: d.c1, c2: d.c2, plot: d.plot, build: d.build || [], tp: null, inside: false, alive: true };
-    o.mesh = Models.ball(/^#[0-9a-f]{6}$/i.test(o.c1) ? o.c1 : '#888888', /^#[0-9a-f]{6}$/i.test(o.c2) ? o.c2 : '#eeeeee'); o.tag = nameTag(o.name, true); o.mesh.add(o.tag); o.tag.position.y = 1.1; o.mesh.visible = false; scene.add(o.mesh);
+    o.w = Wardrobe.clean(d.w); o.mesh = playerMesh(o.c1, o.c2, o.w); o.tag = nameTag(o.name, true); o.mesh.add(o.tag); tagUp(o); o.mesh.visible = false; scene.add(o.mesh);
     others.set(id, o);
     if (o.plot >= 0 && o.plot < P.N) { plotObjs[o.plot].owner = id; setSign(o.plot, o.name); showBuild(o.plot, cleanBuild(o.build)); }
     $('online').textContent = (others.size + 1) + ' online';
@@ -605,7 +605,18 @@
     if (!Array.isArray(b)) return [];
     return b.slice(0, 400).filter(e => e && (e.t === 'f' || e.t === 'e') && infoOf(e.t, e.id) && isFinite(e.x) && isFinite(e.z) && isFinite(e.y) && isFinite(e.r)).map(e => ({ t: e.t, id: e.id, x: Math.max(-P.W / 2 - 8, Math.min(P.W / 2 + 8, +e.x)), z: Math.max(-5, Math.min(P.D + 10, +e.z)), y: Math.max(0, Math.min(40, +e.y)), r: +e.r }));
   }
-  const hello = () => ({ name: save.name, c1: save.c1, c2: save.c2, build: save.build });
+  const hello = () => ({ name: save.name, c1: save.c1, c2: save.c2, w: Wardrobe.look(), build: save.build });
+  // a player: Nautic Online's wardrobe look (skin, hat, trail) when it loaded, else the plain striped ball
+  const okCol = c => /^#[0-9a-f]{6}$/i.test(c);
+  function playerMesh(c1, c2, w) { const L = Wardrobe.ok && (w ? Wardrobe.clean(w) : null); return L ? Wardrobe.avatar(L) : Models.ball(okCol(c1) ? c1 : '#888888', okCol(c2) ? c2 : '#eeeeee'); }
+  Wardrobe.setOwner(OWNER); Wardrobe.attach(scene);
+  const tagUp = o => { if (o.tag) o.tag.position.y = o.w && o.w.hat !== 'none' ? 1.45 : 1.1; };
+  // someone changed their look in the wardrobe
+  function lookOther(id, m) {
+    const o = others.get(id); if (!o) return; const w = Wardrobe.clean(m.w); if (!w) return;
+    o.w = w; if (okCol(m.c1)) o.c1 = m.c1; if (okCol(m.c2)) o.c2 = m.c2;
+    const old = o.mesh; o.mesh = playerMesh(o.c1, o.c2, o.w); o.mesh.position.copy(old.position); o.mesh.visible = old.visible; old.remove(o.tag); o.mesh.add(o.tag); tagUp(o); scene.remove(old); scene.add(o.mesh);
+  }
   Net.on({
     join(id) { /* waits for 'hi' */ },
     leave(id) { plotOf.delete(id); dropOther(id); Net.toAll({ t: 'leave', id }); },
@@ -621,13 +632,14 @@
           if (pl < 0) { Net.toOne(from, { t: 'full' }); Net.drop(from); return; }
           plotOf.set(from, pl);
           const players = { host: { ...hello(), plot: me.plot } };
-          for (const [id, o] of others) players[id] = { name: o.name, c1: o.c1, c2: o.c2, plot: o.plot, build: o.build };
+          for (const [id, o] of others) players[id] = { name: o.name, c1: o.c1, c2: o.c2, w: o.w, plot: o.plot, build: o.build };
           Net.toOne(from, { t: 'welcome', you: pl, id: from, players, taken, gul: gulMsg() });
-          const d = { name: m.name, c1: m.c1, c2: m.c2, plot: pl, build: cleanBuild(m.build) };
+          const d = { name: m.name, c1: m.c1, c2: m.c2, w: m.w, plot: pl, build: cleanBuild(m.build) };
           addOther(from, d); Net.toAll({ t: 'join', id: from, d }, from);
         } else if (m.t === 'st') { const o = others.get(from); if (o && Array.isArray(m.p)) { o.tp = (o.tp || new THREE.Vector3()).set(+m.p[0] || 0, +m.p[1] || 0, +m.p[2] || 0); o.inside = !!m.in; o.alive = m.al !== 0; } }
         else if (m.t === 'build') { const o = others.get(from); if (o) { o.build = cleanBuild(m.build); showBuild(o.plot, o.build); Net.toAll({ t: 'build', id: from, build: o.build }, from); } }
         else if (m.t === 'salv') { if (m.day === taken.day) grantSalvage(from, +m.id); }
+        else if (m.t === 'look') { lookOther(from, m); const o = others.get(from); if (o) Net.toAll({ t: 'look', id: from, w: o.w, c1: o.c1, c2: o.c2 }, from); }
         return;
       }
       // guest
@@ -639,6 +651,7 @@
       } else if (m.t === 'full') { toast('This world is full (6 players). Try another server.'); showMenu(); }
       else if (m.t === 'join') { if (m.id !== Net.myId) addOther(m.id, m.d); }
       else if (m.t === 'leave') dropOther(m.id);
+      else if (m.t === 'look') { if (m.id !== Net.myId) lookOther(m.id, m); }
       else if (m.t === 'st') { for (const a of m.all || []) { if (a[0] === Net.myId) continue; const o = others.get(a[0]); if (o) { o.tp = (o.tp || new THREE.Vector3()).set(a[1], a[2], a[3]); o.inside = !!a[4]; o.alive = a[5] !== 0; } } }
       else if (m.t === 'build') { const o = others.get(m.id); if (o) { o.build = cleanBuild(m.build); showBuild(o.plot, o.build); } }
       else if (m.t === 'taken') { taken = m.taken; if (!taken.salv) taken.salv = {}; spawnSalvage(); }
@@ -664,6 +677,19 @@
   function myName() { return (OWNER ? account.name : ($('nameInput').value || '').trim().replace(/[<>]/g, '').slice(0, 16)) || ''; }
   if (account && account.name) { $('nameInput').value = account.name; $('nameInput').disabled = true; } else $('nameInput').value = save.name || '';
   $('c1').value = save.c1; $('c2').value = save.c2;
+  // the wardrobe: the same look, coins and unlocks as Nautic Online (the colour boxes stay only if it didn't load)
+  function wardrobeWorn() {
+    const L = Wardrobe.look(); save.c1 = L.color; save.c2 = L.color2; store(); Wardrobe.preview($('ballPrev'));
+    if (!me.mesh) return;
+    const old = me.mesh; me.mesh = playerMesh(save.c1, save.c2, L); me.mesh.position.copy(old.position); me.mesh.visible = old.visible; scene.remove(old); scene.add(me.mesh);
+    const c = { c1: save.c1, c2: save.c2 };
+    if (Net.role === 'guest') Net.toKeeper({ t: 'look', w: L, ...c }); else if (Net.role === 'keeper') Net.toAll({ t: 'look', id: 'host', w: L, ...c });
+  }
+  const openWardrobe = () => { Wardrobe.open({ onWear: wardrobeWorn }); Sound.play('click', 0.5); };
+  if (Wardrobe.ok) {
+    $('oldCols').classList.add('hidden'); $('wardLook').classList.remove('hidden'); Wardrobe.preview($('ballPrev'));
+    $('wardBtn').onclick = openWardrobe; $('wardBtn2').classList.remove('hidden'); $('wardBtn2').onclick = () => { if (Wardrobe.isOpen()) Wardrobe.close(); else { closePanels(); openWardrobe(); } };
+  }
   let entering = false;
   async function connect(quiet) {
     $('menuMsg').textContent = quiet ? '' : 'Finding the world...';
@@ -683,8 +709,8 @@
   function play(srv) {
     if (entering) return; const n = myName(); if (!n) { $('menuMsg').textContent = 'Type your name first.'; return; }
     if (!OWNER && /outer\s*nautica/i.test(n.replace(/[^a-z]/gi, ''))) { $('menuMsg').textContent = 'That name is taken.'; return; }
-    save.name = n; save.c1 = $('c1').value; save.c2 = $('c2').value; store();
-    if (me.mesh) scene.remove(me.mesh); me.mesh = Models.ball(save.c1, save.c2); scene.add(me.mesh);
+    save.name = n; if (Wardrobe.ok) { const L = Wardrobe.look(); save.c1 = L.color; save.c2 = L.color2; } else { save.c1 = $('c1').value; save.c2 = $('c2').value; } store();
+    if (me.mesh) scene.remove(me.mesh); me.mesh = playerMesh(save.c1, save.c2, Wardrobe.look()); scene.add(me.mesh); Wardrobe.close();
     entering = true; server = srv || null; Sound.start(); connect();
   }
   $('playBtn').onclick = () => play(null);
@@ -782,8 +808,9 @@
     if (me.mesh) {
       me.mesh.position.copy(me.p);
       const hv = Math.hypot(me.v.x, me.v.z);
-      if (me.grounded) { if (hv > 0.01) { axis.set(me.v.z, 0, -me.v.x).normalize(); q.setFromAxisAngle(axis, hv * dt / 0.5); me.mesh.quaternion.premultiply(q); } }
-      else if (!me.inside) { axis.set(0.3, 1, 0.2).normalize(); q.setFromAxisAngle(axis, dt * (0.15 + me.v.length() * 0.05)); me.mesh.quaternion.premultiply(q); } // a slow tumble in space
+      if (me.grounded) { if (hv > 0.01) { axis.set(me.v.z, 0, -me.v.x).normalize(); q.setFromAxisAngle(axis, hv * dt / 0.5); Wardrobe.roll(me.mesh, q); } }
+      else if (!me.inside) { axis.set(0.3, 1, 0.2).normalize(); q.setFromAxisAngle(axis, dt * (0.15 + me.v.length() * 0.05)); Wardrobe.roll(me.mesh, q); } // a slow tumble in space
+      Wardrobe.step(me.mesh, dt, me.grounded);
       Sound.loop('rollmetal', me.grounded ? Math.min(0.7, hv / 12) : 0, 0.7 + hv / 18); Sound.loop('roll', 0);
       // suit jets: a hiss and little puffs of gas
       const th = thrust.length(); Sound.loop('jet', me.alive && !me.inside ? th * 0.5 : 0, 0.9 + th * 0.2);
@@ -792,8 +819,10 @@
     for (const o of others.values()) {
       if (!o.tp) continue; o.mesh.visible = o.alive !== false;
       const before = o.mesh.position.clone(); o.mesh.position.lerp(o.tp, Math.min(1, dt * 10));
-      const mv = o.mesh.position.clone().sub(before), l = Math.hypot(mv.x, mv.z); if (l > 0.001) { axis.set(mv.z, 0, -mv.x).normalize(); q.setFromAxisAngle(axis, l / 0.5); o.mesh.quaternion.premultiply(q); }
+      const mv = o.mesh.position.clone().sub(before), l = Math.hypot(mv.x, mv.z); if (l > 0.001) { axis.set(mv.z, 0, -mv.x).normalize(); q.setFromAxisAngle(axis, l / 0.5); Wardrobe.roll(o.mesh, q); }
+      Wardrobe.step(o.mesh, dt, true);
     }
+    Wardrobe.update(dt, camera);
     // stands turn slowly; salvage pods drift round
     if ((frame & 3) === 0) deckView();
     for (const s of salvage) { s.obj.rotation.y += dt * 0.25; s.obj.rotation.x += dt * 0.11; }
