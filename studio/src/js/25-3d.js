@@ -1,4 +1,4 @@
-/* ================= Nautic Studio: 3D Model and 3D Animate ================= */
+/* ================= Studio Prism: 3D Model and 3D Animate ================= */
 /* one shared scene: build it in 3D Model, move it over time in 3D Animate. Everything stays on this device. */
 const S3 = { on: false, mode: 'model', scene: null, sel: null, tool: 'move', axis: 'free', snap: false, undo: [], redo: [], t: 0, playing: false, pts: false, soft: 30 };
 function s3New() { return { v: 1, objs: [], cam: { tx: 0, ty: .6, tz: 0, yaw: .7, pitch: .45, dist: 7, fov: 50 }, camKf: [], dur: 6, fps: 30, sky: 'day', ground: true, sun: 60, sunAng: 40 }; }
@@ -397,7 +397,7 @@ function s3FileMenu(anchor) {
 function s3World(o) { const me = S3T.meshes.get(o.id); me.updateMatrixWorld(); const M = o.mesh || M3.SHAPES[o.shape].make(o.q), w = new THREE.Vector3(); return { v: M.v.map(p => { w.set(...p).applyMatrix4(me.matrixWorld); return [w.x, w.y, w.z]; }), t: M.t }; }
 function s3Export(kind) {
   const objs = S3.scene.objs.filter(o => o.vis !== false && !s3IsHelper(o)); if (!objs.length) return toast('Nothing to save');
-  if (kind === 'obj') { let s = '# Nautic Studio\n', base = 1; for (const o of objs) { const W = s3World(o); s += 'o ' + o.name.replace(/\s+/g, '_') + '\n'; for (const p of W.v) s += 'v ' + p.map(x => x.toFixed(5)).join(' ') + '\n'; for (const t of W.t) s += 'f ' + t.map(i => i + base).join(' ') + '\n'; base += W.v.length; } downloadBlob(new Blob([s], { type: 'text/plain' }), 'model.obj'); }
+  if (kind === 'obj') { let s = '# Studio Prism\n', base = 1; for (const o of objs) { const W = s3World(o); s += 'o ' + o.name.replace(/\s+/g, '_') + '\n'; for (const p of W.v) s += 'v ' + p.map(x => x.toFixed(5)).join(' ') + '\n'; for (const t of W.t) s += 'f ' + t.map(i => i + base).join(' ') + '\n'; base += W.v.length; } downloadBlob(new Blob([s], { type: 'text/plain' }), 'model.obj'); }
   else { let n = 0; const tris = []; for (const o of objs) { const W = s3World(o); for (const t of W.t) tris.push(t.map(i => W.v[i])); } const buf = new ArrayBuffer(84 + tris.length * 50), dv = new DataView(buf); dv.setUint32(80, tris.length, true); let off = 84; for (const [a, b, c] of tris) { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; for (const f of [nx / l, -nz / l, ny / l, a[0], -a[2], a[1], b[0], -b[2], b[1], c[0], -c[2], c[1]]) { dv.setFloat32(off, f, true); off += 4; } off += 2; } downloadBlob(new Blob([buf], { type: 'model/stl' }), 'model.stl'); }
   toast('Saved');
 }

@@ -1,5 +1,5 @@
-/* ================= 3D: send models to Nautic Online ================= */
-/* ---------- the real NauticX command list (every command in the model code is checked) ---------- */
+/* ================= 3D: send models to Horizons ================= */
+/* ---------- the real BuildX command list (every command in the model code is checked) ---------- */
 let NX_CMDS = null;
 async function nxCmds() {
   if (NX_CMDS) return NX_CMDS;
@@ -11,11 +11,11 @@ async function nxCheck(text) {
   const C = await nxCmds(), errs = [];
   String(text || '').split('\n').forEach((raw, i) => { const s = raw.trim(); if (!s || s.startsWith('--') || s.startsWith('//')) return; if (!s.startsWith('#')) { errs.push(`Line ${i + 1}: starts without #`); return; }
     let p = s.slice(1).split('=').map(x => x.trim()), name = p[0].toLowerCase().replace(/\s+/g, '_'); if (/^line\d+$/.test(name)) name = (p[2] || '').toLowerCase();
-    if (!C.has(name)) { errs.push(`Line ${i + 1}: #${p[0]} is not a NauticX command`); return; }
-    if ((name === 'if' || name === 'on') && p.length >= 4) { const c = (p[name === 'if' ? 3 : 2] || '').toLowerCase(); if (c && !C.has(c)) errs.push(`Line ${i + 1}: #${c} is not a NauticX command`); } });
+    if (!C.has(name)) { errs.push(`Line ${i + 1}: #${p[0]} is not a BuildX command`); return; }
+    if ((name === 'if' || name === 'on') && p.length >= 4) { const c = (p[name === 'if' ? 3 : 2] || '').toLowerCase(); if (c && !C.has(c)) errs.push(`Line ${i + 1}: #${c} is not a BuildX command`); } });
   return { errs };
 }
-/* ---------- the scene as blocks (for the Blocky Nautic Online export) ---------- */
+/* ---------- the scene as blocks (for the Blocky Horizons export) ---------- */
 // each visible object becomes cubes in world space; same-colour cubes are joined into bigger boxes
 function s3SceneBoxes(res) {
   const out = [];
@@ -44,25 +44,25 @@ function s3Greedy(G) {
 
 function s3NxPick(onPick) {
   nxCmds().then(C => {
-    const box = h('div'), q = h('input', { class: 'txt', placeholder: 'Search NauticX commands' }), list = h('div', { class: 'nxlist' }); let m_;
+    const box = h('div'), q = h('input', { class: 'txt', placeholder: 'Search BuildX commands' }), list = h('div', { class: 'nxlist' }); let m_;
     const fill = () => { list.innerHTML = ''; const s = q.value.toLowerCase().trim(); let n = 0; const names = [...C.keys()].sort(); for (const k of names) { if (s && !k.includes(s)) continue; if (n++ > 150) break; list.append(h('div', { class: 'opt', onclick: () => { m_.close(); onPick('#' + k); } }, '#' + k, h('small', null, C.get(k)))); } };
     q.addEventListener('input', fill); q.addEventListener('keydown', e => e.stopPropagation()); box.append(q, list); fill();
-    m_ = modal('NauticX commands (' + C.size + ')', box, [{ l: 'Close' }], { width: 440 });
+    m_ = modal('BuildX commands (' + C.size + ')', box, [{ l: 'Close' }], { width: 440 });
   }).catch(() => toast('Could not load the command list'));
 }
 
-/* ---------- Nautic Online: the model becomes a NauticX mod, which Nautic Online runs ---------- */
+/* ---------- Horizons: the model becomes a BuildX mod, which Horizons runs ---------- */
 async function s3OnlineExport() {
   const objs = S3.scene.objs.filter(o => o.vis !== false && !s3IsHelper(o)); if (!objs.length) { toast('Add a shape first'); return; }
   let code = ''; try { code = (JSON.parse(await dbGet('kv', 'mcopts') || '{}').rules) || ''; } catch (e) { }
   let name = (s3SelObj() || objs[0]).name, U = 4;
   const ta = h('textarea', { class: 'nxcode', spellcheck: 'false' }); ta.value = code; ta.addEventListener('keydown', e => e.stopPropagation());
-  const msg = h('div', { class: 'nxmsg' }), check = async () => { const r = await nxCheck(ta.value); msg.innerHTML = ''; for (const e of r.errs) msg.append(h('div', { class: 'bad' }, e)); if (!r.errs.length) msg.append(h('div', { class: 'ok' }, 'All commands are real NauticX commands')); };
+  const msg = h('div', { class: 'nxmsg' }), check = async () => { const r = await nxCheck(ta.value); msg.innerHTML = ''; for (const e of r.errs) msg.append(h('div', { class: 'bad' }, e)); if (!r.errs.length) msg.append(h('div', { class: 'ok' }, 'All commands are real BuildX commands')); };
   ta.addEventListener('input', () => { clearTimeout(ta._t); ta._t = setTimeout(check, 300); }); check();
   const ni = h('input', { class: 'txt', value: name }); ni.addEventListener('input', () => name = ni.value); ni.addEventListener('keydown', e => e.stopPropagation());
-  modal('Make it a Nautic Online model', h('div', null, row('Name', ni), rangeRow('Studs per unit', { min: 1, max: 20, step: .5, value: U, dec: 1, onInput: v => U = v }),
-    h('div', { class: 'hint' }, 'NauticX code for the model (every command is checked). It runs in Nautic Online and NauticX.'), ta, h('div', { class: 'brow' }, h('button', { class: 'btn sm', onclick: () => s3NxPick(c => { ta.value += (ta.value && !ta.value.endsWith('\n') ? '\n' : '') + c; check(); }) }, 'Insert a NauticX command')), msg,
-    h('div', { class: 'hint' }, 'It is saved to My Mods, so you can turn it on in Nautic Online (and open it in NauticX). Blocky models become block parts, Normal and Low poly models become mesh parts.')),
+  modal('Make it a Horizons model', h('div', null, row('Name', ni), rangeRow('Studs per unit', { min: 1, max: 20, step: .5, value: U, dec: 1, onInput: v => U = v }),
+    h('div', { class: 'hint' }, 'BuildX code for the model (every command is checked). It runs in Horizons and BuildX.'), ta, h('div', { class: 'brow' }, h('button', { class: 'btn sm', onclick: () => s3NxPick(c => { ta.value += (ta.value && !ta.value.endsWith('\n') ? '\n' : '') + c; check(); }) }, 'Insert a BuildX command')), msg,
+    h('div', { class: 'hint' }, 'It is saved to My Mods, so you can turn it on in Horizons (and open it in BuildX). Blocky models become block parts, Normal and Low poly models become mesh parts.')),
     [{ l: 'Cancel' }, { l: 'Save to My Mods', pri: 1, onClick: async () => { const r = await nxCheck(ta.value); if (r.errs.length) { toast(r.errs[0]); return; } s3OnlineSave(name, U, ta.value); } }], { width: 520 });
 }
 function s3OnlineSave(name, U, code) {
@@ -71,7 +71,7 @@ function s3OnlineSave(name, U, code) {
   let minY = Infinity;
   if (s3Style() === 'block') {
     for (const g of s3SceneBoxes(S3.scene.vox || 16)) for (const b of g.boxes) { minY = Math.min(minY, b.y); items.push({ id: nid++, cls: 'Part', name: g.o.name, parent: model.id, props: Object.assign({}, base, { Shape: 'Block', Position: [(b.x + b.w / 2) * U, (b.y + b.h / 2) * U, (b.z + b.d / 2) * U], Size: [b.w * U, b.h * U, b.d * U], Orientation: [0, 0, 0], Color: '#' + b.c.toString(16).padStart(6, '0') }), code: '' }); }
-    if (items.length > 3001) { toast('Too many blocks for Nautic Online. Lower Cubes per unit in World.'); return; }
+    if (items.length > 3001) { toast('Too many blocks for Horizons. Lower Cubes per unit in World.'); return; }
   } else {
     for (const o of S3.scene.objs) {
       if (o.vis === false || s3IsHelper(o)) continue; const M = s3MeshFor(o); let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (const p of M.v) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p[k]); mx[k] = Math.max(mx[k], p[k]); }
@@ -87,8 +87,8 @@ function s3OnlineSave(name, U, code) {
   let L = []; try { L = JSON.parse(localStorage.getItem('nauticx-mod-library') || '[]'); } catch (e) { }
   const thumb = (() => { try { const c = s3Shot(320, 180); return c.toDataURL('image/jpeg', .62); } catch (e) { return ''; } })();
   L.unshift({ id, name: name || 'Model', date: Date.now(), thumb, data: JSON.stringify({ S, nextId: nid }), parts: items.length - 1, bots: 0 });
-  try { localStorage.setItem('nauticx-mod-library', JSON.stringify(L)); toast('Saved to My Mods. Turn it on in Nautic Online.', 4000); } catch (e) { toast('Not enough space on this device to save it'); }
+  try { localStorage.setItem('nauticx-mod-library', JSON.stringify(L)); toast('Saved to My Mods. Turn it on in Horizons.', 4000); } catch (e) { toast('Not enough space on this device to save it'); }
 }
-// File menu and Send get the Nautic Online choice
-s3FileMenu = (orig => function (anchor) { orig.apply(this, arguments); const list = $('.phmenu', curPop && curPop.el || document); if (!list) return; list.prepend(h('div', { class: 'opt', onclick: () => { closePop(); s3OnlineExport(); } }, 'Make it a Nautic Online model')); })(s3FileMenu);
-s3SendMenu = (orig => function () { orig.apply(this, arguments); const g = $('.modal:last-of-type .ebigs') || [...$$('.modal .ebigs')].pop(); if (!g) return; const big = (ic, l, sub, f) => h('button', { class: 'ebig', onclick: () => { const bg = g.closest('.modal-bg'); if (bg) bg.remove(); f(); } }, h('span', { html: icon(ic) }), h('b', null, l), h('small', null, sub)); g.append(big('cube3', 'Nautic Online', 'As a model in My Mods', s3OnlineExport)); })(s3SendMenu);
+// File menu and Send get the Horizons choice
+s3FileMenu = (orig => function (anchor) { orig.apply(this, arguments); const list = $('.phmenu', curPop && curPop.el || document); if (!list) return; list.prepend(h('div', { class: 'opt', onclick: () => { closePop(); s3OnlineExport(); } }, 'Make it a Horizons model')); })(s3FileMenu);
+s3SendMenu = (orig => function () { orig.apply(this, arguments); const g = $('.modal:last-of-type .ebigs') || [...$$('.modal .ebigs')].pop(); if (!g) return; const big = (ic, l, sub, f) => h('button', { class: 'ebig', onclick: () => { const bg = g.closest('.modal-bg'); if (bg) bg.remove(); f(); } }, h('span', { html: icon(ic) }), h('b', null, l), h('small', null, sub)); g.append(big('cube3', 'Horizons', 'As a model in My Mods', s3OnlineExport)); })(s3SendMenu);

@@ -1,4 +1,4 @@
-# Ship and space sounds for Nautic Online, made offline so they can be rich (layers, real-room echo, metal resonances).
+# Ship and space sounds for Horizons, made offline so they can be rich (layers, real-room echo, metal resonances).
 # usage: python3 tools/sfx.py audio/sfx   (needs numpy, scipy, ffmpeg)
 import numpy as np, sys, os, subprocess, wave
 from scipy.signal import butter, sosfilt, fftconvolve

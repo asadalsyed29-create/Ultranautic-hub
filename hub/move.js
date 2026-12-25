@@ -1,6 +1,6 @@
 // UltraNautic Hub is moving from GitHub (asadalsyed29-create.github.io) to Cloudflare (ultranautic.asadalsyed29.workers.dev).
 // Saves live in the browser per website, so the old hub hands everything (localStorage + IndexedDB: games,
-// Nautic Online saves, mods, music, editor projects, the signed-in account) to the new hub, browser to browser.
+// Horizons saves, mods, music, editor projects, the signed-in account) to the new hub, browser to browser.
 // No server is involved: the old page opens the new one and sends the data with postMessage.
 (() => {
   const OLD = 'https://asadalsyed29-create.github.io', NEW = 'https://ultranautic.asadalsyed29.workers.dev';
@@ -128,7 +128,7 @@
       let link = null;
       try { const t = b64u(await zip(JSON.stringify(await pack(data)))); if (t.length < LINK_MAX) link = t; } catch (e) { }
       if (link) { mark(); location.href = NEW_HUB + '?move=1#d=' + link; return; } // fits in a link: go straight there with it
-      // too big: send the saves (games, Nautic Online, sign-in) in the link, and get music and editor projects after
+      // too big: send the saves (games, Horizons, sign-in) in the link, and get music and editor projects after
       try { const small = { t: 'ultranautic-move', part: true, ls: data.ls, dbs: data.dbs.filter(x => x.name === 'firebaseLocalStorageDb') }; const t = b64u(await zip(JSON.stringify(await pack(small)))); if (t.length < LINK_MAX) { mark(); location.href = NEW_HUB + '?move=1&pull=1#d=' + t; return; } } catch (e) { }
       // still too big for a link (lots of music or editor projects): go to the new hub, which asks this old one for it
       // (a phone app can't keep a link to a page it opens, so the new hub does the asking)

@@ -1,4 +1,4 @@
-// Space Fruit Garden: every texture is painted here at load on small canvases (no image files).
+// Star Garden: every texture is painted here at load on small canvases (no image files).
 // Each surface gets a colour map and most get a bump map so light catches grain, cracks and soil clods.
 const Tex = (() => {
   function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }

@@ -1,4 +1,4 @@
-/* ================= Nautic Studio: value graph (keyframe curve editor over the whole clip) ================= */
+/* ================= Studio Prism: value graph (keyframe curve editor over the whole clip) ================= */
 /* shows how a property changes over the clip: every keyframe is a square you can drag sideways (time) and
    up and down (value). Tap the line to add a key, tap a key twice to remove it. The curve between keys
    still follows each key's own motion (Even, Smooth, Slow start...). */

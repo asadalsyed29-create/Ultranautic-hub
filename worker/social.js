@@ -61,11 +61,11 @@ async function readChannel(ch) {
 const PUSH_HOSTS = /^(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com|web\.push\.apple\.com|[a-z0-9.-]+\.push\.apple\.com)$/;
 const okEndpoint = e => { try { const u = new URL(e); return typeof e === 'string' && e.length <= 1000 && u.protocol === 'https:' && PUSH_HOSTS.test(u.hostname); } catch (x) { return false; } };
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const NOTE_TEXT = { bug: ' sent you a bug report.', freport: ' reported a player.', idea: ' sent you an app idea.', reply: ' answered your bug report or idea.', ask: ' sent you a friend request.', yes: ' accepted your friend request.', msg: ' sent you a message.', report: ' reported something in chat.', online: ' is in Nautic Online now.', appeal: ' sent you a ban appeal.', appealdone: ' answered your ban appeal.', warned: ' sent you a warning.' };
+const NOTE_TEXT = { bug: ' sent you a bug report.', freport: ' reported a player.', idea: ' sent you an app idea.', reply: ' answered your bug report or idea.', ask: ' sent you a friend request.', yes: ' accepted your friend request.', msg: ' sent you a message.', report: ' reported something in chat.', online: ' is in Horizons now.', appeal: ' sent you a ban appeal.', appealdone: ' answered your ban appeal.', warned: ' sent you a warning.' };
 // what a banned player can't do (they still read, and can send a ban appeal)
 const BANNED_NO = ['say', 'ask', 'accept', 'report', 'banner', 'watch', 'here', 'feedback-send', 'key-set'];
 
-// players the owner asked to put back on their hub username in Nautic Online (2026-12-23: giggle lost their save)
+// players the owner asked to put back on their hub username in Horizons (2026-12-23: giggle lost their save)
 const NAME_SWITCH = new Set(['giggle_n5u']);
 
 export class SocialStore extends DurableObject {
@@ -74,9 +74,9 @@ export class SocialStore extends DurableObject {
     this.sql = ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS people (uid TEXT PRIMARY KEY, name TEXT, low TEXT, photo TEXT, yt TEXT, admin INTEGER)`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS people_low ON people (low)`);
-    // each player's Space Fruit Garden (seeds, beds, fruit book), so it follows their hub account to any device
+    // each player's Star Garden (seeds, beds, fruit book), so it follows their hub account to any device
     this.sql.exec(`CREATE TABLE IF NOT EXISTS gardens (uid TEXT PRIMARY KEY, data TEXT, at INTEGER)`);
-    // each player's Space Track Builder track and bag of parts
+    // each player's Cosmic Coaster track and bag of parts
     this.sql.exec(`CREATE TABLE IF NOT EXISTS tracks (uid TEXT PRIMARY KEY, data TEXT, at INTEGER)`);
     // the YouTube channel each player linked (proved by a code in the channel description); one channel = one account
     const cols = this.rows(`PRAGMA table_info(people)`).map(c => c.name);
@@ -95,7 +95,7 @@ export class SocialStore extends DurableObject {
     // what friends did (played, earned a badge, made a friend), shown on the Home screen to their friends
     this.sql.exec(`CREATE TABLE IF NOT EXISTS acts (id INTEGER PRIMARY KEY, at INTEGER, uid TEXT, kind TEXT, ref TEXT)`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS acts_uid ON acts (uid, id)`);
-    // "tell me when they're in Nautic Online": a = who wants to know, b = who they follow
+    // "tell me when they're in Horizons": a = who wants to know, b = who they follow
     this.sql.exec(`CREATE TABLE IF NOT EXISTS watch (a TEXT, b TEXT, PRIMARY KEY (a, b)) WITHOUT ROWID`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS watch_b ON watch (b)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID`);
@@ -215,7 +215,7 @@ export class SocialStore extends DurableObject {
     let badges = []; try { badges = JSON.parse(x.badges || '[]'); } catch (e) { }
     return Object.assign(this.card(p, me), { banner: x.banner || '', badges, here: x.here || '', watching: me !== p.uid && !!this.rows(`SELECT a FROM watch WHERE a = ? AND b = ?`, me, p.uid).length });
   }
-  // where someone is playing (a Nautic Online server link, without its password); '' = not playing
+  // where someone is playing (a Horizons server link, without its password); '' = not playing
   setHere(uid, link, shown) {
     const p = this.rows(`SELECT here, hereat FROM people WHERE uid = ?`, uid)[0]; if (!p) return;
     link = String(link || '').replace(/^.*#online=/, '').slice(0, 2000);
@@ -226,7 +226,7 @@ export class SocialStore extends DurableObject {
     if (link && !p.here) this.act(uid, 'play', link.split('.')[0]);
     if (!wake) return;
     const L = this.rows(`SELECT a FROM watch WHERE b = ?`, uid).map(r => r.a).filter(a => !this.blockedEither(a, uid));
-    this.push(L, { t: 'news', text: shown + ' is in Nautic Online now.', who: uid });
+    this.push(L, { t: 'news', text: shown + ' is in Horizons now.', who: uid });
     return Promise.all(L.map(a => this.notify(a, 'online', uid, shown)));
   }
   act(uid, kind, ref) { this.sql.exec(`INSERT INTO acts (at, uid, kind, ref) VALUES (?, ?, ?, ?)`, Date.now(), uid, kind, String(ref || '').slice(0, 200)); }
@@ -289,7 +289,7 @@ export class SocialStore extends DurableObject {
   // sends to every open hub of these people
   push(uids, o) { const s = JSON.stringify(o); for (const u of new Set(uids)) for (const ws of this.ctx.getWebSockets(u)) { try { ws.send(s); } catch (e) { } } }
   // the hub's push key, made once and kept (no secret to set up anywhere)
-  // the hub's name key: it signs "this Nautic Online name is this player's hub username, on this phone".
+  // the hub's name key: it signs "this Horizons name is this player's hub username, on this phone".
   // Made once and kept here; every game checks the notes with the public half (GET /api/social/namekey).
   async namekey() {
     if (this.nk) return this.nk;
@@ -482,7 +482,7 @@ export class SocialStore extends DurableObject {
       return new Response(null, { status: 101, webSocket: client });
     }
     let b = {}; if (req.method === 'POST') { try { b = JSON.parse(await req.text() || '{}'); } catch (e) { } }
-    // your hub username is your Nautic Online name too: a signed note says it belongs to the phone you play on
+    // your hub username is your Horizons name too: a signed note says it belongs to the phone you play on
     // (so a lost save never loses it). NAME_SWITCH: players the owner asked to be moved onto their hub username once.
     if (what === 'namegrant' && req.method === 'POST') {
       const fp = String(b.fp || ''); if (!/^[0-9a-f]{16}$/.test(fp)) return json({ error: 'Bad phone key.' }, 400);
@@ -519,7 +519,7 @@ export class SocialStore extends DurableObject {
       this.sql.exec(`DELETE FROM codes WHERE uid = ?`, uid);
       return json({ me: this.card(this.person(uid), uid) });
     }
-    // Space Fruit Garden progress (garden/js/save.js): only ever your own
+    // Star Garden progress (garden/js/save.js): only ever your own
     if (what === 'garden-get' && req.method === 'POST') { const r = this.rows(`SELECT data, at FROM gardens WHERE uid = ?`, uid)[0]; return json(r ? { data: r.data, at: r.at } : { data: null }); }
     if (what === 'garden-put' && req.method === 'POST') {
       const d = typeof b.data === 'string' ? b.data : '';
@@ -527,7 +527,7 @@ export class SocialStore extends DurableObject {
       if (d.length > 1800000) return json({ error: 'Save too big.' }, 413); // one row can hold about 2 MB; a garden is a few KB
       const at = Date.now(); this.sql.exec(`INSERT OR REPLACE INTO gardens (uid, data, at) VALUES (?, ?, ?)`, uid, d, at); return json({ at });
     }
-    // Space Track Builder progress (tracks/js/save.js): only ever your own
+    // Cosmic Coaster progress (tracks/js/save.js): only ever your own
     if (what === 'tracks-get' && req.method === 'POST') { const r = this.rows(`SELECT data, at FROM tracks WHERE uid = ?`, uid)[0]; return json(r ? { data: r.data, at: r.at } : { data: null }); }
     if (what === 'tracks-put' && req.method === 'POST') {
       const d = typeof b.data === 'string' ? b.data : '';
@@ -610,12 +610,12 @@ export class SocialStore extends DurableObject {
           if (add.length) { have = have.concat(add).slice(0, 200); this.sql.exec(`UPDATE people SET badges = ? WHERE uid = ?`, JSON.stringify(have), uid); if (!m.first) for (const id of add) this.act(uid, 'badge', id); }
           return re({ badges: have });
         }
-        // playing in Nautic Online now (the hub says so when the game joins or leaves a server)
+        // playing in Horizons now (the hub says so when the game joins or leaves a server)
         case 'here': { await this.setHere(uid, m.link, shown); return re({}); }
         // which hub app is open on this phone ('' = the hub itself)
         case 'app': { const a = String(m.app || ''); me.app = /^(online|studio|nautic|music|nauticx|carrier|garden|tracks|modmaker)$/.test(a) ? a : ''; ws.serializeAttachment(me); return re({}); }
         case 'home': return re(this.home(uid));
-        // tell me when they're in Nautic Online
+        // tell me when they're in Horizons
         case 'watch': {
           const them = String(m.uid || ''); if (!this.person(them) || them === uid) return re({ error: 'That player was not found.' });
           if (m.on && this.blockedEither(uid, them)) return re({ error: 'You can\'t do that with a player who is blocked.' });

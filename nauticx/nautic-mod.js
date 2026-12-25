@@ -1,12 +1,12 @@
-// NauticX mod mode (?mod=...): build Nautic Online mods with the whole of NauticX, right on the Nautic Online map.
-// The map is the real Nautic Online world, drawn by Nautic Online's own engine in a frame behind NauticX's
-// see-through 3D view. NauticX draws the map's shape into its depth so parts hide behind hills and buildings,
+// BuildX mod mode (?mod=...): build Horizons mods with the whole of BuildX, right on the Horizons map.
+// The map is the real Horizons world, drawn by Horizons's own engine in a frame behind BuildX's
+// see-through 3D view. BuildX draws the map's shape into its depth so parts hide behind hills and buildings,
 // and players, bots and falling parts stand on it.
 (() => {
   'use strict';
-  const K = 4; // 1 Nautic Online unit = 4 NauticX studs
+  const K = 4; // 1 Horizons unit = 4 BuildX studs
   const RUN = /[?&]run=1/.test(location.search);
-  const FROMGAME = (location.search.match(/[?&]fromgame=([A-Za-z0-9_-]{1,80})/) || [])[1]; // opened from NauticX's My Games: Make into a mod // running a mod inside a Nautic Online game (the game draws the map)
+  const FROMGAME = (location.search.match(/[?&]fromgame=([A-Za-z0-9_-]{1,80})/) || [])[1]; // opened from BuildX's My Games: Make into a mod // running a mod inside a Horizons game (the game draws the map)
   const M = window.BX_MOD = { run: RUN, on: false, K, map: null, part: { f: {}, st: { Position: [0, 0, 0], Orientation: [0, 0, 0], Size: [1, 1, 1] }, isBase: 1, alive: true, map: true } };
 
   // ---------- the map frame ----------
@@ -20,7 +20,7 @@
   cv.style.background = 'transparent';
   const waitMsg = document.createElement('div');
   waitMsg.style.cssText = 'position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);color:#cfd6e4;font:600 15px system-ui,sans-serif;text-align:center;pointer-events:none;z-index:3;max-width:80%';
-  waitMsg.textContent = 'Loading the Nautic Online map…';
+  waitMsg.textContent = 'Loading the Horizons map…';
   view.appendChild(waitMsg);
   function failed(text) {
     waitMsg.textContent = ''; const t = document.createElement('div'); t.textContent = text; const b = document.createElement('button');
@@ -46,12 +46,12 @@
   const look = () => {
     if (M.on) return;
     let W = null, map = null, prog = null, broken = false; try { W = fr.contentWindow; void W.location.href; map = W.NMAP; prog = W.NMAP_PROGRESS; } catch (e) { broken = true; }
-    // the frame shows an error page (an old offline helper of Nautic Online used to cause this): get the new helper and open the frame again, once
+    // the frame shows an error page (an old offline helper of Horizons used to cause this): get the new helper and open the frame again, once
     if (broken && !M.fixTried && Date.now() - t0 > 2000) { M.fixTried = 1; const again2 = () => { fr.src = fr.src.replace(/([?&])t=\d+/, '') + '&t=' + Date.now(); };
       try { navigator.serviceWorker.getRegistration('../online/').then(r => r && r.update()).catch(() => { }).then(() => setTimeout(again2, 1500)); } catch (e) { again2(); } }
     if (map && (map.ready || map.error)) { settle(map); return; }
-    if (prog && prog[0] !== lastN) { lastN = prog[0]; t0 = Date.now(); if (again) { again = null; waitMsg.style.pointerEvents = 'none'; } waitMsg.textContent = 'Loading the Nautic Online map… ' + Math.round(100 * prog[0] / Math.max(1, prog[1])) + '%'; }
-    if (!prog && !again && Date.now() - t0 > 8000 && waitMsg.textContent !== 'Loading the Nautic Online map… starting') waitMsg.textContent = 'Loading the Nautic Online map… starting';
+    if (prog && prog[0] !== lastN) { lastN = prog[0]; t0 = Date.now(); if (again) { again = null; waitMsg.style.pointerEvents = 'none'; } waitMsg.textContent = 'Loading the Horizons map… ' + Math.round(100 * prog[0] / Math.max(1, prog[1])) + '%'; }
+    if (!prog && !again && Date.now() - t0 > 8000 && waitMsg.textContent !== 'Loading the Horizons map… starting') waitMsg.textContent = 'Loading the Horizons map… starting';
     // after 20 s with no progress, offer Try again while it keeps waiting
     if (!again && Date.now() - t0 > 20000) { again = document.createElement('button'); again.textContent = 'Try again'; again.className = 'tb'; again.style.cssText = 'pointer-events:auto;display:block;margin:12px auto 0'; again.onclick = () => location.reload(); waitMsg.style.pointerEvents = 'auto'; waitMsg.appendChild(again); }
     if (Date.now() - t0 > 60000) { settle(map); return; }
@@ -60,35 +60,35 @@
   setTimeout(look, 300);
   const settle = map => {
     if (map && map.ready) { if (!M.on) window.NMAP_READY(map); }
-    else if (map && map.error) failed(map.error === 'webgl' ? 'The Nautic Online map couldn\'t start. Close other apps or games that are open, then press Try again.' : 'The Nautic Online map couldn\'t load. Press Try again.');
-    else if (!M.on) failed('The Nautic Online map couldn\'t load. Check your connection, then press Try again.');
+    else if (map && map.error) failed(map.error === 'webgl' ? 'The Horizons map couldn\'t start. Close other apps or games that are open, then press Try again.' : 'The Horizons map couldn\'t load. Press Try again.');
+    else if (!M.on) failed('The Horizons map couldn\'t load. Check your connection, then press Try again.');
   };
   }
 
-  // ---------- make one of your NauticX games into a mod ----------
-  // Copies the game into My Mods (the game itself stays as it is in NauticX), takes away its Baseplate if you want,
-  // and stands it on the Nautic Online map where the camera is looking.
+  // ---------- make one of your BuildX games into a mod ----------
+  // Copies the game into My Mods (the game itself stays as it is in BuildX), takes away its Baseplate if you want,
+  // and stands it on the Horizons map where the camera is looking.
   M.fromGames = () => {
     let games = []; try { games = JSON.parse(localStorage.getItem('buildx-library') || '[]'); } catch (e) { }
     const body = document.getElementById('libbody');
     const esc2 = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
     body.innerHTML = '<div class="lgb" style="margin:0 0 12px"><button id="libfgback">Back to My Mods</button></div>' +
-      (games.length ? '<div class="hint" style="padding:0 2px 10px">Pick a game. A copy of it becomes a new mod, and your game stays as it is.</div>' : '<div class="hint" style="padding:30px 4px;font-size:15px">You have no saved NauticX games yet. Save one in NauticX first (My Games, then Save current game).</div>') +
+      (games.length ? '<div class="hint" style="padding:0 2px 10px">Pick a game. A copy of it becomes a new mod, and your game stays as it is.</div>' : '<div class="hint" style="padding:30px 4px;font-size:15px">You have no saved BuildX games yet. Save one in BuildX first (My Games, then Save current game).</div>') +
       '<div class="libgrid">' + games.map(g => `<div class="lgc"><div class="lgt" style="background-image:url('${esc2(g.thumb || '')}')"></div><div class="lgn">${esc2(g.name)}</div><div class="lgd">${new Date(g.date).toLocaleDateString()} · ${g.parts || 0} parts · ${g.bots || 0} bots</div><div class="lgb"><button data-fg="${esc2(g.id)}" class="pl" style="flex:1">Make into a mod</button></div></div>`).join('') + '</div>';
     document.getElementById('libfgback').onclick = () => openLibrary();
     body.querySelectorAll('button[data-fg]').forEach(b => b.onclick = () => M.convertGame(b.dataset.fg));
   };
-  // turn the NauticX game with this id (from My Games) into a new mod and open it
+  // turn the BuildX game with this id (from My Games) into a new mod and open it
   M.convertGame = async gid => {
       let games = []; try { games = JSON.parse(localStorage.getItem('buildx-library') || '[]'); } catch (e) { }
       const g = games.find(x => x.id === gid); if (!g || !g.data) { bxAlert('That game wasn\'t found in My Games.'); return; }
-      if (!M.map) { bxAlert('Wait for the Nautic Online map to finish loading, then try again.'); return; }
+      if (!M.map) { bxAlert('Wait for the Horizons map to finish loading, then try again.'); return; }
       let d; try { d = JSON.parse(g.data); } catch (e) { bxAlert('That game could not be read.'); return; }
       const items = d.S.items || [], byI = new Map(items.map(o => [o.id, o]));
       const inWs = o => { let p = o.parent, n = 0; while (typeof p === 'number' && n++ < 50) { const q = byI.get(p); if (!q) return false; p = q.parent; } return p === 'Workspace'; };
       const isBase = o => o.cls === 'Part' && inWs(o) && o.props && o.props.Size && (/^baseplate\d*$/i.test(o.name) || o.props.Size[0] * o.props.Size[2] > 20000);
       const bases = items.filter(isBase);
-      if (bases.length && await bxConfirm('Take away the Baseplate so your game stands on the Nautic Online map? (Cancel keeps it.)')) d.S.items = items.filter(o => !bases.includes(o));
+      if (bases.length && await bxConfirm('Take away the Baseplate so your game stands on the Horizons map? (Cancel keeps it.)')) d.S.items = items.filter(o => !bases.includes(o));
       // stand it on the map: its spawn (or its lowest part) goes on the ground where the camera is looking
       const parts = d.S.items.filter(o => o.cls === 'Part' && inWs(o) && o.props && o.props.Position && o.props.Size);
       const sp = parts.find(o => o.props.Spawn === true) || parts.find(o => o.props.Spawn == null && /spawn/i.test(o.name));
@@ -113,7 +113,7 @@
       toastEd('"' + g.name + '" is now a mod');
   };
 
-  // ---------- you play as your Nautic Online ball (your own skin, colours and hat), not NauticX's cube ----------
+  // ---------- you play as your Horizons ball (your own skin, colours and hat), not BuildX's cube ----------
   const look = () => { const g = (k, d) => { try { const v = localStorage.getItem('funz.' + k); return v == null ? d : v; } catch (e) { return d; } }; return { color: g('color', '#5aa9ff'), color2: g('color2', '#e8eef7'), skin: g('skin', 'band'), hat: g('hat', 'none'), name: g('name', '') || 'You' }; };
   let meBall = null;
   function ballFor(P) {
@@ -125,10 +125,10 @@
     return meBall;
   }
   if (!RUN) { const r0 = render; render = function () { const P = G && G.player, sz = P && P.size; if (P) P.size = 0.0001; try { return r0.apply(this, arguments); } finally { if (P) P.size = sz; } }; }
-  // with no spawn pad, you start where the camera is looking, like Test in Nautic Online
+  // with no spawn pad, you start where the camera is looking, like Test in Horizons
   window.BX_MODSPAWNAT = () => { const x = cam.tgt[0], z = cam.tgt[2]; let y = cam.tgt[1]; try { if (M.map) y = M.map.ground(x / K, z / K) * K; } catch (e) { } return [x, y + 1, z]; };
 
-  // the picture of a mod: NauticX's canvas is see-through here, so put the Nautic Online map under it (the pictures came out black)
+  // the picture of a mod: BuildX's canvas is see-through here, so put the Horizons map under it (the pictures came out black)
   if (!RUN) {
     const th0 = thumbNow;
     thumbNow = function () {
@@ -143,18 +143,18 @@
       } catch (e) { console.error('thumb', e); return th0(); }
     };
   }
-  // ---------- drawing the map from NauticX's camera ----------
+  // ---------- drawing the map from BuildX's camera ----------
   const d2r = Math.PI / 180;
   M.draw = (eye, tgt, fov) => {
     const map = M.map; if (!map || RUN) return;
-    // NauticX's clock (Lighting) sets the map's time of day
+    // BuildX's clock (Lighting) sets the map's time of day
     const c = (S.lighting && S.lighting.ClockTime != null ? S.lighting.ClockTime : 14) % 24, sun = ((c - 6) / 24) * Math.PI * 2, el = Math.sin(sun);
     const dark = Math.max(0, Math.min(0.74, 0.74 * (0.35 - el) / 0.55));
     const me = G && G.player && !G.player.dead && !G.player.invis ? ballFor(G.player) : null; // hidden while you control something with Hide player M.balls = me ? [[me.p[0], me.p[1], me.p[2], me.r]] : [];
     map.draw([eye[0] / K, eye[1] / K, eye[2] / K], [tgt[0] / K, tgt[1] / K, tgt[2] / K], fov * d2r, G && G.player ? G.player.pos.map(v => v / K) : null, me ? [me] : [], dark, (sun + Math.PI * 2) % (Math.PI * 2));
   };
 
-  // ---------- the map's shape in NauticX's depth ----------
+  // ---------- the map's shape in BuildX's depth ----------
   const DV = 'attribute vec3 aP;uniform mat4 uVP;uniform vec4 uS;void main(){gl_Position=uVP*vec4(aP*uS.w+uS.xyz,1.0);}', DF = 'precision mediump float;void main(){gl_FragColor=vec4(0.0);}';
   const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); return x; };
   const prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, DV)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, DF)); gl.bindAttribLocation(prog, 0, 'aP'); gl.linkProgram(prog);
@@ -260,8 +260,8 @@
     return null;
   };
 
-  // ---------- names: this is the Nautic Online mod maker ----------
-  document.title = 'NauticX · Nautic Online mods';
+  // ---------- names: this is the Horizons mod maker ----------
+  document.title = 'BuildX · Horizons mods';
   const rename = () => { for (const id of ['libtitle']) { const e = document.getElementById(id); if (e) e.textContent = 'My Mods'; } const h = document.querySelector('#libhero h1'); if (h) h.textContent = 'My Mods'; const f = document.getElementById('f_lib'); if (f) f.textContent = 'My Mods'; const s = document.getElementById('f_save'); if (s) s.textContent = 'Save to My Mods'; };
   if (!RUN) {
     rename();
@@ -308,7 +308,7 @@
   // File menu: play the mod in the real game (just you, nothing saved)
   if (!RUN) {
     const fm = document.getElementById('filemenu'), t = document.createElement('div');
-    t.id = 'f_nmtest'; t.textContent = 'Test in Nautic Online';
+    t.id = 'f_nmtest'; t.textContent = 'Test in Horizons';
     fm.insertBefore(t, fm.children[1] || null);
     t.onclick = async () => {
       fm.style.display = 'none'; if (G) stopPlay();
@@ -320,17 +320,17 @@
     };
   }
 
-  // ================= commands that reach into Nautic Online =================
-  // They act on the real game when the mod runs in Nautic Online; in the mod maker's Play they show what would happen.
+  // ================= commands that reach into Horizons =================
+  // They act on the real game when the mod runs in Horizons; in the mod maker's Play they show what would happen.
   const api = () => (RUN && parent.NXHOST && parent.NXHOST.api) || null;
-  const note = t => { try { if (G) showMsg('In Nautic Online: ' + t); else out('In Nautic Online: ' + t); } catch (e) {} };
+  const note = t => { try { if (G) showMsg('In Horizons: ' + t); else out('In Horizons: ' + t); } catch (e) {} };
   const txt = a => String(a == null ? '' : a).replace(/\{([a-z_0-9]+)\}/gi, (_, v) => { if (!G) return '{' + v + '}'; const x = getVar(v); return x == null ? '' : typeof x === 'number' ? +x.toFixed(2) : x; }).trim();
   const parts = a => String(a).split('|').map(x => x.trim()).filter(Boolean);
-  const NC = (name, help, ex, fn, sim) => reg('Nautic Online', name, help, ex, (c, a) => { const A = api(); if (A) fn(A, a, c); else note(sim ? sim(a) : name.replace(/^nautic_/, '').replace(/_/g, ' ') + (a ? ': ' + a : '')); });
+  const NC = (name, help, ex, fn, sim) => reg('Horizons', name, help, ex, (c, a) => { const A = api(); if (A) fn(A, a, c); else note(sim ? sim(a) : name.replace(/^nautic_/, '').replace(/_/g, ' ') + (a ? ': ' + a : '')); });
   NC('nautic_weather', 'changes the weather (clear, cloudy, rain, storm, auto)', '#nautic_weather = rain', (A, a) => A.weather(txt(a).toLowerCase()));
   NC('nautic_time', 'changes the time of day (day, sunrise, sunset, night)', '#nautic_time = night', (A, a) => A.time(txt(a).toLowerCase()));
-  NC('nautic_music', 'plays a Nautic Online song (meadow, plaza, forest, beach, desert, snow, mountain, swamp, glow, ocean, cave, station, sky, volcano, night, off)', '#nautic_music = cave', (A, a) => { const m = txt(a).toLowerCase(); A.music(m === 'off' ? null : m); });
-  NC('nautic_coins', 'gives the player real Nautic Online coins (up to 100 per server)', '#nautic_coins = 10', (A, a) => A.coins(num(a, 1)));
+  NC('nautic_music', 'plays a Horizons song (meadow, plaza, forest, beach, desert, snow, mountain, swamp, glow, ocean, cave, station, sky, volcano, night, off)', '#nautic_music = cave', (A, a) => { const m = txt(a).toLowerCase(); A.music(m === 'off' ? null : m); });
+  NC('nautic_coins', 'gives the player real Horizons coins (up to 100 per server)', '#nautic_coins = 10', (A, a) => A.coins(num(a, 1)));
   NC('nautic_banner', 'shows a big banner across the game screen', '#nautic_banner = You found the secret cave!', (A, a) => A.banner(txt(a)));
   NC('nautic_chat', 'writes a line in the game chat', '#nautic_chat = The gate is open', (A, a) => A.chat(txt(a)));
   NC('nautic_gravity', 'changes how strong gravity is for the player (1 = normal)', '#nautic_gravity = 0.4', (A, a) => A.gravity(num(a, 1)));
@@ -347,8 +347,8 @@
   NC('nautic_shake', 'shakes the camera', '#nautic_shake = 1', (A, a) => A.shake(num(a, 1)));
 
   // ================= running inside the game =================
-  // ---------- Terrain: shape the ground, paint it, clear and plant trees (js/worldedits.js in Nautic Online) ----------
-  // What you do here is kept in the mod (S.worldEdits) and done to the world when the mod runs in Nautic Online.
+  // ---------- Terrain: shape the ground, paint it, clear and plant trees (js/worldedits.js in Horizons) ----------
+  // What you do here is kept in the mod (S.worldEdits) and done to the world when the mod runs in Horizons.
   if (!RUN) {
     const WE = () => M.win && M.win.WorldEdits, GM = () => M.map && M.map.game;
     const edits = () => { if (!S.worldEdits) S.worldEdits = { g: [], p: [], c: [], t: [] }; for (const k of ['g', 'p', 'c', 't']) if (!Array.isArray(S.worldEdits[k])) S.worldEdits[k] = []; return S.worldEdits; };
@@ -388,7 +388,7 @@
         (T.tool === 'paint' ? '<div>Material</div><div class="row">' + mats.map((m, i) => `<button data-m="${i}" class="sw ${T.mat === i ? 'on' : ''}"><i style="background:${m.c[0]}"></i>${m.n}</button>`).join('') + '</div>' : '') +
         (T.tool === 'plant' ? '<div>Tree</div><div class="row">' + trees.map((n, i) => `<button data-k="${i}" class="${T.tree === i ? 'on' : ''}">${n}</button>`).join('') + '</div>' +
           `<label>Tree size: <b>${T.treeSize.toFixed(1)}</b><input type="range" min="0.4" max="3" step="0.1" value="${T.treeSize}" data-r="treeSize"></label>` : '') +
-        '<div class="hint">' + (T.tool ? 'Drag on the map with one finger to use it. Two fingers still move the camera. Undo takes back the last drag.' : 'Pick a tool, then drag on the map. Your changes go in this mod, and the world changes when the mod runs in Nautic Online.') + '</div>' +
+        '<div class="hint">' + (T.tool ? 'Drag on the map with one finger to use it. Two fingers still move the camera. Undo takes back the last drag.' : 'Pick a tool, then drag on the map. Your changes go in this mod, and the world changes when the mod runs in Horizons.') + '</div>' +
         (T.tool ? '<div class="row"><button data-x="off">Stop using the tool</button></div>' : '');
       box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { T.tool = T.tool === b.dataset.t ? null : b.dataset.t; render2(); });
       box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { T.mat = +b.dataset.m; render2(); });
@@ -397,7 +397,7 @@
       box.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { if (b.dataset.x === 'close') { box.classList.remove('open'); T.tool = null; } else T.tool = null; render2(); });
     };
     const view0 = cv.parentElement; view0.appendChild(box);
-    const btn = document.createElement('button'); btn.className = 'tb'; btn.id = 'b_terrain'; btn.title = 'Terrain: shape, paint and plant the Nautic Online world';
+    const btn = document.createElement('button'); btn.className = 'tb'; btn.id = 'b_terrain'; btn.title = 'Terrain: shape, paint and plant the Horizons world';
     btn.innerHTML = '<span class="icw"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19l6.5-10 4 6 2.5-3.5L22 19z"/></svg></span><span class="lbl"> Terrain</span>';
     btn.onclick = () => { if (G) return; box.classList.toggle('open'); if (!box.classList.contains('open')) T.tool = null; render2(); };
     const after = document.getElementById('b_games'); if (after && after.parentNode) after.parentNode.insertBefore(btn, after.nextSibling);
@@ -479,11 +479,11 @@ body.bxrun #gl,body.bxrun #ov{pointer-events:none!important}body.bxrun #bxinv,bo
     }
     if (first) { S = freshScene(); nextId = 1; }
   }
-  // the game's own player stands in for NauticX's player, so hide the cube
+  // the game's own player stands in for BuildX's player, so hide the cube
   const r1 = render; render = function () { const P = G && G.player, sz = P && P.size; if (P) P.size = 0.0001; try { return r1.apply(this, arguments); } finally { if (P) P.size = sz; } };
   startPlay();
   const P = G.player; P.ext = 1; const baseJp = P.jp || 50, baseWalk = P.walk || 16;
-  // does the mod have its own spawn? (NauticX's own rule: a part ticked Spawn here, or one named spawn)
+  // does the mod have its own spawn? (BuildX's own rule: a part ticked Spawn here, or one named spawn)
   M.spawnPart = G.parts.find(Q => Q.st && (Q.st.Spawn === true || (Q.st.Spawn == null && Q.o && /spawn/i.test(Q.o.name)))) || null;
   window.BX_RUN = {
     // one frame, driven by the game: view and the player's ball in map units
@@ -505,21 +505,21 @@ body.bxrun #gl,body.bxrun #ov{pointer-events:none!important}body.bxrun #bxinv,bo
       if (C) {
         M.balls = M.balls.slice(1); // your own ball rides inside what you drive: it must not cut a see-through hole in it
         const st = C.P.kind === 'model' ? C.P.root.st : C.P.st; out.ride = [st.Position[0] / K, st.Position[1] / K, st.Position[2] / K]; out.hide = !!(C.opt && C.opt.hide); M.wasCtrl = true;
-      } else if (M.wasCtrl) { // stopped driving: back to where your character is (it waited there, like in NauticX)
+      } else if (M.wasCtrl) { // stopped driving: back to where your character is (it waited there, like in BuildX)
         M.wasCtrl = false; joy.x = joy.y = 0; ctrlUpHeld = ctrlDnHeld = false;
         out.teleport = [P.pos[0] / K, P.pos[1] / K + me.r, P.pos[2] / K];
       } else if (P.dead) {
         respawnHumanoid(P);
         if (M.spawnPart) out.teleport = [P.pos[0] / K, P.pos[1] / K + me.r, P.pos[2] / K]; // the mod's own spawn (or checkpoint)
         else { out.dead = true; P.pos = want.slice(); }
-      } else if (!M.started && M.spawnPart) { // start on the mod's spawn, like in NauticX
+      } else if (!M.started && M.spawnPart) { // start on the mod's spawn, like in BuildX
         out.teleport = [P.spawn[0] / K, P.spawn[1] / K + me.r, P.spawn[2] / K]; P.pos = P.spawn.slice();
       } else {
         if (Math.hypot(P.pos[0] - want[0], P.pos[1] - want[1], P.pos[2] - want[2]) > 0.5) out.teleport = [P.pos[0] / K, P.pos[1] / K + me.r, P.pos[2] / K];
         if (Math.hypot(P.vel[0] - wv[0], P.vel[1] - wv[1], P.vel[2] - wv[2]) > 2) out.vel = P.vel.map(v => v / K);
       }
       M.started = true;
-      // the mod's items go into Nautic Online's own slots (sent only when they change)
+      // the mod's items go into Horizons's own slots (sent only when they change)
       if (window.bxInvApi) { try { const inv = bxInvApi.state(), sg2 = JSON.stringify(inv.map(o => [o.id, o.k, o.on, o.c, o.sh, o.ic.length])); if (sg2 !== M.invSig) { M.invSig = sg2; out.inv = inv; } } catch (e) { } }
       out.speed = (P.walk || baseWalk) / baseWalk; out.jump = (P.jp || baseJp) / baseJp; out.frozen = P.frozen > 0 || !!C;
       try { render(false); drawOverlay(); } catch (e) { console.error(e); }

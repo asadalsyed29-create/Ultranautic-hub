@@ -1,4 +1,4 @@
-/* ================= Nautic Studio: Draw / Photo gallery (shown in the UltraNautic Hub's Gallery tab too) ================= */
+/* ================= Studio Prism: Draw / Photo gallery (shown in the UltraNautic Hub's Gallery tab too) ================= */
 /* Done saves the picture (all its layers) to the Gallery on this device. It only goes into the video when you
    press "Add to video", or when it came from the video in the first place (Draw on picture / Edit drawing).
    Gallery = IndexedDB 'nautic-studio-gallery', store 'art': { id, name, mode, w, h, at, thumb, flat (the finished picture), anim, layers: [{ ...meta, png, maskPng }] } */

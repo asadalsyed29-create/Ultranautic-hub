@@ -1,4 +1,4 @@
-/* ================= Nautic Studio: smooth skin (one mesh that bends over joints) ================= */
+/* ================= Studio Prism: smooth skin (one mesh that bends over joints) ================= */
 /* build a character from joint parts (the "bones"), put one smooth body mesh over them and tap Bend with the
    joints: from then on every point of the body follows the nearby joints, blended softly where two meet, so
    elbows and knees bend in a smooth curve instead of two hard pieces. */

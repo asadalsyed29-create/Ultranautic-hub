@@ -1,4 +1,4 @@
-/* ================= Nautic Studio: 3D lights and particles ================= */
+/* ================= Studio Prism: 3D lights and particles ================= */
 /* lights (bulb and spot) and particle makers are scene objects with no faces of their own: exports, joins and the
    blocky look skip them; a small marker shows where they are while editing and hides in pictures and videos */
 

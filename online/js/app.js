@@ -1,4 +1,4 @@
-// Nautic Online 3D: one shared peaceful world. Menus, controls, the game loop,
+// Horizons 3D: one shared peaceful world. Menus, controls, the game loop,
 // the world-keeper rules, items, the ring race, saving, and admin tools.
 (() => {
   const $ = id => document.getElementById(id);
@@ -508,7 +508,7 @@
       share: (ev, id) => { if (!G || !G.myId || G.test) return; const msg = { t: 'modev', ev, i: String(id).slice(0, 40) }; if (G.role === 'keeper') Net.toAll(Object.assign(msg, { p: G.myId })); else if (G.role === 'guest') Net.toKeeper(msg); },
     };
   }
-  // what NauticX mods (nautic_* commands) can do to the game
+  // what BuildX mods (nautic_* commands) can do to the game
   function nxApi() {
     const H = modHost(), store2 = () => { try { return JSON.parse(localStorage.getItem('nx.save') || '{}'); } catch (e) { return {}; } };
     return {
@@ -602,7 +602,7 @@
       const go = el('button', 'big', 'Join'); go.onclick = () => { if (inp.value) joinServer(pwFor, inp.value); }; body.append(go); inp.focus(); return;
     }
     if (srvTab === 'public') {
-      body.append(srvRow('Nautic Online', 'The big open world, everyone can join', [['Join', () => { if (!myName()) return; $('srvScreen').classList.add('hidden'); Servers.lobbyLeave(); play(); }]]));
+      body.append(srvRow('Horizons', 'The big open world, everyone can join', [['Join', () => { if (!myName()) return; $('srvScreen').classList.add('hidden'); Servers.lobbyLeave(); play(); }]]));
       const note = el('p', 'srvNote', 'Looking for public servers…'), rows = el('div'); body.append(note, rows);
       // show what we already know straight away, then swap in the fresh list when it comes
       const show = (list, fresh) => {
@@ -666,7 +666,7 @@
     try { navigator.clipboard.writeText(l).then(done, () => showToast(l, 6000)); } catch (e) { showToast(l, 6000); }
   }
   document.querySelectorAll('#srvTabs button').forEach(b => b.onclick = () => { srvTab = b.dataset.t; renderServers(); });
-  // the warning everyone sees when Nautic Online opens
+  // the warning everyone sees when Horizons opens
   { const w = document.createElement('div'); w.className = 'bxAsk awayWarn';
     w.innerHTML = '<div><b>⚠ Warning</b><p>If your phone goes to sleep or you switch to another app, your character leaves the world after 15 seconds. When you come back, you join again by yourself.</p><span><button class="mini go">OK</button></span></div>';
     w.querySelector('button').onclick = () => w.remove(); document.body.appendChild(w); }
@@ -674,7 +674,7 @@
   { const q = new URLSearchParams(location.search).get('server'); if (q === 'main') setTimeout(() => { if (myName()) { Servers.lobbyLeave(); play(); } }, 600); else if (q) { const sv = parseServer(q); if (sv) setTimeout(() => { if (myName()) joinServer(sv); else { srvTab = 'mine'; openServers(); } }, 600); } }
   nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') openServers(); });
 
-  // Nautic Online is played inside UltraNautic Hub (the hub opens it with ?app=1); a plain browser tab sends you to the hub
+  // Horizons is played inside UltraNautic Hub (the hub opens it with ?app=1); a plain browser tab sends you to the hub
   const HUB = new URL('../', location.href).href, P0 = new URLSearchParams(location.search);
   const gate = !Device.standalone && location.protocol === 'https:' && !P0.has('debug') && !P0.has('browser');
   if (gate) $('gate').classList.remove('hidden');
@@ -809,7 +809,7 @@
   // ---------- game state ----------
   let G = null;
   const grantsReady = takeGrants(store.json('namegrants', [])); // names the owner gave back, kept on this phone
-  // your hub username always belongs to you in Nautic Online: the hub signs it for this phone
+  // your hub username always belongs to you in Horizons: the hub signs it for this phone
   async function hubNameGrant() {
     try {
       const A = window.parent !== window && window.parent.HubAccount; if (!A) return;
@@ -940,7 +940,7 @@
     if (G.test) { $('roomLabel').textContent = G.server.name; $('leaveBtn').textContent = 'Back to editor'; sys('Testing your mod. Only you are here, and nothing is saved. Press Back to editor when you are done.'); }
     else if (role === 'offline') { $('roomLabel').innerHTML = '<i class="live off"></i>Offline'; if (!G.quiet) sys((G.noAnswer ? 'The world did not answer' : 'Could not reach the world') + ', so you are exploring offline for now. It keeps trying to connect in the background. Your builds are saved on this device.'); }
     else if (G.server) { $('roomLabel').innerHTML = '<i class="live"></i>'; $('roomLabel').appendChild(document.createTextNode(G.server.name)); sys(first ? 'Welcome to ' + G.server.name + '! The server stays open: when everyone leaves, it is saved and picks up again when someone comes back.' : 'Back online.'); }
-    else { $('roomLabel').innerHTML = '<i class="live"></i>Online'; sys(first ? 'Welcome to Nautic Online! You are the first one here, more people can join any time.' : 'Back online.'); }
+    else { $('roomLabel').innerHTML = '<i class="live"></i>Online'; sys(first ? 'Welcome to Horizons! You are the first one here, more people can join any time.' : 'Back online.'); }
   }
 
   function addPlayer(p) {
@@ -1236,7 +1236,7 @@
       $('roomLabel').innerHTML = '<i class="live"></i>Online';
       if (G.welcomeWait) G.welcomeWait(true);
       if (Array.isArray(m.chat)) { if (!G.entered) G.chatHist = tidyChat(G.chatHist.concat(m.chat.slice(-CHAT_MAX))), saveChat(); else mergeChat(m.chat); }
-      if (!G.entered) { enterGame(); sys('Welcome to Nautic Online! ' + (m.roster.length - 1) + ' other ' + (m.roster.length === 2 ? 'player is' : 'players are') + ' here.'); }
+      if (!G.entered) { enterGame(); sys('Welcome to Horizons! ' + (m.roster.length - 1) + ' other ' + (m.roster.length === 2 ? 'player is' : 'players are') + ' here.'); }
       else showToast('Back online!', 1500);
       G.reconnecting = false; renderPeople(); renderBag();
       return;
@@ -1313,7 +1313,7 @@
     G.effects[it.eff] = performance.now() + it.time * 1000;
     showToast(it.name + ': ' + it.use, 2000); renderBag();
   }
-  // ---------- inventory slots (bottom of the screen): your items and a NauticX mod's items, each keeps its slot ----------
+  // ---------- inventory slots (bottom of the screen): your items and a BuildX mod's items, each keeps its slot ----------
   const GEM = c => '<svg viewBox="0 0 32 28" width="28" height="24"><path d="M8 2h16l7 8-15 17L1 10z" fill="' + c + '"/><path d="M8 2l-7 8h30l-7-8M1 10l15 17 15-17" fill="none" stroke="rgba(0,0,0,.28)" stroke-width="1"/><path d="M8 2h16l-4 8h-8z" fill="rgba(255,255,255,.38)"/></svg>';
   const CRYS = c => '<svg viewBox="0 0 20 32" width="17" height="27"><path d="M10 1l7 8v15l-7 7-7-7V9z" fill="' + c + '"/><path d="M10 1v30M3 9l7 4 7-4" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="1"/><path d="M10 1L3 9l7 4z" fill="rgba(255,255,255,.35)"/></svg>';
   const hashCol = n => { let h = 0; for (const ch of String(n)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return 'hsl(' + (h % 360) + ',62%,55%)'; };
@@ -2328,7 +2328,7 @@
     if (keys.has('w') || keys.has('arrowup')) iy--; if (keys.has('s') || keys.has('arrowdown')) iy++;
     if (keys.has('q')) cam.yaw += dt * 2; if (keys.has('e')) cam.yaw -= dt * 2;
     if (stick.id !== null) { ix = stick.x; iy = stick.y; }
-    G.nxInp = { ix, iy, up: keys.has(' ') || jumpHeld, down: keys.has('shift') || downHeld, pitch: G.game.cam.pitch }; // a NauticX mod's #control steers with these
+    G.nxInp = { ix, iy, up: keys.has(' ') || jumpHeld, down: keys.has('shift') || downHeld, pitch: G.game.cam.pitch }; // a BuildX mod's #control steers with these
     const blind = arenaStep(now, dt);
     const MP = G.nxPow ? Object.assign({}, G.modPow || {}, G.nxPow) : G.modPow || {};
     if (G.frozen || blind || MP.frozen) ix = iy = 0;
@@ -2413,7 +2413,7 @@
     $('effects').classList.toggle('hidden', !ct);
 
     G.game.updateCamera(G.spec && G.players.get(G.spec) ? G.players.get(G.spec).p : b.p, dt);
-    if (window.NXRun && NXRun.on) { // a NauticX mod: run its frame and do what it did to the player
+    if (window.NXRun && NXRun.on) { // a BuildX mod: run its frame and do what it did to the player
       const o = NXRun.frame(dt, G.game, b, b.grounded, [{ p: b.p, r: b.r }, ...G.players.values()].filter(q => q !== G.me), G.nxInp);
       if (o) {
         if (o.inv) { G.nxInv = o.inv; renderSlots(); }

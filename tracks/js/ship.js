@@ -1,4 +1,4 @@
-// Space Track Builder: the little spaceship you ride the track in. Modelled by hand out of turned,
+// Cosmic Coaster: the little spaceship you ride the track in. Modelled by hand out of turned,
 // extruded and boxed pieces: a rounded hull, an open cockpit under a glass canopy, swept wings with
 // nav lights, a tail fin, two engines with flames that grow with speed, and wheel bogies that clamp the rails.
 // Its origin is the middle of the track between the rails, z forward.

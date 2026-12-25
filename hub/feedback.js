@@ -7,7 +7,7 @@ const HubFeedback = (() => {
   const when = t => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const owner = () => { const a = HubAccount.get(); return !!a && String(a.name || '').toLowerCase() === 'outernautica'; };
   const rpc = (t, o) => HubChat.rpc(t, o);
-  const APPS = ['The hub', 'Nautic Online', 'Nautic Studio', 'NauticX', 'Nautic Music', 'Carrier Night', 'Something else'];
+  const APPS = ['The hub', 'Horizons', 'Studio Prism', 'BuildX', 'Nautic Music', 'Gulper Night', 'Something else'];
   const KIND = { bug: 'Bug report', idea: 'App idea', report: 'Player report', chat: 'Chat report', appeal: 'Ban appeal' };
   let kind = 'bug', app = 'The hub', pic = '', view = 'send', filter = 'open', reportWho = '';
 

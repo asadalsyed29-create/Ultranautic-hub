@@ -82,7 +82,7 @@ export class ModStore extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS requests (rid TEXT PRIMARY KEY, uid TEXT, by TEXT, mod_id TEXT, name TEXT, about TEXT, parts INTEGER, bots INTEGER, thumb TEXT, data TEXT, at INTEGER, status TEXT)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS gallery (id TEXT PRIMARY KEY, rid TEXT, uid TEXT, by TEXT, name TEXT, about TEXT, parts INTEGER, bots INTEGER, thumb TEXT, data TEXT, at INTEGER)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)`);
-    // games made in NauticX that players publish to the hub: they wait for Outernautica's review like mods,
+    // games made in BuildX that players publish to the hub: they wait for Outernautica's review like mods,
     // then everyone can play them. A game's data is kept in pieces (no size limit), by key 'r:<rid>' or 'g:<id>'.
     this.sql.exec(`CREATE TABLE IF NOT EXISTS greqs (rid TEXT PRIMARY KEY, uid TEXT, by TEXT, game_id TEXT, name TEXT, about TEXT, icon TEXT, parts INTEGER, bots INTEGER, at INTEGER, status TEXT)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS games (id TEXT PRIMARY KEY, uid TEXT, by TEXT, name TEXT, about TEXT, icon TEXT, parts INTEGER, bots INTEGER, at INTEGER, plays INTEGER DEFAULT 0)`);
@@ -164,7 +164,7 @@ export class ModStore extends DurableObject {
     }
     if (!owner) return json({ error: 'Only Outernautica can do that.' }, 403);
     if (req.method === 'GET' && what === 'requests' && !id) return json({ requests: this.rows(`SELECT rid, by, game_id, name, about, icon, parts, bots, at FROM greqs WHERE status = 'wait' ORDER BY at`) });
-    // Outernautica's Open in editor: a published game's data for a look-only copy in NauticX (no play counted)
+    // Outernautica's Open in editor: a published game's data for a look-only copy in BuildX (no play counted)
     if (req.method === 'GET' && what === 'edit' && id) { const r = this.rows(`SELECT ${G} FROM games WHERE id = ?`, id)[0]; return r ? json(Object.assign(r, { data: this.getData('g:' + id) })) : json({ error: 'That game is not in the hub any more.' }, 404); }
     if (req.method === 'GET' && what === 'requests') { const r = this.rows(`SELECT rid, by, name, about, icon, at FROM greqs WHERE rid = ?`, id)[0]; return r ? json(Object.assign(r, { data: this.getData('r:' + id) })) : json({ error: 'That request is gone.' }, 404); }
     if (req.method === 'POST' && (what === 'accept' || what === 'decline')) {

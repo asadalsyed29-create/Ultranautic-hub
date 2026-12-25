@@ -1,4 +1,4 @@
-# Nautic Online
+# Horizons
 
 Explore a big world and hang out with your friends. Open the link, install the app, and play.
 
@@ -33,7 +33,7 @@ Explore a big world and hang out with your friends. Open the link, install the a
 | Chat | Enter | Chat button |
 
 ## Putting it online
-Nautic Online is the online/ folder of the Ultranautic-hub repo, so it goes live with the hub at `https://asadalsyed29-create.github.io/Ultranautic-hub/online/`.
+Horizons is the online/ folder of the Ultranautic-hub repo, so it goes live with the hub at `https://asadalsyed29-create.github.io/Ultranautic-hub/online/`.
 
 It needs to be on `https://` to be installable.
 

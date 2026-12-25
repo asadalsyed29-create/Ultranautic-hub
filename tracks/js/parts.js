@@ -1,4 +1,4 @@
-// Space Track Builder: the snap-on track parts and the maths of a track.
+// Cosmic Coaster: the snap-on track parts and the maths of a track.
 // A track is a list of part types. Each part starts where the one before it ends, so a part put in the
 // middle moves everything after it along (that is the snap). Frames: x = right, y = up, z = forward.
 const Parts = (() => {

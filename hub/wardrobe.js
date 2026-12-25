@@ -1,7 +1,7 @@
-// Nautic Online's wardrobe in the other hub games (Carrier Night, Space Track Builder, Space Fruit Garden).
-// It uses Nautic Online's own lists and models (online/js/gl.js, custom.js, models.js and fx.js are loaded
+// Horizons's wardrobe in the other hub games (Gulper Night, Cosmic Coaster, Star Garden).
+// It uses Horizons's own lists and models (online/js/gl.js, custom.js, models.js and fx.js are loaded
 // before this file) and the same saved look, coins and unlocks (localStorage funz.*), so what you wear is the
-// same in every game, and a new hat or skin added to Nautic Online shows up here by itself.
+// same in every game, and a new hat or skin added to Horizons shows up here by itself.
 // If those files didn't load (offline before they were saved), the games keep their old plain ball.
 const Wardrobe = (() => {
   const OK = !!(window.THREE && typeof SKINS !== 'undefined' && typeof HATS !== 'undefined' && typeof TRAILS !== 'undefined' && typeof COLORS !== 'undefined'
@@ -18,7 +18,7 @@ const Wardrobe = (() => {
   const P = () => prog || (prog = new Progress(store));
   const LISTS = () => ({ skin: SKINS, hat: HATS, trail: TRAILS });
   const valid = (k, v) => typeof v === 'string' && (k === 'color' || k === 'color2' ? COLORS.includes(v) : !!(LISTS()[k] && Object.prototype.hasOwnProperty.call(LISTS()[k], v)));
-  // what you wear now (anything you don't own any more falls back to the plain thing, like in Nautic Online)
+  // what you wear now (anything you don't own any more falls back to the plain thing, like in Horizons)
   function look() {
     if (!OK) return null;
     const L = {};
@@ -33,7 +33,7 @@ const Wardrobe = (() => {
   }
   const colsOf = L => { const S = SKINS[L.skin]; return S && S.cols ? S.cols : [L.color, L.color2]; };
 
-  // ---------- the ball: Nautic Online's own skin patterns, lit by the game's lights ----------
+  // ---------- the ball: Horizons's own skin patterns, lit by the game's lights ----------
   const U = { uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0.45, 0.75, 0.5).normalize() }, uSky: { value: new THREE.Vector3(0.5, 0.55, 0.68) }, uGround: { value: new THREE.Vector3(0.28, 0.26, 0.3) } };
   let SKIN_FNS = '', SKIN_BODY = '';
   if (OK) {
@@ -63,7 +63,7 @@ const Wardrobe = (() => {
     return m;
   }
 
-  // ---------- hats: Nautic Online's models, turned into three.js meshes ----------
+  // ---------- hats: Horizons's models, turned into three.js meshes ----------
   const hatGeos = new Map();
   const toLin = v => Math.pow(v, 2.2);
   const fakeGL = {
@@ -101,7 +101,7 @@ const Wardrobe = (() => {
   }
 
   // a player: a group that stays upright (move it), with the ball inside it (roll it) and the hat on top (it turns
-  // to face where you're going, the hat doesn't roll), just like in Nautic Online
+  // to face where you're going, the hat doesn't roll), just like in Horizons
   function avatar(L, r = 0.5) {
     const g = new THREE.Group();
     const ball = new THREE.Mesh(SPHERE, ballMaterial(L)); ball.scale.setScalar(r); ball.castShadow = true; g.add(ball);
@@ -118,7 +118,7 @@ const Wardrobe = (() => {
   // roll the ball (q = this frame's turn)
   function roll(g, q) { ballOf(g).quaternion.premultiply(q); }
 
-  // ---------- trails: Nautic Online's particles, drawn the same way ----------
+  // ---------- trails: Horizons's particles, drawn the same way ----------
   const fx = OK && typeof Particles === 'function' ? new Particles() : null;
   let fxMesh = null, fxIb = null, fxMat = null, clock = 0;
   const PART_VS3 = `attribute vec3 aP;attribute vec3 aO;attribute vec4 aC;attribute float aS;
@@ -158,7 +158,7 @@ void main(){vec3 w=aP+(uRight*aO.x+uUp*aO.y)*aO.z;vUV=aO.xy;vC=aC;vS=aS;vF=clamp
     if (camera) { camera.updateMatrixWorld(); fxMat.uniforms.uRight.value.setFromMatrixColumn(camera.matrixWorld, 0).normalize(); fxMat.uniforms.uUp.value.setFromMatrixColumn(camera.matrixWorld, 1).normalize(); }
   }
 
-  // ---------- little pictures for the wardrobe (the same ones Nautic Online makes) ----------
+  // ---------- little pictures for the wardrobe (the same ones Horizons makes) ----------
   let thumbs = null;
   function thumbMaker() {
     if (thumbs !== null) return thumbs;
@@ -214,7 +214,7 @@ void main(){vec3 w=aP+(uRight*aO.x+uUp*aO.y)*aO.z;vUV=aO.xy;vC=aC;vS=aS;vF=clamp
   }
   const $p = s => panel.querySelector(s);
   function info(t) {
-    const L = look(); $p('.wInfo').textContent = t || ('Wearing: ' + SKINS[L.skin].name + ' skin, ' + HATS[L.hat].name + (L.hat === 'none' ? ' hat' : '') + ', ' + TRAILS[L.trail].name + ' trail. The same look as in Nautic Online.');
+    const L = look(); $p('.wInfo').textContent = t || ('Wearing: ' + SKINS[L.skin].name + ' skin, ' + HATS[L.hat].name + (L.hat === 'none' ? ' hat' : '') + ', ' + TRAILS[L.trail].name + ' trail. The same look as in Horizons.');
   }
   function lockText(kind, id) {
     const l = P().lockOf(kind, id); if (!l) return null;
@@ -236,18 +236,18 @@ void main(){vec3 w=aP+(uRight*aO.x+uUp*aO.y)*aO.z;vUV=aO.xy;vC=aC;vS=aS;vF=clamp
     b.onclick = () => {
       if (owns) { sure = null; wear(kind, id); return; }
       if (lk.coins) {
-        const pr = (prog = new Progress(store)); // read again: Nautic Online may have changed your coins
-        if (pr.coins < lk.coins) { sure = null; info('You need ' + lk.coins + ' coins for ' + name + '. You have ' + pr.coins + '. Get coins in Nautic Online.'); return; }
-        if (sure !== kind + ':' + id) { sure = kind + ':' + id; render(); info('Buy ' + name + ' for ' + lk.coins + ' Nautic Online coins? Tap it again to buy.'); return; }
+        const pr = (prog = new Progress(store)); // read again: Horizons may have changed your coins
+        if (pr.coins < lk.coins) { sure = null; info('You need ' + lk.coins + ' coins for ' + name + '. You have ' + pr.coins + '. Get coins in Horizons.'); return; }
+        if (sure !== kind + ':' + id) { sure = kind + ':' + id; render(); info('Buy ' + name + ' for ' + lk.coins + ' Horizons coins? Tap it again to buy.'); return; }
         sure = null; if (pr.buy(kind, id)) wear(kind, id);
-      } else if (lk.q) info(name + ' unlocks in Nautic Online when you finish the quest "' + lk.q.name + '": ' + lk.q.desc + '.');
+      } else if (lk.q) info(name + ' unlocks in Horizons when you finish the quest "' + lk.q.name + '": ' + lk.q.desc + '.');
       else info(name + ' is only for the owner.');
     };
     return b;
   }
   function render() {
     if (!panel || panel.classList.contains('hidden')) return;
-    $p('.wCoins').textContent = owner ? 'Owner: you have everything' : P().coins + ' Nautic Online coins';
+    $p('.wCoins').textContent = owner ? 'Owner: you have everything' : P().coins + ' Horizons coins';
     const tabs = $p('.wTabs'); tabs.textContent = '';
     const T = [...W_TABS, ['shop', 'Shop']]; if (owner) T.push(['owner', 'Owner']);
     if (!T.some(t => t[0] === wTab)) wTab = 'skin';
@@ -261,7 +261,7 @@ void main(){vec3 w=aP+(uRight*aO.x+uUp*aO.y)*aO.z;vUV=aO.xy;vC=aC;vS=aS;vF=clamp
         head(KIND_NAME[kind]);
         for (const id of list) grid.appendChild(tile(kind, id, L, P().owns(kind, id, owner) ? 'Yours' : null));
       }
-      info(owner ? 'You own everything in the shop already.' : 'Buy with your Nautic Online coins. Gadgets are only in Nautic Online.');
+      info(owner ? 'You own everything in the shop already.' : 'Buy with your Horizons coins. Gadgets are only in Horizons.');
       return;
     }
     if (wTab === 'owner') {

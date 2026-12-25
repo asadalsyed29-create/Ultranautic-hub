@@ -1,4 +1,4 @@
-# Carrier Night music: played by real recorded instruments (the FluidR3 GM sample set through fluidsynth).
+# Gulper Night music: played by real recorded instruments (the FluidR3 GM sample set through fluidsynth).
 # Seamless loops: day (out on the moon), home (inside your carrier), night (the Gulper is out), plus short stings.
 # usage: python3 tools/music.py audio   (needs: pip mido, apt fluidsynth fluid-soundfont-gm, ffmpeg, numpy)
 import mido, random, subprocess, sys, os, numpy as np, wave

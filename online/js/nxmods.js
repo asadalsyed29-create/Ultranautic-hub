@@ -1,9 +1,9 @@
-// NauticX mods inside Nautic Online: the mod runs in a see-through NauticX frame over the game.
-// The game draws the map and moves the player; the mod's parts, bots, code and buttons come from NauticX.
+// BuildX mods inside Horizons: the mod runs in a see-through BuildX frame over the game.
+// The game draws the map and moves the player; the mod's parts, bots, code and buttons come from BuildX.
 window.NXRun = (() => {
   let fr = null, run = null, sig = '';
   const R = { on: false };
-  // every NauticX mod of the server runs together in one frame
+  // every BuildX mod of the server runs together in one frame
   R.load = (mods, game, api) => {
     mods = (mods || []).filter(m => m && typeof m.nx === 'string');
     const s = mods.map(m => m.id + ':' + (m.edited || 0) + ':' + m.nx.length).join('|');
@@ -23,7 +23,7 @@ window.NXRun = (() => {
   // one frame: returns what the mod did to the player (or null)
   R.frame = (dt, game, body, grounded, players, inp) => {
     if (!run) return null; const c = game.cam;
-    try { return run.frame(dt, { eye: c.eye, tgt: c.target, fov: game.fov }, { p: body.p, v: body.v, r: body.r, grounded }, (players || []).filter(q => q && q.p).map(q => [q.p[0], q.p[1], q.p[2], q.r || 0.45]), inp); } catch (e) { console.error('NauticX mod', e); return null; }
+    try { return run.frame(dt, { eye: c.eye, tgt: c.target, fov: game.fov }, { p: body.p, v: body.v, r: body.r, grounded }, (players || []).filter(q => q && q.p).map(q => [q.p[0], q.p[1], q.p[2], q.r || 0.45]), inp); } catch (e) { console.error('BuildX mod', e); return null; }
   };
   R.invPick = n => { if (run && run.invPick) run.invPick(n); };
   R.tap = (x, y) => { if (!run) return false; try { return run.tap(x, y); } catch (e) { return false; } };

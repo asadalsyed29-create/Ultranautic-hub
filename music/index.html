@@ -3462,7 +3462,7 @@ init();
 
 </script>
 <script>
-// UltraNautic Hub badges: what you do here earns badges on your hub profile (also when this opens inside Nautic Studio)
+// UltraNautic Hub badges: what you do here earns badges on your hub profile (also when this opens inside Studio Prism)
 (function () {
   const K = 'ultranautic.badges', got = new Set();
   const earn = id => { if (got.has(id)) return; got.add(id); try { const b = JSON.parse(localStorage.getItem(K) || '{}'); if (b[id]) return; b[id] = Date.now(); localStorage.setItem(K, JSON.stringify(b)); } catch (e) { } };

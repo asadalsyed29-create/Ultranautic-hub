@@ -1,7 +1,7 @@
 // The Mods tab: My Mods (mods you made), Mod Gallery (mods Outernautica accepted) and Downloaded mods.
 // A player taps "Send to review" on one of their mods; it waits in Outernautica's Inbox (mod requests) until Outernautica accepts it (then it shows in the
 // Mod Gallery) or declines it. Requests and the gallery are kept by the hub's Cloudflare Worker at /api/mods/.
-// Mods themselves are made in NauticX's mod maker and saved on the device in 'nauticx-mod-library' (downloads have ids gal_...).
+// Mods themselves are made in BuildX's mod maker and saved on the device in 'nauticx-mod-library' (downloads have ids gal_...).
 (() => {
   const $ = id => document.getElementById(id);
   const API = new URL('api/mods/', location.href).href, LIB = 'nauticx-mod-library';
@@ -59,7 +59,7 @@
   function paint() {
     document.querySelectorAll('#modSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === view));
     $('modBar').innerHTML = view === 'mine' ? '<button class="pri" id="modNew">New mod</button><button id="modOpen">Open the mod maker</button>' : '<button id="modRefresh">Refresh</button>';
-    $('modNote').textContent = { mine: 'Mods you made on this device. Tap Send to review to ask Outernautica to put one in the Mod Gallery.', gallery: 'Mods that players made, picked by Outernautica. Download one to use it in your Nautic Online servers.', downloaded: 'Mods you downloaded from the Mod Gallery. Pick them when you make a Nautic Online server.' }[view];
+    $('modNote').textContent = { mine: 'Mods you made on this device. Tap Send to review to ask Outernautica to put one in the Mod Gallery.', gallery: 'Mods that players made, picked by Outernautica. Download one to use it in your Horizons servers.', downloaded: 'Mods you downloaded from the Mod Gallery. Pick them when you make a Horizons server.' }[view];
     if ($('modNew')) { $('modNew').onclick = newMod; $('modOpen').onclick = () => openApp('nauticx/?app=1&mod=1'); }
     if ($('modRefresh')) $('modRefresh').onclick = paint;
     ({ mine: showMine, gallery: showGallery, downloaded: showDownloaded })[view]();
@@ -115,7 +115,7 @@
     L.unshift({ id, name: m.name, data: JSON.stringify(d), date: Date.now(), parts: m.parts | 0, bots: m.bots | 0, thumb: m.thumb || '', by: m.by, about: m.about || '' });
     if (!libPut(L)) throw new Error('Not enough space on this device. Delete an old mod first.');
   }
-  // opens a mod in NauticX to walk around in it; nothing is saved over your own mods
+  // opens a mod in BuildX to walk around in it; nothing is saved over your own mods
   function look(title, data) {
     try { sessionStorage.setItem('nauticx-review', JSON.stringify({ title, data })); } catch (e) { show('Could not open it', 'This mod is too big to open here.'); return; }
     openApp('nauticx/?app=1&mod=1&review=1');
@@ -154,7 +154,7 @@
     });
   }
 
-  // ---------- sending (also used by NauticX's own My Mods screen) ----------
+  // ---------- sending (also used by BuildX's own My Mods screen) ----------
   async function send(m) {
     if (!account()) throw new Error('Sign in to the hub first.');
     const j = await call('send', { id: m.id, name: m.name, about: m.about || '', data: m.data, thumb: m.thumb || '', parts: m.parts | 0, bots: m.bots | 0 });

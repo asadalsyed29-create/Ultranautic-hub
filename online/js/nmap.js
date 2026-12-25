@@ -1,5 +1,5 @@
-// The Nautic Online map as NauticX sees it: ground heights and solid triangles (in Nautic Online units).
-// Used by the NauticX mod maker (modmaker/map.html) and by NauticX mods running inside the game.
+// The Horizons map as BuildX sees it: ground heights and solid triangles (in Horizons units).
+// Used by the BuildX mod maker (modmaker/map.html) and by BuildX mods running inside the game.
 function makeNMap(game) {
   const N = { K: 4, game, SEA, LIMIT };
   N.ground = (x, z) => Math.max(game.T.ground(x, z), SEA);

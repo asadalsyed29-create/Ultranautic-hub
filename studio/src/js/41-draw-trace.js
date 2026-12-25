@@ -1,4 +1,4 @@
-/* ================= Nautic Studio: Draw > Trace ================= */
+/* ================= Studio Prism: Draw > Trace ================= */
 /* Add a picture the normal way (Draw on a photo, Draw on picture, or Photo > Place a photo as a new layer),
    then pick the part of it to trace (tap a shape or draw around it) and trace it onto a new layer.
    DW.trSrc = id of the layer traced from, DW.trPick = { m: 0/1 per pixel, cv: preview } */

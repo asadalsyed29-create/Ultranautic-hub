@@ -1,6 +1,6 @@
-// Space Fruit Garden: the game. You are a rolling ball on a garden island in space. Walk up to the Seed Storage
+// Star Garden: the game. You are a rolling ball on a garden island in space. Walk up to the Seed Storage
 // booth for seeds (all free), to the Seed Combiner to mix them, and to the beds on your own plot to plant and pick.
-// Growing takes 5 seconds (user's choice). Servers like Carrier Night: one plot per player, up to 6 players.
+// Growing takes 5 seconds (user's choice). Servers like Gulper Night: one plot per player, up to 6 players.
 (() => {
   const $ = id => document.getElementById(id), PI = Math.PI;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -40,7 +40,7 @@
   }
   const okCol = c => /^#[0-9a-f]{6}$/i.test(c);
   function ball(c1, c2) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.5, 32, 20), ballMaterial(okCol(c1) ? c1 : '#888888', okCol(c2) ? c2 : '#eeeeee')); m.castShadow = true; return m; }
-  // a player: Nautic Online's wardrobe look (skin, hat, trail) when it loaded, else the plain striped ball
+  // a player: Horizons's wardrobe look (skin, hat, trail) when it loaded, else the plain striped ball
   function playerMesh(c1, c2, w) { const L = Wardrobe.ok && (w ? Wardrobe.clean(w) : null); return L ? Wardrobe.avatar(L) : ball(c1, c2); }
   Wardrobe.setOwner(!!account && String(account.name || '').toLowerCase() === 'outernautica'); Wardrobe.attach(scene);
   function nameTag(text) {
@@ -544,7 +544,7 @@
     paintOnline();
   }
 
-  // ---------- networking (PeerJS, the same server system as Nautic Online and Carrier Night) ----------
+  // ---------- networking (PeerJS, the same server system as Horizons and Gulper Night) ----------
   Net.role = 'off';
   const plotOf = new Map(); // keeper: id -> plot ('host' is the keeper)
   function freePlot() { const used = new Set(plotOf.values()); for (let i = 0; i < World.NPLOT; i++) if (!used.has(i)) return i; return -1; }
@@ -599,7 +599,7 @@
   const COLS = ['#d8452e', '#e8862a', '#f0c63c', '#6fae3c', '#2e8a5a', '#2fa8b8', '#3f6fd8', '#6a4ab8', '#c04a98', '#f2f0e8', '#8a8a86', '#2a2c30'];
   const look = (() => { try { return Object.assign({ c1: '#e8862a', c2: '#2e8a5a', name: '' }, JSON.parse(localStorage.getItem('garden.look') || '{}')); } catch (e) { return { c1: '#e8862a', c2: '#2e8a5a', name: '' }; } })();
   const saveLook = () => { try { localStorage.setItem('garden.look', JSON.stringify(look)); } catch (e) { } };
-  // your colours: from the wardrobe (the same as Nautic Online), or the old swatches if it didn't load
+  // your colours: from the wardrobe (the same as Horizons), or the old swatches if it didn't load
   const myCols = () => { const L = Wardrobe.look(); return L ? { c1: L.color, c2: L.color2 } : { c1: look.c1, c2: look.c2 }; };
   function wardrobeWorn() {
     paintSwatches();
@@ -670,7 +670,7 @@
   setInterval(() => { if (server && Net.role === 'keeper') Servers.advertise(server, others.size + 1); }, 20000);
   if (params.get('server')) { const id = params.get('server').split('.')[0]; if (/^[a-z0-9]{6,16}$/.test(id)) { server = Servers.get(id) || Servers.put({ id, name: 'Server', vis: 'link', made: Date.now() }); $('playBtn').textContent = 'Join server'; } }
   try { Servers.warm(); } catch (e) { }
-  // leave when the app goes to the background for a while, rejoin on return (like Carrier Night)
+  // leave when the app goes to the background for a while, rejoin on return (like Gulper Night)
   let hiddenT = 0;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { hiddenT = setTimeout(() => { if (Net.role === 'keeper' || Net.role === 'guest') { Net.leave(); try { Servers.lobbyLeave(true); } catch (e) { } Net.role = 'away'; } }, 15000); }

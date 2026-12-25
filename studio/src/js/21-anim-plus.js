@@ -1,4 +1,4 @@
-/* ================= Nautic Studio: Animate extras ================= */
+/* ================= Studio Prism: Animate extras ================= */
 /* shape layers, camera layer, follow (parenting), motion blur, mask-the-layer-below, voice effects, markers, beats, guides */
 
 /* ---------- shape layers ---------- */

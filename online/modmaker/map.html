@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Nautic Online map</title>
+<title>Horizons map</title>
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#0b0d12}canvas{position:absolute;inset:0;width:100%;height:100%;display:block}#ov{pointer-events:none}</style>
 </head>
 <body>
 <canvas id="game"></canvas><canvas id="ov"></canvas>
 <script>window.FUNZ_VERSION = '7.6';
-// Load the same game scripts as Nautic Online itself (read from its page), so the map never falls behind the game.
+// Load the same game scripts as Horizons itself (read from its page), so the map never falls behind the game.
 // Left out: the parts that run servers, chat, mods and the game's menus.
 (async () => {
   const SKIP = /\/(app|net|servers|updates|talk|nxmods|modkit)\.js/;

@@ -3,31 +3,31 @@
 <head><script>/* UltraNautic Hub: every app needs a hub account with a linked YouTube channel; without one (or when banned), go to the hub */try{var A=JSON.parse(localStorage.getItem('ultranautic.account')||'null');if(!A||!A.ytid||A.banned)(window.top===window?location:top.location).replace('/');}catch(e){}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Nautic Online</title>
-<meta name="description" content="Nautic Online: one big peaceful world to explore and hang out in.">
+<title>Horizons</title>
+<meta name="description" content="Horizons: one big peaceful world to explore and hang out in.">
 <meta name="theme-color" content="#0f1830">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Nautic Online">
+<meta name="apple-mobile-web-app-title" content="Horizons">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" type="image/png" href="icons/favicon.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=7.7.62">
-<link rel="stylesheet" href="pb.css?v=7.7.62">
+<link rel="stylesheet" href="style.css?v=7.7.63">
+<link rel="stylesheet" href="pb.css?v=7.7.63">
 </head>
 <body>
 <canvas id="game"></canvas>
 <canvas id="ov"></canvas>
 <div id="vignette"></div>
-<div id="rotate"><div class="rotIcon"></div><b>Turn your device sideways</b><span>Nautic Online plays in landscape mode</span></div>
+<div id="rotate"><div class="rotIcon"></div><b>Turn your device sideways</b><span>Horizons plays in landscape mode</span></div>
 
 <div id="gate" class="hidden">
   <div class="gBox">
     <img src="icons/icon-192.png" alt="" class="gLogo">
-    <h1>Nautic Online</h1>
-    <p class="gSub">Nautic Online is played in UltraNautic Hub. It's free, opens full screen and runs smoother.</p>
+    <h1>Horizons</h1>
+    <p class="gSub">Horizons is played in UltraNautic Hub. It's free, opens full screen and runs smoother.</p>
     <button id="gateInstall" class="big">Open UltraNautic Hub</button>
-    <ol id="gateIos" class="gSteps hidden"><li>Tap the <b>Share</b> button <span class="gIc">⬆</span> at the bottom of Safari</li><li>Tap <b>Add to Home Screen</b></li><li>Open <b>Nautic Online</b> from your home screen</li></ol>
+    <ol id="gateIos" class="gSteps hidden"><li>Tap the <b>Share</b> button <span class="gIc">⬆</span> at the bottom of Safari</li><li>Tap <b>Add to Home Screen</b></li><li>Open <b>Horizons</b> from your home screen</li></ol>
     <ol id="gateSteps" class="gSteps hidden"></ol>
     <p id="gateMsg" class="gMsg"></p>
     <button id="gateBrowser" class="gLink hidden">Can't install? Play in the browser</button>
@@ -37,7 +37,7 @@
 <div id="menu" class="screen">
   <div class="menuWrap">
     <div class="panel">
-      <div class="brand"><img src="icons/icon-192.png" alt="" class="logo"><div><h1>Nautic Online</h1><p class="sub">A massive peaceful world to roll around, explore and hang out in.</p></div></div>
+      <div class="brand"><img src="icons/icon-192.png" alt="" class="logo"><div><h1>Horizons</h1><p class="sub">A massive peaceful world to roll around, explore and hang out in.</p></div></div>
       <div class="stage"><canvas id="avatarPreview" width="360" height="270"></canvas><div id="lookName" class="lookName"></div></div>
       <div id="deviceBadge" class="badge"></div>
       <label class="nameLbl">Your name
@@ -115,61 +115,61 @@
 
 <script>window.FUNZ_VERSION = '7.6';</script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/icons.js?v=7.7.62"></script>
-<script src="js/device.js?v=7.7.62"></script>
-<script src="js/gl.js?v=7.7.62"></script>
+<script src="js/icons.js?v=7.7.63"></script>
+<script src="js/device.js?v=7.7.63"></script>
+<script src="js/gl.js?v=7.7.63"></script>
 <script src="js/lib/three.min.js?v=r147"></script>
 <script src="js/lib/three-post.js?v=r147"></script>
-<script src="js/textures.js?v=7.7.62"></script>
-<script src="js/gl3.js?v=7.7.62"></script>
-<script src="js/isles.js?v=7.7.62"></script>
-<script src="js/terrain.js?v=7.7.62"></script>
-<script src="js/worldedits.js?v=7.7.62"></script>
-<script src="js/worlds.js?v=7.7.62"></script>
-<script src="js/lands.js?v=7.7.62"></script>
-<script src="js/structures.js?v=7.7.62"></script>
-<script src="js/caves.js?v=7.7.62"></script>
-<script src="js/buildings.js?v=7.7.62"></script>
-<script src="js/climate.js?v=7.7.62"></script>
-<script src="js/sky.js?v=7.7.62"></script>
-<script src="js/storms.js?v=7.7.62"></script>
-<script src="js/realms.js?v=7.7.62"></script>
-<script src="js/parts.js?v=7.7.62"></script>
-<script src="js/custom.js?v=7.7.62"></script>
-<script src="js/models.js?v=7.7.62"></script>
-<script src="js/font5.js?v=7.7.62"></script>
-<script src="js/ships.js?v=7.7.62"></script>
-<script src="js/station.js?v=7.7.62"></script>
-<script src="js/base-kit.js?v=7.7.62"></script>
-<script src="js/space.js?v=7.7.62"></script>
-<script src="js/flight.js?v=7.7.62"></script>
-<script src="js/fx.js?v=7.7.62"></script>
-<script src="js/sound.js?v=7.7.62"></script>
-<script src="js/chase.js?v=7.7.62"></script>
-<script src="js/games.js?v=7.7.62"></script>
-<script src="js/games2.js?v=7.7.62"></script>
-<script src="js/regions.js?v=7.7.62"></script>
-<script src="js/owner.js?v=7.7.62"></script>
-<script src="js/game.js?v=7.7.62"></script>
-<script src="js/nmap.js?v=7.7.62"></script>
-<script src="js/nxmods.js?v=7.7.62"></script>
-<script src="js/net.js?v=7.7.62"></script>
-<script src="js/modkit.js?v=7.7.62"></script>
-<script src="js/servers.js?v=7.7.62"></script>
-<script src="js/bigmap.js?v=7.7.62"></script>
-<script src="js/updates.js?v=7.7.62"></script>
-<script src="js/talk.js?v=7.7.62"></script>
-<script src="js/lorinix-lines.js?v=7.7.62"></script>
-<script src="js/lorinix-sil.js?v=7.7.62"></script>
-<script src="js/lorinix.js?v=7.7.62"></script>
-<script src="js/lorinix2.js?v=7.7.62"></script>
-<script src="js/cumulus.js?v=7.7.62"></script>
-<script src="js/riebeck-zone.js?v=7.7.62"></script>
-<script src="js/detail-world.js?v=7.7.62"></script>
-<script src="js/detail-props.js?v=7.7.62"></script>
-<script src="js/detail-structs.js?v=7.7.62"></script>
-<script src="js/riebeck.js?v=7.7.62"></script>
-<script src="js/bases.js?v=7.7.62"></script>
-<script src="js/app.js?v=7.7.62"></script>
+<script src="js/textures.js?v=7.7.63"></script>
+<script src="js/gl3.js?v=7.7.63"></script>
+<script src="js/isles.js?v=7.7.63"></script>
+<script src="js/terrain.js?v=7.7.63"></script>
+<script src="js/worldedits.js?v=7.7.63"></script>
+<script src="js/worlds.js?v=7.7.63"></script>
+<script src="js/lands.js?v=7.7.63"></script>
+<script src="js/structures.js?v=7.7.63"></script>
+<script src="js/caves.js?v=7.7.63"></script>
+<script src="js/buildings.js?v=7.7.63"></script>
+<script src="js/climate.js?v=7.7.63"></script>
+<script src="js/sky.js?v=7.7.63"></script>
+<script src="js/storms.js?v=7.7.63"></script>
+<script src="js/realms.js?v=7.7.63"></script>
+<script src="js/parts.js?v=7.7.63"></script>
+<script src="js/custom.js?v=7.7.63"></script>
+<script src="js/models.js?v=7.7.63"></script>
+<script src="js/font5.js?v=7.7.63"></script>
+<script src="js/ships.js?v=7.7.63"></script>
+<script src="js/station.js?v=7.7.63"></script>
+<script src="js/base-kit.js?v=7.7.63"></script>
+<script src="js/space.js?v=7.7.63"></script>
+<script src="js/flight.js?v=7.7.63"></script>
+<script src="js/fx.js?v=7.7.63"></script>
+<script src="js/sound.js?v=7.7.63"></script>
+<script src="js/chase.js?v=7.7.63"></script>
+<script src="js/games.js?v=7.7.63"></script>
+<script src="js/games2.js?v=7.7.63"></script>
+<script src="js/regions.js?v=7.7.63"></script>
+<script src="js/owner.js?v=7.7.63"></script>
+<script src="js/game.js?v=7.7.63"></script>
+<script src="js/nmap.js?v=7.7.63"></script>
+<script src="js/nxmods.js?v=7.7.63"></script>
+<script src="js/net.js?v=7.7.63"></script>
+<script src="js/modkit.js?v=7.7.63"></script>
+<script src="js/servers.js?v=7.7.63"></script>
+<script src="js/bigmap.js?v=7.7.63"></script>
+<script src="js/updates.js?v=7.7.63"></script>
+<script src="js/talk.js?v=7.7.63"></script>
+<script src="js/lorinix-lines.js?v=7.7.63"></script>
+<script src="js/lorinix-sil.js?v=7.7.63"></script>
+<script src="js/lorinix.js?v=7.7.63"></script>
+<script src="js/lorinix2.js?v=7.7.63"></script>
+<script src="js/cumulus.js?v=7.7.63"></script>
+<script src="js/riebeck-zone.js?v=7.7.63"></script>
+<script src="js/detail-world.js?v=7.7.63"></script>
+<script src="js/detail-props.js?v=7.7.63"></script>
+<script src="js/detail-structs.js?v=7.7.63"></script>
+<script src="js/riebeck.js?v=7.7.63"></script>
+<script src="js/bases.js?v=7.7.63"></script>
+<script src="js/app.js?v=7.7.63"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-// Space Track Builder sound: one looping music track and short sound effects (Web Audio, starts on the first tap).
+// Cosmic Coaster sound: one looping music track and short sound effects (Web Audio, starts on the first tap).
 const Sound = (() => {
   const FILES = ['tracks', 'click', 'open', 'take', 'snap', 'remove', 'portal', 'spawn', 'boost', 'brake', 'wind', 'rattle', 'jump', 'land', 'roll'];
   let ctx = null, musicG, sfxG, buf = {}, music = null, vol = { music: 0.6, sfx: 0.8 };

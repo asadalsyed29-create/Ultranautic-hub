@@ -1,4 +1,4 @@
-# Ship and space sounds for Nautic Online, made offline so they can be rich (layers, real-room echo, metal resonances).
+# Ship and space sounds for Horizons, made offline so they can be rich (layers, real-room echo, metal resonances).
 # usage: python3 tools/sfx.py audio/sfx   (needs numpy, scipy, ffmpeg)
 import numpy as np, sys, os, subprocess, wave
 from scipy.signal import butter, sosfilt, fftconvolve
@@ -47,7 +47,7 @@ def engine():
     L = 4.0; t = T(L)
     hum = sum(g * np.sin(2 * np.pi * f * t) for f, g in [(55, 1), (110, 0.5), (165, 0.25), (220, 0.18), (330, 0.07)])  # whole cycles in 4 s, so it loops
 
-# ---------------- Carrier Night sounds ----------------
+# ---------------- Gulper Night sounds ----------------
 def roll():  # ball rolling on grit: loop, the game changes speed/volume
     L = 3.0; x = noise(L + 1)
     grit = bp(x, 300, 2500) * (0.6 + 0.4 * np.abs(lp(noise(L + 1), 18)) * 6)

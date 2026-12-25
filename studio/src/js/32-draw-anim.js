@@ -1,4 +1,4 @@
-/* ================= Nautic Studio: frame-by-frame animation in Draw ================= */
+/* ================= Studio Prism: frame-by-frame animation in Draw ================= */
 /* every layer is a frame unless it is marked "Show on every frame" (backgrounds, ground lines);
    onion skin shows the frame before in red and the frame after in blue; the result goes to Animate as a looping clip */
 

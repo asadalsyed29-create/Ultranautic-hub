@@ -1,13 +1,13 @@
 // UltraNautic Hub badges: 10 for each app and game, plus Outernautica's own Galactic owner badge.
 // The apps run on the same site, so they mark what you did in localStorage 'ultranautic.badges' ({id: time});
-// Nautic Online and Carrier Night badges are read from their own saves. The hub sends them to the server,
+// Horizons and Gulper Night badges are read from their own saves. The hub sends them to the server,
 // which keeps every badge you earned on any device, and your profile shows them.
 const HubBadges = (() => {
   const APPS = [
-    ['studio', 'Nautic Studio'], ['music', 'Nautic Music'], ['nauticx', 'NauticX'], ['online', 'Nautic Online'], ['carrier', 'Carrier Night']
+    ['studio', 'Studio Prism'], ['music', 'Nautic Music'], ['nauticx', 'BuildX'], ['online', 'Horizons'], ['carrier', 'Gulper Night']
   ];
   const LIST = [
-    ['studio.import', 'First footage', 'Bring a photo, video or sound into Nautic Studio'],
+    ['studio.import', 'First footage', 'Bring a photo, video or sound into Studio Prism'],
     ['studio.text', 'Wordsmith', 'Add text to a video'],
     ['studio.effect', 'Effects artist', 'Add an effect to a clip'],
     ['studio.transition', 'Smooth cut', 'Add a transition between clips'],
@@ -29,7 +29,7 @@ const HubBadges = (() => {
     ['music.save', 'Songwriter', 'Save a song file'],
     ['music.export', 'Released', 'Export a song'],
 
-    ['nauticx.play', 'Press play', 'Play a game you are making in NauticX'],
+    ['nauticx.play', 'Press play', 'Play a game you are making in BuildX'],
     ['nauticx.save', 'Saved it', 'Save a game to your library'],
     ['nauticx.builder', 'Builder', 'Build a game with 100 parts'],
     ['nauticx.megabuilder', 'Master builder', 'Build a game with 1,000 parts'],
@@ -40,7 +40,7 @@ const HubBadges = (() => {
     ['nauticx.gui', 'Screen designer', 'Make a GUI for your game'],
     ['nauticx.roblox', 'Roblox exporter', 'Export a game for Roblox'],
 
-    ['online.roll', 'First roll', 'Roll 300 metres in Nautic Online'],
+    ['online.roll', 'First roll', 'Roll 300 metres in Horizons'],
     ['online.swim', 'Splash!', 'Swim 200 metres'],
     ['online.chests', 'Treasure hunter', 'Open 5 treasure chests'],
     ['online.biomes', 'Seen it all', 'Find 8 different kinds of land'],
@@ -51,7 +51,7 @@ const HubBadges = (() => {
     ['online.intercept', 'Intercept!', 'Nail yourself down inside a tornado'],
     ['online.legend', 'Legend of the deep', 'Catch a legendary fish'],
 
-    ['carrier.night1', 'First night', 'Survive a night in Carrier Night'],
+    ['carrier.night1', 'First night', 'Survive a night in Gulper Night'],
     ['carrier.night5', 'Five nights', 'Survive 5 nights'],
     ['carrier.night10', 'Night watch', 'Survive 10 nights'],
     ['carrier.night30', 'Gulper proof', 'Survive 30 nights'],
@@ -69,7 +69,7 @@ const HubBadges = (() => {
   const json = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } };
   const img = id => 'hub/badges/' + id.replace('.', '-') + '.webp';
 
-  // Nautic Online: its quests; Carrier Night: its save
+  // Horizons: its quests; Gulper Night: its save
   const ONLINE = { roll: 'roll', swim: 'swim', chests: 'chests', biomes: 'biomes', explorer: 'explorer', space: 'space', sea: 'sea', chaser: 'chaser', intercept: 'intercept', legend: 'legend' };
   function fromSaves() {
     const out = [];

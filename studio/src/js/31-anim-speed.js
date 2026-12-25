@@ -1,4 +1,4 @@
-/* ================= Nautic Studio: speed curves (speed ramps) for video clips ================= */
+/* ================= Studio Prism: speed curves (speed ramps) for video clips ================= */
 /* c.ramp = { id, pts: [[x 0..1 along the clip, speed multiplier], ...] }; the clip keeps the same piece of the source,
    so the clip gets longer or shorter when the curve is slower or faster on average */
 

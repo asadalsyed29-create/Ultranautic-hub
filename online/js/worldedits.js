@@ -1,7 +1,7 @@
-// Changes a mod makes to the Nautic Online world itself (made in the NauticX mod editor's Terrain tools):
+// Changes a mod makes to the Horizons world itself (made in the BuildX mod editor's Terrain tools):
 // shaping the ground, painting the ground with materials, clearing trees and plants, and planting trees.
 // They only touch Berekor (the main world) and only while a mod that has them is running (or in the mod editor).
-// Everything is in Nautic Online units. A mod keeps them in S.worldEdits = { g, p, c, t }:
+// Everything is in Horizons units. A mod keeps them in S.worldEdits = { g, p, c, t }:
 //   g: ground strokes [op, x, z, r, amount, height]   op 0 raise, 1 lower, 2 flatten (to height), 3 smooth (towards height)
 //   p: paint strokes  [material, x, z, r]
 //   c: clear strokes  [x, z, r]   (no trees, rocks, plants or grass there)

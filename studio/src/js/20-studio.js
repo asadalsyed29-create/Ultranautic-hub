@@ -1,6 +1,6 @@
-/* ================= Nautic Studio: shell (name, storage, tool rail) ================= */
+/* ================= Studio Prism: shell (name, storage, tool rail) ================= */
 const STUDIO_VER = 22;
-document.title = 'Nautic Studio';
+document.title = 'Studio Prism';
 Object.assign(ICONS, {
   shape: 'M4 4h7v7H4zM17.5 4.5l3.5 6h-7zM17.5 20a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM4 14h7v6H4z',
   cam: 'M3 7h11v10H3zM14 10l7-3v10l-7-3',
@@ -137,7 +137,7 @@ function insScrollTo(title) {
 /* ---------- the header: name, version ---------- */
 (function studioHeader() {
   const go = () => {
-    const br = $('#top .brand span'); if (br) br.textContent = 'Nautic Studio';
+    const br = $('#top .brand span'); if (br) br.textContent = 'Studio Prism';
     const v = h('span', { class: 'betatag' }, 'Beta'); const brand = $('#top .brand'); if (brand && !$('.betatag')) brand.append(v);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();

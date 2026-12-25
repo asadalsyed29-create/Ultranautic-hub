@@ -1,4 +1,4 @@
-// Space Track Builder progress: your bag of parts and your track. Kept on the phone (IndexedDB, so a track of
+// Cosmic Coaster progress: your bag of parts and your track. Kept on the phone (IndexedDB, so a track of
 // millions of parts still fits) and on the hub's server with your hub account (worker/social.js tracks-get /
 // tracks-put, only ever your own), so any device you sign in on gets your track.
 const Save = (() => {

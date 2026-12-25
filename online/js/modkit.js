@@ -1,7 +1,7 @@
-// ModKit: everything a Nautic Online mod is made of. Used by the Mod Editor (modmaker/) and by the game.
+// ModKit: everything a Horizons mod is made of. Used by the Mod Editor (modmaker/) and by the game.
 //  - parts: real 3D shapes (block, wedge, ball, cylinder...) with a colour, a material (the game's own painted textures),
 //    see-through, glow and light. Parts can be grouped into models.
-//  - the mod code: NauticX-style lines like  #if = player.main = touch = part4 = then = destroy = self
+//  - the mod code: BuildX-style lines like  #if = player.main = touch = part4 = then = destroy = self
 //  - the runtime that runs a mod inside the world (events, waits, variables, moving parts, players...).
 const ModKit = (() => {
   const D2R = Math.PI / 180;
@@ -288,7 +288,7 @@ const ModKit = (() => {
       }
       if (name === 'repeat' || name === 'forever' || name === 'while' || name === 'once') { const st = { op: name, arg: parts.slice(1).join('='), body: [], n }; if (name === 'repeat' && !parts[1]) err(n, 'how many times? #repeat = 5'); push(st); stack.push(st); return; }
       if (name === 'function') { const f = norm(parts[1]); if (!f) { err(n, 'give it a name: #function = party'); return; } const st = { op: 'function', fname: f, body: [], n }; if (stack.length > 1) err(n, 'make functions outside other blocks'); stack.push(st); return; }
-      // NauticX style: #kill = player = if = touch   /  #destroy = self = on = click
+      // BuildX style: #kill = player = if = touch   /  #destroy = self = on = click
       const lw = parts.map(norm), ii = lw.findIndex((w, i) => i > 0 && (w === 'if' || w === 'on') && ['touch', 'click'].includes(lw[i + 1]));
       if (ii > 0) { const c = cmdStmt(parts.slice(0, ii), n); if (c) push({ op: 'on', ev: lw[ii + 1], arg: parts[ii + 2] || null, body: [c], n }); return; }
       const c = cmdStmt(parts, n); if (c) push(c);
@@ -724,11 +724,11 @@ const ModKit = (() => {
 
   // ---------- saving and sharing ----------
   const KEY = 'ultranautic.mods2';
-  // mods made in NauticX (its My Mods list) show up here too; they are kept by NauticX, not in this store
+  // mods made in BuildX (its My Mods list) show up here too; they are kept by BuildX, not in this store
   function nxMods() {
     const out = {}; let by = '';
     try { const a = JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); by = a && a.name || ''; } catch (e) {}
-    try { for (const g of JSON.parse(localStorage.getItem('nauticx-mod-library') || '[]')) if (g && g.id && typeof g.data === 'string') out[g.id] = { v: 2, id: g.id, name: g.name || 'Mod', about: 'Made in NauticX', by, code: '', items: [], nx: g.data, made: g.date, edited: g.date, nauticx: true }; } catch (e) {}
+    try { for (const g of JSON.parse(localStorage.getItem('nauticx-mod-library') || '[]')) if (g && g.id && typeof g.data === 'string') out[g.id] = { v: 2, id: g.id, name: g.name || 'Mod', about: 'Made in BuildX', by, code: '', items: [], nx: g.data, made: g.date, edited: g.date, nauticx: true }; } catch (e) {}
     return out;
   }
   function loadAll() { let r; try { const d = JSON.parse(localStorage.getItem(KEY) || '{}'); r = { mods: d.mods || {}, on: d.on || {} }; } catch (e) { r = { mods: {}, on: {} }; } Object.assign(r.mods, nxMods()); return r; }

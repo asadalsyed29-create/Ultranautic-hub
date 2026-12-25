@@ -9,19 +9,19 @@ const HubHome = (() => {
   const isOwner = () => String((account() || {}).name || '').toLowerCase() === 'outernautica';
   // the apps, by the folder they open from (the key is what the server counts)
   const APPS = [
-    { key: 'online', name: 'Nautic Online', open: 'online/?app=1', img: 'hub/home/isles.jpg', verb: 'playing', kind: 'Online world' },
-    { key: 'studio', name: 'Nautic Studio', open: 'studio/', img: 'icons/v2/studio.jpg', verb: 'making', kind: 'Video, drawing, 3D and music' },
-    { key: 'nauticx', name: 'NauticX', open: 'nauticx/index.html', img: 'icons/v2/nauticx.jpg', verb: 'building', kind: 'Game maker' },
-    { key: 'carrier', name: 'Carrier Night', open: 'carrier/?app=1', img: 'icons/v2/carrier.jpg', verb: 'playing', kind: 'Survival game', when: () => typeof carrierShown !== 'function' || carrierShown() },
+    { key: 'online', name: 'Horizons', open: 'online/?app=1', img: 'hub/home/isles.jpg', verb: 'playing', kind: 'Online world' },
+    { key: 'studio', name: 'Studio Prism', open: 'studio/', img: 'icons/v2/studio.jpg', verb: 'making', kind: 'Video, drawing, 3D and music' },
+    { key: 'nauticx', name: 'BuildX', open: 'nauticx/index.html', img: 'icons/v2/nauticx.jpg', verb: 'building', kind: 'Game maker' },
+    { key: 'carrier', name: 'Gulper Night', open: 'carrier/?app=1', img: 'icons/v2/carrier.jpg', verb: 'playing', kind: 'Survival game', when: () => typeof carrierShown !== 'function' || carrierShown() },
     { key: 'music', name: 'Nautic Music', open: 'music/', img: 'icons/v2/music.jpg', verb: 'making', kind: 'Music maker', when: () => typeof studioShown === 'function' && !studioShown() }
   ];
   const keyOf = u => { const m = String(u || '').match(/^(online\/modmaker|online|studio|nautic|music|nauticx|carrier|garden|tracks)\b/); return !m ? '' : m[1] === 'online/modmaker' ? 'modmaker' : m[1]; };
   // the featured row: newest first. Pictures are real screenshots from the games, or the hub's own painted badges.
   const FEATURED = [
-    { img: 'hub/home/lorinix.jpg', tag: 'New in Nautic Online', title: 'Above the clouds!', text: 'Planet Lorinix is open: floating islands, a balloon merchant and the Storm Band.', btn: 'Play Nautic Online', app: 'online' },
+    { img: 'hub/home/lorinix.jpg', tag: 'New in Horizons', title: 'Above the clouds!', text: 'Planet Lorinix is open: floating islands, a balloon merchant and the Storm Band.', btn: 'Play Horizons', app: 'online' },
     { img: 'hub/home/badges.jpg', tag: 'New in the hub', title: 'Profiles and badges', text: 'Earn 10 badges in every app, pick a banner, and join friends right from their profile.', btn: 'Open my profile', go: 'profile' },
-    { img: 'hub/home/carrier.jpg', tag: 'Coming 26 January', title: 'Carrier Night', text: 'Your carrier can\'t fly. Grab supplies by day and be inside before the Space Gulper comes.', btn: 'Play Carrier Night', app: 'carrier', when: () => typeof carrierShown !== 'function' || carrierShown() },
-    { img: 'hub/home/isles.jpg', tag: 'Mods', title: 'Make your own mod', text: 'Build on the real Nautic Online map, send it to review, and get it into the Mod Gallery.', btn: 'Open Mods', go: 'mods' }
+    { img: 'hub/home/carrier.jpg', tag: 'Coming 26 January', title: 'Gulper Night', text: 'Your carrier can\'t fly. Grab supplies by day and be inside before the Space Gulper comes.', btn: 'Play Gulper Night', app: 'carrier', when: () => typeof carrierShown !== 'function' || carrierShown() },
+    { img: 'hub/home/isles.jpg', tag: 'Mods', title: 'Make your own mod', text: 'Build on the real Horizons map, send it to review, and get it into the Mod Gallery.', btn: 'Open Mods', go: 'mods' }
   ];
 
   let data = null, mods = [], slide = 0, slideT = 0, built = false, onHome = false, refreshT = 0;
@@ -65,7 +65,7 @@ const HubHome = (() => {
 
   function paintFriends() {
     const F = (data && data.friends) || [];
-    const where = f => f.here ? 'Nautic Online' : f.app && app(f.app) ? app(f.app).name : f.app === 'modmaker' ? 'Mods' : f.inHub ? 'In the hub' : '';
+    const where = f => f.here ? 'Horizons' : f.app && app(f.app) ? app(f.app).name : f.app === 'modmaker' ? 'Mods' : f.inHub ? 'In the hub' : '';
     const L = F.slice().sort((a, b) => (!!b.inHub - !!a.inHub) || String(a.name).localeCompare(String(b.name)));
     $('hmFriends').innerHTML = L.map(f => `<button class="hmFr${f.inHub ? ' on' : ''}" data-uid="${esc(f.uid)}" title="${esc(where(f))}">${av(f, 52)}<b>${esc(f.name)}</b><span>${esc(where(f))}</span></button>`).join('')
       + `<button class="hmFr add" data-go="friends"><div class="av hmPlus" style="width:52px;height:52px">+</div><b>Add</b><span></span></button>`;
@@ -90,10 +90,10 @@ const HubHome = (() => {
     for (const a of (data && data.acts) || []) {
       const who = a.who || { name: 'Someone' }, n = `<b>${esc(who.name)}</b>`;
       if (a.kind === 'play') {
-        // one line per player: their newest time in Nautic Online
+        // one line per player: their newest time in Horizons
         if (played.has(who.uid)) continue; played.add(who.uid);
         const f = ((data && data.friends) || []).find(x => x.uid === who.uid), now = f && f.here;
-        out.push({ at: a.at, av: av(who, 38), html: now ? `${n} is playing Nautic Online` : `${n} played Nautic Online`, btn: now ? `<button class="pri" data-join="${esc(f.here)}">Join</button>` : '', uid: who.uid });
+        out.push({ at: a.at, av: av(who, 38), html: now ? `${n} is playing Horizons` : `${n} played Horizons`, btn: now ? `<button class="pri" data-join="${esc(f.here)}">Join</button>` : '', uid: who.uid });
       } else if (a.kind === 'badge') {
         const b = HubBadges.get(a.ref); if (!b) continue; const ap = HubBadges.APPS.find(x => x[0] === b.app);
         out.push({ at: a.at, av: av(who, 38), html: `${n} earned <b>${esc(b.name)}</b>${ap ? ' in ' + esc(ap[1]) : ''}`, img: HubBadges.img(b.id), uid: who.uid });

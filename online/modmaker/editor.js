@@ -1,4 +1,4 @@
-// The Nautic Online Mod Editor: build mods as real 3D parts right on the Nautic Online map,
+// The Horizons Mod Editor: build mods as real 3D parts right on the Horizons map,
 // and give them code in the easy #command = value language (see js/modkit.js).
 (() => {
   'use strict';
@@ -55,7 +55,7 @@
   function makeWorld(items) { S.world = new K.World({ items: items || [] }, {}, { T: game && game.T }); S.world.sel = S.sel; if (game && !S.run) game.mods = S.world; }
   const get = id => S.world.items.get(id);
 
-  // ---------- the 3D view: the real Nautic Online world ----------
+  // ---------- the 3D view: the real Horizons world ----------
   let game = null;
   function startGame() {
     try { game = new Game($('game'), $('ov'), SEED, new Builds()); }
@@ -228,7 +228,7 @@
     const cv = document.createElement('canvas'); cv.width = 220; cv.height = 220; cv.style.cssText = 'width:100%;aspect-ratio:1;display:block;border:1px solid var(--line);cursor:crosshair;image-rendering:pixelated';
     const zr = el('div', '', ''); zr.style.cssText = 'display:flex;gap:4px;margin:6px 0';
     for (const [r, t] of [[400, 'Near'], [1200, 'Area'], [4000, 'Big'], [8000, 'Whole world']]) { const b = el('button', r === mapR ? 'on' : '', t); b.style.flex = '1'; b.style.justifyContent = 'center'; b.style.fontSize = '11px'; b.onclick = () => { mapR = r; renderMap(); }; zr.append(b); }
-    P.append(el('h4', '', 'Nautic Online map'), cv, zr, el('p', 'note', 'Tap the map to fly there.'));
+    P.append(el('h4', '', 'Horizons map'), cv, zr, el('p', 'note', 'Tap the map to fly there.'));
     const c = mapR === 8000 ? [0, 0] : [S.cam.t[0], S.cam.t[2]], g = cv.getContext('2d'), N = 110, img = g.createImageData(N, N);
     let row = 0; const T = game.T;
     const paint = () => { const t0 = performance.now(); while (row < N && performance.now() - t0 < 12) { for (let i = 0; i < N; i++) { const x = c[0] + (i / N * 2 - 1) * mapR, z = c[1] + (row / N * 2 - 1) * mapR, h = T.ground(x, z), k = (row * N + i) * 4; let col;
@@ -271,7 +271,7 @@
       const n = [...S.world.items.values()].filter(i => i.alive && i.d.k !== 'model').length;
       P.append(el('p', 'note', n + ' parts. Tap a part in the world or in the Explorer to change it.'));
       P.append(el('h4', '', 'How to use your mod'));
-      P.append(el('p', 'note', 'Press Test to play it in Nautic Online. To play it with friends, open Nautic Online, go to Servers, Make a server, and tick your mod. Everyone who joins gets it.'));
+      P.append(el('p', 'note', 'Press Test to play it in Horizons. To play it with friends, open Horizons, go to Servers, Make a server, and tick your mod. Everyone who joins gets it.'));
       return;
     }
     const it = its[0], d = it.d, multi = its.length > 1, parts = partsOfSel();
@@ -690,7 +690,7 @@
   $('mClose').onclick = () => $('mods').classList.add('hidden');
   for (const t of $('mtabs').children) t.onclick = () => { modsTab = t.dataset.t; for (const x of $('mtabs').children) x.classList.toggle('on', x === t); showMods(); };
   $('mImport').onclick = () => $('fileIn').click();
-  $('fileIn').onchange = async () => { const f = $('fileIn').files[0]; if (!f) return; try { const t = await f.text(); const m = t.trim().startsWith('{') ? K.clean(JSON.parse(t)) : await K.unpack(t.trim()); if (!m) throw 0; addImported(m); } catch (e) { toast('That file is not a Nautic Online mod'); } $('fileIn').value = ''; };
+  $('fileIn').onchange = async () => { const f = $('fileIn').files[0]; if (!f) return; try { const t = await f.text(); const m = t.trim().startsWith('{') ? K.clean(JSON.parse(t)) : await K.unpack(t.trim()); if (!m) throw 0; addImported(m); } catch (e) { toast('That file is not a Horizons mod'); } $('fileIn').value = ''; };
   function addImported(m) { m.id = newId('mod'); m.edited = Date.now(); store = K.loadAll(); store.mods[m.id] = m; K.saveAll(store); toast('Added "' + m.name + '"'); showMods(); }
   function exportMod(m) { const blob = new Blob([JSON.stringify(K.clean(m))], { type: 'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (m.name || 'mod').replace(/[^\w -]+/g, '') + '.nmod'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
   async function shareMod(m) {
