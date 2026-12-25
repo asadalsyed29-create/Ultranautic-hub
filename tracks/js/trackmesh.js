@@ -72,13 +72,13 @@ const TrackMesh = (() => {
 
   // frames along part t, starting at frame f, moved so `o` is the origin
   function framesOf(f, t, o) {
-    const S = Parts.SAMP[t], out = [];
+    const S = Parts.samp(t), out = [];
     for (let k = 0; k <= S.n; k++) { const d = Parts.qRot(f.q, S.pos[k]); out.push({ p: [f.p[0] + d[0] - o[0], f.p[1] + d[1] - o[1], f.p[2] + d[2] - o[2]], q: Parts.qMul(f.q, S.rot[k]) }); }
     return out;
   }
   // one part's pieces into the geometry lists
   function emit(L, f, t, o, idx, lo) {
-    const F = framesOf(f, t, o), P = Parts.LIST[t], n = F.length - 1, sides = lo ? 5 : 8;
+    const F = framesOf(f, t, o), P = Parts.def(t), n = F.length - 1, sides = lo ? 5 : 8;
     tube(L.rail, F, RX, 0, RR, sides); tube(L.rail, F, -RX, 0, RR, sides);
     tube(L.paint, F, 0, SY, SR, lo ? 6 : 10, 0.25);
     const every = Math.max(1, Math.round(n / Math.max(1, Math.round(P.L / 1.1))));
