@@ -292,21 +292,23 @@ function vertexColor(T, x, z, h, ny) {
   if (window.WorldEdits && WorldEdits.on) c = WorldEdits.color(T, x, z, c); // a mod's painted ground (js/worldedits.js)
   return c;
 }
-function buildTerrainChunk(gl, T, cx, cz, decos) {
+// built in steps (a few rows at a time), so the game can spread one chunk over several frames instead of stopping for it
+function buildTerrainChunk(gl, T, cx, cz, decos) { const it = buildTerrainChunkSteps(gl, T, cx, cz, decos); let r; do r = it.next(); while (!r.done); return r.value; }
+function* buildTerrainChunkSteps(gl, T, cx, cz, decos) {
   const mb = new MeshBuilder(), H = [], I = [], E = CN + 3;
   // heights with a one-cell border so normals match the next chunk
-  for (let j = -1; j <= CN + 1; j++) for (let i = -1; i <= CN + 1; i++) {
+  for (let j = -1; j <= CN + 1; j++) { for (let i = -1; i <= CN + 1; i++) {
     const gi = cx * CN + i, gj = cz * CN + j, inf = T.info(gi * CELL, gj * CELL);
     H.push(inf.h); if (i >= 0 && j >= 0 && i <= CN && j <= CN) { I[j * (CN + 1) + i] = inf; T.cache.set(gi * 131071 + gj, inf.h); }
-  }
+  } if (j % 4 === 3) yield; }
   const hAt = (i, j) => H[(j + 1) * E + (i + 1)];
   const inf = (i, j) => I[j * (CN + 1) + i];
   const base = mb.v.length / 10;
-  for (let j = 0; j <= CN; j++) for (let i = 0; i <= CN; i++) {
+  for (let j = 0; j <= CN; j++) { for (let i = 0; i <= CN; i++) {
     const x = cx * CHUNK + i * CELL, z = cz * CHUNK + j * CELL, h = hAt(i, j);
     let nx = hAt(i - 1, j) - hAt(i + 1, j), ny = 2 * CELL, nz = hAt(i, j - 1) - hAt(i, j + 1); const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
     mb.vert([x, h, z], [nx, ny, nz], vertexColor(T, x, z, h, ny));
-  }
+  } if (j % 4 === 3) yield; }
   const V = (i, j) => base + j * (CN + 1) + i;
   for (let j = 0; j < CN; j++) for (let i = 0; i < CN; i++) {
     const gi = cx * CN + i, gj = cz * CN + j, A = V(i, j), B = V(i + 1, j), C = V(i, j + 1), D = V(i + 1, j + 1);
@@ -318,7 +320,9 @@ function buildTerrainChunk(gl, T, cx, cz, decos) {
   const split = typeof Detail !== 'undefined' && Detail.active, rmbT = split ? new MeshBuilder() : null, rmbG = split ? new MeshBuilder() : null;
   const noCol = [];
   const N = T.N;
+  yield;
   for (let j = 0; j < CN; j++) for (let i = 0; i < CN; i++) {
+    if (i === 0 && j % 2 === 1) yield;
     const gx = cx * CN + i, gz = cz * CN + j, r = N.hash(gx, gz, 501);
     const x = gx * CELL + 0.6 + N.hash(gx, gz, 502) * (CELL - 1.2), z = gz * CELL + 0.6 + N.hash(gx, gz, 503) * (CELL - 1.2);
     const info = inf(i, j); if (info.b === 9 || info.b === 10 || info.b === 15 || info.special) continue;
@@ -336,6 +340,7 @@ function buildTerrainChunk(gl, T, cx, cz, decos) {
     if (r < 0.13 || info.b === 8) decorate(lmb, noCol, info.b, r, x, y, z, s, rot, N.hash(gx, gz, 506), decos); // far away only the bigger things
   }
   if (window.WorldEdits && WorldEdits.on) { WorldEdits.plant(T, dmb, colliders, cx, cz); WorldEdits.plant(T, lmb, noCol, cx, cz); } // trees a mod planted
+  yield;
   return { mesh: mb.build(gl), deco: dmb.build(gl), decoLo: lmb.build(gl), decoT: rmbT ? rmbT.build(gl) : null, decoG: rmbG ? rmbG.build(gl) : null, colliders };
 }
 

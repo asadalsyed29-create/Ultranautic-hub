@@ -384,7 +384,7 @@ void main(){
     return true;
   },
   // put the plain trees and tufts back the way they were (or take them out), by rebuilding the world's tiles
-  rechunk(gm) { if (!gm || !gm.chunks) return; const G = gm.gfx; for (const ch of gm.chunks.values()) { G.free(ch.mesh); G.free(ch.deco); G.free(ch.decoLo); G.free(ch.decoT); G.free(ch.decoG); } gm.chunks.clear(); },
+  rechunk(gm) { if (!gm || !gm.chunks) return; gm.chunkJob = null; const G = gm.gfx; for (const ch of gm.chunks.values()) { G.free(ch.mesh); G.free(ch.deco); G.free(ch.decoLo); G.free(ch.decoT); G.free(ch.decoG); } gm.chunks.clear(); },
   add(t, list, o) { o.matrixAutoUpdate = false; o.updateMatrixWorld(true); this.group.add(o); list.push(o); },
   free(list) { for (const o of list) { if (o.parent) o.parent.remove(o); if (o.geometry && !o.geometry.shared) o.geometry.dispose(); } list.length = 0; },
   drop(t) { t.dead = true; this.free(t.objs); if (t.trees) this.free(t.trees); this.tiles.delete(t.k); },
