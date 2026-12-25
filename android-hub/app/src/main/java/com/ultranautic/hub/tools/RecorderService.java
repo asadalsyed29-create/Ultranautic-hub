@@ -303,7 +303,7 @@ public class RecorderService extends Service {
                     try { crop = new CropGl(inputSurface, w, h, ew, eh, cr); vdSurface = crop.surface; }
                     catch (Exception e) { videoEnc = null; enc.stop(); enc.release(); inputSurface.release(); throw e; }
                 }
-                display = projection.createVirtualDisplay("UltraNautic Tools", w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, vdSurface, null, null);
+                display = projection.createVirtualDisplay("UltraNautic Hub recorder", w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, vdSurface, null, null);
                 videoThread = new Thread(this::drainVideo, "video");
                 videoThread.start();
                 return;
@@ -560,7 +560,7 @@ public class RecorderService extends Service {
         if (display != null && wantVideo) { w = encW; h = encH; } else { w = screenW; h = screenH; }
         try {
             reader = android.media.ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 3);
-            if (display == null) display = projection.createVirtualDisplay("UltraNautic Tools shots", w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.getSurface(), null, null);
+            if (display == null) display = projection.createVirtualDisplay("UltraNautic Hub shots", w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.getSurface(), null, null);
             else display.setSurface(reader.getSurface());
         } catch (Exception e) { shooting = false; Toast.makeText(this, "Screenshot did not work", Toast.LENGTH_SHORT).show(); return; }
         hideBubble(true);

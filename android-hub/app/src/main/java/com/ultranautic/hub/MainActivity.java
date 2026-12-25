@@ -248,6 +248,27 @@ public class MainActivity extends Activity {
         // an update can't be skipped: back in the app without it, it starts again
         else if (mustUpdate && !updating) update();
         else if (System.currentTimeMillis() - lastUpdateCheck > 600000) checkUpdate();
+        if (!mustUpdate && !updating) askRemoveOldTools();
+    }
+
+    // the tools are part of this app now: if the old separate UltraNautic Tools app is still on the phone, offer to
+    // remove it (Android asks "Do you want to uninstall this app?"). Asked once each time the app starts.
+    static boolean askedOldTools;
+    void askRemoveOldTools() {
+        if (askedOldTools) return;
+        try { getPackageManager().getPackageInfo("com.ultranautic.tools", 0); } catch (Exception e) { return; }
+        askedOldTools = true;
+        try {
+            new android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("Remove the old Tools app")
+                .setMessage("The screen recorder and every tool are inside UltraNautic Hub now, on the Tools tab. The old UltraNautic Tools app isn't needed any more.")
+                .setPositiveButton("Remove it", (d, w) -> {
+                    try { startActivity(new Intent(Intent.ACTION_DELETE, Uri.parse("package:com.ultranautic.tools"))); }
+                    catch (Exception e) { Toast.makeText(this, "Remove UltraNautic Tools in your phone's Settings, Apps", Toast.LENGTH_LONG).show(); }
+                })
+                .setNegativeButton("Later", null)
+                .show();
+        } catch (Exception e) { }
     }
     @Override protected void onPause() { super.onPause(); if (web != null) web.onPause(); }
 
