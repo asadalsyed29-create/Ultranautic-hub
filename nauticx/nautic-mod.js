@@ -128,6 +128,21 @@
   // with no spawn pad, you start where the camera is looking, like Test in Nautic Online
   window.BX_MODSPAWNAT = () => { const x = cam.tgt[0], z = cam.tgt[2]; let y = cam.tgt[1]; try { if (M.map) y = M.map.ground(x / K, z / K) * K; } catch (e) { } return [x, y + 1, z]; };
 
+  // the picture of a mod: NauticX's canvas is see-through here, so put the Nautic Online map under it (the pictures came out black)
+  if (!RUN) {
+    const th0 = thumbNow;
+    thumbNow = function () {
+      try {
+        const doc = M.win && M.win.document, mc = doc && [...doc.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0];
+        if (!M.map || !mc) return th0();
+        render(false); // draws the map too, in the same moment, so both canvases still hold this frame
+        const c = document.createElement('canvas'); c.width = 320; c.height = 180; const x = c.getContext('2d');
+        const put = s => { const sw = s.width, sh = s.height, k = Math.max(320 / sw, 180 / sh); x.drawImage(s, (320 - sw * k) / 2, (180 - sh * k) / 2, sw * k, sh * k); };
+        x.fillStyle = '#8fb8e0'; x.fillRect(0, 0, 320, 180); put(mc); put(cv);
+        return c.toDataURL('image/jpeg', 0.62);
+      } catch (e) { console.error('thumb', e); return th0(); }
+    };
+  }
   // ---------- drawing the map from NauticX's camera ----------
   const d2r = Math.PI / 180;
   M.draw = (eye, tgt, fov) => {
@@ -287,7 +302,7 @@
     const s0 = save; save = function () { const r = s0.apply(this, arguments); clearTimeout(syncT); syncT = setTimeout(sync, 1500); return r; };
     function sync() {
       if (G || !S.gameId || /^gal_/.test(S.gameId)) return;
-      try { const L = libGet(), g = L.find(x => x.id === S.gameId); if (!g) return; g.data = snapState(); g.date = Date.now(); g.parts = S.items.filter(o => o.cls === 'Part').length; g.bots = S.items.filter(o => o.cls === 'Bot').length; localStorage.setItem('nauticx-mod-library', JSON.stringify(L)); } catch (e) { }
+      try { const L = libGet(), g = L.find(x => x.id === S.gameId); if (!g) return; g.data = snapState(); g.date = Date.now(); if (M.map) { const t = thumbNow(); if (t) g.thumb = t; } g.parts = S.items.filter(o => o.cls === 'Part').length; g.bots = S.items.filter(o => o.cls === 'Bot').length; localStorage.setItem('nauticx-mod-library', JSON.stringify(L)); } catch (e) { }
     }
   }
   // File menu: play the mod in the real game (just you, nothing saved)

@@ -601,7 +601,7 @@
     const VN = { public: 'Shows in the server list for everyone.', link: 'Not in the list. Anyone with the link can join.', private: 'Not in the list. People need the link and the password.' };
     const visNote = el('p', 'srvNote', VN[vis]); body.append(seg, visNote, pwi);
     body.append(el('label', 'srvLbl', 'Mods'));
-    const myMods = Object.values(ModKit.loadAll().mods).sort((a, b) => (b.edited || 0) - (a.edited || 0)), picked = new Set();
+    const myMods = Object.values(ModKit.loadAll().mods).filter(m => m.nauticx).sort((a, b) => (b.edited || 0) - (a.edited || 0)), picked = new Set();
     if (!myMods.length) body.append(el('p', 'srvNote', 'No mods yet. Make some in the Mods tab of UltraNautic Hub.'));
     for (const m of myMods) { const r = el('label', 'srvMod'); const c = el('input'); c.type = 'checkbox'; c.onchange = () => c.checked ? picked.add(m.id) : picked.delete(m.id); r.append(c, el('span', '', m.name)); body.append(r); }
     const make = el('button', 'big', 'Make server');
