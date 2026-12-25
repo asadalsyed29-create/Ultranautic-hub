@@ -204,6 +204,9 @@ button.xc.xsel{background:#81b64c;color:#fff}
 .xm.bsel{background:rgba(129,182,76,.45);box-shadow:inset 0 0 0 3px #81b64c}
 .xm.bsel b{position:absolute;right:3px;top:1px;font:800 12px/1 sans-serif;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
 .vwho{align-items:center;margin:8px 6px 0}.vwho span{width:100%;color:#bdbcb8;font-size:13px;font-weight:600;margin-bottom:2px}
+canvas.vdg{width:100%;height:100%;border-radius:4px;display:block}
+canvas.vdgb{width:100%;aspect-ratio:1;border-radius:6px;display:block}
+.vbig canvas.vdgb{width:100%;height:100%}
 </style></head><body>
 <div id="app">
   <div class="pbar"><div class="av" id="topAv"></div><div class="pinfo"><div style="display:flex;align-items:center"><div class="pname" id="topName"></div><span class="think" id="topThink">thinking…</span></div><div class="caps" id="topCaps"></div></div></div>
@@ -1645,7 +1648,7 @@ $('setBody').addEventListener('click',function(e){var t=e.target,b;
         if(act==='clearAll'||(act==='clearW'&&pv>0)||(act==='clearB'&&pv<0))G.b[i]=0;if(act==='swapCol')G.b[i]=-pv}render();saveGame();toast('Done')}
     if(act==='saveStart'){S.board.custom={W:G.W,H:G.H,b:Array.from(G.b),turn:G.turn,vd:G.vd?Array.from(G.vd):null,ro:G.ro||0,ex:exRows()};S.board.start='custom';save();drawTab();toast('Saved as your starting position')}}});
 $('setBody').addEventListener('input',function(e){var t=e.target,k;
-  var vsk={vbSearch:'bq',vrSearch:'rq',vmSearch:'mq',vpSearch:'pq'}[t.id];if(vsk){vFilter[vsk]=t.value;vFilter.bn=48;vFilter.rn=40;vFilter.mn=24;vFilter.pn=40;var pos=t.selectionStart,tid=t.id,st=$('setBody').scrollTop;drawTab();var s2=$(tid);if(s2){s2.focus();try{s2.setSelectionRange(pos,pos)}catch(_){}}$('setBody').scrollTop=st;return}
+  var vsk={vbSearch:'bq',vrSearch:'rq',vmSearch:'mq',vpSearch:'pq',vgSearch:'gq',vsSearch:'sq'}[t.id];if(vsk){vFilter[vsk]=t.value;vFilter.inn=64;vFilter.bn=48;vFilter.rn=40;vFilter.mn=24;vFilter.pn=40;var pos=t.selectionStart,tid=t.id,st=$('setBody').scrollTop;drawTab();var s2=$(tid);if(s2){s2.focus();try{s2.setSelectionRange(pos,pos)}catch(_){}}$('setBody').scrollTop=st;return}
   if(t.id==='ruleBox'){S.ruleText=t.value;$('ruleCheck').innerHTML=ruleCheckHTML(parseRules(t.value));syncRules();save();return}
   if((k=t.getAttribute('data-rng'))){setk(k,+t.value);var o=$('setBody').querySelector('[data-rv="'+k+'"]');if(o)o.textContent=t.value+(/speed/.test(k)?'ms':'%')}
   if((k=t.getAttribute('data-txt'))){setk(k,t.value)}
@@ -3261,22 +3264,22 @@ function vDrawSvg(id){var D=VDRAW[id]||vAutoSpec(id);if(!D)return '';var h='<svg
     else if(p[0]==='m')h+='<g transform="translate('+(x-s/2)+' '+(y-s/2)+') scale('+(s/24)+')">'+VM[p[1]]+'</g>';
     else if(p[0]==='g')h+=vMaskSvg(p[1],x,y,s)}
   return h+'</svg>'}
-function vCard(id){return '<button class="mate'+(S.board.start==='variant'&&S.variant===id?' von':'')+'" data-var="'+id+'">'+(VDRAW[id]?'<i class="vbig">'+vDrawSvg(id)+'</i>':'<canvas data-vc="'+id+'" width="160" height="160"></canvas>')+'<b>'+esc(vName(id))+'</b><small>'+esc(vDesc(id))+'</small></button>'}
+function vCard(id){return '<button class="mate'+(S.board.start==='variant'&&S.variant===id?' von':'')+'" data-var="'+id+'">'+dgCardArt(id)+'<b>'+esc(vName(id))+'</b><small>'+esc(vDesc(id))+'</small></button>'}
 function vMore(key,left){return left>0?'<button class="btn" data-vmore="'+key+'" style="width:100%;margin:6px 0 14px">Show more ('+left+' left)</button>':''}
 function vChipRow(key,list,cur,all){var c='<div class="vcats"><button data-vf="'+key+':" class="'+(!cur?'on':'')+'">'+all+'</button>';list.forEach(function(x){c+='<button data-vf="'+key+':'+esc(x)+'" class="'+(cur===x?'on':'')+'">'+esc(x)+'</button>'});return c+'</div>'}
 function vMixAt(i){var NS=VSHAPES.length,NR=VRULES.length-1;return VSHAPES[(i*7919+13)%NS].k+'.'+VARMIES[(i*31+5)%VARMIES.length].k+'.'+VRULES[1+(i*104729+7)%NR].k}
 function variantsUI(){var nb=VSHAPES.filter(function(s){return s.c!=='Sizes'}).length,nr=VRULES.length-1,h='<div style="color:#bdbcb8;font-weight:600;font-size:14px;padding:6px 0">'+nb+' boards that all have a different shape, and '+nr+' rules that each change the game in their own way. Pick one to start a new game with it. You can still change anything in the other settings afterwards.</div>';
   var T=vFilter.tab;if(T!=='hm')h='';var vw=S.vWho||'both';h='<div class="vcats vwho"><span>New moves and powers work for</span>'+[['both','Both'],['you','Only me'],['bot','Only the bot']].map(function(o){return '<button data-vwho="'+o[0]+'" class="'+(vw===o[0]?'on':'')+'">'+o[1]+'</button>'}).join('')+'</div>'+h;
-  if(T==='hm'){var hc=vFilter.hc,HL=(!hc||hc==='Specials'?HANDMADE.map(function(H){return 'hm.'+H.k}):[]).concat(hc==='Specials'?[]:IDEAS.filter(function(I){return !hc||I.g===hc}).map(function(I){return 'id.'+I.k}));
-  h+=vChipRow('hc',['Specials','Pieces','Powers','Turns','Squares','Boards','Setups','Events','Only'],hc,'All')+'<div style="color:#9e9c98;font-size:12.5px;font-weight:700;margin:4px 0">'+HL.length+' variants</div><div class="mates">';HL.slice(0,vFilter.inn).forEach(function(id){h+=vCard(id)});h+='</div>'+vMore('i',HL.length-vFilter.inn)}
-  if(T==='squares'){h+='<div class="sub">New kinds of squares</div><div class="mates">';Object.keys(GEO.BOARDS).forEach(function(k){var B=GEO.BOARDS[k];h+='<button class="mate" data-geo="'+k+'"><canvas data-gc="'+k+'" width="160" height="160"></canvas><b>'+B.n+'</b><small>'+B.d+'</small></button>'});h+='</div>';
-  h+='<div class="sub">Real boards</div><div class="vchips"><span style="color:#bdbcb8;font-weight:600;align-self:center;padding-right:4px">Thickness</span>';for(var ti=1;ti<=5;ti++)h+='<button data-vt="'+ti+'" class="'+(vFilter.t===ti?'on':'')+'">'+ti+'</button>';h+='</div><div class="mates">'+vCard('rdiag'+vFilter.t+'.std.')+vCard('rx'+vFilter.t+'.std.')+vCard('rplus'+vFilter.t+'.std.')+'</div>'}
+  if(T==='hm'){var hc=vFilter.hc,gq=(vFilter.gq||'').toLowerCase(),gm=function(o){return !gq||(o.n+' '+o.d+' '+(o.g||'')).toLowerCase().indexOf(gq)>=0},HL=(!hc||hc==='Specials'?HANDMADE.filter(gm).map(function(H){return 'hm.'+H.k}):[]).concat(hc==='Specials'?[]:IDEAS.filter(function(I){return (!hc||I.g===hc)&&gm(I)}).map(function(I){return 'id.'+I.k}));
+  h+='<input id="vgSearch" class="vsearch" placeholder="Search games" value="'+esc(vFilter.gq||'')+'">'+vChipRow('hc',['Specials','Pieces','Powers','Turns','Squares','Boards','Setups','Events','Only'],hc,'All')+'<div style="color:#9e9c98;font-size:12.5px;font-weight:700;margin:4px 0">'+HL.length+' variants</div><div class="mates">';HL.slice(0,vFilter.inn).forEach(function(id){h+=vCard(id)});h+='</div>'+vMore('i',HL.length-vFilter.inn)}
+  if(T==='squares'){var sq0=(vFilter.sq||'').toLowerCase();h+='<input id="vsSearch" class="vsearch" placeholder="Search squares" value="'+esc(vFilter.sq||'')+'"><div class="sub">New kinds of squares</div><div class="mates">';Object.keys(GEO.BOARDS).forEach(function(k){var B=GEO.BOARDS[k];if(sq0&&(B.n+' '+B.d).toLowerCase().indexOf(sq0)<0)return;h+='<button class="mate" data-geo="'+k+'"><canvas data-gc="'+k+'" width="160" height="160"></canvas><b>'+B.n+'</b><small>'+B.d+'</small></button>'});h+='</div>';
+  if(!sq0||/real|diagonal|plus|line|x board|cross|thick/.test(sq0)){h+='<div class="sub">Real boards</div><div class="vchips"><span style="color:#bdbcb8;font-weight:600;align-self:center;padding-right:4px">Thickness</span>';for(var ti=1;ti<=5;ti++)h+='<button data-vt="'+ti+'" class="'+(vFilter.t===ti?'on':'')+'">'+ti+'</button>';h+='</div><div class="mates">'+vCard('rdiag'+vFilter.t+'.std.')+vCard('rx'+vFilter.t+'.std.')+vCard('rplus'+vFilter.t+'.std.')+'</div>'}}
   if(T==='boards'){var bq=vFilter.bq.toLowerCase(),BL=VSHAPES.slice().sort(function(x,y){return BCATS.indexOf(x.c)-BCATS.indexOf(y.c)}).filter(function(s){return(!vFilter.bc||s.c===vFilter.bc)&&(!bq||(s.n+' '+s.d+' '+s.c).toLowerCase().indexOf(bq)>=0)});
   h+='<div class="sub">Boards</div><input id="vbSearch" class="vsearch" placeholder="Search boards" value="'+esc(vFilter.bq)+'">'+vChipRow('bc',BCATS.filter(function(c){return c!=='Your ideas'}),vFilter.bc,'All boards');
   h+='<div style="color:#9e9c98;font-size:12.5px;font-weight:700;margin:4px 0">'+(vFilter.bc==='Sizes'?BL.length+' older boards that only change the size':!vFilter.bc&&!bq?nb+' boards, then '+(BL.length-nb)+' older ones that only change the size':BL.length+' boards')+'</div><div class="mates">';BL.slice(0,vFilter.bn).forEach(function(s){h+=vCard(s.k+'.std.')});h+='</div>'+vMore('b',BL.length-vFilter.bn)}
   if(T==='rules'){var rq=vFilter.rq.toLowerCase(),RL=VRULES.filter(function(r){return r.k&&(!vFilter.rg||r.g===vFilter.rg)&&(!rq||(r.n+' '+r.d+' '+r.g).toLowerCase().indexOf(rq)>=0)});
   h+='<div class="sub">Rules</div><input id="vrSearch" class="vsearch" placeholder="Search rules" value="'+esc(vFilter.rq)+'">'+vChipRow('rg',RGROUPS,vFilter.rg,'All rules');
-  h+='<div style="color:#9e9c98;font-size:12.5px;font-weight:700;margin:4px 0">'+RL.length+' rules, played on the classic board</div><div class="vrules">';RL.slice(0,vFilter.rn).forEach(function(r){var id='classic.std.'+r.k;h+='<button class="vrule'+(S.board.start==='variant'&&S.variant===id?' von':'')+'" data-var="'+id+'"><i class="vdi">'+vDrawSvg(id)+'</i><span><b>'+esc(r.n)+'</b><small>'+esc(r.g)+': '+esc(r.d)+'</small></span></button>'});h+='</div>'+vMore('r',RL.length-vFilter.rn)}
+  h+='<div style="color:#9e9c98;font-size:12.5px;font-weight:700;margin:4px 0">'+RL.length+' rules, played on the classic board</div><div class="vrules">';RL.slice(0,vFilter.rn).forEach(function(r){var id='classic.std.'+r.k;h+='<button class="vrule'+(S.board.start==='variant'&&S.variant===id?' von':'')+'" data-var="'+id+'"><i class="vdi">'+dgCanvas(id)+'</i><span><b>'+esc(r.n)+'</b><small>'+esc(r.g)+': '+esc(r.d)+'</small></span></button>'});h+='</div>'+vMore('r',RL.length-vFilter.rn)}
   if(T==='mix'){var mid=vFilter.ms+'.'+vFilter.ma+'.'+vFilter.mr,MP=vParts(mid);
   h+='<div class="sub">Mix</div><div style="color:#bdbcb8;font-size:13.5px;margin-bottom:6px">Put any board, army and rule together.</div><div class="vmix"><div class="mates">'+vCard(mid)+'</div><div class="vmixb">';
   [['s','Board',MP.s?MP.s.n:''],['a','Pieces',MP.a?MP.a.n:''],['r',vFilter.mr&&vFilter.mr.indexOf('+')>=0?'Rules':'Rule',MP.r&&MP.r.k?MP.r.n:'Normal rules']].forEach(function(x){h+='<button class="btn vpk'+(vFilter.pk===x[0]?' on':'')+'" data-vpk="'+x[0]+'"><span>'+x[1]+'</span>'+esc(x[2])+'</button>'});h+='</div></div>';
@@ -3286,7 +3289,7 @@ function variantsUI(){var nb=VSHAPES.filter(function(s){return s.c!=='Sizes'}).l
   h+='<div class="sub">Mixed games</div><input id="vmSearch" class="vsearch" placeholder="Search mixed games" value="'+esc(vFilter.mq)+'"><div class="mates">';ML.slice(0,vFilter.mn).forEach(function(id){h+=vCard(id)});h+='</div>'+(ML.length>vFilter.mn?'<button class="btn" data-vmore="m" style="width:100%;margin:6px 0 14px">Show more</button>':'')}
   if(S.board.start==='variant')h+='<button class="btn" data-vback="1" style="width:100%;margin:6px 0 14px">Back to the Universe board</button>';
   return h}
-function drawVMini(){$('setBody').querySelectorAll('[data-gc]').forEach(function(c){GEO.preview(c.getAttribute('data-gc'),c)});$('setBody').querySelectorAll('[data-vc]').forEach(function(c){var id=c.getAttribute('data-vc'),P=vParts(id),sh=P.s,x=c.getContext('2d'),W=sh.W,H=sh.H,z=Math.floor(160/Math.max(W,H)),ox=(160-W*z)/2,oy=(160-H*z)/2;
+function drawVMini(){dgDrawAll($('setBody'));$('setBody').querySelectorAll('[data-dgg]').forEach(function(c){dgGame(c,c.getAttribute('data-dgg'))});$('setBody').querySelectorAll('[data-gc]').forEach(function(c){GEO.preview(c.getAttribute('data-gc'),c)});$('setBody').querySelectorAll('[data-vc]').forEach(function(c){var id=c.getAttribute('data-vc'),P=vParts(id),sh=P.s,x=c.getContext('2d'),W=sh.W,H=sh.H,z=Math.floor(160/Math.max(W,H)),ox=(160-W*z)/2,oy=(160-H*z)/2;
     var m=vMask(sh),g={W:W,H:H,b:new Int16Array(W*H),mv:new Uint8Array(W*H)};if(m.indexOf(0)>=0)g.vd=m.map(function(v){return v?0:1});vPut(g,m,{s:P.s,a:P.a.row?P.a:VARMIES[0]});if(P.r&&P.r.p){g.vd=m.map(function(v){return v?0:1});for(var qq=0;qq<m.length;qq++)if(!m[qq])g.b[qq]=WALL;P.r.p(g,{})}x.fillStyle='#262421';x.fillRect(0,0,160,160);
     for(var y=0;y<H;y++)for(var xx=0;xx<W;xx++){var q=y*W+xx;if(!m[q])continue;var px=ox+xx*z,py=oy+(H-1-y)*z;x.fillStyle=g.tr&&g.tr[q]?(g.tr[q]===1?((xx+y)%2?'#68b0d6':'#3e86b8'):((xx+y)%2?'#e2622a':'#b23416')):P.s.th==='space'?((xx+y)%2?'#343468':'#1c1c42'):(xx+y)%2?LIGHT:DARK;x.fillRect(px,py,z,z);var v=g.b[q];
       if(v){var im=new Image();im.src=img(v);(function(im,px,py){var dr=function(){x.drawImage(im,px,py,z,z)};if(im.complete)dr();else im.onload=dr})(im,px,py)}}})}
@@ -3785,6 +3788,370 @@ $('bench').addEventListener('click',function(e){var b=e.target.closest('[data-bn
   else if(a==='clear')bench.sel=[];
   else if(a==='craft'){var r=benchMove();if(r.m){bench.sel=[];bench.on=false;tryMove([r.m]);return}}
   render();bars()});
+// ---------- every game that changes the rules is also a rule ----------
+(function(){var skip={straightpawn:1,noback:1,dlc:1,gravity:1,lavawater:1,water:1,lava:1,holes:1,hole:1,rocks:1,edges:1,darksq:1,cube:1},cats={Pieces:1,Powers:1,Turns:1,Events:1,Squares:1},seen={},n=0;
+  IDEAS.forEach(function(I){if(!I.set||!cats[I.g]||skip[I.k]||seen[I.k])return;seen[I.k]=1;var k='g_'+I.k;
+    VRULES.push({k:k,g:'From games',n:I.n,d:I.d,f:function(S,C){I.set(S,C)}});var D=VDRAW['id.'+I.k]||I.ic;if(D)VDRAW['classic.std.'+k]=D;n++});
+  if(n)RGROUPS.push('From games')})();
+
+// Diagram for each rule: a small board showing the rule happening. a1 is bottom-left.
+// Qw@c3 piece, ~Qw@c3 faded piece, >c3e5 arrow, >!c3e5 red arrow, >~c3e5 grey dashed arrow, .c4 move dot, (d4) capture ring,
+// #y:c3,d4 tinted squares (y yellow, g green, r red, b blue, o gold, k dark, w water, l lava, s sand, i ice), !boom@d4 icon, !t3@e5 text, n=4 board size
+var DSPEC={
+'x:check3':'Qw@b2 Kb@d4 >b2d4 !t3@e5 #r:d4',
+'x:check5':'Rw@a4 Kb@d4 >a4d4 !t5@e5 #r:d4',
+'x:extinct':'Nw@b2 ~Nb@d3 ~Nb@c5 !cross@d3 !cross@c5 Kb@e5',
+'x:bare':'Kb@c4 Kw@c2 Qw@a3 !cross@c4 #r:c4',
+'x:royalq':'Qb@d4 Rw@d1 >d1d4 !crown@d4 #r:d4',
+'x:flag':'Nw@b3 !flag@c5 >b3c5 #o:c5',
+'x:points':'Qb@b4 Rb@d4 Nb@e2 !t9@b5 !t5@d5 !t3@e3',
+'x:most':'Pw@a2 Pw@b2 Nw@c1 Bw@d2 Pb@b4 Rb@d5 !clock@e1',
+'x:mchk':'Qw@a2 Kb@d5 >a2d5 !clock@e1 #r:d5',
+'x:nochk':'Qw@b2 Kb@e5 >!b2e5 !cross@d4',
+'x:lives':'Kb@c4 ~Kb@d5 >~c4d5 !heart@e5 Qw@a4',
+'x:ten':'Rw@a3 Pb@c3 Pb@e3 >a3c3 !t10@e5',
+'x:pmarch':'Pw@a3 Pw@b3 Pw@c4 Pw@d3 Pw@e4 #g:a3,b3,c3,d3,e3,a4,b4,c4,d4,e4,a5,b5,c5,d5,e5 >c2c4',
+'x:surv':'Kw@c2 Qb@b5 Qb@e4 !clock@e1',
+'x:nok':'Rw@a3 Kb@d3 >a3d3 (d3)',
+'x:fort':'Kw@c4 Rw@b4 Nw@d4 Pw@c3 #g:a3,b3,c3,d3,e3,a4,b4,c4,d4,e4,a5,b5,c5,d5,e5',
+'x:mid':'Nw@b2 Pw@c3 Pb@c4 Bw@d3 #o:b2,c2,b3,c3 n=4',
+'x:nodraw':'Kw@a1 Qb@c2 Kb@c4 !crown@c4',
+'x:must':'Rw@a3 Pb@d3 Pb@a5 >a3d3 #g:d3 !cross@a4',
+'x:kami':'Rw@b2 Pb@b4 >b2b4 !boom@b4',
+'x:circe':'Rw@b2 Nb@b4 >b2b4 ~Nb@b5 >~b4b5',
+'x:acirce':'Nw@c2 Pb@d4 >c2d4 >~d4c2',
+'x:andr':'Bw@b2 Pb@d4 >b2d4 ~Bb@d4',
+'x:drop':'Nw@c3 !plus@c3 #g:c3 Pb@d5 Kb@e5',
+'x:chain':'Rw@a1 Pb@a3 Pb@c3 Pb@c5 >a1a3 >a3c3 >c3c5',
+'x:jump':'Pw@b2 Pb@c3 >b2d4 .d4 !cross@c3',
+'x:patrol':'Bw@b2 Nw@a4 Pb@d4 >b2d4 #g:b2',
+'x:madr':'Bw@b2 Bb@d4 !ice@b2 !ice@d4',
+'x:peace':'Rw@a3 Pb@d3 >!a3d3 !t10@e5',
+'x:even':'Nw@b2 Nb@c4 Qb@d3 >b2c4 >!b2d3',
+'x:sew':'Rw@a2 Nb@a4 Qb@d2 >a2a4 >!a2d2',
+'x:wes':'Nw@b2 Qb@c4 Pb@d3 >b2c4 >!b2d3',
+'x:crack':'Bw@b2 Rb@d4 >b2d4 >~d4b2 !crack@d4',
+'x:shieldp':'Rb@c4 Pb@c3 Rw@c1 >!c1c4 !shield@c4',
+'x:back':'Rw@c4 Pb@c2 Pb@c5 >c4c2 >!c4c5',
+'x:again':'Nw@b1 Pb@c3 >b1c3 Bw@e1 >e1c3 !t2@e5',
+'x:hungry':'Kw@c1 Pw@a2 !t6@e5 !clock@e4 !cross@a2',
+'x:revive':'~Nw@b1 !plus@b1 !t10@e5',
+'x:spread':'Rw@a3 Pb@c3 Pb@d3 Pb@c4 >a3c3 !boom@c3 #r:d3,c4',
+'x:recruit':'Nw@b2 Pb@c4 >~b2c4 ~Pw@c4',
+'x:monster':'Kw@c1 Pw@b2 Pw@c2 Pw@d2 Qb@a5 Rb@e5 !t2@e3',
+'x:botx2':'Nb@c5 >c5d3 >d3e1 !t2@a1',
+'x:die':'Nw@b1 Bw@d1 Pw@c2 !die@e5 #g:b1',
+'x:annan':'Pw@c2 Rw@c1 .c3 .c4 .c5 .b2 .a2 .d2 .e2',
+'x:relay':'Nw@c2 Pw@d2 .c4 .e4 .b3 >d2e4',
+'x:surround':'Pb@c3 Rw@b3 Rw@d3 Nw@c2 Bw@c4 !cross@c3',
+'x:aval':'Pb@c3 Pb@d4 >~c3c2 >~d4d3 Kw@a1',
+'x:copy':'Nw@b1 Nb@d5 >b1c3 >d5c3',
+'x:guard':'Kw@c2 Rw@d2 Qb@d5 >!d5d2 !shield@d2',
+'x:kfreeze':'Kw@c2 Nb@d3 !ice@d3',
+'x:ice':'Rw@a3 >a3e3 .e3 #i:b3,c3,d3,e3',
+'x:pback':'Pw@c4 .c3 .c5 #g:a3,b3,c3,d3,e3,a4,b4,c4,d4,e4,a5,b5,c5,d5,e5',
+'x:swapsd':'Qw@b2 Qb@d4 !swap@c3 !t20@e5',
+'x:k2':'Kw@c2 Pb@c4 >c2c4 (c4)',
+'x:leap':'Rw@a3 Pw@b3 >a3c3 .c3 .d3 .e3',
+'x:small':'Pw@b2 Kw@d1 >b2b3 >d1d2',
+'x:twins':'Nw@b1 Nw@d1 >b1c3 >d1e3 n=5',
+'x:alt':'Pw@b2 Nw@d1 >b2b3 >d1e3 !t2@e5',
+'x:nosame':'Nw@c3 >!c3d5 ~Nw@b1 >~b1c3',
+'x:fcastle':'Kw@c1 Rw@a3 !swap@b2',
+'x:rubber':'Rw@a1 ~Rw@a5 >a1a5 >~a5a4 Rw@a4',
+'x:push':'Pw@c2 Nb@c3 >c3c4 ~Nb@c4',
+'x:mud':'Qw@c3 Pb@d4 .c4 .b4 .b3 .b2 .c2 .d2 .d3 (d4)',
+'x:mom':'Pw@c3 ~Pw@c2 >c3c5 .c4 .c5',
+'x:legk':'Nw@b1 Pw@b2 Pw@c1 >!b1c3',
+'x:tp':'Bw@a1 >~a1d4 .d4',
+'x:magnet':'Kw@c1 Nb@c4 >~c4c3',
+'x:heavyq':'Qw@c3 !zz@c3 ~Qw@a1 >~a1c3',
+'x:mines':'Nw@b1 >b1c3 !mine@c3 !boom@c3',
+'x:gold':'Pw@c3 >c2c3 #o:c3 ~Qw@c3',
+'x:reinf':'Pw@b2 !plus@b2 !t10@e5',
+'x:fog':'Kw@b1 Nw@c2 #k:a4,b4,c4,d4,e4,a5,b5,c5,d5,e5',
+'x:blind':'~Kw@b1 ~Nw@c2 ~Pw@d2 Kb@d5 !eyeoff@a5',
+'x:hq':'Pw@c2 ~Qw@c2 !q@c3',
+'x:pocket':'Nw@c3 !plus@c3 #g:c3',
+'x:gas':'Rw@c3 #k:b2,c2,d2,b3,c3,d3,b4,c4,d4 !cloud@c4 !lock@c3',
+'x:quake':'Nw@c3 Pw@b2 >~c3d4 >~b2a2',
+'x:lostp':'Pw@c4 >c4c5 ~Nw@a1 Nw@c5',
+'x:lone':'Kw@c3 !t3@e5 Rw@a1',
+'x:haunt':'Nw@c3 Pb@d5 >c3d5 !lock@d5 !t2@e3',
+'x:shy':'Qb@c3 Nw@a1 #r:b2,c2,d2,b4,c4,d4,b3,d3',
+'x:lazy':'Rw@a1 !zz@a1 !clock@e5',
+'x:night':'Kw@b1 #k:a3,b3,c3,d3,e3,a4,b4,c4,d4,e4,a5,b5,c5,d5,e5 !moon@d4',
+'x:meteor':'Nb@c4 Pw@d3 #r:c3,d3,c4,d4 !boom@c4',
+'x:bonus':'Nw@b1 >b1c3 >c3e4 !t7@e1',
+'x:market':'Pw@c4 !swap@d4 Nw@e4',
+'x:tide':'Pw@a2 Pw@e2 #w:a1,a2,a3,a4,a5,e1,e2,e3,e4,e5',
+'x:wind':'Nw@b2 Pw@c4 >~b2c2 >~c4d4',
+'x:lucky':'Nw@b1 >b1c3 !star@c3 #o:c3',
+'x:mflip':'Nw@b1 ~Nw@d1 >~b1d1 !swap@c3',
+'x:reshuf':'Rw@a1 Nw@b1 Bw@c1 Qw@d1 !swap@c3',
+'x:comeback':'Qw@c3 !plus@c3 !t30@e5',
+'x:tbomb':'Nb@c3 Pw@b3 Pw@d4 !boom@c3 #r:b2,c2,d2,b3,d3,b4,c4,d4',
+'x:boxes':'Nw@b1 >b1c3 !box@c3',
+'x:icy':'Nw@c3 #i:b2,c2,b3,c3 !ice@c3 n=4',
+'x:speedsq':'Nw@b1 >b1c3 >c3d5 #g:c3',
+'x:shields':'Rw@a3 Nb@d3 >a3d3 >~d3a3 !shield@d3',
+'x:slide':'Pw@a3 Nw@c3 Pb@e3 >~a3b3 >~c3d3 >~e3a3',
+'x:sand':'Nw@c3 #s:b2,c2,b3,c3 !t2@c4 n=4',
+'x:supply':'Bw@c3 !plus@c3 Kw@a1',
+'x:buddy':'Nw@b1 Pw@b2 >b1c3 Bw@e1 !lock@e1',
+'x:together':'Nw@b2 Nw@c2 >b2b5 >c2e4',
+'x:escort':'Kw@c1 Rw@b1 >c1c3 .c3',
+'x:linked':'Nw@b1 Nw@e1 Qb@b3 >b3b1 !cross@e1',
+'x:passq':'Qw@c2 Nw@d2 >d2d5 .d5',
+'x:pwall':'Pw@b3 Pw@c3 Pw@d3 Qb@c5 >!c5c3 !shield@c3',
+'x:sac':'Pw@b2 !cross@b2 Nw@d1 >d1e3 !t2@e5',
+'x:heal':'Bw@b2 Nb@d4 Pw@c3 >d4c3 ~Pw@a3 >~c3a3',
+'x:form':'Pw@b2 Bw@c3 Nw@d4 >b2b3 >c3c4 >d4d5',
+'x:lonely':'Pb@d4 Pw@c3 >c3d4 (d4) !t!@e5',
+'x:coin':'Nw@b2 Pb@c4 >b2c4 !coin@d4',
+'x:luckyp':'Pw@b3 Pb@c4 >b3c4 !star@c5 ~Qw@c4',
+'x:wild':'Nw@c2 >c2c5 >c2e4 !star@c2 #o:c2',
+'x:roll':'Rw@a2 >a2d2 !die@e5 .d2',
+'x:rup':'Pw@c4 >c4c5 !q@c5',
+'x:moody':'Kb@c5 !die@e5 !t?@a5',
+'x:gamble':'Rw@b2 !coin@c3 Qb@d5',
+'x:cards':'Nw@b1 Bw@d1 !card@b3 #g:b1',
+'x:rstart':'Rw@d1 Nw@a2 Kw@c1 Bw@e2 Qw@b1 !swap@c3',
+'x:ldip':'!box@c3 Nw@c3 !plus@c4',
+'x:hidek':'Pb@b4 Pb@c4 Pb@d4 !q@c5 Kw@c1',
+'x:spy':'Nb@c4 !eye@c4 #g:c4',
+'x:disg':'Pb@c4 ~Qb@c4 !q@c5',
+'x:invis':'Kw@a1 Rw@b2 ~Nb@c4 ~Qb@d5 !eyeoff@e5',
+'x:goal':'Nw@b2 >b2c4 #o:c4 !eye@c4',
+'x:decoy':'Kb@b4 Kb@d4 !q@b5 !q@d5 Qw@c1',
+'x:traps':'Nb@c5 >c5d3 !trap@d3',
+'x:mirage':'~Qb@c4 Kb@e5 !q@c5',
+'x:masked':'Nb@c4 ~Qb@c4 >c4d2 !q@c5',
+'x:shadowk':'~Nb@b4 Nb@d4 !q@b5',
+'x:aging':'Qw@b2 >~b2d2 Rw@d2',
+'x:growup':'Pw@b2 >~b2d2 Nw@d2 !t15@e5',
+'x:rush':'Pw@c3 .b2 .c2 .d2 .b3 .d3 .b4 .c4 .d4 !t30@e5',
+'x:slow':'Pw@c2 Nw@b1 >c2c3 !lock@b1',
+'x:cdown':'Qw@b2 Rb@d4 !clock@c3 !t50@e5',
+'x:latek':'Kw@c1 !lock@c1 !clock@e5',
+'x:rewind':'Nw@c3 ~Nw@b1 >~c3b1',
+'x:ff':'Nw@b1 >b1c3 >c3e4 !t2@e1',
+'x:jail':'~Rw@a1 !lock@a1 !t8@e5',
+'x:repeat':'Nw@b1 ~Nw@c3 >b1c3 >~c3b1 !cross@e5',
+'x:warrior':'Kw@c3 .c4 .c5 .d4 .e5 .b4 .a5 .c2 .c1 .d3 .e3 .b3 .a3 .d2 .e1 .b2 .a1',
+'x:kswap':'Kw@c1 Nw@c3 !swap@c2',
+'x:heavyk':'Kw@c2 !zz@c2 ~Kw@c1 >~c1c2',
+'x:heir':'Qw@c3 ~Kw@c1 !cross@c1 !crown@c3',
+'x:ghostk':'Kw@c1 Pw@c2 >c1c3 .c3',
+'x:krun':'Kw@c2 >c2d3 !clock@e5',
+'x:exile':'Kw@a1 Rw@c1 !cross@b1',
+'x:orders':'Kw@c1 Rw@b1 Pw@b2 >b1b4 .b4',
+'x:twink':'Kw@b1 Kw@d1 Rb@a5 Rb@e5',
+// effects from the Special rules and the games
+'fx:boom':'Rw@a3 Nb@c3 >a3c3 !boom@c3 #r:b2,c2,d2,b4,c4,d4,d3',
+'fx:boomS':'Rw@a3 Nb@c3 >a3c3 !boom@c3 #r:b2,c2,d2,b4,c4,d4,d3',
+'fx:become':'Nw@b2 Qb@c4 >b2c4 ~Qw@c4',
+'fx:turn':'Pw@c3 >c3c4 !swap@d4',
+'fx:tired':'Rw@c3 !zz@c3 ~Rw@a3 >~a3c3',
+'fx:hero':'Pw@b3 Rb@c4 >b3c4 ~Qw@c4',
+'fx:trail':'Rw@d3 ~Rw@a3 >a3d3 !wall@b3 !wall@c3',
+'fx:ruins':'Nw@c3 >b1c3 !wall@b1',
+'fx:shoot':'Rw@a3 Nb@d3 >a3d3 !bolt@d3',
+'fx:breed':'Nw@b1 >b1c3 ~Nw@b1 !plus@b1',
+'fx:craft2':'Pw@a2 Pw@b2 Pw@c2 Pw@d2 Qw@e2 >c2c4 !greatpawn@c4',
+'fx:combine':'Nw@b2 Bw@c3 >b2c3 !plus@c4',
+'fx:upg':'Nw@c3 >~c3c3 !up@c4',
+'fx:evo':'Pw@b2 >~b2d2 Nw@d2 !up@c3',
+'fx:evos':'Pw@b2 >~b2d2 Nw@d2 !up@c3',
+'fx:weak':'Qw@b2 >~b2d2 Rw@d2',
+'fx:rnd':'Nw@b2 Pb@c4 >b2c4 !q@c5',
+'fx:opq':'Qw@c3 .a1 .e1 .a5 .e5 .b5 .d1 .a3 .e2',
+'fx:magic':'Nw@b2 Bw@d4 !swap@c3',
+'fx:swap':'Nw@b2 Bw@d4 >b2d4 >d4b2',
+'fx:burn':'Rw@a3 Nb@c3 >a3c3 !fire@c3 !fire@c4 !fire@c2 !fire@d3',
+'fx:grab':'Rw@a3 Nb@d3 >d3b3',
+'fx:cool':'Rw@c3 !clock@c3 !t3@d4',
+'fx:lim':'Qw@c3 .c4 .c5 .d4 .e5 .d3 .e3 .b3 .a3 .b2 .a1 .c2 .c1 .b4 .a5 .d2 .e1 n=5',
+'fx:shrink':'Rw@a3 .b3 .c3 .d3 !clock@e5',
+'fx:bounce':'Bw@a1 >a1d4 >d4b5',
+'fx:multi':'Nw@b1 >b1c3 >c3e4 !t2@e1',
+'fx:prog':'Pw@a2 Pw@b2 Pw@c2 >a2a3 >b2b3 >c2c3 !t3@e1',
+'fx:anti':'Rw@a3 Pb@d3 >a3d3 #g:d3 !cross@a5',
+'fx:wrap':'Rw@b3 >b3a3 >~e3d3 .e3 .d3',
+'fx:del':'Nw@c3 >b1c3 !hole@b1',
+'fx:grav':'Pw@c5 >~c5c2 Pw@c1',
+// board events
+'ev:botElo':'Kb@c4 !t?@e5',
+'ev:botAnywhere':'Nb@b5 >~b5d2 .d2',
+'ev:grow':'Rw@b2 #g:a5,b5,c5,d5,e5 !plus@c5',
+'ev:shrink':'Rw@b2 #k:a5,b5,c5,d5,e5 !cross@c5',
+'ev:randPiece':'Nw@c3 !plus@c3 !q@c4',
+'ev:swapRand':'Nw@b2 Bb@d4 !swap@c3',
+'ev:rotate':'Rw@a1 Kb@e5 !spin@c3',
+'ev:vanish':'~Nw@c3 !cross@c3',
+'ev:recolor':'Nw@b2 ~Nb@b2 !swap@c3',
+'ev:roulette':'Nw@c3 ~Bw@c3 !q@c4',
+'ev:hole':'Nw@b2 !hole@c3',
+'ev:wall':'!wall@c3 !wall@d3 Rw@a3',
+'ev:spawn':'Qw@c3 !plus@c3',
+'ev:clear':'Nw@c3 !cross@c3',
+// rules that change who you play or the basic rules
+'r:kc':'Qw@b2 Kb@d4 >b2d4 (d4)',
+'r:slow':'Pw@c2 >c2c3 >!c2c4 Kw@e1 Rw@a1',
+'r:chaos':'Nb@b5 >~b5d2 .d2',
+'r:selfcap':'Rw@b2 Pw@b4 >b2b4',
+'r:botcannibal':'Rb@b4 Pb@b2 >b4b2',
+'r:cheat':'Qb@b4 Qb@d4 !plus@d4 >~c5e2',
+'r:c_selfcap_both':'Rw@b2 Pw@b4 >b2b4 Rb@d4 Pb@d2 >d4d2',
+'r:b_elo_300':'Kb@c4 !zz@c4',
+'r:b_elo_800':'Kb@c4 !t800@e5',
+'r:b_elo_1800':'Kb@c4 !t1800@e5',
+'r:b_elo_2400':'Kb@c4 !crown@c4',
+'r:b_elo_3200':'Kb@c4 !bolt@c4 !crown@c5',
+'r:b_moves_yours':'Nw@b1 >~b1c3 !swap@d4',
+'r:b_teleport_often':'Nb@b5 >~b5d2 Bb@e5 >~e5a2',
+'r:b_strong_cheat':'Qb@b4 Qb@d4 !plus@d4 !crown@c5',
+'r:b_weak_teleport':'Nb@b5 >~b5d2 !zz@e5'
+};
+
+// ---------- rule diagrams: every rule's icon is a small board showing the rule happening ----------
+var DGC={},DGIMG={};
+function dgImg(v){var k=img(v);if(!DGIMG[k]){var im=new Image();im.src=k;DGIMG[k]=im}return DGIMG[k]}
+var DGL={P:1,N:2,B:3,R:4,Q:5,K:6};
+function dgSq(s,n){var x=s.charCodeAt(0)-97,y=parseInt(s.slice(1),10)-1;return [x,y]}
+function dgPiece(code){var c=code.slice(-1),t=code.slice(0,-1),tt=DGL[t.toUpperCase()]||parseInt(t,10);return tt*(c==='b'?-1:1)}
+function dgScratch(r){var SS=JSON.parse(JSON.stringify(S));SS.rules.check=true;SS.rules.castle=true;SS.rules.double=true;SS.rules.kingCapture=false;SS.ruleText='';SS.moves={};SS.safe={you:[],bot:[]};SS.nocap={};SS.events=[];SS.fx={};SS.x={};SS.bot.moveYours=false;SS.bot.anywhere=false;SS.bot.cheat=false;
+  ['you','bot'].forEach(function(z){SS.promo[z]={from:[1],to:[5,4,3,2],sq:null}});var sh=VSHAPES.filter(function(s){return s.k==='classic'})[0]||VSHAPES[0];
+  try{if(r.f)r.f(SS,{W:8,H:8,m:vMask(sh)})}catch(e){}return SS}
+function dgG(W,H,mv){var g={W:W,H:H,b:new Int16Array(W*H),mv:new Uint8Array(W*H),turn:1,ep:-1,hid:[],ply:0,mc:0,tn:1,jt:0,xs:{},rules:{check:false,castle:false,ep:false,promo:[5,4,3,2],pz:{},safe:{},win:[],nocap:null,stale:'draw',mv:mv||null,fx:null,x:null,who:0}};return g}
+function dgName(sq){return String.fromCharCode(97+sq[0])+(sq[1]+1)}
+// moves of one piece on an empty board, plus the squares it can only take on
+function dgMoves(t,mv){var n=7,g=dgG(n,n,mv),c=t===1?3+1*n:3+3*n,out=[],caps=[];g.b[c]=t;var E={};
+  try{gen(g,1,{}).forEach(function(m){if(m.f===c&&m.t!==c)E[m.t]=1})}catch(e){}
+  for(var q=0;q<n*n;q++){if(q===c)continue;g.b[q]=-1;var hit=false;try{gen(g,1,{}).forEach(function(m){if(m.f===c&&m.t===q)hit=true})}catch(e){}g.b[q]=0;if(hit&&!E[q])caps.push(q)}
+  var all=Object.keys(E).map(Number).concat(caps),cx=c%n,cy=(c/n)|0,R=0;all.forEach(function(q){R=Math.max(R,Math.abs(q%n-cx),Math.abs(((q/n)|0)-cy))});
+  var N=R<=2?5:7,ox=cx-(N>>1),oy=t===1?cy-1:cy-(N>>1),tok=[],TK=(TKEY[t]&&t<=6)?'PNBRQK'[t-1]:String(t);
+  function nm(q){var x=q%n-ox,y=((q/n)|0)-oy;if(x<0||y<0||x>=N||y>=N)return null;return String.fromCharCode(97+x)+(y+1)}
+  tok.push('n='+N,TK+'w@'+nm(c));Object.keys(E).forEach(function(q){var s=nm(+q);if(s)tok.push('.'+s)});caps.slice(0,3).forEach(function(q){var s=nm(q);if(s)tok.push('Pb@'+s,'('+s+')')});
+  return tok.join(' ')}
+var DGW={1:'P',2:'N',3:'B',4:'R',5:'Q',6:'K'};
+function dgTok(t,c){return (t<=6&&t>0?DGW[t]:String(t||5))+c}
+function dgWin(PR,r){var R=PR.rules[0];if(!R){if(PR.stale==='win')return 'Kb@a5 Qw@c4 Kw@c2 !crown@c2';if(PR.mateOff)return 'Qw@b2 Kb@d4 >!b2d4';return 'Kw@c3 !crown@c3'}
+  var a=R.a||5,b=R.b||1,res=R.res,end=res==='win'?'!crown':res==='lose'?'!cross':'!t=';
+  if(R.how==='cap'){var f=a===2?'b1':a===1?'b2':a===6?'b2':'a1',t=a===2?'c3':a===1?'c3':a===6?'c3':(a===4?'a4':'d4');if(a===3)t='d4';if(a===5)t='d4';
+    return dgTok(a,'w')+'@'+f+' '+dgTok(b,R.own?'w':'b')+'@'+t+' >'+f+t+' '+end+'@'+t+' #'+(res==='lose'?'r':'o')+':'+t}
+  if(R.how==='next')return dgTok(a,'w')+'@b2 '+dgTok(b,R.own?'w':'b')+'@c3 '+end+'@d4 #'+(res==='lose'?'r':'o')+':b2,c3';
+  if(R.how==='attack')return dgTok(a,'w')+'@a1 '+dgTok(b,'b')+'@d4 >~a1d4 '+end+'@e5';
+  if(R.how==='on'){var sq=(R.sq||[]).filter(function(s){return /^[a-h][1-8]$/.test(s)});var col=res==='lose'?'r':'o',tok=['n=8','#'+col+':'+sq.join(',')];var t0=sq[0]||'e4',p=dgSq(t0),f=[p[0],Math.max(0,p[1]-2)];if(p[1]<2)f=[p[0],p[1]+2];tok.push(dgTok(a,'w')+'@'+dgName(f),'>'+dgName(f)+t0,end+'@'+t0);return tok.join(' ')}
+  return 'Kw@c3'}
+function dgPromo(SS){var P=SS.promo.you,from=P.from[0]||1,to=P.to.filter(function(t){return t!==from}).slice(0,3);
+  if(P.sq&&P.sq.length){var sq=P.sq.filter(function(q){return /^[a-h][1-8]$/.test(q)}),t0=sq[0]||'d5',p=dgSq(t0),f=dgName([p[0],Math.max(0,p[1]-1)]);return 'n=8 #o:'+sq.join(',')+' ~'+dgTok(from,'w')+'@'+f+' >'+f+t0+' '+dgTok(to[0]||5,'w')+'@'+t0}
+  if(!to.length)return dgTok(from,'w')+'@c4 >!c4c5 #r:c5';
+  var tok=['~'+dgTok(from,'w')+'@c4','>c4c5','#o:c5',dgTok(to[0],'w')+'@c5'];if(to[1])tok.push('~'+dgTok(to[1],'w')+'@b5');if(to[2])tok.push('~'+dgTok(to[2],'w')+'@d5');if(from!==1)tok.push('!up@c3');return tok.join(' ')}
+function dgEv(E){var sp=E.filter(function(e){return e.what==='spawn'});if(sp.length){var at=['c3','d3','c4','d4','b3','e3'],tok=[];sp.slice(0,6).forEach(function(e,i){var q=at[i];if(e.piece===20)tok.push('!wall@'+q);else tok.push(dgTok(e.piece,(e.color||1)<0?'b':'w')+'@'+q,'!plus@'+q)});if(sp[0].n)tok.push('!t'+sp[0].n+'@e5');return tok.join(' ')}
+  for(var i=0;i<E.length;i++){var d=DSPEC['ev:'+E[i].what];if(d)return d+(E[i].n&&!/@e5/.test(d)?' !t'+E[i].n+'@e5':'')}return 'Kw@c3 !clock@e5'}
+function dgCap(SS){var sf=(SS.safe.you||[]).concat(SS.safe.bot||[]);if(sf.length)return 'Rb@a3 '+dgTok(sf[0],'w')+'@d3 >!a3d3 !shield@d3';
+  var k=Object.keys(SS.nocap)[0];if(k){var a=+k,L=(SS.nocap[k]||[]).map(Number),ok=[1,2,3,4,5].filter(function(t){return L.indexOf(t)<0})[0];
+    var A=a===2?['b1','c3','d2']:a===1?['c2','b3','d3']:a===6?['c2','b3','d3']:a===4?['a1','a4','d1']:['a1','c3','a3'];if(a===3||a===5)A=['a1','c3','a3'];
+    var tok=[dgTok(a,'w')+'@'+A[0],dgTok(L[0]||1,'b')+'@'+A[1],'>!'+A[0]+A[1]];if(ok&&a!==3&&a!==5){tok.push(dgTok(ok,'b')+'@'+A[2],'>'+A[0]+A[2])}else if(ok){tok.push(dgTok(ok,'b')+'@a3','>a1a3')}return tok.join(' ')}return 'Rw@a3 Pb@d3 >a3d3'}
+function dgSpec(id){if(DGC[id]!=null)return DGC[id];var P=vParts(id),r=P.r,sp=null;if(!r||!r.k){DGC[id]='';return ''}
+  sp=DSPEC['r:'+r.k]||(/^n_/.test(r.k)?DSPEC['x:'+r.k.slice(2)]:null);
+  if(!sp){var SS=dgScratch(r),xk=Object.keys(SS.x||{}),fk=Object.keys(SS.fx||{});
+    if(SS.ruleText)sp=dgWin(parseRules(SS.ruleText),r);
+    else if(xk.length){for(var i=0;i<xk.length&&!sp;i++)sp=DSPEC['x:'+xk[i]]||null}
+    if(!sp&&fk.length){for(var j=0;j<fk.length&&!sp;j++)sp=DSPEC['fx:'+fk[j]]||null}
+    if(!sp&&Object.keys(SS.moves).length){var t=+Object.keys(SS.moves)[0];sp=dgMoves(t,SS.moves)}
+    if(!sp&&SS.events.length)sp=dgEv(SS.events);
+    if(!sp&&JSON.stringify(SS.promo.you)!=='{"from":[1],"to":[5,4,3,2],"sq":null}')sp=dgPromo(SS);
+    if(!sp&&((SS.safe.you||[]).length||(SS.safe.bot||[]).length||Object.keys(SS.nocap).length))sp=dgCap(SS);
+    if(!sp&&r.p)sp='@start';
+    if(!sp&&!SS.rules.check)sp='Qw@b2 Kb@d4 >b2d4 (d4)';
+    if(!sp)sp='Kw@c3'}
+  DGC[id]=sp;return sp}
+var DGCOL={y:'rgba(247,236,90,.75)',g:'rgba(129,182,76,.75)',r:'rgba(224,66,56,.62)',b:'rgba(80,150,230,.6)',o:'rgba(240,190,50,.8)',k:'rgba(22,21,20,.78)',w:'#4f9fd4',l:'#e0582a',s:'#d9b76a',i:'#bfe3f5'};
+function dgPaint(c,id){var sp=dgSpec(id),x=c.getContext('2d'),S0=c.width;x.clearRect(0,0,S0,S0);
+  if(sp==='@start'){dgStart(c,id);return}
+  var tok=sp.split(/\s+/).filter(Boolean),n=5;tok.forEach(function(t){if(/^n=\d+$/.test(t))n=+t.slice(2)});var z=S0/n,todo=[];
+  function px(s){var p=dgSq(s);return [p[0]*z,(n-1-p[1])*z]}
+  for(var yy=0;yy<n;yy++)for(var xx=0;xx<n;xx++){x.fillStyle=(xx+yy)%2?LIGHT:DARK;x.fillRect(xx*z,(n-1-yy)*z,z,z)}
+  tok.forEach(function(t){if(t[0]!=='#')return;var m=t.slice(1).split(':'),col=DGCOL[m[0]]||m[0];(m[1]||'').split(',').forEach(function(s){if(!s)return;var p=px(s);x.fillStyle=col;x.fillRect(p[0],p[1],z,z)})});
+  var pcs=[];tok.forEach(function(t){var m=/^(~?)([A-Za-z]|\d+)([wb])@([a-p]\d+)$/.exec(t);if(m)pcs.push({v:dgPiece(m[2]+m[3]),s:m[4],f:!!m[1]})});
+  tok.forEach(function(t){if(t[0]==='('){var p=px(t.slice(1,-1));x.strokeStyle='rgba(0,0,0,.22)';x.lineWidth=z*0.09;x.beginPath();x.arc(p[0]+z/2,p[1]+z/2,z*0.44,0,7);x.stroke()}});
+  var loads=[];
+  function drawPieces(){pcs.forEach(function(p){var im=dgImg(p.v),q=px(p.s);x.globalAlpha=p.f?0.38:1;try{x.drawImage(im,q[0],q[1],z,z)}catch(e){}x.globalAlpha=1})}
+  function drawTop(){
+    tok.forEach(function(t){if(t[0]==='.'){var p=px(t.slice(1));x.fillStyle='rgba(0,0,0,.26)';x.beginPath();x.arc(p[0]+z/2,p[1]+z/2,z*(n>5?0.2:0.17),0,7);x.fill()}});
+    tok.forEach(function(t){var m=/^>([!~]?)([a-p]\d+)([a-p]\d+)$/.exec(t);if(!m)return;dgArrow(x,px(m[2]),px(m[3]),z,m[1])});
+    var occ={};pcs.forEach(function(p){if(!p.f)occ[p.s]=1});
+    tok.forEach(function(t){var m=/^!([a-z]+|t[^@]*)@([a-p]\d+)$/.exec(t);if(!m)return;var p=px(m[2]);if(m[1][0]==='t'&&!/^(trap)$/.test(m[1]))dgText(x,m[1].slice(1),p,z);else if(occ[m[2]]&&m[1]!=='greatpawn'){x.save();x.fillStyle='rgba(38,36,33,.0)';dgIcon(x,m[1],p[0]+z*0.5,p[1]-z*0.02,z*0.52);x.restore()}else dgIcon(x,m[1],p[0],p[1],z)})}
+  drawPieces();drawTop();
+  pcs.forEach(function(p){var im=dgImg(p.v);if(!im.complete)loads.push(im)});
+  if(loads.length){var left=loads.length;loads.forEach(function(im){im.addEventListener('load',function(){if(--left===0){dgPaint(c,id)}},{once:true})})}}
+function dgArrow(x,a,b,z,kind){var ax=a[0]+z/2,ay=a[1]+z/2,bx=b[0]+z/2,by=b[1]+z/2,dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy);if(L<1)return;var ux=dx/L,uy=dy/L,w=z*0.2,hl=z*0.42,hw=z*0.36;
+  var col=kind==='!'?'rgba(214,56,46,.85)':kind==='~'?'rgba(70,70,70,.55)':'rgba(242,154,32,.85)';
+  var ex=bx-ux*hl,ey=by-uy*hl;x.save();x.fillStyle=col;x.strokeStyle=col;
+  if(kind==='~'){x.lineWidth=w*0.7;x.setLineDash([z*0.18,z*0.14]);x.beginPath();x.moveTo(ax+ux*z*0.25,ay+uy*z*0.25);x.lineTo(ex,ey);x.stroke();x.setLineDash([])}
+  else{x.beginPath();x.moveTo(ax+ux*z*0.22-uy*w/2,ay+uy*z*0.22+ux*w/2);x.lineTo(ex-uy*w/2,ey+ux*w/2);x.lineTo(ex+uy*w/2,ey-ux*w/2);x.lineTo(ax+ux*z*0.22+uy*w/2,ay+uy*z*0.22-ux*w/2);x.closePath();x.fill()}
+  x.beginPath();x.moveTo(bx-ux*z*0.08,by-uy*z*0.08);x.lineTo(ex-uy*hw/2,ey+ux*hw/2);x.lineTo(ex+uy*hw/2,ey-ux*hw/2);x.closePath();x.fill();
+  if(kind==='!'){var mx=(ax+bx)/2,my=(ay+by)/2,s=z*0.2;x.strokeStyle='#fff';x.lineWidth=z*0.09;x.lineCap='round';x.beginPath();x.moveTo(mx-s,my-s);x.lineTo(mx+s,my+s);x.moveTo(mx+s,my-s);x.lineTo(mx-s,my+s);x.stroke()}
+  x.restore()}
+function dgText(x,t,p,z){x.save();var f=Math.round(z*(t.length>2?0.34:0.5));x.font='800 '+f+'px Segoe UI, Helvetica, Arial, sans-serif';x.textAlign='center';x.textBaseline='middle';x.lineWidth=z*0.12;x.strokeStyle='rgba(20,20,20,.75)';x.strokeText(t,p[0]+z/2,p[1]+z/2);x.fillStyle='#fff';x.fillText(t,p[0]+z/2,p[1]+z/2);x.restore()}
+// small icons drawn on a square
+function dgIcon(x,k,X,Y,z){x.save();x.translate(X,Y);x.scale(z/24,z/24);x.lineJoin='round';x.lineCap='round';var ink='#2b2a28';
+  function P(d,fill,stroke,lw){var p=new Path2D(d);if(fill){x.fillStyle=fill;x.fill(p)}if(stroke){x.strokeStyle=stroke;x.lineWidth=lw||1.6;x.stroke(p)}}
+  switch(k){
+  case 'boom':P('M12 2.5l2.2 5.3 5.6-2.4-2.6 5.4 4.9 1.8-5 1.9 2.4 5.6-5.4-2.4-2.1 5.6-2.1-5.6-5.4 2.4 2.4-5.6-5-1.9 4.9-1.8-2.6-5.4 5.6 2.4z','#f2a12a','#a8401f',1.2);P('M12 7.5l1.2 3 3-1.2-1.4 2.9 2.7 1-2.7 1 1.3 3-3-1.3-1.1 3-1.1-3-3 1.3 1.3-3-2.7-1 2.7-1-1.4-2.9 3 1.2z','#ffe27a');break;
+  case 'fire':P('M12 3c1 4 5 5.5 5 10.5a5 5 0 0 1-10 0c0-2.4 1.2-3.6 2.2-4.6.2 1.6.8 2.4 1.8 2.8C10.2 8.6 11 5.4 12 3z','#f29a2e','#a8401f',1.2);P('M12 12c.6 1.6 2.2 2.3 2.2 4a2.2 2.2 0 0 1-4.4 0c0-1.4 1.2-2.2 2.2-4z','#ffe27a');break;
+  case 'ice':P('M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9',null,'#ffffff',3.2);P('M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.6 4.4L12 6.6l2.4-2.2M9.6 19.6L12 17.4l2.4 2.2',null,'#3d8fc4',1.6);break;
+  case 'wall':P('M2 4h20v16H2z','#8a5a3c','#4a2e1e',1.2);P('M2 9.3h20M2 14.6h20M8 4v5.3M16 4v5.3M5 9.3v5.3M12 9.3v5.3M19 9.3v5.3M8 14.6V20M16 14.6V20',null,'#4a2e1e',1.1);break;
+  case 'hole':P('M3 12c0-4 4-7 9-7s9 3 9 7-4 7-9 7-9-3-9-7z','#141312','#000',1);P('M6 11.5c1.4-2.6 3.6-3.8 6-3.8s4.6 1.2 6 3.8',null,'#3a3836',1.2);break;
+  case 'cross':P('M6 6l12 12M18 6L6 18',null,'#fff',5);P('M6 6l12 12M18 6L6 18',null,'#d23c32',3);break;
+  case 'shield':P('M12 3l7 2.6v5.6c0 4.6-3 7.8-7 9.8-4-2-7-5.2-7-9.8V5.6z','#5b8fd6','#24406e',1.4);P('M12 6.2l4.4 1.7v3.6c0 3-1.8 5-4.4 6.4',null,'#a9c8f2',1.3);break;
+  case 'coin':P('M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z','#e8b93a','#8a6512',1.4);P('M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',null,'#b98a1c',1.2);break;
+  case 'flag':P('M6 21V3.5',null,ink,1.8);P('M6.6 4h11l-2.6 3.6 2.6 3.6h-11z','#d6463a','#7a1f18',1.2);break;
+  case 'eye':P('M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z','#fff',ink,1.5);P('M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z',ink);break;
+  case 'eyeoff':P('M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z','#fff',ink,1.5);P('M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z',ink);P('M4 20L20 4',null,'#fff',3.6);P('M4 20L20 4',null,'#d23c32',2);break;
+  case 'clock':P('M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z','#fff',ink,1.6);P('M12 7.5V12l3 2',null,ink,1.8);break;
+  case 'swap':P('M5 9h13l-3.4-3.4M19 15H6l3.4 3.4',null,'#fff',4.2);P('M5 9h13l-3.4-3.4M19 15H6l3.4 3.4',null,'#2f6fb8',2.2);break;
+  case 'spin':P('M18.4 8.5A7.5 7.5 0 1 0 19.5 13',null,'#fff',4.2);P('M18.4 8.5A7.5 7.5 0 1 0 19.5 13',null,'#2f6fb8',2.2);P('M19.6 4.4l-.8 4.6-4.6-.9z','#2f6fb8');break;
+  case 'plus':P('M12 5v14M5 12h14',null,'#fff',6);P('M12 5v14M5 12h14',null,'#4e9a2e',3.4);break;
+  case 'up':P('M12 4l7 8h-4.2v8H9.2v-8H5z','#81b64c','#3c6a1c',1.3);break;
+  case 'q':P('M12 2.8a9.2 9.2 0 1 0 0 18.4 9.2 9.2 0 0 0 0-18.4z','#7a52b3','#3e2566',1.2);x.fillStyle='#fff';x.font='900 14px Segoe UI, Arial, sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('?',12,12.8);break;
+  case 'die':P('M5 4h14a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5v-13A1.5 1.5 0 0 1 5 4z','#fff',ink,1.5);[[8,8],[16,8],[12,12],[8,16],[16,16]].forEach(function(d){P('M'+(d[0]-1.5)+' '+d[1]+'a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0',ink)});break;
+  case 'crown':P('M3.5 18l-1-10 5 4 4.5-7 4.5 7 5-4-1 10z','#e8b93a','#8a6512',1.4);P('M4 18h16v2.4H4z','#e8b93a','#8a6512',1.2);break;
+  case 'lock':P('M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5',null,ink,2);P('M5.5 10.5h13v9.5h-13z','#e8b93a','#8a6512',1.4);break;
+  case 'zz':x.fillStyle='#fff';x.strokeStyle=ink;x.lineWidth=2.6;x.font='900 11px Segoe UI, Arial, sans-serif';x.textAlign='center';x.strokeText('z',9,15);x.fillText('z',9,15);x.font='900 8px Segoe UI, Arial, sans-serif';x.strokeText('z',16,8);x.fillText('z',16,8);break;
+  case 'heart':P('M12 20s-8-4.8-8-10.4A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.6C20 15.2 12 20 12 20z','#e0473e','#7a1f18',1.3);break;
+  case 'star':P('M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z','#f2c335','#8a6512',1.3);break;
+  case 'cloud':P('M7 18a4 4 0 0 1-.6-8 5.5 5.5 0 0 1 10.6-1A4.2 4.2 0 0 1 17.4 18z','#9aa4a0','#4b5450',1.3);break;
+  case 'moon':P('M15.5 3.5A8.5 8.5 0 1 0 20.5 16 7 7 0 0 1 15.5 3.5z','#f4e7b0','#8a7a3a',1.3);break;
+  case 'bolt':P('M13.5 2.5L5 13.5h6l-1.5 8 8.5-11h-6z','#f5d33c','#8a6512',1.3);break;
+  case 'mine':P('M12 6.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z','#2b2a28');P('M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2 2M16.4 16.4l2 2M5.6 18.4l2-2M16.4 7.6l2-2',null,'#2b2a28',2);P('M10 10a1.6 1.6 0 1 0 0 .1',null,'#fff',1.2);break;
+  case 'trap':P('M3 17h18',null,ink,2);P('M4 17l2-5 2 5 2-5 2 5 2-5 2 5 2-5 2 5','#b0b4b8',ink,1.4);break;
+  case 'box':P('M4 9h16v11H4z','#c9884a','#6a4220',1.3);P('M3 6h18v3.4H3z','#d99a58','#6a4220',1.3);P('M12 6v14',null,'#d6463a',2.4);break;
+  case 'card':P('M7 3.5h10a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z','#fff',ink,1.5);P('M12 8l2.4 4L12 16l-2.4-4z','#d6463a');break;
+  case 'crack':P('M12 2.5l-2 5 3 2.5-3.5 4 2.5 3-2 4.5',null,'#fff',3);P('M12 2.5l-2 5 3 2.5-3.5 4 2.5 3-2 4.5',null,ink,1.4);break;
+  case 'greatpawn':x.restore();x.save();var im=dgImg(75);try{x.drawImage(im,X-z*0.5,Y-z*0.5,z*2,z*2)}catch(e){}break;
+  }
+  x.restore()}
+// a game or setup rule: draw the real starting position
+function dgStart(c,id){var P=vParts(id),x=c.getContext('2d'),S0=c.width,W=8,H=8,z=S0/8;var g=dgG(W,H);var m=vMask(P.s);vPut(g,m,{s:P.s,a:P.a.row?P.a:VARMIES[0]});try{if(P.r&&P.r.p)P.r.p(g,{})}catch(e){}
+  var pend=0;for(var y=0;y<H;y++)for(var xx=0;xx<W;xx++){var q=y*W+xx,px=xx*z,py=(H-1-y)*z;x.fillStyle=(xx+y)%2?LIGHT:DARK;x.fillRect(px,py,z,z);var v=g.b[q];if(v&&v!==WALL){var im=dgImg(v);if(im.complete){try{x.drawImage(im,px,py,z,z)}catch(e){}}else pend++}else if(v===WALL){x.fillStyle='#262421';x.fillRect(px,py,z,z)}}
+  if(pend){setTimeout(function(){if(c.isConnected)dgStart(c,id)},120)}}
+function dgCanvas(id,cls){return '<canvas class="'+(cls||'vdg')+'" data-dg="'+id+'" width="240" height="240"></canvas>'}
+function dgDrawAll(root){(root||document).querySelectorAll('canvas[data-dg]').forEach(function(c){dgPaint(c,c.getAttribute('data-dg'))})}
+// game cards: a rule game shows its rule diagram, a board or setup game shows its real starting position
+function dgCardArt(id){var m=/^id\.(.+)$/.exec(id);if(m){var I=IDEAS.filter(function(z){return z.k===m[1]})[0];if(I&&vRule1('g_'+I.k)&&!/^(Boards|Setups|Squares)$/.test(I.g))return '<i class="vbig">'+dgCanvas('classic.std.g_'+I.k,'vdgb')+'</i>';return '<canvas class="vdgb" data-dgg="'+id+'" width="320" height="320"></canvas>'}
+  if(/^hm\./.test(id))return '<canvas class="vdgb" data-dgg="'+id+'" width="320" height="320"></canvas>';
+  return '<canvas data-vc="'+id+'" width="160" height="160"></canvas>'}
+function dgGame(c,id){var x=c.getContext('2d'),S0=c.width,g,m=null,th='';
+  try{if(/^id\./.test(id)){var I=IDEAS.filter(function(z){return 'id.'+z.k===id})[0];if(!I)return;g=dgG(I.W,I.H);I.place(g);th=I.th||''}
+    else{var H=HANDMADE.filter(function(z){return 'hm.'+z.k===id})[0];if(!H)return;var P=vParts(H.s+'.'+H.a+'.'+(H.r||[]).join('+'));var sh=P.s;g=dgG(sh.W,sh.H);m=vMask(sh);if(m.indexOf(0)>=0)g.vd=m.map(function(v){return v?0:1});vPut(g,m,{s:P.s,a:P.a.row?P.a:VARMIES[0]});th=sh.th||''}}catch(e){return}
+  var W=g.W,H2=g.H,z=Math.floor(S0/Math.max(W,H2)),ox=(S0-W*z)/2,oy=(S0-H2*z)/2,pend=0;x.fillStyle='#262421';x.fillRect(0,0,S0,S0);
+  for(var y=0;y<H2;y++)for(var xx=0;xx<W;xx++){var q=y*W+xx;if(g.vd&&g.vd[q]===1)continue;var px=ox+xx*z,py=oy+(H2-1-y)*z;
+    x.fillStyle=g.tr&&g.tr[q]?(g.tr[q]===1?((xx+y)%2?'#68b0d6':'#3e86b8'):((xx+y)%2?'#e2622a':'#b23416')):th==='space'?((xx+y)%2?'#343468':'#1c1c42'):(xx+y)%2?LIGHT:DARK;x.fillRect(px,py,z,z);
+    var v=g.b[q];if(v===WALL){x.fillStyle='#4a4744';x.fillRect(px+1,py+1,z-2,z-2)}else if(v){var im=dgImg(v);if(im.complete){try{x.drawImage(im,px,py,z,z)}catch(e){}}else pend++}}
+  if(pend)setTimeout(function(){if(c.isConnected)dgGame(c,id)},150)}
 
 
 // ---------- new kinds of squares: hexagon, triangle and circle boards (their own small engine + bot) ----------
