@@ -27,8 +27,8 @@
       fetch(APK.replace('UltraNauticHub.apk', 'version.txt'), { cache: 'no-store' }).then(r => r.text()).then(t => {
         if (+t > +twa) (f => document.readyState === 'complete' ? f() : addEventListener('load', f))(() => {
           const b = document.createElement('div'); b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#0d2442;border-top:1px solid #21406a;color:#eef4fb;padding:12px 16px;display:flex;gap:12px;align-items:center;font:15px system-ui,sans-serif';
-          b.innerHTML = '<span style="flex:1">A new version of the UltraNautic Hub app is ready.</span><a class="btn pri" href="' + APK + '" download="UltraNauticHub.apk">Update</a><button aria-label="Close">×</button>';
-          b.querySelector('button').onclick = () => b.remove(); document.body.appendChild(b);
+          b.innerHTML = '<span style="flex:1">A new version of the UltraNautic Hub app is ready.</span><a class="btn pri" href="' + APK + '" download="UltraNauticHub.apk">Update</a>';
+          document.body.appendChild(b);
         });
       }).catch(() => { });
       window.HubApp = { inApp: true, apkShown: () => false, check: hide, download: () => { } };
@@ -37,7 +37,29 @@
     // the app download is Outernautica's only, for now
     const apkShown = () => owner() && android;
     // for Outernautica the whole hub page in the browser is the app's download screen (the hub itself is in the app)
+    // iPhone and iPad: no app (that needs Apple's paid account), so the hub is added to the Home Screen instead.
+    // Outernautica only for now; ?iphone=1 shows Outernautica the screen on any phone to look at it
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const home = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const iosShown = () => owner() && ((ios && !home) || /[?&]iphone=1/.test(location.search));
+    function iosPage() {
+      if ($('iosPage')) return;
+      const chromeIos = /CriOS/.test(navigator.userAgent);
+      const pg = document.createElement('div'); pg.id = 'iosPage';
+      pg.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#071a33 linear-gradient(180deg,#071a33 0%,#0b3558 45%,#12506f 100%);color:#eef4fb;overflow:auto;padding:28px 20px 40px;font:15px/1.5 system-ui,-apple-system,sans-serif';
+      const share = '<svg viewBox="0 0 24 24" style="width:20px;height:20px;vertical-align:-4px;fill:none;stroke:#3fd6c0;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 11v9h14v-9"/></svg>';
+      const plus = '<svg viewBox="0 0 24 24" style="width:20px;height:20px;vertical-align:-4px;fill:none;stroke:#3fd6c0;stroke-width:2;stroke-linecap:round"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M12 8v8M8 12h8"/></svg>';
+      const steps = chromeIos
+        ? ['Tap ' + share + ' <b>Share</b> at the top right, next to the address.', 'Tap ' + plus + ' <b>Add to Home Screen</b> (scroll down if you don\'t see it).', 'Tap <b>Add</b>.', 'Open <b>UltraNautic Hub</b> from your Home Screen.']
+        : ['Tap ' + share + ' <b>Share</b> at the bottom of Safari (at the top on iPad).', 'Scroll down and tap ' + plus + ' <b>Add to Home Screen</b>.', 'If you see <b>Open as Web App</b>, keep it on. Tap <b>Add</b>.', 'Open <b>UltraNautic Hub</b> from your Home Screen.'];
+      const miss = ['Instant notifications from the app. On iPhone, notifications only work once the hub is on your Home Screen.', 'Tools: the screen recorder and the other tools are in the Android app only.', 'Automatic app updates (the hub on your Home Screen still gets every new version by itself).', 'Safe saves: Safari can delete saved games after about a week without opening the hub. On the Home Screen, or signed in, your stuff stays.', 'Some speed in big 3D games like Nautic Online: iPhone browsers draw graphics a bit slower.'];
+      pg.innerHTML = '<div style="max-width:440px;margin:0 auto"><img src="icons/v2/hub2-512.png" alt="" style="width:104px;height:104px;display:block;margin:0 auto 14px;border-radius:22px"><h1 style="margin:0 0 4px;font-size:26px;text-align:center">UltraNautic Hub</h1><p style="margin:0 0 20px;color:#a9bcd3;text-align:center">Put the hub on your Home Screen. It opens full screen like an app.</p>'
+        + '<div style="background:#0d2442;border:1px solid #21406a;padding:14px 16px"><h2 style="margin:0 0 8px;font-size:18px">How to add it</h2><ol style="margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px">' + steps.map(t => '<li>' + t + '</li>').join('') + '</ol></div>'
+        + '<div style="margin-top:14px;background:#0d2442;border:1px solid #21406a;padding:14px 16px"><h2 style="margin:0 0 4px;font-size:18px">What you miss on iPhone</h2><p style="margin:0 0 8px;color:#a9bcd3">The Android app has a few things an iPhone can\'t do:</p><ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;color:#d9e4f1">' + miss.map(t => '<li>' + t + '</li>').join('') + '</ul><p style="margin:10px 0 0;color:#a9bcd3">Everything else, like the games, chat, profiles and NauticX, works the same.</p></div></div>';
+      document.body.appendChild(pg);
+    }
     function check() {
+      if (iosShown()) { iosPage(); return; }
       const b = $('hubInstall'); if (b && apkShown()) b.style.display = '';
       if (!apkShown() || /[?&](appsignin|move)=/.test(location.search) || $('apkPage')) return;
       const pg = document.createElement('div'); pg.id = 'apkPage';
