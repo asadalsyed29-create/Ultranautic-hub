@@ -71,7 +71,7 @@ public class MainActivity extends Activity {
     TextView askText;
     Button askBtn, askClose;
     String pendingJs = null;
-    boolean pageReady = false, wantUpdate = false, updating = false;
+    boolean pageReady = false, wantUpdate = false, updating = false, mustUpdate = false;
     long lastUpdateCheck = 0;
 
     OutputStream dlOut;
@@ -245,6 +245,8 @@ public class MainActivity extends Activity {
         super.onResume();
         if (web != null) web.onResume();
         if (wantUpdate && canInstall()) { wantUpdate = false; startUpdate(); }
+        // an update can't be skipped: back in the app without it, it starts again
+        else if (mustUpdate && !updating) update();
         else if (System.currentTimeMillis() - lastUpdateCheck > 600000) checkUpdate();
     }
     @Override protected void onPause() { super.onPause(); if (web != null) web.onPause(); }
@@ -423,12 +425,20 @@ public class MainActivity extends Activity {
         lp.bottomMargin = dp(12);
         root.addView(askBox, lp);
     }
+    // while an update is needed the message covers the whole app, so the hub can't be used without updating
+    void cover(boolean on) {
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) askBox.getLayoutParams();
+        if (on) { lp.width = -1; lp.height = -1; lp.bottomMargin = 0; lp.gravity = Gravity.CENTER; askBox.setGravity(Gravity.CENTER); askBox.setPadding(dp(28), dp(28), dp(28), dp(28)); askBox.setBackgroundColor(BG); }
+        askBox.setLayoutParams(lp);
+        askBox.setClickable(true);
+    }
     void ask(String msg, String btn, Runnable r) {
         askText.setText(msg);
         askBtn.setVisibility(btn == null ? View.GONE : View.VISIBLE);
         askClose.setVisibility(View.VISIBLE);
         if (btn != null) { askBtn.setText(btn); askBtn.setOnClickListener(v -> r.run()); }
         askBox.setVisibility(View.VISIBLE);
+        if (mustUpdate) cover(true);
         askBox.bringToFront();
     }
 
@@ -444,7 +454,7 @@ public class MainActivity extends Activity {
                 try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream()))) { t = r.readLine(); }
                 // a new version updates by itself: it downloads straight away and installs (after the first update made
                 // by the app itself, Android lets it install the next ones with no question at all)
-                if (Long.parseLong(t.trim()) > versionCode()) runOnUiThread(() -> { if (!updating) update(); });
+                if (Long.parseLong(t.trim()) > versionCode()) runOnUiThread(() -> { mustUpdate = true; if (!updating) update(); });
             } catch (Throwable e) { }
         }).start();
     }
@@ -497,7 +507,7 @@ public class MainActivity extends Activity {
             }
         }).start();
     }
-    void updateFailed(String why) { updating = false; ask("The update did not install" + (why == null || why.isEmpty() ? "." : ": " + why), "Try again", this::startUpdate); askClose.setVisibility(View.GONE); }
+    void updateFailed(String why) { updating = false; ask("You need the new version of UltraNautic Hub to keep playing. Tap Update, then Update again on Android's screen." + (why == null || why.isEmpty() ? "" : " (" + why + ")"), "Update", this::startUpdate); askClose.setVisibility(View.GONE); }
     static MainActivity live;
     @Override protected void onStart() { super.onStart(); live = this; }
 
