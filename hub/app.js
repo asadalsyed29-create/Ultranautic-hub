@@ -60,6 +60,20 @@
       const P = w.HTMLAnchorElement.prototype, click = P.click;
       P.click = function () { if (this.hasAttribute('download') && isData(this.href)) { save(this); return; } return click.call(this); };
       w.document.addEventListener('click', e => { const a = e.target && e.target.closest && e.target.closest('a[download]'); if (a && isData(a.href)) { e.preventDefault(); save(a); } }, true);
+      // copy/paste and sharing go through the app
+      if (A.copy) try {
+        const cb = w.navigator.clipboard || {};
+        const fake = { writeText: t => { A.copy(String(t)); return Promise.resolve(); }, readText: () => Promise.resolve(A.paste()), write: cb.write ? cb.write.bind(cb) : () => Promise.reject(new Error('no')), read: cb.read ? cb.read.bind(cb) : () => Promise.reject(new Error('no')) };
+        Object.defineProperty(w.navigator, 'clipboard', { value: fake, configurable: true });
+      } catch (e) { }
+      if (A.share) try {
+        Object.defineProperty(w.navigator, 'share', { configurable: true, value: async d => {
+          d = d || {};
+          if (d.files && d.files.length) { for (const f of d.files) await send(f, f.name); return; } // files are saved to the phone
+          A.share(String(d.title || ''), [d.text, d.url].filter(Boolean).join(' '));
+        } });
+        Object.defineProperty(w.navigator, 'canShare', { configurable: true, value: () => true });
+      } catch (e) { }
       w.Element.prototype.requestFullscreen = function () { return Promise.resolve(); };
       if (w.Element.prototype.webkitRequestFullscreen) w.Element.prototype.webkitRequestFullscreen = function () { };
       if (w.screen && w.screen.orientation) {
