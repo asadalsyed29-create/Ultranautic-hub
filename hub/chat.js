@@ -90,10 +90,14 @@ const HubChat = (() => {
   const PUSH_BAR = id => `<div class="pushBar" id="${id}" style="display:none"><span>Get a notification on this phone when someone sends you a friend request, accepts yours, or messages you.<em></em></span><button class="pri">Turn on</button></div>`;
   const pushCan = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const pushWanted = () => localStorage.getItem('ultranautic.push') === '1';
+  // the Android app's WebView has no web notifications at all (window.Notification is missing there)
+  const perm = () => 'Notification' in window ? Notification.permission : 'default';
+  const inApp = () => !!(window.HubApp && HubApp.inApp);
   function pushPaint() {
-    const show = pushCan() && !(pushWanted() && Notification.permission === 'granted');
+    const show = pushCan() && !(pushWanted() && perm() === 'granted');
     for (const id of ['chatPush', 'frPush']) if ($(id)) $(id).style.display = show ? '' : 'none';
-    if ($('setPushT')) { $('setPushT').textContent = !pushCan() ? 'This browser can\'t show notifications. On iPhone, add the hub to your Home Screen first.' : pushWanted() && Notification.permission === 'granted' ? 'On for this phone.' : Notification.permission === 'denied' ? 'Blocked. Allow notifications for this site in your browser settings.' : 'Off.'; $('setPush').textContent = pushWanted() && Notification.permission === 'granted' ? 'Turn off' : 'Turn on'; $('setPush').disabled = !pushCan(); }
+    if ($('setPushT') && inApp()) { $('setPushT').textContent = 'In the app, notifications come through Chrome: turn them on once in the hub in Chrome and they keep coming.'; $('setPush').textContent = 'Turn on'; $('setPush').disabled = true; return; }
+    if ($('setPushT')) { $('setPushT').textContent = !pushCan() ? 'This browser can\'t show notifications. On iPhone, add the hub to your Home Screen first.' : pushWanted() && perm() === 'granted' ? 'On for this phone.' : perm() === 'denied' ? 'Blocked. Allow notifications for this site in your browser settings.' : 'Off.'; $('setPush').textContent = pushWanted() && perm() === 'granted' ? 'Turn off' : 'Turn on'; $('setPush').disabled = !pushCan(); }
   }
   // a phone's push service can hang with no answer at all, so every step gives up after a while
   const within = (ms, p, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(what)), ms))]);
@@ -128,7 +132,7 @@ const HubChat = (() => {
     pushPaint();
   }
   // on every connect: make sure this phone's address belongs to whoever is signed in now
-  async function pushSync() { try { if (pushCan() && pushWanted() && Notification.permission === 'granted') { const sub = await pushSub(true); if (sub) await call('push-on', { ep: sub.endpoint }); } } catch (e) { } }
+  async function pushSync() { try { if (pushCan() && pushWanted() && perm() === 'granted') { const sub = await pushSub(true); if (sub) await call('push-on', { ep: sub.endpoint }); } } catch (e) { } }
   // tapping a notification opens the right tab (and the chat with that friend)
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
     const d = e.data || {}; if (!d.hubGo) return;
@@ -166,7 +170,8 @@ const HubChat = (() => {
     if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) navigator.userAgentData.getHighEntropyValues(['model']).then(v => { const m = v.model || ''; if (/Redmi|Xiaomi|POCO|^M2|^2[0-9]{3}/i.test(m)) pick('xiaomi'); else if (/^SM-/i.test(m)) pick('samsung'); }).catch(() => { });
   }
   function askPush() {
-    if (pushWanted() && pushCan() && Notification.permission === 'granted') return;
+    if (inApp()) return;
+    if (pushWanted() && pushCan() && perm() === 'granted') return;
     const d = document.createElement('div'); d.className = 'ov on'; d.style.zIndex = 60;
     // iPhone and iPad only get notifications from the hub added to the Home Screen (iOS 16.4 or newer); a Safari or Chrome tab never can
     const ios = myDevice() === 'iphone', home = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -188,10 +193,10 @@ const HubChat = (() => {
       try { await pushOn(); done(); }
       catch (e) {
         m.className = 'check bad pa-m'; on.disabled = false;
-        if (Notification.permission !== 'granted') showBlocked();
+        if (perm() !== 'granted') showBlocked();
         else { on.textContent = 'Try again'; m.textContent = 'Your phone didn\'t let the hub turn them on yet. Follow the steps below, then tap Try again.'; }
         // the phone's push service itself failed after several tries: let them in, the hub can't fix that phone
-        if (ios || Notification.permission === 'granted') d.querySelector('.pa-skip').style.display = '';
+        if (ios || perm() === 'granted') d.querySelector('.pa-skip').style.display = '';
         letIn();
       }
       busy = false;
@@ -208,12 +213,12 @@ const HubChat = (() => {
     }
     async function recheck() {
       if (document.visibilityState !== 'visible' || !blocked || busy || !d.isConnected) return;
-      if (Notification.permission === 'granted') turnOn();
+      if (perm() === 'granted') turnOn();
     }
     addEventListener('focus', recheck); document.addEventListener('visibilitychange', recheck);
     try { navigator.permissions.query({ name: 'notifications' }).then(st => { st.onchange = () => { if (d.isConnected && st.state === 'granted') turnOn(); }; }).catch(() => { }); } catch (e) { }
-    on.onclick = () => { if (blocked && Notification.permission === 'denied') { m.className = 'check bad pa-m'; m.textContent = 'Still blocked. Follow the steps below to allow notifications, then come back.'; letIn(); return; } turnOn(); };
-    if (Notification.permission === 'denied') showBlocked();
+    on.onclick = () => { if (blocked && perm() === 'denied') { m.className = 'check bad pa-m'; m.textContent = 'Still blocked. Follow the steps below to allow notifications, then come back.'; letIn(); return; } turnOn(); };
+    if (perm() === 'denied') showBlocked();
   }
   const BLOCKED = [
     'Using the hub in Chrome: tap the icon left of the web address (a lock, or two sliders), then Permissions (or Site settings), then Notifications, and pick Allow.',
@@ -222,7 +227,7 @@ const HubChat = (() => {
     'Still blocked? In Chrome, tap the three dots, then Settings, then Site settings, then Notifications. Find ultranautic.asadalsyed29.workers.dev under Blocked and set it to Allow.',
     'Come back to the hub. It checks by itself, or tap Check again.',
   ];
-  function pushToggle() { (pushWanted() && Notification.permission === 'granted' ? pushOff() : pushOn()).catch(e => { toast(e.message); pushPaint(); }); }
+  function pushToggle() { (pushWanted() && perm() === 'granted' ? pushOff() : pushOn()).catch(e => { toast(e.message); pushPaint(); }); }
   // ---------- friend chats sent while the lock was on (18 Dec 2026) ----------
   // The lock was taken off the same day; this only opens the few messages sent locked, with the key from log in.
   const Lock = (() => {
@@ -594,7 +599,7 @@ const HubChat = (() => {
       if (x === 'watch') {
         const on = !p.watching; await ask('watch', { uid: p.uid, on });
         // the note comes as a phone notification, so turn those on if they aren't yet
-        if (on && pushCan() && !(pushWanted() && Notification.permission === 'granted') && Notification.permission !== 'denied') pushOn().catch(() => { });
+        if (on && pushCan() && !(pushWanted() && perm() === 'granted') && perm() !== 'denied') pushOn().catch(() => { });
         toast(on ? 'You\'ll get a notification when ' + p.name + ' plays Nautic Online.' : 'Okay, no more notifications about ' + p.name + '.');
         return profile(p.uid, true);
       }

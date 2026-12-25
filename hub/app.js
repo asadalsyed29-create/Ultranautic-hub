@@ -93,6 +93,43 @@
   }
   const isData = h => /^(blob|data):/.test(h || '');
   function save(a) { fetch(a.href).then(r => r.blob()).then(b => send(b, a.download)).catch(() => { }); }
+  // the same text font as in Chrome. Chrome draws system-ui with the phone's real Roboto, but a WebView on Xiaomi phones
+  // swaps in the phone's theme font. The app hands out the phone's own Roboto at /__app/roboto-400/500/700.ttf, and every rule whose
+  // font starts with a plain sans font (system-ui, Roboto, sans-serif…) gets HubRoboto in front; monospace and the apps'
+  // own fonts stay as they are
+  const SANS = /^\s*(system-ui|-apple-system|BlinkMacSystemFont|"?Segoe UI"?|Roboto|"?Helvetica Neue"?|Helvetica|Arial|sans-serif)\s*(,|$)/i;
+  const fam = f => !f || f.indexOf('HubRoboto') >= 0 || !SANS.test(f) ? null : 'HubRoboto, ' + f;
+  function font(w) {
+    try {
+      const d = w.document;
+      const st = d.createElement('style'); st.id = 'hubRobotoFace';
+      st.textContent = "@font-face{font-family:'HubRoboto';src:url('/__app/roboto-400.ttf') format('truetype');font-weight:100 450}@font-face{font-family:'HubRoboto';src:url('/__app/roboto-500.ttf') format('truetype');font-weight:451 550}@font-face{font-family:'HubRoboto';src:url('/__app/roboto-700.ttf') format('truetype');font-weight:551 900}html{font-family:HubRoboto,sans-serif}button,input,select,textarea{font-family:HubRoboto,sans-serif}";
+      const put = () => { if (!d.getElementById('hubRobotoFace')) (d.head || d.documentElement).prepend(st); };
+      put();
+      const rules = list => { for (const r of list) { try {
+        if (r.type === 5) continue; // @font-face
+        if (r.style && r.style.fontFamily) { const f = fam(r.style.fontFamily); if (f) r.style.fontFamily = f; }
+        if (r.cssRules) rules(r.cssRules);
+      } catch (e) { } } };
+      const inline = root => { try { (root.querySelectorAll ? root.querySelectorAll('[style*="font"]') : []).forEach(el => { const f = fam(el.style.fontFamily); if (f) el.style.fontFamily = f; }); if (root.style && root.style.fontFamily) { const f = fam(root.style.fontFamily); if (f) root.style.fontFamily = f; } } catch (e) { } };
+      const seen = new WeakSet();
+      const sheets = () => { put(); for (const s of d.styleSheets) { if (seen.has(s)) continue; let l; try { l = s.cssRules; } catch (e) { continue; } if (!l) continue; seen.add(s); rules(l); } };
+      // a sheet whose text changes later is checked again
+      const again = n => { for (const s of d.styleSheets) if (s.ownerNode === n) seen.delete(s); };
+      let q = 0; const soon = () => { if (!q) q = w.requestAnimationFrame(() => { q = 0; sheets(); }); };
+      new w.MutationObserver(ms => { for (const m of ms) {
+        if (m.type === 'characterData' || (m.target && m.target.nodeName === 'STYLE')) { again(m.target.nodeName === 'STYLE' ? m.target : m.target.parentNode); soon(); continue; }
+        for (const n of m.addedNodes) { if (n.nodeType !== 1) continue; if (n.nodeName === 'STYLE') soon(); else if (n.nodeName === 'LINK') { n.addEventListener('load', soon); soon(); } else inline(n); }
+      } }).observe(d.documentElement, { childList: true, subtree: true });
+      d.addEventListener('DOMContentLoaded', () => { sheets(); inline(d); });
+      w.addEventListener('load', () => { sheets(); inline(d); });
+      sheets(); inline(d);
+      // text drawn on a canvas (games) too
+      const C = w.CanvasRenderingContext2D && w.CanvasRenderingContext2D.prototype, desc = C && Object.getOwnPropertyDescriptor(C, 'font');
+      if (desc && desc.set) Object.defineProperty(C, 'font', { configurable: true, get: desc.get, set(v) { desc.set.call(this, String(v).replace(/((?:^|\s)[\d.]+(?:px|pt|em|rem|%)(?:\/\S+)?\s+)(system-ui|-apple-system|sans-serif|Roboto|Arial|Helvetica)\b/i, '$1HubRoboto, $2')); } });
+      if (d.fonts && d.fonts.load) d.fonts.load('16px HubRoboto').catch(() => { });
+    } catch (e) { }
+  }
   // the app is always full screen: a game asking for full screen just carries on, and locking the screen
   // sideways (screen.orientation.lock) goes to the app
   function patch(w) {
@@ -116,6 +153,9 @@
         } });
         Object.defineProperty(w.navigator, 'canShare', { configurable: true, value: () => true });
       } catch (e) { }
+      // a WebView has no web notifications: code that reads Notification.permission must not crash
+      if (!('Notification' in w)) try { const N = function () { throw new TypeError('no notifications in the app'); }; N.permission = 'denied'; N.requestPermission = () => Promise.resolve('denied'); w.Notification = N; } catch (e) { }
+      font(w);
       w.Element.prototype.requestFullscreen = function () { return Promise.resolve(); };
       if (w.Element.prototype.webkitRequestFullscreen) w.Element.prototype.webkitRequestFullscreen = function () { };
       if (w.screen && w.screen.orientation) {
@@ -157,7 +197,10 @@
   function ready() {
     watchRun();
     // first time in the app: offer to bring everything from the browser
-    let seen = null; try { seen = localStorage.getItem('ultranautic.appmoved') || localStorage.getItem('ultranautic.appstart'); } catch (e) { }
+    // 3.0 (25 Dec 2026) replaced 2.x, which used Chrome's saves: what this app kept from 1.x is older than Chrome's, so
+    // everyone who brought their stuff before that is offered it once more
+    const since = k => { try { return +(localStorage.getItem(k) || 0) > 1798212000000; } catch (e) { return false; } };
+    const seen = since('ultranautic.appmoved') || since('ultranautic.appstart');
     if (!seen) bring();
     // also on the sign-in screen and in the Tools tab, for later
     const fine = document.querySelector('#acMain .fine');
