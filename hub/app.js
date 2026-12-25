@@ -34,8 +34,8 @@
       window.HubApp = { inApp: true, apkShown: () => false, check: hide, download: () => { } };
       return;
     }
-    // the app download is Outernautica's only, for now
-    const apkShown = () => owner() && android;
+    // the app download is for everyone on Android (since 25 December 2026): the hub's Download button gets the app
+    const apkShown = () => android;
     // for Outernautica the whole hub page in the browser is the app's download screen (the hub itself is in the app)
     // iPhone and iPad: no app (that needs Apple's paid account), so the hub is added to the Home Screen instead.
     // Outernautica only for now; ?iphone=1 shows Outernautica the screen on any phone to look at it
@@ -85,7 +85,7 @@
       if (iosShown()) { iosPage(); return; }
       if (winShown()) { winPage(); return; }
       const b = $('hubInstall'); if (b && apkShown()) b.style.display = '';
-      if (!apkShown() || /[?&](appsignin|move)=/.test(location.search) || $('apkPage')) return;
+      if (!apkShown() || !owner() || /[?&](appsignin|move)=/.test(location.search) || $('apkPage')) return;
       const pg = document.createElement('div'); pg.id = 'apkPage';
       pg.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#071a33 linear-gradient(180deg,#071a33 0%,#0b3558 45%,#12506f 100%);color:#eef4fb;display:flex;align-items:center;justify-content:center;padding:24px;font:15px/1.5 system-ui,sans-serif;text-align:center';
       pg.innerHTML = '<div style="width:min(420px,100%)"><img src="icons/v2/hub2-512.png" alt="" style="width:132px;height:132px;display:block;margin:0 auto 18px;border-radius:24px"><h1 style="margin:0 0 6px;font-size:28px">UltraNautic Hub</h1><p style="margin:0 0 22px;color:#a9bcd3">Every app and game of the hub in one Android app.</p><button id="apkGo" style="width:100%;min-height:58px;font:700 19px system-ui,sans-serif;background:#3fd6c0;border:0;color:#04201b;cursor:pointer">Download the app</button><p id="apkSt" style="margin:14px 0 0;color:#a9bcd3"></p></div>';
