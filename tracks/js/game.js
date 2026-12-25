@@ -234,7 +234,7 @@
   $('bFlat').onclick = makeFlat;
   $('bDone').onclick = () => { Sound.play('click', 0.5); stopBuild(); };
   let sendT = 0;
-  function trackChanged() { S.track = myTrack().pack(); Save.changed(); clearTimeout(sendT); sendT = setTimeout(sendTrack, 700); }
+  function trackChanged() { S.track = myTrack().pack(); S.slots[S.slot].n = myTrack().n; Save.changed(); clearTimeout(sendT); sendT = setTimeout(sendTrack, 700); }
 
   // ---------- camera ----------
   let camYaw = 0, camPitch = 0.38, camDist = 7, camLag = null;
@@ -350,10 +350,33 @@
   function openPanel(name) {
     closePanels(); panel = name; Sound.play('open', 0.5); actionBtn.classList.add('hidden'); actionBtn2.classList.add('hidden');
     $(name + 'Panel').classList.remove('hidden');
-    if (name === 'booth') paintBooth(); if (name === 'pack') paintPack(); if (name === 'set') paintSet();
+    if (name === 'booth') paintBooth(); if (name === 'pack') paintPack(); if (name === 'set') paintSet(); if (name === 'slots') paintSlots();
   }
   function closePanels() { document.querySelectorAll('.panel').forEach(p => p.classList.add('hidden')); panel = null; }
   document.querySelectorAll('.closeX').forEach(b => b.onclick = () => { Sound.play('click', 0.5); closePanels(); });
+  // ---------- track slots: several tracks, one in use behind your gate ----------
+  function paintSlots() {
+    S.slots[S.slot].n = myTrack().n; $('slotsCount').textContent = `${S.slots.length} of ${Save.SLOTS}`; $('slotName').value = S.slots[S.slot].name;
+    $('slotList').innerHTML = S.slots.map((s, i) => `<div class="slotRow${i === S.slot ? ' on' : ''}"><div><b>${esc(s.name)}</b><small>${fmt(s.n)} part${s.n === 1 ? "" : "s"}${i === S.slot ? ' · in use' : ''}</small></div>${i === S.slot ? '' : `<button data-use="${i}">Use</button><button data-del="${i}">Delete</button>`}</div>`).join('');
+    $('slotNew').disabled = S.slots.length >= Save.SLOTS;
+  }
+  function useSlot(i) {
+    if (i === S.slot || !S.slots[i]) return; if (build.on) stopBuild(); if (ride.on) getOut();
+    const T = myTrack(); S.slots[S.slot].track = S.track || T.pack(); S.slots[S.slot].n = T.n;
+    S.slot = i; S.track = S.slots[i].track; S.slots[i].track = ''; if (!S.track || !T.unpack(S.track)) T.reset();
+    if (View.track === T) View.edited(0); trackChanged(); showHud(); Sound.play('portal', 0.6); toast('Now using ' + S.slots[i].name + '.');
+  }
+  $('slotList').onclick = e => {
+    const u = e.target.closest('[data-use]'), d = e.target.closest('[data-del]');
+    if (u) { useSlot(+u.dataset.use); paintSlots(); return; }
+    if (d) { if (!d.dataset.sure) { d.dataset.sure = 1; d.textContent = 'Tap again'; return; } const i = +d.dataset.del, s = S.slots[i];
+      // its parts go back in your bag
+      const tmp = Parts.Track(); if (s.track && tmp.unpack(s.track)) for (let k = 1; k < tmp.n; k++) { const t = Parts.base(tmp.types[k]); S.bag[t] = Math.min(Parts.MAX, (S.bag[t] || 0) + 1); }
+      S.slots.splice(i, 1); if (i < S.slot) S.slot--; Save.changed(); Sound.play('remove', 0.7); toast(s.name + ' deleted. Its parts are back in your bag.'); paintSlots(); }
+  };
+  $('slotNew').onclick = () => { if (S.slots.length >= Save.SLOTS) return; let k = S.slots.length + 1; while (S.slots.some(s => s.name === 'Track ' + k)) k++; S.slots.push({ name: 'Track ' + k, track: '', n: 1 }); useSlot(S.slots.length - 1); paintSlots(); };
+  $('slotRename').onclick = () => { const v = $('slotName').value.trim().slice(0, 24); if (!v) return; S.slots[S.slot].name = v; Save.changed(); Sound.play('click', 0.5); paintSlots(); };
+  $('slotsBtn').onclick = () => openPanel('slots');
   $('packBtn').onclick = () => openPanel('pack'); $('setBtn').onclick = () => openPanel('set');
   const back = () => { try { if (inHub && window.parent.history) window.parent.history.back(); } catch (e) { } };
   $('hubBtn').onclick = back; $('menuHub').onclick = back;

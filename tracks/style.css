@@ -140,3 +140,11 @@ body:not(.phone) #actionBtn2 { right: 20px; bottom: 30px; }
 .bRow .pri { flex: 2 1 auto; }
 #bDone { background: #2a3a4a; }
 @media (max-height: 420px) { #buildBar { padding: 4px; gap: 3px; } #buildInfo { font-size: 12px; } #buildParts { min-height: 50px; } .bp { width: 104px; flex-direction: row; gap: 3px; padding: 2px 3px; } .bp img { width: 34px; height: 34px; flex: none; } .bp span { font-size: 10px; text-align: left; } .bp div { align-items: flex-start; } .bRow { gap: 3px; } .bRow button { padding: 5px 4px; font-size: 12px; } #speedBox button, #rideBar > button { padding: 6px 8px; font-size: 14px; } }
+
+.slotRow { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: #1a1f2a; border: 1px solid #2e3644; }
+.slotRow.on { border-color: #d9682a; }
+.slotRow div { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.slotRow b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slotRow small { color: #9aa4b4; }
+.slotName { display: flex; gap: 6px; }
+.slotName input { flex: 1; min-width: 0; }
