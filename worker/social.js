@@ -80,6 +80,8 @@ export class SocialStore extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS tracks (uid TEXT PRIMARY KEY, data TEXT, at INTEGER)`);
     // each player's Mimic Planets progress (tamed mimics, cut seals, upgrades)
     this.sql.exec(`CREATE TABLE IF NOT EXISTS mimics (uid TEXT PRIMARY KEY, data TEXT, at INTEGER)`);
+    // each player's Thrustwalker progress (fuel, opened places, cores, upgrades, face chips)
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS thrusts (uid TEXT PRIMARY KEY, data TEXT, at INTEGER)`);
     // the YouTube channel each player linked (proved by a code in the channel description); one channel = one account
     const cols = this.rows(`PRAGMA table_info(people)`).map(c => c.name);
     if (!cols.includes('ytid')) { this.sql.exec(`ALTER TABLE people ADD COLUMN ytid TEXT`); this.sql.exec(`ALTER TABLE people ADD COLUMN ytname TEXT`); this.sql.exec(`UPDATE people SET yt = ''`); }
@@ -545,6 +547,14 @@ export class SocialStore extends DurableObject {
       if (d.length > 200000) return json({ error: 'Save too big.' }, 413);
       const at = Date.now(); this.sql.exec(`INSERT OR REPLACE INTO mimics (uid, data, at) VALUES (?, ?, ?)`, uid, d, at); return json({ at });
     }
+    // Thrustwalker progress (thrust/js/game.js Save): only ever your own, a few KB
+    if (what === 'thrust-get' && req.method === 'POST') { const r = this.rows(`SELECT data, at FROM thrusts WHERE uid = ?`, uid)[0]; return json(r ? { data: r.data, at: r.at } : { data: null }); }
+    if (what === 'thrust-put' && req.method === 'POST') {
+      const d = typeof b.data === 'string' ? b.data : '';
+      try { const o = JSON.parse(d); if (!o || typeof o !== 'object' || Array.isArray(o)) throw 0; } catch (e) { return json({ error: 'Bad save.' }, 400); }
+      if (d.length > 200000) return json({ error: 'Save too big.' }, 413);
+      const at = Date.now(); this.sql.exec(`INSERT OR REPLACE INTO thrusts (uid, data, at) VALUES (?, ?, ?)`, uid, d, at); return json({ at });
+    }
     return json({ error: 'Not found' }, 404);
   }
 
@@ -623,7 +633,7 @@ export class SocialStore extends DurableObject {
         // playing in Horizons now (the hub says so when the game joins or leaves a server)
         case 'here': { await this.setHere(uid, m.link, shown); return re({}); }
         // which hub app is open on this phone ('' = the hub itself)
-        case 'app': { const a = String(m.app || ''); me.app = /^(online|studio|nautic|music|nauticx|carrier|garden|tracks|mimic|modmaker)$/.test(a) ? a : ''; ws.serializeAttachment(me); return re({}); }
+        case 'app': { const a = String(m.app || ''); me.app = /^(online|studio|nautic|music|nauticx|carrier|garden|tracks|mimic|thrust|modmaker)$/.test(a) ? a : ''; ws.serializeAttachment(me); return re({}); }
         case 'home': return re(this.home(uid));
         // tell me when they're in Horizons
         case 'watch': {

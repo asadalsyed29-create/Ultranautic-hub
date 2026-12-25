@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head><script>/* UltraNautic Hub: every app needs a hub account with a linked YouTube channel; without one (or when banned), go to the hub */try{var A=JSON.parse(localStorage.getItem('ultranautic.account')||'null');if((!A||!A.ytid||A.banned)&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname))(window.top===window?location:top.location).replace('/');}catch(e){}</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Thrustwalker</title>
+<meta name="theme-color" content="#14181d">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="loading"><b>Thrustwalker</b><span id="loadMsg">Loading...</span></div>
+<div id="rotate"><b>Turn your phone sideways</b><span>Thrustwalker plays in landscape</span></div>
+<div id="gate" class="hidden"><b>Thrustwalker</b><span>Coming soon.</span></div>
+<div id="fade"></div>
+
+<div id="menu" class="hidden">
+  <div class="box">
+    <h1>Thrustwalker</h1>
+    <p class="sub">You're a walking thruster: legs, arms, a body, and a thruster for a head with a screen for a face. Your ship ran out of fuel. Pick up the fuel drops all over each world, open its places, finish their jobs for the big Fuel Cores, and when every core is in, the ship upgrades you and flies on to the next world.</p>
+    <div class="look"><canvas id="facePrev" width="96" height="60"></canvas><span id="progShow" class="hint"></span></div>
+    <div class="row"><button id="playBtn" class="pri">Play</button><button id="howBtn">How to play</button><button id="menuHub" class="hidden">Hub</button></div>
+  </div>
+</div>
+
+<div id="view"></div>
+<div id="hud" class="hidden">
+  <div class="topL">
+    <b id="placeShow"></b>
+    <div class="stats"><span id="fuelBox"><i class="ic fuel"></i><b id="fuelShow">0</b></span><span><i class="ic core"></i><b id="coreShow">0 / 4</b></span></div>
+    <span id="questShow"></span>
+    <div id="hoverBox"><i>Thruster</i><div class="bar"><div id="hoverBar"></div></div></div>
+  </div>
+  <div class="topR"><button id="howBtn2">Help</button><button id="setBtn">Settings</button><button id="hubBtn" class="hidden">Hub</button></div>
+  <div id="raceShow"></div>
+  <div id="markers"></div>
+  <div id="joy"><div id="joyKnob"></div></div>
+  <div id="footBtns"><button id="actionBtn" class="hidden"></button><button id="dashBtn">Dash</button><button id="jumpBtn">Jump</button></div>
+  <div id="toast"></div>
+
+  <div id="talk" class="hidden"><b id="talkName"></b><p id="talkText"></p><small>Tap to go on</small></div>
+
+  <div id="shipPanel" class="panel hidden">
+    <div class="pHead"><b>Your ship</b><button class="closeX">Close</button></div>
+    <p id="shipCores"></p><p id="shipUp" class="hint"></p>
+    <button id="upgradeBtn" class="pri full hidden"></button>
+    <p class="lbl">Worlds</p><div id="worldList" class="list"></div>
+  </div>
+  <div id="facePanel" class="panel hidden">
+    <div class="pHead"><b>Face Machine</b><span id="faceCount"></span><button class="closeX">Close</button></div>
+    <p class="hint">Every face chip you find prints a new face for your display. Tap a face to wear it.</p>
+    <button id="printBtn" class="pri full hidden"></button>
+    <div id="faceList" class="grid"></div>
+  </div>
+  <div id="paintPanel" class="panel hidden">
+    <div class="pHead"><b>Dabble's paint shop</b><button class="closeX">Close</button></div>
+    <p class="hint">A new colour costs 25 fuel. Colours you've bought are free to switch back to.</p>
+    <div id="paintList" class="grid"></div>
+  </div>
+  <div id="setPanel" class="panel hidden">
+    <div class="pHead"><b>Settings</b><button class="closeX">Close</button></div>
+    <p class="lbl">Graphics</p>
+    <div id="qRow" class="seg"><button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button></div>
+    <p id="qNote" class="hint"></p>
+    <label>Music <input type="range" id="musicVol" min="0" max="1" step="0.05"></label>
+    <label>Sounds <input type="range" id="sfxVol" min="0" max="1" step="0.05"></label>
+    <p class="hint">Progress: <span id="saveState"></span></p>
+    <p class="hint">Music is played on real recorded instruments; sound effects are real recordings.</p>
+    <button id="restartBtn" class="full">Start the whole game again</button>
+  </div>
+  <div id="howPanel" class="panel hidden">
+    <div class="pHead"><b>How to play</b><button class="closeX">Close</button></div>
+    <div class="how">
+      <p><b>Move.</b> Stick on the left (or WASD). Drag on the right to look round.</p>
+      <p><b>Jump and thrust.</b> Tap Jump (Space) to jump, tap it again in the air to fire your head thruster for a second jump. Hold it while falling to hover until the thruster bar runs out.</p>
+      <p><b>Dash.</b> Dash (Shift) shoots you forward, once per jump. Dash into crates to smash them for fuel.</p>
+      <p><b>Fuel drops.</b> Walk through them to pick them up. Spend them to open places: the price is shown over each door.</p>
+      <p><b>Fuel Cores.</b> Each place has a job. Finish it and a Fuel Core appears. Get every core in the world, then go to the ship and upgrade.</p>
+      <p><b>Face chips.</b> Hidden around each world. Print them at the Face Machine to change your display face. Dabble sells paint for your body.</p>
+      <p><b>Action.</b> The button on the right (E) does what's nearby: talk, open, go in, pick up, put down.</p>
+    </div>
+  </div>
+  <div id="pop" class="over hidden"><div class="box"><div id="popPic"></div><h2 id="popTitle"></h2><p id="popText"></p><button id="popOk" class="pri">Great</button></div></div>
+</div>
+
+<script src="js/three.min.js?v=r147"></script>
+<script src="js/tex.js?v=1"></script>
+<script src="js/paint.js?v=1"></script>
+<script src="js/phys.js?v=1"></script>
+<script src="js/bot.js?v=1"></script>
+<script src="js/kit.js?v=1"></script>
+<script src="js/world1.js?v=1"></script>
+<script src="js/world2.js?v=1"></script>
+<script src="js/sound.js?v=1"></script>
+<script src="js/game.js?v=1"></script>
+<script>if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) navigator.serviceWorker.register('sw.js');</script>
+</body>
+</html>
