@@ -1380,12 +1380,15 @@
   $('respawnBtn').onclick = () => respawn();
   // quests: finishing one gives coins and unlocks things in the wardrobe
   function questCheck() {
-    for (const q of prog.check()) {
+    const doneNow = prog.check();
+    for (const q of doneNow) {
       const un = prog.unlocks(q.id);
       setTimeout(() => { banner('Quest complete!', q.name, '+' + coinsX(q.coins) + ' coins' + (un.length ? ' · unlocked: ' + un.join(', ') : '')); Sound.play('quest'); }, 300);
       sys('Quest complete: ' + q.name + '! +' + coinsX(q.coins) + ' coins' + (un.length ? '. Unlocked: ' + un.join(', ') : ''));
     }
-    renderBag(); if (!$('wardrobe').classList.contains('hidden') && $('wardrobe').parentElement.id === 'hud') renderWardrobe();
+    // the bag is rebuilt only when it's open or a quest was just finished (rebuilding it every second made the game stutter)
+    if (doneNow.length || !$('bag').classList.contains('hidden')) renderBag();
+    if (!$('wardrobe').classList.contains('hidden') && $('wardrobe').parentElement.id === 'hud') renderWardrobe();
   }
   let bannerT = null;
   function banner(t1, t2, t3, ms = 4200) {

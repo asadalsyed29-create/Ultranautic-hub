@@ -93,24 +93,36 @@ function plumePuffs(pl, t) {
   return { kind: 'smoke', x: pl.p[0], y: pl.p[1], z: pl.p[2], s: 1, rot: 0, puffs: out };
 }
 // put the puffs of all clouds near the camera into a particle buffer, far ones first
+// (worked in reused typed arrays: making thousands of little arrays every frame was slow on phones)
+const CLOUD_W = 10; let cloudQ = new Float64Array(0), cloudK = new Float64Array(0), cloudIx = new Uint32Array(0);
 function fillClouds(out, list, eye, tint, flash, maxN) {
-  const P = []; let n = 0; const NX = !!window.NAUTIC_NEW; // lumpy cauliflower puffs and flat cloud bases
+  let tot = 0; for (const cl of list) tot += cl.puffs.length / 6;
+  if (cloudK.length < tot) { const sz = Math.ceil(tot * 1.5) + 64; cloudQ = new Float64Array(sz * CLOUD_W); cloudK = new Float64Array(sz); cloudIx = new Uint32Array(sz); }
+  const Q = cloudQ, K = cloudK; let m = 0, n = 0; const NX = !!window.NAUTIC_NEW; // lumpy cauliflower puffs and flat cloud bases
   for (const cl of list) {
     const pf = cl.puffs, mY = pf.mY ?? (pf.mY = (() => { let m = 1e9; for (let i = 1; i < pf.length; i += 6) m = Math.min(m, pf[i]); return m; })()), c = Math.cos(cl.rot), s = Math.sin(cl.rot), S = cl.s, dark = !!STORM_KINDS[cl.kind] || cl.kind === 'nimbo';
+    const solK = !!SOLID_CLOUDS[cl.kind], faint = FAINT_CLOUDS[cl.kind] || 1, fl = dark ? Math.max(flash, cl.fl || 0) : 0;
+    // storm clouds count as closer when there are too many puffs: they're the ones you must see
+    const div = cl.kind === 'smoke' ? 400 : dark || cl.storm ? 16 : 1;
     for (let i = 0; i < pf.length; i += 6) {
       const lx = pf[i] * S, lz = pf[i + 2] * S, x = cl.x + lx * c - lz * s, y = cl.y + pf[i + 1] * S, z = cl.z + lx * s + lz * c;
-      const sol = SOLID_CLOUDS[cl.kind] && pf[i + 5] > 0.6; P.push([(x - eye[0]) ** 2 + (y - eye[1]) ** 2 + (z - eye[2]) ** 2, x, y, z, pf[i + 3] * S * (sol ? 0.92 : 1), pf[i + 4], sol ? 1 : pf[i + 5] * (FAINT_CLOUDS[cl.kind] || 1), dark ? Math.max(flash, cl.fl || 0) * (0.5 + 0.5 * (1 - pf[i + 4])) : 0, dark ? 1 : 0, sol ? (NX ? 12.001 + ((i * 0.1031) % 0.47) + (pf[i + 1] - mY < pf[i + 3] * 0.55 ? 0.5 : 0) : 12) : 11, cl.kind === 'smoke' ? 1 : 0, cl.storm ? 1 : 0]);
+      const sol = solK && pf[i + 5] > 0.6, o = m * CLOUD_W, d2 = (x - eye[0]) ** 2 + (y - eye[1]) ** 2 + (z - eye[2]) ** 2;
+      Q[o] = d2; Q[o + 1] = x; Q[o + 2] = y; Q[o + 3] = z; Q[o + 4] = pf[i + 3] * S * (sol ? 0.92 : 1); Q[o + 5] = pf[i + 4];
+      Q[o + 6] = sol ? 1 : pf[i + 5] * faint; Q[o + 7] = dark ? fl * (0.5 + 0.5 * (1 - pf[i + 4])) : 0; Q[o + 8] = dark ? 1 : 0;
+      Q[o + 9] = sol ? (NX ? 12.001 + ((i * 0.1031) % 0.47) + (pf[i + 1] - mY < pf[i + 3] * 0.55 ? 0.5 : 0) : 12) : 11;
+      K[m] = d2 / div; m++;
     }
   }
+  let ix = cloudIx.subarray(0, m); for (let i = 0; i < m; i++) ix[i] = i;
   // keep the nearest puffs when there are too many (so the clouds right above you never vanish), then draw far to near
-  if (P.length > maxN) { P.sort((a, b) => a[0] / (a[10] ? 400 : a[8] || a[11] ? 16 : 1) - b[0] / (b[10] ? 400 : b[8] || b[11] ? 16 : 1)); P.length = maxN; } // storm clouds count as closer: they're the ones you must see
-  P.sort((a, b) => b[0] - a[0]);
+  if (m > maxN) { ix.sort((a, b) => K[a] - K[b]); ix = ix.subarray(0, maxN); }
+  ix.sort((a, b) => Q[b * CLOUD_W] - Q[a * CLOUD_W]);
   const top = tint.top, bot = tint.bot;
-  for (const q of P) {
+  for (let w = 0; w < ix.length; w++) {
     if (n >= maxN) break;
-    const b = q[5], f = q[7], o = n * 44, dk = q[8] ? 0.34 + 0.66 * b : 1; // storm clouds get properly dark underneath
+    const q = ix[w] * CLOUD_W, b = Q[q + 5], f = Q[q + 7], o = n * 44, dk = Q[q + 8] ? 0.34 + 0.66 * b : 1; // storm clouds get properly dark underneath
     const r = (bot[0] + (top[0] - bot[0]) * b) * dk + f, g = (bot[1] + (top[1] - bot[1]) * b) * dk + f, bl = (bot[2] + (top[2] - bot[2]) * b) * (dk * 0.9 + 0.1) + f * 1.1;
-    let k = 0; for (const [cx, cy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const j = o + k * 11; out[j] = q[1]; out[j + 1] = q[2]; out[j + 2] = q[3]; out[j + 3] = cx; out[j + 4] = cy; out[j + 5] = q[4]; out[j + 6] = r; out[j + 7] = g; out[j + 8] = bl; out[j + 9] = q[6]; out[j + 10] = q[9]; k++; }
+    for (let k = 0; k < 4; k++) { const j = o + k * 11; out[j] = Q[q + 1]; out[j + 1] = Q[q + 2]; out[j + 2] = Q[q + 3]; out[j + 3] = k === 0 || k === 3 ? -1 : 1; out[j + 4] = k < 2 ? -1 : 1; out[j + 5] = Q[q + 4]; out[j + 6] = r; out[j + 7] = g; out[j + 8] = bl; out[j + 9] = Q[q + 6]; out[j + 10] = Q[q + 9]; }
     n++;
   }
   return n;

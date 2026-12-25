@@ -19,11 +19,78 @@ const DetailProps = window.DetailProps = {
     if (g.index) for (let i = 0; i < g.index.count; i++) b.I.push(base + g.index.getX(i)); else for (let i = 0; i < pos.count; i++) b.I.push(base + i);
     geo.dispose();
   },
-  mesh(b, mat) {
-    const T = THREE, g = new T.BufferGeometry();
-    g.setAttribute('position', new T.Float32BufferAttribute(b.P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(b.N, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(b.U, 2)); g.setAttribute('color', new T.Float32BufferAttribute(b.C, 4));
-    g.setIndex(b.P.length / 3 > 65535 ? new T.Uint32BufferAttribute(b.I, 1) : new T.Uint16BufferAttribute(b.I, 1)); g.computeBoundingSphere();
-    const m = new T.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; return m;
+  // noShadow: casts no shadow (the paving: stones a couple of centimetres high can't shade anything, the shadow's bias is far bigger)
+  mesh(b, mat, noShadow) {
+    const T = THREE, geoOf = (P, N, U, C, I) => {
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setAttribute('color', new T.Float32BufferAttribute(C, 4));
+      g.setIndex(P.length / 3 > 65535 ? new T.Uint32BufferAttribute(I, 1) : new T.Uint16BufferAttribute(I, 1)); g.computeBoundingSphere(); return g;
+    };
+    // a big thing (the plaza hall) is cut into slices round its middle, so the slices behind the camera aren't drawn at all
+    const parts = this.slices(b), g = parts ? geoOf(...parts[0]) : geoOf(b.P, b.N, b.U, b.C, b.I);
+    const m = new T.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false;
+    const kids = [];
+    if (parts) for (let i = 1; i < parts.length; i++) { const k = new T.Mesh(geoOf(...parts[i]), mat); k.receiveShadow = true; k.matrixAutoUpdate = false; m.add(k); kids.push(k); }
+    // its shadow comes from a simpler copy (see shadowCopy): the same shape to within a few centimetres, far fewer triangles
+    const sh = !noShadow && b.I.length / 3 > 3000 && this.shadowCopy(b, mat);
+    let cast = true;
+    Object.defineProperty(m, 'castShadow', { get: () => cast && !sh, set: v => { cast = !!v; for (const k of kids) k.castShadow = cast && !sh; if (sh) sh.castShadow = cast; }, configurable: true });
+    m.castShadow = !noShadow;
+    if (sh) m.add(sh);
+    let ro = 0; Object.defineProperty(m, 'renderOrder', { get: () => ro, set: v => { ro = v; for (const k of kids) k.renderOrder = v; }, configurable: true });
+    const gd = g.dispose.bind(g); g.dispose = () => { gd(); for (const k of kids) k.geometry.dispose(); if (sh) { sh.geometry.dispose(); const GX = window.Detail && Detail.gfx; if (GX && GX.shadowOnly) GX.shadowOnly.delete(sh); } };
+    return m;
+  },
+  // an instanced mesh's bounds round all its copies, so it is skipped when it's off screen (or out of the shadow)
+  fit(im) {
+    const g = im.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
+    const r0 = g.boundingSphere.radius, c0 = g.boundingSphere.center, M = new THREE.Matrix4(), V = new THREE.Vector3(), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; let sMax = 0;
+    for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, M); V.copy(c0).applyMatrix4(M); for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], V.getComponent(a)); hi[a] = Math.max(hi[a], V.getComponent(a)); } sMax = Math.max(sMax, M.getMaxScaleOnAxis()); }
+    if (!im.count) return;
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2), Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 + r0 * sMax + 0.5);
+    im.frustumCulled = true;
+  },
+  // cut a big batch into a 3 x 3 grid of pieces (by each triangle's middle); null when it's small enough to stay whole
+  slices(b) {
+    const nT = b.I.length / 3; if (nT < 20000) return null;
+    let lo = [1e9, 1e9], hi = [-1e9, -1e9];
+    for (let i = 0; i < b.P.length; i += 3) { lo[0] = Math.min(lo[0], b.P[i]); hi[0] = Math.max(hi[0], b.P[i]); lo[1] = Math.min(lo[1], b.P[i + 2]); hi[1] = Math.max(hi[1], b.P[i + 2]); }
+    if (Math.max(hi[0] - lo[0], hi[1] - lo[1]) < 24) return null;
+    const G = 3, sx = (hi[0] - lo[0]) / G + 1e-6, sz = (hi[1] - lo[1]) / G + 1e-6, out = Array.from({ length: G * G }, () => ({ P: [], N: [], U: [], C: [], I: [], map: new Map() }));
+    for (let t = 0; t < nT; t++) {
+      const a = b.I[t * 3], bb = b.I[t * 3 + 1], c = b.I[t * 3 + 2];
+      const mx = (b.P[a * 3] + b.P[bb * 3] + b.P[c * 3]) / 3, mz = (b.P[a * 3 + 2] + b.P[bb * 3 + 2] + b.P[c * 3 + 2]) / 3;
+      const o = out[Math.min(G - 1, Math.floor((mz - lo[1]) / sz)) * G + Math.min(G - 1, Math.floor((mx - lo[0]) / sx))];
+      for (const v of [a, bb, c]) {
+        let j = o.map.get(v);
+        if (j === undefined) { j = o.P.length / 3; o.map.set(v, j); o.P.push(b.P[v * 3], b.P[v * 3 + 1], b.P[v * 3 + 2]); o.N.push(b.N[v * 3], b.N[v * 3 + 1], b.N[v * 3 + 2]); o.U.push(b.U[v * 2], b.U[v * 2 + 1]); o.C.push(b.C[v * 4], b.C[v * 4 + 1], b.C[v * 4 + 2], b.C[v * 4 + 3]); }
+        o.I.push(j);
+      }
+    }
+    const parts = out.filter(o => o.I.length).map(o => [o.P, o.N, o.U, o.C, o.I]);
+    return parts.length > 1 ? parts : null;
+  },
+  // the copy that only casts the shadow: points closer together than a shadow-map pixel are merged into one, and the
+  // triangles that shrink away are dropped. Drawn into the shadow map only (gl3.js shows it just for that), never on screen.
+  shadowCopy(b, mat) {
+    const T = THREE, GX = window.Detail && Detail.gfx; if (!GX || !GX.shadowOnly) return null;
+    const cell = Math.max(0.05, Math.min(0.1, GX.shR * 2 / GX.sun.shadow.mapSize.x)), nV = b.P.length / 3, id = new Int32Array(nV), keys = new Map(), sum = []; // cell: one shadow-map pixel
+    const x0 = b.P[0], y0 = b.P[1], z0 = b.P[2];
+    for (let v = 0; v < nV; v++) {
+      const ix = Math.floor((b.P[v * 3] - x0) / cell) + 65536, iy = Math.floor((b.P[v * 3 + 1] - y0) / cell) + 65536, iz = Math.floor((b.P[v * 3 + 2] - z0) / cell) + 65536;
+      const k = (ix * 131072 + iy) * 131072 + iz;
+      let j = keys.get(k); if (j === undefined) { j = sum.length / 4; keys.set(k, j); sum.push(0, 0, 0, 0); }
+      sum[j * 4] += b.P[v * 3]; sum[j * 4 + 1] += b.P[v * 3 + 1]; sum[j * 4 + 2] += b.P[v * 3 + 2]; sum[j * 4 + 3]++; id[v] = j;
+    }
+    const nC = sum.length / 4, P = new Float32Array(nC * 3);
+    for (let j = 0; j < nC; j++) { const n = sum[j * 4 + 3]; P[j * 3] = sum[j * 4] / n; P[j * 3 + 1] = sum[j * 4 + 1] / n; P[j * 3 + 2] = sum[j * 4 + 2] / n; }
+    const I = [];
+    for (let t = 0; t < b.I.length; t += 3) { const a = id[b.I[t]], c = id[b.I[t + 1]], d = id[b.I[t + 2]]; if (a !== c && c !== d && a !== d) I.push(a, c, d); }
+    if (I.length > b.I.length * 0.8) return null; // hardly simpler: not worth a second copy
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setIndex(nC > 65535 ? new T.Uint32BufferAttribute(I, 1) : new T.Uint16BufferAttribute(I, 1)); g.computeBoundingSphere();
+    this.SHM = this.SHM || {}; const side = mat.side || 0; const sm = this.SHM[side] || (this.SHM[side] = new T.MeshBasicMaterial({ side }));
+    const s = new T.Mesh(g, sm); s.castShadow = true; s.receiveShadow = false; s.matrixAutoUpdate = false; s.visible = false; GX.shadowOnly.add(s);
+    return s;
   },
   M(x, y, z, ry = 0, rx = 0, rz = 0, s = 1) { const T = THREE; return new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz, 'YXZ')), new T.Vector3(...(typeof s === 'number' ? [s, s, s] : s))); },
   // a box with softly rounded edges (w along x, h up, d along z), its middle at 0
@@ -139,7 +206,7 @@ const DetailProps = window.DetailProps = {
   // Returns the meshes, the solid triangles (walls, stalls, benches...) and the lights.
   plaza(D, y, sa) {
     const T = THREE, MT = this.mats(D), H = this.hex.bind(this), M = this.M.bind(this), r01 = (a, b, s) => RbZone.h2(a | 0, b | 0, s);
-    const S = { stone: this.batch(), wood: this.batch(), plain: this.batch(), fabric: this.batch() }, tris = [], lights = [], plants = [], shrubs = [];
+    const S = { stone: this.batch(), pave: this.batch(), wood: this.batch(), plain: this.batch(), fabric: this.batch() }, tris = [], lights = [], plants = [], shrubs = [];
     const box = (b, w, h, d, m, col, r = 0.03, uv = 1) => { this.add(b, this.rbox(w, h, d, r), m, col, uv); };
     const solid = (m, w, h, d) => this.boxTris(tris, m, w, h, d);
     const iron = H('#2f3440', 1.05), wood = H(BC.woodL, 1.2), woodD = H('#6a4a32', 1.15), sL = H(BC.stoneL, 1.12), sM = H(BC.stone, 1.12), yy = y + 0.16;
@@ -154,7 +221,7 @@ const DetailProps = window.DetailProps = {
           const a0 = (q + off) / n * 6.2832, a1 = (q + 1 + off) / n * 6.2832, k = Math.floor(((a0 + a1) / 2 % 6.2832) / 6.2832 * 24);
           const c0 = r === ringR.length - 2 ? H(BC.stoneD) : r === 1 ? H(k % 2 ? '#48d6ac' : '#2fae8a') : H((k + r) % 2 ? '#d8d2c4' : '#c8c0b0');
           const col = this.vary([c0[0] * 1.12, c0[1] * 1.12, c0[2] * 1.12, 1], r01(q, w * 31 + r * 977, 641), 0.06);
-          this.stone(S.stone, ra + 0.012, rb - 0.012, a0 + 0.012 / rm, a1 - 0.012 / rm, yy - 0.01, 0.022 + r01(q, w + r * 37, 643) * 0.012, (r01(q, w, 645) - 0.5) * 0.01, col);
+          this.stone(S.pave, ra + 0.012, rb - 0.012, a0 + 0.012 / rm, a1 - 0.012 / rm, yy - 0.01, 0.022 + r01(q, w + r * 37, 643) * 0.012, (r01(q, w, 645) - 0.5) * 0.01, col);
         }
       }
     }
@@ -210,17 +277,17 @@ const DetailProps = window.DetailProps = {
     }
     // the hall itself: walls, the porch and the dome
     const hall = this.hall(D, y, sa, S); tris.push(...hall.tris); lights.push(...hall.lights);
-    const out = [this.mesh(S.stone, MT.stone), this.mesh(S.wood, MT.wood), this.mesh(S.plain, MT.plain), this.mesh(S.fabric, MT.fabric), ...hall.objs, ...tree.objs, ...tree.extra.flatMap(t => t.objs)];
+    const out = [this.mesh(S.stone, MT.stone), this.mesh(S.pave, MT.stone, true), this.mesh(S.wood, MT.wood), this.mesh(S.plain, MT.plain), this.mesh(S.fabric, MT.fabric), ...hall.objs, ...tree.objs, ...tree.extra.flatMap(t => t.objs)];
     // the plants: leaf sprays and meadow flowers in the planters, low leafy plants and flowers in the middle bed
     const lf = [], fl = [], Q = new T.Quaternion(), E = new T.Euler(), Mx = new T.Matrix4(), V = new T.Vector3(), Sc = new T.Vector3(), Cl = new T.Color();
     for (const [L, lo, hi, n] of [[plants, 0.26, 0.12, 5], [shrubs, 0.3, 0.16, 4]]) for (const [x, yy2, z, r, kc] of L) {
       for (let q = 0; q < n; q++) { const rr = RbZone.h2(Math.floor(x * 100), q, Math.floor(r * 1000)); E.set(-0.4 - rr * 0.5, q * 1.26 + r * 6, 0, 'YXZ'); Q.setFromEuler(E); V.set(x, yy2, z); Sc.setScalar(lo + rr * hi); Mx.compose(V, Q, Sc); lf.push(Mx.clone()); }
       if (r > 0.45) fl.push([x, yy2 + 0.24 + r * 0.08, z, kc]);
     }
-    if (lf.length) { const lg = new T.BufferGeometry(); for (const a in D.mats.cardGeo.attributes) lg.setAttribute(a, D.mats.cardGeo.attributes[a]); lg.setIndex(D.mats.cardGeo.index); lg.dispose = () => {}; const im = new T.InstancedMesh(lg, this.cardMat(D, 'leaf'), lf.length); lf.forEach((m, i) => { im.setMatrixAt(i, m); Cl.setRGB(0.42, 0.72, 0.4); im.setColorAt(i, Cl); }); im.castShadow = true; im.receiveShadow = true; im.customDepthMaterial = this.cutDepth(D.mats.tex.leaf); im.frustumCulled = false; out.push(im); }
+    if (lf.length) { const lg = new T.BufferGeometry(); for (const a in D.mats.cardGeo.attributes) lg.setAttribute(a, D.mats.cardGeo.attributes[a]); lg.setIndex(D.mats.cardGeo.index); lg.dispose = () => {}; const im = new T.InstancedMesh(lg, this.cardMat(D, 'leaf'), lf.length); lf.forEach((m, i) => { im.setMatrixAt(i, m); Cl.setRGB(0.42, 0.72, 0.4); im.setColorAt(i, Cl); }); im.castShadow = true; im.receiveShadow = true; im.customDepthMaterial = this.cutDepth(D.mats.tex.leaf); this.fit(im); out.push(im); }
     if (fl.length) { const im = new T.InstancedMesh(D.mats.headGeo.clone(), this.cardMat(D, 'flower'), fl.length), uvo = new Float32Array(fl.length * 2), at = [[0, 0], [0.5, 0], [0, 0.5], [0.5, 0.5]];
       fl.forEach(([x, yy2, z, kc], i) => { E.set((i % 5 - 2) * 0.12, i * 2.3, 0, 'YXZ'); Q.setFromEuler(E); V.set(x, yy2, z); Sc.set(0.11, 1, 0.11); Mx.compose(V, Q, Sc); im.setMatrixAt(i, Mx); Cl.setRGB(1, 1, 1); im.setColorAt(i, Cl); uvo[i * 2] = at[kc % 4][0]; uvo[i * 2 + 1] = at[kc % 4][1]; });
-      im.geometry.setAttribute('aUvOff', new T.InstancedBufferAttribute(uvo, 2)); im.frustumCulled = false; out.push(im); }
+      im.geometry.setAttribute('aUvOff', new T.InstancedBufferAttribute(uvo, 2)); this.fit(im); out.push(im); }
     return { objs: out, tris, lights };
   },
   // a slatted bench on curved cast-iron sides (B: its place; local +z is behind the back rest)
@@ -356,7 +423,7 @@ const DetailProps = window.DetailProps = {
       const g = new T.BufferGeometry(), base = D.mats.cardGeo; for (const a in base.attributes) g.setAttribute(a, base.attributes[a]); g.setIndex(base.index); g.dispose = () => {};
       const im = new T.InstancedMesh(g, this.TM.leaf, n), Mx = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), Sc = new T.Vector3(), Cl = new T.Color();
       for (let i = 0; i < n; i++) { const o = i * 10; E.set(L[o + 4], L[o + 5], L[o + 6]); Q.setFromEuler(E); V.set(L[o], L[o + 1], L[o + 2]); Sc.setScalar(L[o + 3]); Mx.compose(V, Q, Sc); im.setMatrixAt(i, Mx); Cl.setRGB(L[o + 7], L[o + 8], L[o + 9]); im.setColorAt(i, Cl); }
-      im.castShadow = im.receiveShadow = true; im.customDepthMaterial = this.cutDepth(D.mats.tex.leaf); im.frustumCulled = false; out.push(im); }
+      im.castShadow = im.receiveShadow = true; im.customDepthMaterial = this.cutDepth(D.mats.tex.leaf); this.fit(im); out.push(im); }
     return { objs: out, extra: [] };
   },
   // shadows of cut-out cards: only the painted part throws a shadow

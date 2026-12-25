@@ -587,9 +587,15 @@ class Game {
     let fog = hor, fogD = 1 / (this.radius * CHUNK * 0.66), night = Math.max(0, (k - 0.55) / 0.45);
     // weather here: rain darkens the light and thickens the haze; storms flash with lightning
     // clouds near you (they drift with the wind); rain only falls under rain clouds, lightning only near storm clouds
-    const W = windShift(), near = [], CC = CLOUD_CELL, ci = Math.floor((c.target[0] - W) / CC), cj = Math.floor(c.target[2] / CC);
-    if (window.Climate && Climate.on) { const wk = Climate.wetKey(); if (wk !== this.wetKey) { this.wetKey = wk; this.cloudCells.clear(); } } // the season changed how wet it is: new clouds
-    if (!this.under && !inSt) {
+    const W = windShift(), CC = CLOUD_CELL, ci = Math.floor((c.target[0] - W) / CC), cj = Math.floor(c.target[2] / CC);
+    if (window.Climate && Climate.on) { const wk = Climate.wetKey(); if (wk !== this.wetKey) { this.wetKey = wk; this.cloudCells.clear(); this.cloudNear = null; } } // the season changed how wet it is: new clouds
+    // the clouds are gathered and sorted every third frame (they drift slowly and are far away, so it looks the same and saves
+    // phones a lot of work); straight away when lightning flashes, after a jump, or when the weather setting changes
+    const CN = this.cloudNear, cnK = (this.under ? 1 : 0) + (inSt ? 2 : 0) + '|' + (this.wxHere || '') + '|' + (this.region || '') + '|' + this.wxForce;
+    this.cloudFresh = !CN || this.cloudFlash || this.flash !== this.cloudFl || (this.cloudTick = (this.cloudTick || 0) + 1) % 3 === 0 || cnK !== this.cloudKey || Math.hypot(c.target[0] - this.cloudAt[0], c.target[2] - this.cloudAt[2]) > 40;
+    const near = this.cloudFresh ? [] : CN;
+    if (this.cloudFresh) { this.cloudNear = near; this.cloudFl = this.flash; this.cloudKey = cnK; this.cloudAt = [c.target[0], c.target[2]]; }
+    if (this.cloudFresh && !this.under && !inSt) {
       for (let i = ci - 2; i <= ci + 2; i++) for (let j = cj - 2; j <= cj + 2; j++) {
         const key = i + ',' + j; let list = this.cloudCells.get(key);
         if (!list) { list = cloudsInCell(this.T.N, this.T, i, j, this.wxForce); for (const cl of list) { const ms = this.cloudM[cl.kind]; cl.puffs = ms[cl.v % ms.length]; } this.cloudCells.set(key, list); if (this.cloudCells.size > 80) this.cloudCells.delete(this.cloudCells.keys().next().value); }
@@ -699,7 +705,21 @@ class Game {
       }
       want.sort((a, b) => a[0] - b[0]);
       const t0 = performance.now();
-      for (const [, x, z] of want) { if (performance.now() - t0 > (o.budget || 10)) break; const ch = buildTerrainChunk(G, this.T, x, z); ch.items = this.chunkItems(x, z); this.chunks.set(x + ',' + z, ch); }
+      // chunks are built a few rows at a time within the frame's budget, so a new chunk never stops the game for a whole frame
+      // (the one you're on, or right next to, is finished at once so its trees are solid)
+      const budget = (o.budget || 10) * (want.length && want[0][0] < 2.5 ? 2 : 1); // falling behind (flying fast): twice the time
+      for (const w of want) {
+        if (performance.now() - t0 > budget) break;
+        const [d, x, z] = w, key = x + ',' + z;
+        let J = this.chunkJob; if (J && J.T !== this.T) J = null;
+        if (!J || (J.key !== key && d < 1.5)) J = { key, x, z, T: this.T, it: buildTerrainChunkSteps(G, this.T, x, z) }; // otherwise finish the one already started first
+        this.chunkJob = J;
+        const now = J.key === key && d < 1.5;
+        let r; do r = J.it.next(); while (!r.done && (now || performance.now() - t0 < budget));
+        if (!r.done) break;
+        this.chunkJob = null; const ch = r.value;
+        if (!this.chunks.has(J.key)) { ch.items = this.chunkItems(J.x, J.z); this.chunks.set(J.key, ch); } else { G.free(ch.mesh); G.free(ch.deco); G.free(ch.decoLo); G.free(ch.decoT); G.free(ch.decoG); }
+      }
       for (const [kk, ch] of this.chunks) { const [x, z] = kk.split(',').map(Number); if (Math.hypot(x - ccx, z - ccz) > RAD + 2.5) { G.free(ch.mesh); G.free(ch.deco); G.free(ch.decoLo); G.free(ch.decoT); G.free(ch.decoG); this.chunks.delete(kk); } }
       this.St.update(G, c.target[0], c.target[2], RAD * CHUNK + 60);
     }
@@ -857,8 +877,10 @@ class Game {
       // clouds: soft puffs (see sky.js); 'near' was worked out above
       const top = L3(L3([1, 1, 1], [1, 0.84, 0.72], dusk), [0.28, 0.31, 0.42], Math.max(0, (k - 0.35) / 0.65)), bot = L3(L3([0.6, 0.64, 0.75], [0.55, 0.42, 0.5], dusk), [0.1, 0.11, 0.18], Math.max(0, (k - 0.35) / 0.65));
       if (!this.cloudData) this.cloudData = new Float32Array(6000 * 44);
-      const nCl = fillClouds(this.cloudData, near, c.eye, { top, bot }, this.flash, this.maxClouds || 2600);
-      G.depthWrite(false); G.particles(this.cloudData, nCl, Math.min(fogD, 1 / 6500)); G.blend(true);
+      const tk = top.join() + bot.join(), fresh = this.cloudFresh || tk !== this.cloudTk || this.nCl === undefined; this.cloudTk = tk;
+      if (fresh) this.nCl = fillClouds(this.cloudData, near, c.eye, { top, bot }, this.flash, this.maxClouds || 2600);
+      const nCl = this.nCl;
+      G.depthWrite(false); G.particles(this.cloudData, nCl, Math.min(fogD, 1 / 6500), 'clouds', fresh); G.blend(true);
       if (this.bolts) { G.mat(0, 0, 0); G.tex(0); G.fog(Math.min(fogD, 1 / 6500)); for (const b of this.bolts) if (b.halo && Math.sin(b.t * 60) > -0.3) G.draw(b.halo, null, 0.28 * Math.min(1, b.t * 4), null, 1); G.fog(); }
       G.fog();
     }

@@ -37,7 +37,7 @@ Object.assign(DetailProps, {
       const lg = new T.BufferGeometry(); for (const a in D.mats.cardGeo.attributes) lg.setAttribute(a, D.mats.cardGeo.attributes[a]); lg.setIndex(D.mats.cardGeo.index); lg.dispose = () => {};
       const im = new T.InstancedMesh(lg, this.cardMat(D, 'leaf'), K.ivy.length), Cl = new T.Color();
       K.ivy.forEach(([m, g, c], i) => { im.setMatrixAt(i, m); c = c || [0.3, 0.55, 0.28]; Cl.setRGB(c[0] * g, c[1] * g, c[2] * g); im.setColorAt(i, Cl); });
-      im.castShadow = im.receiveShadow = true; im.customDepthMaterial = this.cutDepth(D.mats.tex.leaf); im.frustumCulled = false; out.push(im);
+      im.castShadow = im.receiveShadow = true; im.customDepthMaterial = this.cutDepth(D.mats.tex.leaf); this.fit(im); out.push(im);
     }
     for (const t of K.extra) out.push(...t.objs, ...(t.extra || []).flatMap(e => e.objs));
     return { objs: out, tris: K.tris, lights: K.lights };

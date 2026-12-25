@@ -48,7 +48,7 @@ window.WorldEdits = (() => {
     for (const [a, b] of [[W.c, old.c], [old.c, W.c]]) diff(a, b, s => add(s[0], s[1], s[2]));
     for (const [a, b] of [[W.t, old.t], [old.t, W.t]]) diff(a, b, s => add(s[1], s[2], 4 * (s[3] || 1)));
     if (!boxes.length) { if (!quick && W.waitDetail && window.Detail && Detail.active) { W.waitDetail = false; Detail.dirty = true; } return; }
-    game.T.cache.clear();
+    game.T.cache.clear(); game.chunkJob = null; // a chunk half built from before the change is started again
     const G = game.gfx;
     for (const [k, ch] of [...game.chunks]) {
       const [cx, cz] = k.split(',').map(Number), x0 = cx * CHUNK, z0 = cz * CHUNK, x1 = x0 + CHUNK, z1 = z0 + CHUNK;

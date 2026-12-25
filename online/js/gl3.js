@@ -127,6 +127,9 @@ class GL3 {
     if (!R.capabilities.isWebGL2) { R.dispose(); throw new Error('webgl2'); }
     R.autoClear = false; R.setPixelRatio(1); R.outputEncoding = T.LinearEncoding; R.toneMapping = T.NoToneMapping;
     R.shadowMap.enabled = this.q !== 'low'; R.shadowMap.type = T.PCFSoftShadowMap; R.shadowMap.autoUpdate = true;
+    // things drawn into the sun's shadow only (simpler copies of very detailed ones, see DetailProps.shadowCopy): hidden, except while the shadow is drawn
+    this.shadowOnly = new Set();
+    { const sm = R.shadowMap, draw = sm.render.bind(sm); sm.render = (...a) => { for (const o of this.shadowOnly) o.visible = true; try { draw(...a); } finally { for (const o of this.shadowOnly) o.visible = false; } }; }
     this.R = R; this.gl = R.getContext(); this.canvas = canvas; this.isThree = true; this.deriv = true;
     // if the phone's graphics give out (the screen goes black), start the game again instead of leaving a blank screen
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (this.lostT) return; this.lostT = setTimeout(() => location.reload(), 2500); if (window.gl3Lost) gl3Lost(); });
@@ -235,6 +238,7 @@ class GL3 {
   end() {
     for (let L = 0; L < 2; L++) { const pool = this.meshPool[L]; for (let i = this.used[L]; i < pool.length; i++) pool[i].visible = false; }
     for (let i = this.pUsed; i < this.pSlots.length; i++) this.pSlots[i].mesh.visible = false;
+    for (const k in this.pKeyed || {}) if (this.pKeyed[k].frame !== this.frames) this.pKeyed[k].mesh.visible = false;
     this.skyMesh.visible = !!this.skyOn;
     const c = this.clearCol || [0, 0, 0], R = this.R;
     R.setClearColor(new THREE.Color(c[0], c[1], c[2]), 0);
@@ -373,11 +377,15 @@ class GL3 {
     this.waterMat.depthWrite = this.depthOn;
     const o = this._mesh(m.geo, this.waterMat); o.matrix.identity(); o.matrixWorld.identity(); o.frustumCulled = false; o.castShadow = false; o.receiveShadow = false;
   }
-  particles(data, count, fogD) {
+  // key: a buffer of its own that keeps its puffs between frames, uploaded again only when fresh (the clouds)
+  particles(data, count, fogD, key, fresh = true) {
     if (!count) return;
     const T = THREE; count = Math.min(count, this.MAXP);
-    let s = this.pSlots[this.pUsed++];
+    this.pKeyed = this.pKeyed || {};
+    let s = key ? this.pKeyed[key] : this.pSlots[this.pUsed++];
+    if (key && s && s.n !== count) fresh = true;
     if (!s) {
+      fresh = true;
       const g = new T.BufferGeometry(), ib = new T.InterleavedBuffer(new Float32Array(this.MAXP * 4 * 11), 11);
       ib.setUsage(T.DynamicDrawUsage);
       g.setAttribute('aP', new T.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('aO', new T.InterleavedBufferAttribute(ib, 3, 3));
@@ -388,9 +396,10 @@ class GL3 {
         uniforms: { uRight: this.U.uRight, uUp: this.U.uUp, uFogD: { value: 0 }, uFog: this.U.uFog } });
       const mesh = new T.Mesh(g, mat); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false;
       this.scenes[0].add(mesh);
-      s = { g, ib, mat, mesh }; this.pSlots.push(s);
+      s = { g, ib, mat, mesh }; if (key) this.pKeyed[key] = s; else this.pSlots.push(s);
     }
-    s.ib.array.set(data.subarray(0, count * 44)); s.ib.updateRange.offset = 0; s.ib.updateRange.count = count * 44; s.ib.needsUpdate = true;
+    if (key) s.frame = this.frames;
+    if (fresh) { s.ib.array.set(data.subarray(0, count * 44)); s.ib.updateRange.offset = 0; s.ib.updateRange.count = count * 44; s.ib.needsUpdate = true; s.n = count; }
     s.g.setDrawRange(0, count * 6);
     s.mat.uniforms.uFogD.value = fogD === undefined ? this.S.fogD : fogD;
     s.mesh.visible = true; s.mesh.renderOrder = this.order++;
