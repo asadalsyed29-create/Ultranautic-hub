@@ -189,17 +189,17 @@
     if (tab) packTab = tab;
     closePanels(true); panel = name; Sound.play('open', 0.5); actionBtn.classList.add('hidden'); actionBtn2.classList.add('hidden');
     $(name + 'Panel').classList.remove('hidden');
-    if (name === 'booth') paintBooth(); if (name === 'pack') paintPack(); if (name === 'carve') paintCarve(); if (name === 'comb') paintComb(); if (name === 'book') paintBook(); if (name === 'set') paintSet(); if (name === 'blend') paintBlend(); if (name === 'alien') { skipSure = false; $('orderSkip').textContent = 'Ask for another'; paintAlien(); }
+    if (name === 'booth') paintBooth(); if (name === 'pack') paintPack(); if (name === 'carve') paintCarve(); if (name === 'comb') paintComb(); if (name === 'book') paintBook(); if (name === 'set') paintSet(); if (name === 'blend') paintBlend(); if (name === 'quest') paintQuests(); if (name === 'alien') { skipSure = false; $('orderSkip').textContent = 'Ask for another'; paintAlien(); }
   }
   function closePanels(keep) { blendIn = []; document.querySelectorAll('.panel').forEach(p => p.classList.add('hidden')); if (!keep) planting = null; panel = null; }
   document.querySelectorAll('.closeX').forEach(b => b.onclick = () => { Sound.play('click', 0.5); closePanels(); });
-  $('packBtn').onclick = () => { planting = null; openPanel('pack', 'seeds'); }; $('bookBtn').onclick = () => openPanel('book'); $('setBtn').onclick = () => openPanel('set');
+  $('packBtn').onclick = () => { planting = null; openPanel('pack', 'seeds'); }; $('bookBtn').onclick = () => openPanel('book'); $('questBtn').onclick = () => openPanel('quest'); $('setBtn').onclick = () => openPanel('set');
   const back = () => { try { if (inHub && window.parent.history) window.parent.history.back(); } catch (e) { } };
   $('hubBtn').onclick = back; $('menuHub').onclick = back;
 
   // Seed Storage: all 650 seeds, free, as many as you like
   const PER = 60;
-  function boothList() { const q = boothQ.trim().toLowerCase(); const L = []; for (let i = 0; i < Seeds.COUNT; i++) if (!q || Seeds.baseName(i).toLowerCase().includes(q)) L.push(i); return L; }
+  function boothList() { const q = boothQ.trim().toLowerCase(); const L = []; for (let i = 0; i < Seeds.BASE; i++) if (!q || Seeds.baseName(i).toLowerCase().includes(q)) L.push(i); return L; }
   function paintBooth() {
     const L = boothList(), pages = Math.max(1, Math.ceil(L.length / PER)); boothPage = Math.min(boothPage, pages - 1);
     const part = L.slice(boothPage * PER, boothPage * PER + PER);
@@ -263,7 +263,7 @@
   }
   $('carveGrid').onclick = e => {
     const b = e.target.closest('button[data-a=carve]'); if (!b) return; const k = b.closest('.item').dataset.k; if (!S.fruits[k]) return;
-    if (--S.fruits[k] <= 0) delete S.fruits[k]; S.statues[k] = (S.statues[k] || 0) + 1; Save.changed();
+    if (--S.fruits[k] <= 0) delete S.fruits[k]; S.statues[k] = (S.statues[k] || 0) + 1; S.stats.carve = (S.stats.carve || 0) + 1; Save.changed();
     World.carveGo(Seeds.fruit(k).pal[0]); Sound.play('combine', 0.7); closePanels();
     toast('Carving a ' + Seeds.fruit(k).name + ' statue. It is in your bag under Statues.');
   };
@@ -373,7 +373,7 @@
   $('blendGo').onclick = () => {
     if (!blendIn.length || blendIn.some(k => leftOf(k) < 0)) return; const d = Drinks.blend(blendIn);
     for (const k of blendIn) if (--S.fruits[k] <= 0) delete S.fruits[k];
-    S.drinks[d] = (S.drinks[d] || 0) + 1; Save.changed(); World.blendGo(Drinks.parse(d).col); Sound.play('combine', 0.8); closePanels();
+    S.drinks[d] = (S.drinks[d] || 0) + 1; S.stats.blend = (S.stats.blend || 0) + 1; Save.changed(); World.blendGo(Drinks.parse(d).col); Sound.play('combine', 0.8); closePanels();
     toast('Blending a ' + Drinks.name(d) + '. It is in your bag under Drinks.');
   };
 
@@ -407,7 +407,7 @@
   // ---------- Mib's orders: a visitor asks for a fruit, and you work out which seeds make it ----------
   function newOrder() {
     const done = S.done || 0, n = Math.min(4, 2 + Math.floor(done / 4)), parts = new Set();
-    while (parts.size < n) parts.add(String(Math.floor(Math.random() * Seeds.COUNT)));
+    while (parts.size < n) parts.add(String(Math.floor(Math.random() * Seeds.BASE)));
     const p = [...parts], k = Seeds.combine(p); S.order = { k, p: p.sort((a, b) => +a - +b), h: 0 }; Save.changed(); World.alienWant(Seeds.fruit(k).pal[0]);
   }
   // Mib takes any fruit mixed once from seeds of the same fruit families (user, 2026-12-24: "just the families"), any space kind
@@ -432,6 +432,58 @@
     const d = Drinks.gift(); S.drinks[d] = (S.drinks[d] || 0) + 1; S.order = null; newOrder();
     World.alienHappy(); Sound.play('discover', 0.9); closePanels();
     toast('Mib loved the ' + f.name + ' and gave you a ' + Drinks.name(d) + '. Mib has a new order.');
+  };
+
+  // ---------- secret seeds hidden round the islands (giggle's idea, 2026-12-25) ----------
+  // four lie in the world; the fifth is the reward for finding the other four
+  const SECRETS = [
+    { id: 's1', key: String(26 * 25 + 1), hint: 'Where the seeds are stored, look round the back.' },
+    { id: 's2', key: String(27 * 25 + 11), hint: 'Past the Statue Maker, close to the edge of the middle island.' },
+    { id: 's3', key: String(28 * 25 + 24), hint: 'On a garden island far across from yours, behind its back fence.' },
+    { id: 's4', key: String(29 * 25 + 13), hint: 'Beside the fence of a garden island, away from its bridge.' }
+  ], STARHEART = String(30 * 25 + 9);
+  const spots = World.secretSpots(); SECRETS.forEach((s, i) => { s.spot = spots[i]; s.obj = World.addSecret(spots[i][0], spots[i][1], Seeds.fruit(s.key).pal[0]); });
+  const secretsFound = () => SECRETS.filter(s => S.secrets[s.id]).length;
+  function showSecrets() { SECRETS.forEach(s => { World.secrets[s.obj].g.visible = !S.secrets[s.id]; }); }
+  function secretTick() {
+    for (const s of SECRETS) if (!S.secrets[s.id] && Math.hypot(me.p.x - s.spot[0], me.p.z - s.spot[1]) < 0.75 + ballR && me.p.y < 2.5) {
+      S.secrets[s.id] = 1; give(s.key); Save.changed(); showSecrets(); Sound.play('discover', 1); paintQuestBtn();
+      toast('You found a secret seed: ' + Seeds.baseName(+s.key) + '! It is in your seeds. ' + secretsFound() + ' of ' + SECRETS.length + ' found.');
+    }
+  }
+
+  // ---------- quests ----------
+  const bookN = () => Object.keys(S.book).length, maxGen = () => Object.keys(S.book).reduce((m, k) => Math.max(m, Seeds.depth(k)), 0);
+  const QUESTS = [
+    { id: 'grow1', name: 'Grow your first fruit', goal: 1, val: bookN, gift: 1 },
+    { id: 'book10', name: 'Find 10 different fruits', goal: 10, val: bookN, gift: 1 },
+    { id: 'book50', name: 'Find 50 different fruits', goal: 50, val: bookN, gift: 2 },
+    { id: 'book150', name: 'Find 150 different fruits', goal: 150, val: bookN, gift: 3 },
+    { id: 'mix3', name: 'Grow a Mutant fruit (mixed 3 times)', goal: 1, val: () => maxGen() >= 3 ? 1 : 0, gift: 1 },
+    { id: 'mix5', name: 'Grow an Ultimate fruit (mixed 5 times)', goal: 1, val: () => maxGen() >= 5 ? 1 : 0, gift: 3 },
+    { id: 'mib1', name: 'Finish an order for Mib', goal: 1, val: () => S.done || 0, gift: 1 },
+    { id: 'mib10', name: 'Finish 10 orders for Mib', goal: 10, val: () => S.done || 0, gift: 2 },
+    { id: 'mib25', name: 'Finish 25 orders for Mib', goal: 25, val: () => S.done || 0, gift: 3 },
+    { id: 'statue', name: 'Make a statue and put it up on your plot', goal: 1, val: () => S.deco.length ? 1 : 0, gift: 1 },
+    { id: 'blend5', name: 'Blend 5 smoothies', goal: 5, val: () => S.stats.blend || 0, gift: 1 },
+    { id: 'secret4', name: 'Find the 4 secret seeds hidden on the islands', goal: 4, val: secretsFound, seed: STARHEART }
+  ];
+  const canClaim = q => !S.quests[q.id] && q.val() >= q.goal;
+  function paintQuestBtn() { const n = S ? QUESTS.filter(canClaim).length : 0; $('questBtn').textContent = n ? 'Quests (' + n + ')' : 'Quests'; $('questBtn').classList.toggle('pri', n > 0); }
+  function paintQuests() {
+    const done = QUESTS.filter(q => S.quests[q.id]).length; $('questCount').textContent = done + ' of ' + QUESTS.length + ' done';
+    const reward = q => q.seed ? 'A secret seed nobody can find' : q.gift > 1 ? q.gift + ' smoothies from Mib' : 'A smoothie from Mib';
+    const rows = QUESTS.map(q => { const v = Math.min(q.goal, q.val()), c = canClaim(q), got = S.quests[q.id];
+      return `<div class="quest${got ? ' got' : ''}" data-q="${q.id}"><div><b>${esc(q.name)}</b><small>${got ? 'Done' : v + ' / ' + q.goal} &middot; Reward: ${reward(q)}</small><div class="bar"><i style="width:${Math.round(v / q.goal * 100)}%"></i></div></div>${got ? '' : `<button data-a="claim"${c ? ' class="pri"' : ' disabled'}>Claim</button>`}</div>`; }).join('');
+    const hints = SECRETS.map((s, i) => `<div class="quest${S.secrets[s.id] ? ' got' : ''}"><div><b>Secret seed ${i + 1}${S.secrets[s.id] ? ': ' + esc(Seeds.baseName(+s.key)) : ''}</b><small>${S.secrets[s.id] ? 'Found' : 'Hint: ' + esc(s.hint)}</small></div></div>`).join('');
+    $('questList').innerHTML = rows + '<p class="hint">Secret seeds glow and sparkle. Roll over one to pick it up.</p>' + hints;
+  }
+  $('questList').onclick = e => {
+    const b = e.target.closest('button[data-a=claim]'); if (!b) return; const q = QUESTS.find(x => x.id === b.closest('.quest').dataset.q); if (!q || !canClaim(q)) return;
+    S.quests[q.id] = 1; let msg;
+    if (q.seed) { give(q.seed); msg = 'You got the ' + Seeds.baseName(+q.seed) + ' seed. It is in your seeds.'; }
+    else { const names = []; for (let k = 0; k < q.gift; k++) { const d = Drinks.gift(); S.drinks[d] = (S.drinks[d] || 0) + 1; names.push(Drinks.name(d)); } msg = 'Mib sent you ' + names.join(', ') + '. They are in your bag under Drinks.'; }
+    Save.changed(); Sound.play('discover', 0.8); paintQuests(); paintQuestBtn(); toast(msg);
   };
 
   // the fruit book: every fruit you have grown
@@ -659,7 +711,7 @@
       if (me.grounded && hv > 0.01) { axis.set(me.v.z, 0, -me.v.x).normalize(); q.setFromAxisAngle(axis, hv * dt / ballR); Wardrobe.roll(me.mesh, q); }
       Wardrobe.step(me.mesh, dt, me.grounded);
       Sound.loop('roll', me.grounded ? Math.min(0.6, hv / 12) : 0, 0.75 + hv / 18);
-      updateCamera(dt); fxTick(dt, now);
+      updateCamera(dt); fxTick(dt, now); secretTick(); if ((frames & 63) === 0) paintQuestBtn();
       if (placing) { movePlacing(); action = action2 = null; actionBtn.classList.add('hidden'); actionBtn2.classList.add('hidden'); } else if ((frames & 7) === 0) { action = findAction(); actionBtn.classList.toggle('hidden', !action); if (action) { actionBtn.textContent = action.label; actionBtn.disabled = !!action.off; } actionBtn2.classList.toggle('hidden', !action2); if (action2) actionBtn2.textContent = action2.label; }
       netTick(dt);
     } else { // menu: a slow turn over the island
@@ -678,9 +730,9 @@
     if (++frames === 3) $('loading').classList.add('hidden');
   }
   Save.load().then(s => {
-    S = s; if (!Seeds.isKey(S.out || '')) S.out = null; paintTop(); paintSwatches(); showComb();
+    S = s; if (!Seeds.isKey(S.out || '')) S.out = null; paintTop(); showSecrets(); paintQuestBtn(); paintSwatches(); showComb();
     requestAnimationFrame(loop);
-    if (TEST) window.__g = { S: () => S, me, plant, pickFruit, digUp, placeStatue, liftStatue, openPanel, give, addComb, takeOut, Save, play, others, cam: v => { if (v) { camYaw = v[0]; camPitch = v[1]; camDist = v[2]; } return [camYaw, camPitch, camDist]; }, action: () => action, World, drink, newOrder, fx };
+    if (TEST) window.__g = { S: () => S, me, plant, pickFruit, digUp, placeStatue, liftStatue, openPanel, give, addComb, takeOut, Save, play, others, cam: v => { if (v) { camYaw = v[0]; camPitch = v[1]; camDist = v[2]; } return [camYaw, camPitch, camDist]; }, action: () => action, World, drink, newOrder, fx, SECRETS, QUESTS };
   });
   addEventListener('pointerdown', () => Sound.start(), { once: true });
 })();

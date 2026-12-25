@@ -342,6 +342,22 @@ const World = (() => {
     solid(BLEND, 0, 1, 0, 1.0, 1, 0.56);
     Object.assign(blender, { B, J, juice, juiceM, blades, chunks, glass, gjM, work: 0, show: 0 });
   }
+  // ---------- secret seeds: a glowing seed tucked away somewhere, with a soft glow and sparkles ----------
+  const secrets = [];
+  function secretSpots() { return [toWorld(BOOTH, 0.9, -1.55), [1.2, 11.2], toWorld(plots[3], 0, FD + 2.6), toWorld(plots[5], FW + 2.4, 1.5)]; }
+  function addSecret(x, z, rgb) {
+    const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+    const c = new THREE.Color(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255).convertSRGBToLinear();
+    const seed = mesh(new THREE.SphereGeometry(0.12, 20, 14), std({ color: c, emissive: c, emissiveIntensity: 0.9, roughness: 0.3 }), 0, 0.4, 0, true, false); seed.scale.set(0.8, 1.1, 0.8); g.add(seed);
+    const hex = '#' + c.clone().convertLinearToSRGB().getHexString(), rr = parseInt(hex.slice(1, 3), 16), gg = parseInt(hex.slice(3, 5), 16), bb = parseInt(hex.slice(5, 7), 16);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: Tex.glow(rr + ',' + gg + ',' + bb), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); glow.position.y = 0.4; glow.scale.setScalar(1.1); g.add(glow);
+    const sparks = []; for (let k = 0; k < 4; k++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: Tex.glow('255,255,240'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.scale.setScalar(0.12); g.add(s); sparks.push(s); }
+    secrets.push({ g, seed, glow, sparks, ph: secrets.length * 1.7 }); return secrets.length - 1;
+  }
+  function secretTick(t) {
+    for (const S of secrets) { if (!S.g.visible) continue; S.seed.position.y = 0.4 + Math.sin(t * 2 + S.ph) * 0.06; S.seed.rotation.y += 0.02; S.glow.position.y = S.seed.position.y; S.glow.material.opacity = 0.55 + Math.sin(t * 3 + S.ph) * 0.2;
+      S.sparks.forEach((s, k) => { const a = t * 1.3 + k * PI / 2 + S.ph, p = (t * 0.7 + k * 0.25 + S.ph) % 1; s.position.set(Math.cos(a) * 0.3, 0.25 + p * 0.6, Math.sin(a) * 0.3); s.material.opacity = Math.sin(p * PI); }); }
+  }
   function blendGo(rgb) {
     const c = new THREE.Color(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255).convertSRGBToLinear();
     blender.work = 3; blender.juiceM.color.copy(c); blender.gjM.color.copy(c); blender.chunks.forEach(m => m.material.color.copy(c).offsetHSL(0, 0.05, 0.08));
@@ -437,7 +453,7 @@ const World = (() => {
 
   // ---------- per frame ----------
   function tick(t, dt, focus) {
-    carveTick(t, dt); blendTick(t, dt); alienTick(t, dt, focus);
+    carveTick(t, dt); blendTick(t, dt); alienTick(t, dt, focus); secretTick(t);
     if (twinkle) twinkle.material.opacity = 0.75 + Math.sin(t * 3.1) * 0.15 + Math.sin(t * 7.3) * 0.1;
     if (moonG) moonG.rotation.y += dt * 0.01;
     for (const S of shoots) { S.t -= dt; if (S.t < -6 - Math.random() * 10) { // start a new one somewhere high in the sky
@@ -467,5 +483,5 @@ const World = (() => {
   const alienSpot = () => { const [x, z] = toWorld(ALIEN, 0, 1.5); return { x, z }; };
   const onPlot = (i, x, z) => inIsle(isles[i + 1], x, z, 1.0);
   const traySpot = pi => { const [x, z] = toWorld(plots[pi].comb, 0, 1.75); return { x, z }; };
-  return { build, tick, plots, NPLOT, CARVE, carveSpot, carveGo, onPlot, BOOTH, BED_W, BED_D, setCombSeeds, burst, showOutSeed, setPlotName, boothSpot, combSpot, traySpot, toWorld, onIsland, combs, blendSpot, blendGo, alienSpot, alienWant, alienHappy };
+  return { build, tick, plots, NPLOT, CARVE, carveSpot, carveGo, onPlot, BOOTH, BED_W, BED_D, setCombSeeds, burst, showOutSeed, setPlotName, boothSpot, combSpot, traySpot, toWorld, onIsland, combs, blendSpot, blendGo, alienSpot, alienWant, alienHappy, secretSpots, addSecret, secrets };
 })();

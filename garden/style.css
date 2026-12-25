@@ -145,3 +145,21 @@ div.chip { background: #1f2626; border: 1px solid #2f3838; }
   #alienPanel { width: min(700px, 80vw); }
   .orderBox .out img { width: 64px; height: 64px; }
 }
+/* Quests */
+.questList { overflow-y: auto; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; touch-action: pan-y; }
+.quest { display: flex; align-items: center; gap: 10px; padding: 6px 8px; background: #1f2626; border: 1px solid #2f3838; }
+.quest > div { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.quest b { font-size: 14px; font-weight: 600; }
+.quest small { color: #a8a598; font-size: 12px; }
+.quest.got b { color: #a8a598; }
+.quest .bar { height: 4px; background: #141a1a; }
+.quest .bar i { display: block; height: 100%; background: #6f9a3c; }
+/* Quests */
+.questList { overflow-y: auto; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; touch-action: pan-y; }
+.quest { display: flex; align-items: center; gap: 10px; padding: 6px 8px; background: #1f2626; border: 1px solid #2f3838; }
+.quest > div { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.quest b { font-size: 14px; font-weight: 600; }
+.quest small { color: #a8a598; font-size: 12px; }
+.quest.got b { color: #a8a598; }
+.quest .bar { height: 4px; background: #141a1a; }
+.quest .bar i { display: block; height: 100%; background: #6f9a3c; }

@@ -24,7 +24,8 @@ const Drinks = (() => {
     Furry: 'big', Toothy: 'big',
     Heartbeat: 'bouncy', Veined: 'bouncy',
     Prism: 'rainbow', Aurora: 'rainbow',
-    Ice: 'slippery'
+    Ice: 'slippery',
+    Golden: 'glow', Ghost: 'float', Crystal: 'slippery', Galaxy: 'rainbow', Starheart: 'jump'
   };
   const kindFx = i => BY_KIND[Seeds.K[i][0]] || 'float';
   // how much of each space kind is in a seed (every part of a mix counts the same)

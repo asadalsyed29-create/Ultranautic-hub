@@ -6,7 +6,7 @@
 <title>Space Fruit Garden</title>
 <meta name="theme-color" content="#0c0e18">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -33,7 +33,7 @@
 <div id="view"></div>
 <div id="hud" class="hidden">
   <div class="topL"><b>Space Fruit Garden</b><span id="found"></span><span id="online"></span><span id="fxShow"></span></div>
-  <div class="topR"><button id="wardBtn2" class="hidden">Wardrobe</button><button id="packBtn">Bag</button><button id="bookBtn">Fruit book</button><button id="setBtn">Settings</button><button id="hubBtn" class="hidden">Hub</button></div>
+  <div class="topR"><button id="wardBtn2" class="hidden">Wardrobe</button><button id="packBtn">Bag</button><button id="questBtn">Quests</button><button id="bookBtn">Fruit book</button><button id="setBtn">Settings</button><button id="hubBtn" class="hidden">Hub</button></div>
   <div id="joy"><div id="joyKnob"></div></div>
   <button id="jumpBtn">Jump</button>
   <button id="actionBtn" class="hidden"></button>
@@ -77,6 +77,10 @@
     <div id="orderBox" class="orderBox"></div>
     <div class="row"><button id="orderHint">Hint</button><button id="orderSkip">Ask for another</button><button id="orderGive" class="pri">Give the fruit</button></div>
   </div>
+  <div id="questPanel" class="panel hidden">
+    <div class="pHead"><b>Quests</b><span id="questCount"></span><button class="closeX">Close</button></div>
+    <div id="questList" class="questList"></div>
+  </div>
   <div id="bookPanel" class="panel hidden">
     <div class="pHead"><b>Fruit book</b><span id="bookCount"></span><button class="closeX">Close</button></div>
     <div id="bookGrid" class="grid"></div>
@@ -113,18 +117,18 @@
 <script src="js/phys.js?v=2"></script>
 <script src="js/net.js?v=2"></script>
 <script src="js/servers.js?v=2"></script>
-<script src="js/seeds.js?v=6"></script>
+<script src="js/seeds.js?v=7"></script>
 <script src="js/fruit.js?v=5"></script>
-<script src="js/drinks.js?v=1"></script>
-<script src="js/world.js?v=6"></script>
+<script src="js/drinks.js?v=2"></script>
+<script src="js/world.js?v=7"></script>
 <script src="js/sound.js?v=2"></script>
-<script src="js/save.js?v=5"></script>
+<script src="js/save.js?v=6"></script>
 <script src="../online/js/gl.js?v=w1"></script>
 <script src="../online/js/custom.js?v=w1"></script>
 <script src="../online/js/models.js?v=w1"></script>
 <script src="../online/js/fx.js?v=w1"></script>
 <script src="../hub/wardrobe.js?v=1"></script>
-<script src="js/game.js?v=10"></script>
+<script src="js/game.js?v=11"></script>
 <script>if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>
