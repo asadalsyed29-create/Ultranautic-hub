@@ -536,6 +536,10 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> { Intent i = new Intent(Intent.ACTION_SEND); i.setType("text/plain"); i.putExtra(Intent.EXTRA_TEXT, text == null ? "" : text); if (title != null && !title.isEmpty()) i.putExtra(Intent.EXTRA_SUBJECT, title); try { startActivity(Intent.createChooser(i, "Share")); } catch (Exception e) { } });
         }
         // notifications: this phone's address for the hub's server, whether they're allowed, and asking for them
+        // Tools: 0 = Screen recorder, 1 = Gallery, 2 = the tools
+        @JavascriptInterface public void openTools(int tab) {
+            runOnUiThread(() -> startActivity(new Intent(MainActivity.this, com.ultranautic.hub.tools.MainActivity.class).putExtra("tab", Math.max(0, Math.min(2, tab)))));
+        }
         @JavascriptInterface public String fcmToken() { return Hub.token; }
         @JavascriptInterface public boolean notifyOn() {
             android.app.NotificationManager nm = getSystemService(android.app.NotificationManager.class);
