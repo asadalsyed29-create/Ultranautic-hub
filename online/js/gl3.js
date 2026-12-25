@@ -85,7 +85,7 @@ function gl3BallFS() {
   rep('gl_FragColor=vec4(mix(c,uFog,fog),alpha*uAlpha);}', 'gl_FragColor=vec4(mix(c,uFog,fog),uMask>0.5?clamp(glow,0.0,1.0)*(1.0-fog):alpha*uAlpha);}');
   return s;
 }
-const GL3_SKY_VS = `varying vec2 vP;void main(){vP=position.xy;gl_Position=vec4(position.xy,0.9999,1.0);}`;
+const GL3_SKY_VS = `varying vec2 vP;void main(){vP=position.xy;gl_Position=vec4(position.xy,0.999999,1.0);}`;
 function gl3SkyFS() {
   let s = GL3_STRIP(SKY_FS);
   const a = 'gl_FragColor=vec4(c,1.0);}';
@@ -127,7 +127,7 @@ class GL3 {
     const R = new T.WebGLRenderer({ canvas, antialias: this.q !== 'high', powerPreference: 'high-performance', stencil: false });
     if (!R.capabilities.isWebGL2) { R.dispose(); throw new Error('webgl2'); }
     R.autoClear = false; R.setPixelRatio(1); R.outputEncoding = T.LinearEncoding; R.toneMapping = T.NoToneMapping;
-    R.shadowMap.enabled = this.q !== 'low'; R.shadowMap.type = this.q === 'high' ? T.PCFSoftShadowMap : T.PCFShadowMap; R.shadowMap.autoUpdate = true;
+    R.shadowMap.enabled = this.q !== 'low'; R.shadowMap.type = this.q === 'high' ? T.PCFSoftShadowMap : T.PCFShadowMap; R.shadowMap.autoUpdate = false; // drawn every second frame, see end()
     // things drawn into the sun's shadow only (simpler copies of very detailed ones, see DetailProps.shadowCopy): hidden, except while the shadow is drawn
     this.shadowOnly = new Set();
     { const sm = R.shadowMap, draw = sm.render.bind(sm); sm.render = (...a) => { for (const o of this.shadowOnly) o.visible = true; try { draw(...a); } finally { for (const o of this.shadowOnly) o.visible = false; } }; }
@@ -157,9 +157,9 @@ class GL3 {
     // the sphere for balls, a big triangle for the sky
     this.sphereGeo = new T.SphereGeometry(1, 32, 20);
     const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-    this.skyMat = new T.ShaderMaterial({ vertexShader: GL3_SKY_VS, fragmentShader: gl3SkyFS(), depthTest: false, depthWrite: false,
+    this.skyMat = new T.ShaderMaterial({ vertexShader: GL3_SKY_VS, fragmentShader: gl3SkyFS(), depthTest: true, depthWrite: false,
       uniforms: { uSun: v3(), uSunC: v3(), uZen: v3(), uHor: v3(), uRight: this.U.uRight, uUp: this.U.uUp, uFwd: v3(), uTan: { value: new T.Vector2() }, uNight: { value: 0 }, uTime: this.U.uTime, uBeta: { value: 0 }, uDetS: { value: 0 }, uPl: { value: [0, 1, 2, 3, 4].map(() => new T.Vector4()) }, uPlL: { value: [0, 1, 2, 3, 4].map(() => new T.Vector4()) } } });
-    this.skyMesh = new T.Mesh(tg, this.skyMat); this.skyMesh.frustumCulled = false; this.skyMesh.renderOrder = -1e9; this.skyMesh.matrixAutoUpdate = false;
+    this.skyMesh = new T.Mesh(tg, this.skyMat); this.skyMesh.frustumCulled = false; this.skyMesh.renderOrder = 1e9; // drawn after the solid things, only where nothing covers it (the sky's picture is costly per pixel) this.skyMesh.matrixAutoUpdate = false;
     this.scenes[0].add(this.skyMesh);
     this.waterMat = new T.ShaderMaterial({ vertexShader: GL3_WATER_VS, fragmentShader: GL3_STRIP(WATER_FS(true)), vertexColors: true, transparent: true,
       blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor,
@@ -230,7 +230,8 @@ class GL3 {
     const fx = Math.round(tg[0] / texel) * texel, fy = Math.round(tg[1] / texel) * texel, fz = Math.round(tg[2] / texel) * texel;
     sun.position.set(fx + d[0] * 250, fy + d[1] * 250, fz + d[2] * 250); sun.target.position.set(fx, fy, fz);
     sun.updateMatrixWorld(); sun.target.updateMatrixWorld();
-    sun.castShadow = this.R.shadowMap.enabled && (S.shadows !== false) && (S.sunC[0] + S.sunC[1] + S.sunC[2]) > 0.15;
+    { const L = this.shAt || (this.shAt = [1e9, 0, 0]); if (Math.abs(fx - L[0]) + Math.abs(fy - L[1]) + Math.abs(fz - L[2]) > 6) this.shadowNow = true; if (this.shadowNow || !(this.frames & 1)) { L[0] = fx; L[1] = fy; L[2] = fz; } } // a jump: draw it now
+    { const cs = this.R.shadowMap.enabled && (S.shadows !== false) && (S.sunC[0] + S.sunC[1] + S.sunC[2]) > 0.15; if (cs !== sun.castShadow) this.shadowNow = true; sun.castShadow = cs; }
   }
   clear(col) { this.clearCol = col; }
   clearDepth() { this.layer = 1; }
@@ -249,6 +250,9 @@ class GL3 {
     // without the glow pass, our glow mask stays in the screen's alpha and the page behind would show through
     // (a blue tint over everything): a black backing keeps the picture exactly as drawn
     const back = this.composer ? '' : '#000'; if (this.back !== back) { this.back = back; R.domElement.style.backgroundColor = back; }
+    // the sun's shadow picture is drawn every second frame (about a third of all the drawing work); the shadow is read
+    // with the matrices it was drawn with, so it never slides, it just follows moving things one frame later
+    R.shadowMap.needsUpdate = !(this.frames & 1) || this.shadowNow; this.shadowNow = false;
     if (this.composer) {
       this.pass1.enabled = this.used[1] > 0;
       this.composer.render();

@@ -78,10 +78,38 @@ const Riebeck = window.Riebeck = {
     if (this.rb && this.rb.parent !== this.group) this.group.add(this.rb, this.log);
     if (this.ship && this.ship.parent !== this.group) this.group.add(this.ship);
   },
+  // the ship's shadow from a simpler copy of each detailed part (points closer than one shadow-map pixel merged), drawn
+  // only into the sun's shadow (gl3.js shadowOnly): the same shadow for far less work
+  shadowCopies(root) {
+    const T = THREE, GX = this.gfx; if (!GX || !GX.shadowOnly || !GX.sun) return;
+    root.updateMatrixWorld(true);
+    const texel = GX.shR * 2 / GX.sun.shadow.mapSize.x, list = [];
+    root.traverse(m => { if (m.isMesh && !m.isSkinnedMesh && m.castShadow && m.geometry && m.geometry.attributes.position) list.push(m); });
+    for (const m of list) {
+      const g = m.geometry, pa = g.attributes.position, nV = pa.count, nT = g.index ? g.index.count : nV;
+      if (nT / 3 < 3000 || (m.material && m.material.transparent)) continue;
+      const cell = texel / Math.max(1e-6, m.matrixWorld.getMaxScaleOnAxis()), id = new Int32Array(nV), keys = new Map(), sum = [];
+      for (let v = 0; v < nV; v++) {
+        const x = pa.getX(v), y = pa.getY(v), z = pa.getZ(v), k = (Math.floor(x / cell) + 65536) * 17179869184 + (Math.floor(y / cell) + 65536) * 131072 + (Math.floor(z / cell) + 65536);
+        let j = keys.get(k); if (j === undefined) { j = sum.length / 4; keys.set(k, j); sum.push(0, 0, 0, 0); }
+        sum[j * 4] += x; sum[j * 4 + 1] += y; sum[j * 4 + 2] += z; sum[j * 4 + 3]++; id[v] = j;
+      }
+      const I = [], ix = g.index;
+      for (let t = 0; t < nT; t += 3) { const a = id[ix ? ix.getX(t) : t], b = id[ix ? ix.getX(t + 1) : t + 1], c = id[ix ? ix.getX(t + 2) : t + 2]; if (a !== b && b !== c && a !== c) I.push(a, b, c); }
+      if (I.length > nT * 0.8) continue; // hardly simpler
+      const nC = sum.length / 4, P = new Float32Array(nC * 3);
+      for (let j = 0; j < nC; j++) { const n = sum[j * 4 + 3]; P[j * 3] = sum[j * 4] / n; P[j * 3 + 1] = sum[j * 4 + 1] / n; P[j * 3 + 2] = sum[j * 4 + 2] / n; }
+      const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.BufferAttribute(P, 3)); sg.setIndex(nC > 65535 ? new T.Uint32BufferAttribute(I, 1) : new T.Uint16BufferAttribute(I, 1)); sg.computeBoundingSphere();
+      const side = (m.material && m.material.side) || 0; this.shM = this.shM || {};
+      const s = new T.Mesh(sg, this.shM[side] || (this.shM[side] = new T.MeshBasicMaterial({ side })));
+      s.castShadow = true; s.receiveShadow = false; s.matrixAutoUpdate = false; s.visible = false; s.frustumCulled = true;
+      m.add(s); GX.shadowOnly.add(s); (this.shProx || (this.shProx = [])).push(s); m.castShadow = false;
+    }
+  },
   // ---------- each frame ----------
   tick(G, dt) {
     const gm = G && G.game, here = this.on && gm && !gm.realm && !gm.cave && !G.region && !(gm.shipHook && gm.shipHook.aboard && gm.shipHook.aboard());
-    if (gm && gm.gfx !== this.gfx) { this.gfx = gm.gfx; if (here) this.load(this.gfx); this.attach(); }
+    if (gm && gm.gfx !== this.gfx) { this.gfx = gm.gfx; if (this.shProx && this.gfx.shadowOnly) this.shProx.forEach(s => this.gfx.shadowOnly.add(s)); if (here) this.load(this.gfx); this.attach(); }
     if (!here) { this.hide(); return; }
     if (!this.loading) this.load(this.gfx);
     const T = gm.T, A = this.AT;
@@ -98,7 +126,7 @@ const Riebeck = window.Riebeck = {
       if (this.rb) { this.rb.position.set(this.p[0], this.p[1], this.p[2]); this.rb.rotation.set(0, this.yaw, 0); this.rb.scale.setScalar(A.scale); }
       // the log he sits on: across under him, a little behind his knees
       if (this.log) { const bx = -Math.sin(this.yaw) * 0.12, bz = -Math.cos(this.yaw) * 0.12; this.log.position.set(this.p[0] + bx, this.p[1] + 0.27, this.p[2] + bz); this.log.rotation.set(0, this.yaw, Math.PI / 2); }
-      if (this.ship) { this.ship.position.set(this.sp[0], this.sp[1] - 0.2, this.sp[2]); this.ship.rotation.set(0, A.shipYaw, 0); this.ship.scale.setScalar(A.shipScale); }
+      if (this.ship) { this.ship.position.set(this.sp[0], this.sp[1] - 0.2, this.sp[2]); this.ship.rotation.set(0, A.shipYaw, 0); this.ship.scale.setScalar(A.shipScale); if (!this.shipSh) { this.shipSh = true; this.shadowCopies(this.ship); } }
       // light them like the world around them: the game's own sky, ground and sun colours
       const S = this.gfx.S; if (S) { const lo = v => Math.max(v, 0.2); this.hemi.color.setRGB(lo(S.sky[0]), lo(S.sky[1]), lo(S.sky[2]) + 0.04).convertSRGBToLinear(); this.hemi.groundColor.setRGB(S.ground[0], S.ground[1], S.ground[2]).convertSRGBToLinear(); this.hemi.intensity = 1.1;
         const sun = this.gfx.sun; sun.color.setRGB(Math.min(1, S.sunC[0]), Math.min(1, S.sunC[1]), Math.min(1, S.sunC[2])).convertSRGBToLinear(); sun.intensity = 1.6; }
