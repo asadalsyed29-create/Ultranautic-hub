@@ -195,14 +195,15 @@
     if (build.ghostT !== build.sel) { if (build.ghost) { scene.remove(build.ghost); TrackMesh.dispose(build.ghost); build.ghost = null; } if (build.sel) { build.ghost = TrackMesh.single(build.sel, ghostM); scene.add(build.ghost); } build.ghostT = build.sel; }
     if (build.ghost) { build.ghost.position.set(...f.p); build.ghost.quaternion.set(...f.q); build.ghost.visible = !!S.bag[build.sel]; }
     buildFocus.set(...f.p);
-    const P = T.n, tl = build.cur > 0 ? Parts.tiltOf(T.types[build.cur]) * 15 : 0;
-    $('buildInfo').textContent = `Part ${fmt(build.cur + 1)} of ${fmt(P)}${tl ? `  ·  rotated ${tl > 0 ? 'up' : 'down'} ${Math.abs(tl)}°` : ''}  ·  ${fmt(P)} / ${fmt(Parts.MAX)} parts  ·  ${fmt(T.length())} m`;
+    const P = T.n, tl = build.cur > 0 ? Parts.tiltOf(T.types[build.cur]) * 15 : 0, tn = build.cur > 0 ? Parts.turnOf(T.types[build.cur]) * 15 : 0;
+    const rot = [tl ? `${tl > 0 ? 'up' : 'down'} ${Math.abs(tl)}°` : '', tn ? `${tn > 0 ? 'left' : 'right'} ${Math.abs(tn)}°` : ''].filter(Boolean).join(', ');
+    $('buildInfo').textContent = `Part ${fmt(build.cur + 1)} of ${fmt(P)}${rot ? `  ·  rotated ${rot}` : ''}  ·  ${fmt(P)} / ${fmt(Parts.MAX)} parts  ·  ${fmt(T.length())} m`;
   }
   function paintBuild() {
     pickFirst(); const ids = Object.keys(S.bag).map(Number).filter(k => S.bag[k] > 0).sort((a, b) => a - b);
     $('buildParts').innerHTML = ids.length ? ids.map(k => `<button class="bp${k === build.sel ? ' on' : ''}" data-k="${k}"><img src="${Thumbs.get(k)}" alt=""><div><span>${esc(Parts.LIST[k].name)}</span><small>${fmt(S.bag[k])}</small></div></button>`).join('') : '<p class="empty">Your bag is empty. Take parts from the Track Storage booth on your start pad.</p>';
     const n = S.bag[build.sel] || 0; for (const [id, c] of [['bPlace', 1], ['bPlace10', 10], ['bPlace100', 100]]) $(id).disabled = n < 1;
-    for (const id of ['bRemove', 'bRemove10', 'bTiltUp', 'bTiltDown', 'bFlat']) $(id).disabled = build.cur <= 0;
+    for (const id of ['bRemove', 'bRemove10', 'bTiltUp', 'bTiltDown', 'bTurnL', 'bTurnR']) $(id).disabled = build.cur <= 0;
   }
   $('buildParts').onclick = e => { const b = e.target.closest('.bp'); if (!b) return; build.sel = +b.dataset.k; Sound.play('click', 0.5); paintBuild(); placeGhost(); };
   function place(count) {
@@ -220,21 +221,17 @@
   $('bBack').onclick = () => move(-1); $('bNext').onclick = () => move(1); $('bBack10').onclick = () => move(-10); $('bNext10').onclick = () => move(10);
   $('bStart').onclick = () => move(-1e9); $('bEnd').onclick = () => move(1e9);
   // Rotate: tilts the part at the cursor up or down 15° a step (it bends smoothly along the part), so a straight after a climb can level it out
-  function setTilt(tl) {
+  function setTilt(tl, tn) {
     const T = myTrack(), i = build.cur; if (i <= 0) return; const k = T.types[i], b = Parts.base(k);
-    tl = Math.max(-Parts.TILT, Math.min(Parts.TILT, tl)); if (tl === Parts.tiltOf(k)) { toast(tl ? 'That part is rotated as far as it goes.' : 'That part is already flat.'); return; }
-    T.setKind(i, Parts.kindOf(b, tl)); View.edited(i); trackChanged(); Sound.play('snap', 0.6, 0.8 + tl * 0.01); paintBuild(); placeGhost();
+    tl = Math.max(-Parts.TILT, Math.min(Parts.TILT, tl)); tn = Math.max(-Parts.TILT, Math.min(Parts.TILT, tn));
+    if (tl === Parts.tiltOf(k) && tn === Parts.turnOf(k)) { toast('That part is rotated as far as it goes.'); return; }
+    T.setKind(i, Parts.kindOf(b, tl, tn)); View.edited(i); trackChanged(); Sound.play('snap', 0.6, 0.8 + (tl + tn) * 0.01); paintBuild(); placeGhost();
   }
-  function makeFlat() {
-    // the rotation that leaves the end of this part level and the right way up
-    const T = myTrack(), i = build.cur; if (i <= 0) return; const f = T.frame(i), b = Parts.base(T.types[i]); let best = 0, bs = 1e9;
-    for (let tl = -Parts.TILT; tl <= Parts.TILT; tl++) { const e = Parts.step(f, Parts.kindOf(b, tl)), fy = Parts.qRot(e.q, [0, 0, 1])[1], uy = Parts.qRot(e.q, [0, 1, 0])[1], sc = Math.abs(fy) + (uy < 0 ? 2 : 0) + Math.abs(tl) * 1e-4; if (sc < bs) { bs = sc; best = tl; } }
-    if (bs > 0.2) toast('This part can\'t level the track out on its own. Try a straight or a climb after it.');
-    setTilt(best);
-  }
-  $('bTiltUp').onclick = () => setTilt(Parts.tiltOf(myTrack().types[build.cur]) + 1);
-  $('bTiltDown').onclick = () => setTilt(Parts.tiltOf(myTrack().types[build.cur]) - 1);
-  $('bFlat').onclick = makeFlat;
+  const curK = () => myTrack().types[build.cur];
+  $('bTiltUp').onclick = () => setTilt(Parts.tiltOf(curK()) + 1, Parts.turnOf(curK()));
+  $('bTiltDown').onclick = () => setTilt(Parts.tiltOf(curK()) - 1, Parts.turnOf(curK()));
+  $('bTurnL').onclick = () => setTilt(Parts.tiltOf(curK()), Parts.turnOf(curK()) + 1);
+  $('bTurnR').onclick = () => setTilt(Parts.tiltOf(curK()), Parts.turnOf(curK()) - 1);
   $('bDone').onclick = () => { Sound.play('click', 0.5); stopBuild(); };
   let sendT = 0;
   function trackChanged() { S.track = myTrack().pack(); S.slots[S.slot].n = myTrack().n; Save.changed(); clearTimeout(sendT); sendT = setTimeout(sendTrack, 700); }
@@ -292,7 +289,7 @@
     if (touches.size === 2 && ride.on) { const [a, b] = [...touches.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) rideCam.dist = Math.max(3, Math.min(80, rideCam.dist * pinch / d)); pinch = d; return; }
     if (touches.size === 2 && build.on) { const [a, b] = [...touches.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) camDist = Math.max(5, Math.min(400, camDist * pinch / d)); pinch = d; return; }
     if (e.pointerId === joy.id) { let dx = e.clientX - joy.cx, dy = e.clientY - joy.cy; const l = Math.hypot(dx, dy); if (l > 50) { dx *= 50 / l; dy *= 50 / l; } joy.x = dx / 50; joy.y = dy / 50; $('joyKnob').style.transform = `translate(${dx}px,${dy}px)`; return; }
-    if (drag && e.pointerId === drag.id && ride.on) { rideCam.yaw -= (e.clientX - drag.x) * 0.0065; rideCam.pitch = Math.max(-1.45, Math.min(1.45, rideCam.pitch + (e.clientY - drag.y) * 0.0065)); drag.x = e.clientX; drag.y = e.clientY; if (settings.cam !== 'free' && Math.abs(e.clientX - drag.x0) + Math.abs(e.clientY - drag.y0) > 30) { settings.cam = 'free'; freeCam(); saveSettings(); paintSpeed(); } return; }
+    if (drag && e.pointerId === drag.id && ride.on) { rideCam.yaw -= (e.clientX - drag.x) * 0.0065; rideCam.pitch = Math.max(-1.45, Math.min(1.45, rideCam.pitch + (e.clientY - drag.y) * 0.0065)); drag.x = e.clientX; drag.y = e.clientY; return; }
     if (drag && e.pointerId === drag.id) { camYaw -= (e.clientX - drag.x) * 0.0055; camPitch = Math.max(build.on ? -1.2 : -0.2, Math.min(build.on ? 1.5 : 1.3, camPitch + (e.clientY - drag.y) * 0.0055)); drag.x = e.clientX; drag.y = e.clientY; }
   });
   const endPtr = e => { touches.delete(e.pointerId); pinch = 0; if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; $('joyKnob').style.transform = ''; $('joy').classList.remove('on'); } if (drag && e.pointerId === drag.id) drag = null; };

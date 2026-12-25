@@ -109,15 +109,17 @@ const Parts = (() => {
   // a placed part is a "kind": its type plus a tilt (Rotate in Build) in 15 degree steps. kind = type + N * z, where
   // z = 0 is no tilt (so plain type numbers are untilted parts), 1..12 tilt up, 13..24 tilt down
   // kind = type + S * z (S = 256 so new parts never change saved kinds; PR 196 saves used 37 and are converted on load)
-  const TILT = 12, S = 256, KINDS = S * (2 * TILT + 1);
-  const kindOf = (t, tilt) => { tilt = Math.max(-TILT, Math.min(TILT, tilt | 0)); return t + S * (tilt >= 0 ? tilt : TILT - tilt); };
-  const def = k => LIST[k % S], base = k => k % S, tiltOf = k => { const z = Math.floor(k / S); return z <= TILT ? z : TILT - z; };
+  // a second step count turns the part left/right (user: "rotate tracks from side to side"): kind = type + S * (z + 25 * y)
+  const TILT = 12, S = 256, Z = 2 * TILT + 1, KINDS = S * Z * Z;
+  const enc = v => { v = Math.max(-TILT, Math.min(TILT, v | 0)); return v >= 0 ? v : TILT - v; }, dec = z => z <= TILT ? z : TILT - z;
+  const kindOf = (t, tilt, turn = 0) => t + S * (enc(tilt) + Z * enc(turn));
+  const def = k => LIST[k % S], base = k => k % S, tiltOf = k => dec(Math.floor(k / S) % Z), turnOf = k => dec(Math.floor(k / S / Z));
   const okKind = k => k >= 0 && k < KINDS && k % S < N;
   // each kind sampled once (when first used): local positions and orientations along it
   const SAMPS = new Array(KINDS);
   function samp(k) { return SAMPS[k] || (SAMPS[k] = sampleKind(k)); }
   function sampleKind(kind) {
-    const b = def(kind), tl = tiltOf(kind) * 15, p = tl ? Object.assign({}, b, { pitch: u => b.pitch(u) + tl * ss(u) }) : b;
+    const b = def(kind), tl = tiltOf(kind) * 15, tn = turnOf(kind) * 15, p = tl || tn ? Object.assign({}, b, { pitch: u => b.pitch(u) + tl * ss(u), yaw: u => b.yaw(u) + tn * ss(u) }) : b;
     const n = Math.max(4, Math.ceil(p.L / 0.5)), pos = [[0, 0, 0]], rot = [[0, 0, 0, 1]], sub = 8;
     let x = 0, y = 0, z = 0;
     for (let k = 1; k <= n; k++) {
@@ -147,12 +149,12 @@ const Parts = (() => {
   }
 
   // ---------- a whole track ----------
-  // types: Uint16Array of part kinds; chunk start frames are kept every CH parts so any part's frame is quick to find
+  // types: Uint32Array of part kinds; chunk start frames are kept every CH parts so any part's frame is quick to find
   function Track() {
-    const T = { n: 0, len: 0, types: new Uint16Array(256), ver: 0, starts: new Float64Array(8 * 4), bounds: new Float64Array(4 * 4), lens: null };
+    const T = { n: 0, len: 0, types: new Uint32Array(256), ver: 0, starts: new Float64Array(8 * 4), bounds: new Float64Array(4 * 4), lens: null };
     T.origin = { p: [3.5, 0.72, -8], q: [0, 0, 0, 1] }; // where the start station sits on the start pad
     T.chunks = () => Math.ceil(T.n / CH);
-    function grow(n) { if (n <= T.types.length) return; let c = T.types.length; while (c < n) c *= 2; const a = new Uint16Array(Math.min(c, MAX + 8)); a.set(T.types.subarray(0, T.n)); T.types = a; }
+    function grow(n) { if (n <= T.types.length) return; let c = T.types.length; while (c < n) c *= 2; const a = new Uint32Array(Math.min(c, MAX + 8)); a.set(T.types.subarray(0, T.n)); T.types = a; }
     // recompute chunk frames and bounds from chunk c0 on
     T.rebuild = (from = 0) => {
       const nc = T.chunks(); if (T.starts.length < nc * 8 + 8) { const a = new Float64Array(Math.max(nc * 2, 8) * 8); a.set(T.starts.subarray(0, Math.min(T.starts.length, a.length))); T.starts = a; const b = new Float64Array(Math.max(nc * 2, 8) * 4); b.set(T.bounds.subarray(0, Math.min(T.bounds.length, b.length))); T.bounds = b; }
@@ -201,12 +203,12 @@ const Parts = (() => {
         const b = atob(String(str || '')), m0 = b.charCodeAt(0), v3 = m0 === 254, v2 = v3 || m0 === 255; let i = v2 ? 1 : 0, n = 0; const parts = [];
         const vget = () => { let c = 0, m = 1, x; do { x = b.charCodeAt(i++); c += (x & 127) * m; m *= 128; } while (x & 128 && i < b.length); return c; };
         while (i < b.length) { let t = v2 ? vget() : b.charCodeAt(i++); const c0 = vget(); if (v2 && !v3) t = t >= 37 * 25 ? -1 : (t % 37) + S * Math.floor(t / 37); if (!okKind(t) || c0 <= 0) return false; const c = Math.min(c0, MAX - n); parts.push([t, c]); n += c; if (n >= MAX) break; }
-        const a = new Uint16Array(n); let k = 0; for (const [t, c] of parts) { a.fill(t, k, k + c); k += c; }
+        const a = new Uint32Array(n); let k = 0; for (const [t, c] of parts) { a.fill(t, k, k + c); k += c; }
         T.set(a, n); return true;
       } catch (e) { return false; }
     };
     T.reset();
     return T;
   }
-  return { LIST, N, GROUPS, MAX, CH, TILT, KINDS, samp, def, base, tiltOf, kindOf, Track, step, at, qRot, qMul, slerp };
+  return { LIST, N, GROUPS, MAX, CH, TILT, KINDS, samp, def, base, tiltOf, turnOf, kindOf, Track, step, at, qRot, qMul, slerp };
 })();
