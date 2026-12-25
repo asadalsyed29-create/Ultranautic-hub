@@ -16,7 +16,10 @@
     if (inApp) {
       // also a Tools card in the Apps list, since the top tabs are hidden on the Home layout
       const apps = document.querySelector('#p-apps .apps');
-      if (apps && !$('toolsApp')) { const c = document.createElement('section'); c.className = 'app'; c.id = 'toolsApp'; c.innerHTML = '<div class="top"><img src="icons/v2/tools.jpg" alt=""><div><div class="kind">Screen recorder and tools</div><h2>Tools</h2></div></div><p>Record your screen, see your recordings, and use the voice changer, GIF maker, compressor and more.</p>' + BTNS; apps.appendChild(c); }
+      if (apps && !$('toolsApp')) { const c = document.createElement('section'); c.className = 'app'; c.id = 'toolsApp'; c.innerHTML = '<div class="top"><img src="icons/v2/tools.jpg" alt=""><div><div class="kind">Screen recorder and tools</div><h2>Tools</h2></div></div><p>Record your screen, see your recordings, and use the voice changer, GIF maker, compressor and more.</p>' + BTNS; apps.prepend(c); }
+      // and a Tools button in the bottom bar
+      const nav = $('bnav');
+      if (nav && !$('bnavTools')) { const t = document.createElement('button'); t.id = 'bnavTools'; t.dataset.tab = 'tools'; t.innerHTML = '<svg viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0 5 5L21 13l-8 8-3-3 6.5-6.5a4 4 0 0 1-2-5z"/><path d="M3 21l6-6M7 3l4 4-2 2-4-4z"/></svg>Tools'; t.onclick = () => { if (window.goTab) goTab('tools'); }; const inbox = nav.querySelector('[data-tab="inbox"]'); nav.insertBefore(t, inbox ? inbox.nextSibling : null); }
       document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-tool]'); if (b) A.openTools(+b.dataset.tool); });
     }
   }
