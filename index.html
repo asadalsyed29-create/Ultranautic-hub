@@ -399,6 +399,7 @@ function show(t, p) { $('dlgT').textContent = t; $('dlgP').textContent = p; $('d
 $('dlgOk').onclick = () => $('dlg').classList.remove('on');
 $('hubInstall').onclick = async () => {
   if (HubApp.apkShown()) { HubApp.download(); return; }
+  if (HubApp.platPage && HubApp.platPage()) return;
   getApps();
   if (evt) { const e = evt; evt = null; e.prompt(); try { await e.userChoice; } catch (er) { } return; }
   if (ios) show('Download UltraNautic Hub', 'In Safari, tap the Share button, then “Add to Home Screen”.');
