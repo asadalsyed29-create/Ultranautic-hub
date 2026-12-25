@@ -18,6 +18,10 @@ const COLS = 'uid, name, photo, yt, admin, ytid, ytname, ytpic, ytat, nameok, pu
 // profile extras: a banner picture (a small JPEG/WebP), badges earned in the apps, and where you are playing right now
 const okBanner = b => typeof b === 'string' && b.length <= 400000 && /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b);
 const BADGE = /^(studio|music|nauticx|online|carrier)\.[a-z0-9-]{2,24}$/;
+// every app badge (hub/badges.js LIST), and players the owner gave all of them to (usernames, lower case).
+// Galactic owner is never given; Galactic citizens comes from SUPPORTERS.
+const ALL_BADGES = ['studio.import','studio.text','studio.effect','studio.transition','studio.shape','studio.camera','studio.draw','studio.photo','studio.3d','studio.export','music.play','music.track','music.notes','music.drums','music.import','music.record','music.cut','music.mixer','music.save','music.export','nauticx.play','nauticx.save','nauticx.builder','nauticx.megabuilder','nauticx.coder','nauticx.model','nauticx.bot','nauticx.animator','nauticx.gui','nauticx.roblox','online.roll','online.swim','online.chests','online.biomes','online.explorer','online.space','online.sea','online.chaser','online.intercept','online.legend','carrier.night1','carrier.night5','carrier.night10','carrier.night30','carrier.furnish','carrier.decorator','carrier.extend','carrier.architect','carrier.rich','carrier.home'];
+const BADGE_GIFTS = ['giggle_n5u']; // 2026-12-25: Outernautica gave giggle every badge
 const HERE_MS = 10 * 60 * 1000; // someone who comes back within 10 minutes doesn't wake their followers again
 const okPhoto = p => typeof p === 'string' && p.length <= 30000 && (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p) || /^https:\/\/lh\d\.googleusercontent\.com\/[^\s"'()<>]+$/.test(p));
 
@@ -175,6 +179,11 @@ export class SocialStore extends DurableObject {
   // (before 2026-12-18 a made-up name could get the Admin tag), and lose it if their name was not really theirs
   async sweep() {
     if (this.swept) return; this.swept = true;
+    for (const r of this.rows(`SELECT uid, badges FROM people WHERE low IN (${BADGE_GIFTS.map(() => '?').join(',')}) AND nameok IS NOT 0`, ...BADGE_GIFTS)) {
+      let have = []; try { have = JSON.parse(r.badges || '[]'); } catch (e) { }
+      const add = ALL_BADGES.filter(id => !have.includes(id));
+      if (add.length) this.sql.exec(`UPDATE people SET badges = ? WHERE uid = ?`, JSON.stringify(have.concat(add).slice(0, 200)), r.uid);
+    }
     for (const r of this.rows(`SELECT uid FROM people WHERE (admin = 1 OR low = ?) AND nameok IS NULL`, OWNER)) { try { await this.nameOf(r.uid); } catch (e) { this.swept = false; break; } }
   }
   // keeps a person's row up to date (writes only when something changed)
