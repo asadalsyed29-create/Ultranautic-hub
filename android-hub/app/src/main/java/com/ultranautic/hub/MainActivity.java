@@ -550,7 +550,29 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void openTools(int tab) {
             runOnUiThread(() -> startActivity(new Intent(MainActivity.this, com.ultranautic.hub.tools.MainActivity.class).putExtra("tab", Math.max(0, Math.min(2, tab)))));
         }
-        @JavascriptInterface public String fcmToken() { return Hub.token; }
+        // one tool straight from the hub's Tools page
+        @JavascriptInterface public void openTool(String k) {
+            String n = k == null ? "" : k;
+            runOnUiThread(() -> {
+                Class<?> c = null; Intent i;
+                switch (n) {
+                    case "voice": c = com.ultranautic.hub.tools.VoiceActivity.class; break;
+                    case "gif": c = com.ultranautic.hub.tools.GifActivity.class; break;
+                    case "sound": c = com.ultranautic.hub.tools.SoundActivity.class; break;
+                    case "compress": c = com.ultranautic.hub.tools.CompressActivity.class; break;
+                    case "frames": c = com.ultranautic.hub.tools.FramesActivity.class; break;
+                    case "image": c = com.ultranautic.hub.tools.ImageActivity.class; break;
+                    case "pdf": c = com.ultranautic.hub.tools.PdfActivity.class; break;
+                    case "color": c = com.ultranautic.hub.tools.ColorActivity.class; break;
+                    case "qr": c = com.ultranautic.hub.tools.QrActivity.class; break;
+                }
+                if (c != null) i = new Intent(MainActivity.this, c);
+                else i = new Intent(MainActivity.this, com.ultranautic.hub.tools.MainActivity.class).putExtra("tab", n.equals("gallery") ? 1 : 0).putExtra("only", true);
+                startActivity(i);
+            });
+        }
+        @JavascriptInterface public String fcmToken() { if (Hub.token.isEmpty()) Hub.fetchToken(); return Hub.token; }
+        @JavascriptInterface public String fcmError() { return Hub.tokenError; }
         @JavascriptInterface public boolean notifyOn() {
             android.app.NotificationManager nm = getSystemService(android.app.NotificationManager.class);
             return nm != null && nm.areNotificationsEnabled();
