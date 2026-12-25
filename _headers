@@ -13,3 +13,9 @@
   Cache-Control: no-cache
 /app/version.txt
   Cache-Control: no-cache
+/desktop/UltraNauticHub.exe
+  Content-Type: application/vnd.microsoft.portable-executable
+  Content-Disposition: attachment; filename="UltraNauticHub.exe"
+  Cache-Control: no-cache
+/desktop/version.txt
+  Cache-Control: no-cache
