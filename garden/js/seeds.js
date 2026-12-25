@@ -64,9 +64,15 @@ const Seeds = (() => {
     ['Blinking', 'Blin', 'king', { pal: ['#6a9a5a', '#c8e0a0', '#d8a020'], pat: 'speckle', glow: 0, leaf: '#4a6a3a', x: 'blink', line: "I think it's alive" }],
     ['Furry', 'Fur', 'ry', { pal: ['#e8964a', '#fff0e0', '#ff9ab0'], pat: 'blush', glow: 0, leaf: '#5a7a3a', x: 'fur', line: 'Meow' }],
     ['Heartbeat', 'Heart', 'beat', { pal: ['#a81424', '#e04050', '#5a0610'], pat: 'bloodveins', glow: 0.12, leaf: '#6a2a2a', x: 'beat', line: 'Full of red liquid' }],
-    ['Uranium', 'Ura', 'nium', { pal: ['#1e3a14', '#58d830', '#b8ff60'], pat: 'cracks', glow: 0.95, leaf: '#4a6a2a', line: 'The sky is very green now' }]
+    ['Uranium', 'Ura', 'nium', { pal: ['#1e3a14', '#58d830', '#b8ff60'], pat: 'cracks', glow: 0.95, leaf: '#4a6a2a', line: 'The sky is very green now' }],
+    // secret kinds (2026-12-25, giggle's idea "finding a secret seed"): not in the Seed Storage; found hidden on the islands or won from a quest
+    ['Golden', 'Gol', 'den', { pal: ['#b07a10', '#ffd84a', '#fff4c0'], pat: 'bands', glow: 0.6, leaf: '#8a7a2a', secret: true }],
+    ['Ghost', 'Gho', 'st', { pal: ['#c8d4ec', '#ffffff', '#8a9ac8'], pat: 'waves', glow: 0.55, leaf: '#8a9aa8', secret: true }],
+    ['Crystal', 'Crys', 'tal', { pal: ['#3ab8d0', '#d8ffff', '#1a6ab0'], pat: 'frost', glow: 0.6, leaf: '#4a8a9a', secret: true }],
+    ['Galaxy', 'Gala', 'xy', { pal: ['#120a2e', '#6a48d0', '#ffffff'], pat: 'stars', glow: 0.8, leaf: '#3a3a6a', secret: true }],
+    ['Starheart', 'Star', 'heart', { pal: ['#e02a58', '#ffd0e0', '#ffe060'], pat: 'pulse', glow: 0.9, leaf: '#7a3a4a', secret: true }]
   ];
-  const COUNT = F.length * K.length; // 650
+  const COUNT = F.length * K.length, BASE = F.length * K.filter(k => !k[3].secret).length; // 775 seeds, 650 of them in the Seed Storage (secret kinds come last)
   const fam = i => F[i % F.length], kind = i => K[Math.floor(i / F.length)];
   const baseName = i => kind(i)[0] + ' ' + fam(i)[0];
 
@@ -196,5 +202,5 @@ const Seeds = (() => {
   // what went into it: "2 x Comet Plum + Nebula Pear"
   function recipe(key) { if (isBase(key)) return baseName(+key); const m = new Map(); for (const k of children(key)) m.set(k, (m.get(k) || 0) + 1); return [...m.entries()].map(([k, c]) => (c > 1 ? c + ' x ' : '') + fruit(k).name).join(' + '); }
 
-  return { F, K, COUNT, MAX_MIX, baseName, parse, isKey, isBase, depth, children, combine, fruit, recipe, hash, rng, famOf: i => fam(i)[0], kindOf: i => kind(i)[0], growTime };
+  return { F, K, COUNT, BASE, MAX_MIX, baseName, parse, isKey, isBase, depth, children, combine, fruit, recipe, hash, rng, famOf: i => fam(i)[0], kindOf: i => kind(i)[0], growTime };
 })();
