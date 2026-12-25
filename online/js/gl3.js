@@ -123,10 +123,11 @@ class GL3 {
     if (!window.THREE) throw new Error('no three');
     const T = THREE;
     this.q = opt.quality || 'high';
-    const R = new T.WebGLRenderer({ canvas, antialias: this.q === 'low', powerPreference: 'high-performance', stencil: false });
+    // phones ('mid') skip the glow pass, so the screen's own smoothing does the edges there (nearly free on phone GPUs)
+    const R = new T.WebGLRenderer({ canvas, antialias: this.q !== 'high', powerPreference: 'high-performance', stencil: false });
     if (!R.capabilities.isWebGL2) { R.dispose(); throw new Error('webgl2'); }
     R.autoClear = false; R.setPixelRatio(1); R.outputEncoding = T.LinearEncoding; R.toneMapping = T.NoToneMapping;
-    R.shadowMap.enabled = this.q !== 'low'; R.shadowMap.type = T.PCFSoftShadowMap; R.shadowMap.autoUpdate = true;
+    R.shadowMap.enabled = this.q !== 'low'; R.shadowMap.type = this.q === 'high' ? T.PCFSoftShadowMap : T.PCFShadowMap; R.shadowMap.autoUpdate = true;
     // things drawn into the sun's shadow only (simpler copies of very detailed ones, see DetailProps.shadowCopy): hidden, except while the shadow is drawn
     this.shadowOnly = new Set();
     { const sm = R.shadowMap, draw = sm.render.bind(sm); sm.render = (...a) => { for (const o of this.shadowOnly) o.visible = true; try { draw(...a); } finally { for (const o of this.shadowOnly) o.visible = false; } }; }
@@ -177,9 +178,9 @@ class GL3 {
     this.pv = new T.Matrix4(); this.tmpM = new T.Matrix4();
     // glow: bright parts bloom (only on stronger devices)
     this.composer = null; this.w = canvas.width; this.h = canvas.height;
-    if (this.q !== 'low' && T.EffectComposer && T.UnrealBloomPass) {
+    if (this.q === 'high' && T.EffectComposer && T.UnrealBloomPass) {
       try {
-        const rt = new T.WebGLRenderTarget(canvas.width, canvas.height, { type: T.HalfFloatType, samples: this.q === 'high' ? 4 : 2 });
+        const rt = new T.WebGLRenderTarget(canvas.width, canvas.height, { type: T.HalfFloatType, samples: 4 });
         const C = this.composer = new T.EffectComposer(R, rt);
         this.pass0 = new T.RenderPass(this.scenes[0], this.cam); this.pass0.clearAlpha = 0;
         this.pass1 = new T.RenderPass(this.scenes[1], this.cam); this.pass1.clear = false; this.pass1.clearDepth = true;
@@ -245,6 +246,9 @@ class GL3 {
     if (this.target) { // a picture for a menu (see Game.shipSnap)
       R.setRenderTarget(this.target); R.setClearColor(new THREE.Color(c[0], c[1], c[2]), 1); R.clear(); R.render(this.scenes[0], this.cam); R.setRenderTarget(null); return;
     }
+    // without the glow pass, our glow mask stays in the screen's alpha and the page behind would show through
+    // (a blue tint over everything): a black backing keeps the picture exactly as drawn
+    const back = this.composer ? '' : '#000'; if (this.back !== back) { this.back = back; R.domElement.style.backgroundColor = back; }
     if (this.composer) {
       this.pass1.enabled = this.used[1] > 0;
       this.composer.render();
