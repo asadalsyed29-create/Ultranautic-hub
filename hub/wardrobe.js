@@ -187,10 +187,11 @@ void main(){vec3 w=aP+(uRight*aO.x+uUp*aO.y)*aO.z;vUV=aO.xy;vC=aC;vS=aS;vF=clamp
   const KIND_NAME = { skin: 'Skins', hat: 'Hats', trail: 'Trails', color: 'Colors' };
   const nameOf = (kind, id) => kind === 'skin' ? SKINS[id].name : kind === 'hat' ? HATS[id].name : kind === 'trail' ? TRAILS[id].name : kind === 'color2' ? 'Second color' : 'Color';
   let panel = null, wTab = 'skin', sure = null, onWear = null, onClose = null;
-  const CSS = `#wardPanel .wTabs{display:flex;gap:4px;flex-wrap:wrap}#wardPanel .wTabs button{flex:1;white-space:nowrap}
+  const CSS = `#wardPanel{left:8px;right:8px;top:8px;bottom:8px;width:auto;max-width:none}
+#wardPanel .wTabs{display:flex;gap:4px;overflow-x:auto;flex:none;scrollbar-width:none}#wardPanel .wTabs button{flex:1 0 auto;white-space:nowrap}
 #wardPanel .wTabs button.on{outline:2px solid #fff;outline-offset:-2px}
-#wardPanel .wGrid{overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;align-content:start;flex:1;touch-action:pan-y}
-#wardPanel .wGrid button{position:relative;aspect-ratio:1;padding:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+#wardPanel .wGrid{overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;align-content:start;flex:1;min-height:0;touch-action:pan-y}
+#wardPanel .wGrid button{position:relative;height:104px;min-height:104px;padding:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
 #wardPanel .wGrid button img{width:100%;height:100%;object-fit:contain;pointer-events:none}
 #wardPanel .wGrid button.on{outline:2px solid #fff;outline-offset:-2px}
 #wardPanel .wGrid button.locked img,#wardPanel .wGrid button.locked .trailDots{opacity:.45}
@@ -199,7 +200,7 @@ void main(){vec3 w=aP+(uRight*aO.x+uUp*aO.y)*aO.z;vUV=aO.xy;vC=aC;vS=aS;vF=clamp
 #wardPanel .wGrid button .nm{font-size:11px;margin-bottom:4px}
 #wardPanel .trailDots{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;padding:4px}#wardPanel .trailDots i{width:10px;height:10px;border-radius:50%;display:block}
 #wardPanel .wSec{grid-column:1/-1;font-size:13px;font-weight:700;opacity:.75;padding:4px 2px 0}
-#wardPanel .wInfo{margin:0;font-size:13px;opacity:.85;min-height:18px}
+#wardPanel .wInfo{flex:none;margin:0;font-size:13px;opacity:.85;min-height:18px}
 #wardPanel{z-index:40}`;
   function build() {
     if (panel) return panel;
