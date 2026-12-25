@@ -1352,15 +1352,17 @@ function card(title,body,btns){$('cardT').textContent=title;$('cardBody').innerH
 function hideCard(){$('ovMsg').classList.remove('on')}
 // a side with no pieces at all has lost, whatever the other rules say
 // gravity games: a draw once nobody can win anymore
-function gravEnd(){var F=G.rules.fx;if(!F||!F.grav)return null;
+// automatic draws: dead positions (not enough pieces to mate), 3-fold repetition, 50 moves each with no capture or pawn move. Gravity games always; other games when normal checkmate decides the winner.
+function gravEnd(){var F=G.rules.fx,gv=F&&F.grav;if(!gv&&(!G.rules.check||(G.rules.win&&G.rules.win.length)||G.rules.x||(F&&(F.breed||F.evo||F.upg))))return null;
+  var pk=function(b){var o=[];for(var q=0;q<b.length;q++){var t2=b[q]&&b[q]!==WALL?typ(b[q]):0;if(t2===1)o.push(q*(side(b[q])>0?1:-1))}return o.join(',')},pk0=pk(G.b),lim=gv?40:100;
   var k=Array.prototype.join.call(G.b,',')+'|'+G.turn,rep=0,n=0,quiet=0,cnt=0,i,v;for(i=0;i<G.b.length;i++){v=G.b[i];if(v&&v!==WALL)cnt++}
   var mat={1:[],'-1':[]};for(i=0;i<G.b.length;i++){v=G.b[i];if(!v||v===WALL)continue;var t=typ(v);if(t!==6)mat[side(v)>0?1:-1].push(t)}
   var weak=function(a){return !a.length||(a.length===1&&(a[0]===2||a[0]===3))};
   if(weak(mat[1])&&weak(mat[-1]))return{title:'Draw',text:'Nobody has enough pieces left to checkmate',win:0};
   for(i=hist.length-1;i>=0;i--){var h=hist[i].G;if(h.b.length!==G.b.length)break;if(h.b.join(',')+'|'+h.turn===k)rep++;
-    if(quiet===n){var c=0;for(var j=0;j<h.b.length;j++){v=h.b[j];if(v&&v!==WALL)c++}if(c===cnt)quiet++}n++}
+    if(quiet===n){var c=0;for(var j=0;j<h.b.length;j++){v=h.b[j];if(v&&v!==WALL)c++}if(c===cnt&&(gv||pk(h.b)===pk0))quiet++}n++}
   if(rep>=2)return{title:'Draw',text:'The same position came back 3 times',win:0};
-  if(quiet>=40)return{title:'Draw',text:'20 moves each with no capture: nobody can win',win:0};
+  if(quiet>=lim)return{title:'Draw',text:gv?'20 moves each with no capture: nobody can win':'50 moves each with no capture or pawn move',win:0};
   return null}
 function wipeEnd(){var w=0,bl=0;for(var i=0;i<G.b.length;i++){var v=G.b[i];if(!v||v===WALL)continue;if(side(v)>0)w++;else bl++}
   if(w&&!bl)return{title:'Wiped out',text:'White wins: Black has no pieces left',win:1,mate:true};if(bl&&!w)return{title:'Wiped out',text:'Black wins: White has no pieces left',win:-1,mate:true};return null}
