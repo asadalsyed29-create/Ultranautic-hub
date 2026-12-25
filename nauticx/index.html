@@ -5460,7 +5460,7 @@ function paOpen(A){if(window.bxCloseStudios)bxCloseStudios();paClose();gaClose()
  d.innerHTML=`<div class="stop"><button class="tb sdone" id="pa_done">Done</button><span class="stt">Part animation</span><input id="pa_name" value="${esc(A.name)}">
   <label>Plays</label>${pillsHTML([['start','When the game starts'],['custom','Only from code']],A.trig==='custom'?'custom':'start','tr')}
   <button class="xpill${A.loop?' on':''}" id="pa_loop">Loop</button>${numHTML('pa_len','Length',A.len,'s')}${numHTML('pa_spd','Speed',A.speed||1,'x')}</div>${timeline('pa')}`;
- $('view').appendChild(d);bindTop(d,X,'pa');bindTime('pa',X);
+ $('view').appendChild(d);bindTop(d,X,'pa');bindTime('pa',X);PAT.was=tool;tool='select';document.body.classList.add('paanim');if(typeof updateToolbar==='function')updateToolbar();paToolsUI();
  X.seek(0);paTick();if(!A.parts.length)setTimeout(()=>{if(PA)X.picker($('pa_pick'));},60);}
 function paX(){return {get t(){return PA.t;},set t(v){PA.t=v;},get playing(){return PA.playing;},set playing(v){PA.playing=v;},get draft(){return PA.draft;},set draft(v){PA.draft=v;},get last(){return PA.last;},set last(v){PA.last=v;},
  A:()=>PA&&byAid(PA.id),ui:()=>drawTime('pa',paX()),
@@ -5480,20 +5480,76 @@ function paPicker(anchor){const A=byAid(PA.id);if(!A)return;let q='';
  pop(anchor,'',draw);}
 /* like Nautic Studio: when the user moves, turns, sizes or recolors a part, it goes straight into the key at the time line (a new key is made there if there is none). A selected part that is not in the animation yet joins it. */
 let paSig='';const psig=o=>o?JSON.stringify([o.props.Position,o.props.Orientation,o.props.Size,o.props.Color,o.props.Transparency]):'';
-function paTick(){if(!PA)return;const A=byAid(PA.id);if(!A){paClose();return;}const now=performance.now();
+function paTick(){if(!PA)return;const A=byAid(PA.id);if(!A){paClose();return;}const now=performance.now();{const t=$('pa_tools'),sd=$('pa_side');if(t)paHost(t);if(sd)paHost(sd);}
  if(PA.playing){PA.t+=(now-PA.last)/1000*(A.speed||1);if(PA.t>=A.len){if(A.loop)PA.t%=A.len;else{PA.t=A.len;PA.playing=false;}}paApply();paX().ui();paSig=sig(A);PA.seen={};}
  else{PA.seen=PA.seen||{};const s=sig(A);const changed=[];
   if(paSig&&s!==paSig)A.parts.forEach(id=>{const o=byId(id);if(o&&PA.seen[id]!=null&&psig(o)!==PA.seen[id])changed.push(id);});
   sel.forEach(id=>{const o=byId(id);if(!isPart(o)||A.parts.includes(id))return;const q=psig(o);if(PA.seen[id]==null){PA.seen[id]=q;PA.was=PA.was||{};PA.was[id]=PFIELDS(o);return;}
    if(q!==PA.seen[id]){A.parts.push(id);const w=(PA.was&&PA.was[id])||PFIELDS(o);PA.base[id]=w;if(PA.t>0.021)paKeyPart(A,id,0,w);changed.push(id);}});
   if(changed.length){changed.forEach(id=>{const o=byId(id);if(PA.t>0.021&&!A.keys.some(k=>k.v&&k.v[id])&&PA.base[id])paKeyPart(A,id,0,PA.base[id]);paKeyPart(A,id,PA.t,PFIELDS(o));});PA.pend=now;paX().ui();}
-  A.parts.forEach(id=>{PA.seen[id]=psig(byId(id));});paSig=sig(A);
+  A.parts.forEach(id=>{PA.seen[id]=psig(byId(id));});paSig=sig(A);paSideVals();
   if(PA.pend&&now-PA.pend>300){PA.pend=0;commit();}}
  PA.last=now;requestAnimationFrame(paTick);}
 function paKeyPart(A,id,t,v){let k=keyAt(A,t);if(!k){k={t:r2(t),v:{},e:'smooth'};A.keys.push(k);A.keys.sort((a,b)=>a.t-b.t);}k.v=k.v||{};k.v[id]=JSON.parse(JSON.stringify(v));}
 const sig=A=>A.parts.map(id=>psig(byId(id))).join('|');
-function paClose(){if(!PA)return;const A=byAid(PA.id);if(A)A.parts.forEach(id=>{const o=byId(id);if(o&&PA.base[id])putProps(o,PA.base[id]);});PA=null;closePop();const d=$('pae');if(d)d.remove();commit();refreshAll();}
+function paClose(){if(!PA)return;document.body.classList.remove('paanim');if(PAT.was){tool=PAT.was;PAT.was=null;if(typeof updateToolbar==='function')updateToolbar();}pdrag=null;const A=byAid(PA.id);if(A)A.parts.forEach(id=>{const o=byId(id);if(o&&PA.base[id])putProps(o,PA.base[id]);});PA=null;closePop();const d=$('pae');if(d)d.remove();commit();refreshAll();}
 window.bxOpenPartAnim=paOpen;window.bxPA=()=>PA;
+
+/* ---------- Nautic Studio's editing tools in the part animator: Look around / Move / Turn / Size, Free / X / Y / Z, Snap, and Place / Turn / Size numbers for the picked part ---------- */
+const PAT={tool:'move',axis:'free',snap:false,was:null};let pdrag=null;
+const css2=document.createElement('style');css2.textContent=`
+#pa_tools{position:absolute;left:8px;top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:rgba(32,34,40,.95);border:1px solid var(--ln);padding:6px}
+#pa_tools .pseg{display:flex;gap:4px}body.paanim #editgroup,body.paanim #dock{display:none!important}
+#pa_side{position:absolute;right:8px;top:8px;width:236px;max-height:calc(100% - 16px);overflow:auto;background:rgba(32,34,40,.95);border:1px solid var(--ln);padding:8px;color:var(--tx)}
+#pa_side h4{margin:0 0 6px;font-size:12.5px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pa_side .pvrow{display:grid;grid-template-columns:42px 1fr 1fr 1fr;gap:4px;align-items:center;margin-bottom:5px}#pa_side .pvrow span{color:var(--mu)}
+#pa_side .pvrow input{width:100%!important;box-sizing:border-box;padding:4px 3px!important}#pa_side .pbtns{display:flex;gap:5px;flex-wrap:wrap}
+#bxanimdock #pa_tools,#bxanimdock #pa_side{position:static;width:auto;max-height:none;background:transparent;border:none;padding:0;overflow:visible}
+#bxanimdock>*{flex-shrink:0}#bxanimdock #pa_tools .xpill{padding:4px 8px}
+#bxanimdock #pa_side{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;border-bottom:1px solid var(--ln);padding-bottom:5px}#bxanimdock #pa_side h4{margin:0;max-width:110px}
+#bxanimdock #pa_side .pvrow{display:flex;gap:3px;margin:0}#bxanimdock #pa_side .pvrow span{margin-right:2px}#bxanimdock #pa_side .pvrow input{width:54px!important}`;document.head.appendChild(css2);
+/* on phones the 3D view is small, so the tools sit in the animation panel at the bottom; on a computer they float over the view like in Nautic Studio */
+const paPhone=()=>document.body.classList.contains('mob')&&window.bxAnimDock&&document.body.classList.contains('bxdocked');
+function paHost(el){if(paPhone()){/* phones: the tools join the top row of the animation panel (the numbers are in Properties there, to keep the 3D view big) */const top=bxAnimDock.querySelector(':scope>.stop');if(el.id==='pa_side'){el.remove();return;}if(top&&el.parentNode!==top)top.appendChild(el);}else{const d=$('pae');if(d&&el.parentNode!==d)d.appendChild(el);}}
+function paToolsUI(){const d=$('pae');if(!d)return;let t=$('pa_tools');if(!t){t=document.createElement('div');t.id='pa_tools';}paHost(t);
+ const seg=(arr,cur,k)=>`<div class="pseg">${arr.map(([v,l])=>`<button class="xpill${cur===v?' on':''}" data-${k}="${v}">${l}</button>`).join('')}</div>`;
+ t.innerHTML=seg([['orbit','Look around'],['move','Move'],['turn','Turn'],['size','Size']],PAT.tool,'pt')+seg([['free','Free'],['x','X'],['y','Y'],['z','Z']],PAT.axis,'pax')+`<button class="xpill${PAT.snap?' on':''}" id="pa_snap">Snap</button>`;
+ t.querySelectorAll('[data-pt]').forEach(b=>b.onclick=()=>{PAT.tool=b.dataset.pt;paToolsUI();});t.querySelectorAll('[data-pax]').forEach(b=>b.onclick=()=>{PAT.axis=b.dataset.pax;paToolsUI();});
+ $('pa_snap').onclick=()=>{PAT.snap=!PAT.snap;paToolsUI();};paSideUI();}
+const paPicked=()=>{const o=sel.length===1?byId(sel[0]):null;return isPart(o)?o:null;};
+function paSideUI(){const d=$('pae');if(!d)return;let sd=$('pa_side');const o=paPicked();if(!o){if(sd)sd.remove();return;}
+ if(paPhone()){if(sd)sd.remove();return;}if(!sd){sd=document.createElement('div');sd.id='pa_side';}paHost(sd);sd.dataset.id=o.id;
+ const row=(l,k)=>`<div class="pvrow"><span>${l}</span>${[0,1,2].map(i=>`<input type="number" step="${k==='Orientation'?5:0.25}" data-k="${k}" data-i="${i}">`).join('')}</div>`;
+ sd.innerHTML=`<h4>${esc(o.name)}</h4>${row('Place','Position')}${row('Turn','Orientation')}${row('Size','Size')}<div class="pbtns"><button class="xpill" id="pa_even">Even size</button><button class="xpill" id="pa_rturn">Reset turn</button></div>`;
+ sd.querySelectorAll('input').forEach(inp=>{inp.onkeydown=e=>e.stopPropagation();inp.onchange=()=>{const q=paPicked();if(!q)return;const k=inp.dataset.k,i=+inp.dataset.i;const v=parseFloat(inp.value);if(isNaN(v))return;const a=(q.props[k]||[0,0,0]).slice();a[i]=k==='Size'?Math.max(0.05,v):v;q.props[k]=a.map(r2);if(typeof refreshProps==='function')refreshProps();};});
+ $('pa_even').onclick=()=>{const q=paPicked();if(!q)return;const z=q.props.Size;const m=r2((z[0]+z[1]+z[2])/3);q.props.Size=[m,m,m];};$('pa_rturn').onclick=()=>{const q=paPicked();if(q)q.props.Orientation=[0,0,0];};paSideVals(true);}
+function paSideVals(force){if(paPhone())return;const sd=$('pa_side');const o=paPicked();if(!sd!==!o||(o&&sd&&+sd.dataset.id!==o.id)){paSideUI();return;}if(!sd)return;
+ sd.querySelectorAll('input').forEach(inp=>{if(!force&&document.activeElement===inp)return;const a=o.props[inp.dataset.k]||[0,0,0];inp.value=r2(a[+inp.dataset.i]||0);});}
+/* dragging in the 3D view like Nautic Studio: drag a part to move, turn or size it; drag empty space to look around; tap a part to pick it */
+const vwP=$('view'),ptsP=new Map();
+const pxy=e=>{const r=cv.getBoundingClientRect(),k=cv.width/r.width;return [(e.clientX-r.left)*k,(e.clientY-r.top)*k];};
+const planeHit=(ray,n,pt)=>{const dn=dot(ray.d,n);if(Math.abs(dn)<1e-5)return null;const t=dot(sub(pt,ray.o),n)/dn;return t>0?add(ray.o,mul(ray.d,t)):null;};
+vwP.addEventListener('pointerdown',e=>{if(!PA)return;if(e.target!==cv&&e.target!==ov)return;e.stopPropagation();e.preventDefault();try{vwP.setPointerCapture(e.pointerId);}catch(_){}ptsP.set(e.pointerId,[e.clientX,e.clientY]);closePop();
+ if(ptsP.size===2){const [a,b]=[...ptsP.values()];pdrag={kind:'pinch',d0:Math.hypot(a[0]-b[0],a[1]-b[1]),dist0:cam.dist};return;}
+ const [x,y]=pxy(e);let o=null;if(e.button===0){const pk=pick(x,y);if(pk){o=pk.o||(pk.P&&pk.P.o)||null;if(o&&!S.items.includes(o))o=null;}}
+ if(o&&isPart(o)&&PAT.tool!=='orbit'&&!o.props.Locked){if(!(sel.length===1&&sel[0]===o.id)){sel=[o.id];refreshAll();}PA.playing=false;
+  const c=o.props.Position.slice();const ray=rayAt(x,y);let n=[0,1,0];if(PAT.axis==='y'){n=sub(camEye(),c);n[1]=0;n=norm(n);}
+  pdrag={kind:PAT.tool,o,x:e.clientX,y:e.clientY,P0:c,O0:(o.props.Orientation||[0,0,0]).slice(),S0:o.props.Size.slice(),n,hit:planeHit(ray,n,c),moved:false};paSideUI();return;}
+ pdrag={kind:'orbit',x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false,tap:o&&isPart(o)?o:null};},true);
+vwP.addEventListener('pointermove',e=>{if(!PA||!ptsP.has(e.pointerId))return;e.stopPropagation();ptsP.set(e.pointerId,[e.clientX,e.clientY]);if(!pdrag)return;
+ if(pdrag.kind==='pinch'){if(ptsP.size===2){const [a,b]=[...ptsP.values()];cam.dist=Math.max(2,Math.min(400,pdrag.dist0*pdrag.d0/Math.max(10,Math.hypot(a[0]-b[0],a[1]-b[1]))));}return;}
+ const dx=e.clientX-pdrag.x,dy=e.clientY-pdrag.y;if(Math.hypot(dx,dy)>4)pdrag.moved=true;
+ if(pdrag.kind==='orbit'){cam.yaw-=(e.clientX-pdrag.sx)*0.008;cam.pitch=Math.max(-1.2,Math.min(1.45,cam.pitch+(e.clientY-pdrag.sy)*0.006));pdrag.sx=e.clientX;pdrag.sy=e.clientY;return;}
+ if(!pdrag.moved)return;const o=pdrag.o,sm=PAT.snap;
+ if(pdrag.kind==='move'){if(!pdrag.hit)return;const q=planeHit(rayAt(...pxy(e)),pdrag.n,pdrag.P0);if(!q)return;const st=(typeof snapMove!=='undefined'&&snapMove)||1;let p;
+  if(PAT.axis==='y')p=[pdrag.P0[0],pdrag.P0[1]+q[1]-pdrag.hit[1],pdrag.P0[2]];else{p=[pdrag.P0[0]+q[0]-pdrag.hit[0],pdrag.P0[1],pdrag.P0[2]+q[2]-pdrag.hit[2]];if(PAT.axis==='x')p[2]=pdrag.P0[2];if(PAT.axis==='z')p[0]=pdrag.P0[0];}
+  if(sm)p=p.map((v,i)=>v===pdrag.P0[i]?v:Math.round(v/st)*st);o.props.Position=p.map(r2);}
+ else if(pdrag.kind==='turn'){const ax=PAT.axis==='x'?0:PAT.axis==='z'?2:1;const r=pdrag.O0.slice();r[ax]=pdrag.O0[ax]+(ax===1?dx:dy)*0.6;if(sm){const st=(typeof snapRot!=='undefined'&&snapRot)||15;r[ax]=Math.round(r[ax]/st)*st;}o.props.Orientation=r.map(r2);}
+ else if(pdrag.kind==='size'){const f=Math.exp(-dy*0.006+dx*0.002);let z=pdrag.S0.map(v=>v*f);if(PAT.axis!=='free'){z=pdrag.S0.slice();const ax={x:0,y:1,z:2}[PAT.axis];z[ax]=pdrag.S0[ax]*f;}if(sm)z=z.map(v=>Math.max(0.25,Math.round(v*4)/4));o.props.Size=z.map(v=>Math.max(0.05,r2(v)));}},true);
+const pEnd=e=>{if(!PA||!ptsP.has(e.pointerId))return;ptsP.delete(e.pointerId);e.stopPropagation();const d=pdrag;pdrag=null;if(!d)return;
+ if(d.kind==='orbit'&&!d.moved&&e.button===0){if(d.tap){sel=[d.tap.id];}else sel=[];refreshAll();paSideUI();}
+ if(d.kind!=='orbit'&&d.kind!=='pinch'&&d.moved&&typeof refreshProps==='function')refreshProps();};
+vwP.addEventListener('pointerup',pEnd,true);vwP.addEventListener('pointercancel',pEnd,true);
 
 /* shared top bar: name, when it plays, loop, length, speed */
 function bindTop(d,X,pre){const A=()=>X.A();
