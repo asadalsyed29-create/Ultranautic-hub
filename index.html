@@ -169,6 +169,11 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
       <p>Some planets are mimics that open like flowers and eat you. Sneak round the back, slip in through the hatch, calm the brain, and it becomes your base.</p>
       <div class="row"><button class="pri" data-open="mimic/" data-name="Mimic Planets">Play</button></div>
     </section>
+    <section class="app" id="thrustApp" style="display:none">
+      <div class="top"><img src="icons/v2/thrust.jpg" alt=""><div><div class="kind">Platform game</div><h2>Thrustwalker</h2></div></div>
+      <p>You're a little walking robot with a thruster for a head. Collect fuel, open new places, finish quests for Fuel Cores, and upgrade your thrusters to reach new worlds.</p>
+      <div class="row"><button class="pri" data-open="thrust/" data-name="Thrustwalker">Play</button></div>
+    </section>
   </div>
   <p class="note">On iPhone, use Safari: tap Share, then “Add to Home Screen”.</p>
   </div>
@@ -380,14 +385,17 @@ function showTracks() { const on = tracksShown(); $('tracksApp').style.display =
 showTracks(); addEventListener('storage', showTracks);
 // Mimic Planets: owner-only beta, like Cosmic Coaster
 function mimicShown() { let a = null; try { a = JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { } return !!a && String(a.name || '').toLowerCase() === 'outernautica'; }
+function thrustShown() { let a = null; try { a = JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { } return !!a && String(a.name || '').toLowerCase() === 'outernautica'; }
+function showThrust() { const on = thrustShown(); $('thrustApp').style.display = on ? '' : 'none'; if (on && !APPS.some(x => x[1] === 'thrust/')) APPS.push(['thrust/sw.js', 'thrust/']); }
 function showMimic() { const on = mimicShown(); $('mimicApp').style.display = on ? '' : 'none'; if (on && !APPS.some(x => x[1] === 'mimic/')) APPS.push(['mimic/sw.js', 'mimic/']); }
 showMimic(); addEventListener('storage', showMimic);
+showThrust(); addEventListener('storage', showThrust);
 // Studio Prism (the reworked Nautic Editor): beta for Outernautica only; everyone else keeps Nautic Editor
 function studioShown() { return true; }
 function showStudio() { const on = studioShown(), b = $('nauticOpen'); $('nauticName').textContent = on ? 'Studio Prism' : 'Nautic Editor'; b.dataset.open = on ? 'studio/' : 'nautic/'; b.dataset.name = on ? 'Studio Prism' : 'Nautic Editor'; $('nauticDesc').textContent = on ? 'Animate, draw and edit photos: video editing with keyframes, shapes and motion, painting with rulers and symmetry, and pro photo tools, plus 3D models and music.' : 'Edit videos with keyframes and effects, draw with 200 brushes, and edit photos with layers, masks and filters. Export up to 4K.'; if (on && !APPS.some(a => a[1] === 'studio/')) APPS.push(['studio/sw.js', 'studio/']); const mu = $('musicApp'); if (mu) mu.style.display = on ? 'none' : ''; }
 showStudio(); addEventListener('storage', showStudio); setInterval(showStudio, 60000);
 // opening an app: it runs inside the hub, full screen; the phone's back button (or the Hub tab) comes back here
-function openApp(u) { $('run').classList.toggle('own', /^(online\/\?|nauticx\/|studio\/|carrier\/|garden\/|tracks\/|mimic\/)/.test(u)); HubHome.opened(u); HubChat.app(HubHome.keyOf(u)); const f = document.createElement('iframe'); f.src = u; f.allow = 'fullscreen; autoplay; clipboard-read; clipboard-write; gamepad; camera; microphone; screen-wake-lock'; f.setAttribute('allowfullscreen', ''); $('run').appendChild(f); $('run').classList.add('on'); history.pushState({ app: u }, ''); }
+function openApp(u) { $('run').classList.toggle('own', /^(online\/\?|nauticx\/|studio\/|carrier\/|garden\/|tracks\/|mimic\/|thrust\/)/.test(u)); HubHome.opened(u); HubChat.app(HubHome.keyOf(u)); const f = document.createElement('iframe'); f.src = u; f.allow = 'fullscreen; autoplay; clipboard-read; clipboard-write; gamepad; camera; microphone; screen-wake-lock'; f.setAttribute('allowfullscreen', ''); $('run').appendChild(f); $('run').classList.add('on'); history.pushState({ app: u }, ''); }
 function closeApp() { HubChat.here(''); HubChat.app(''); const r = $('run'); r.querySelectorAll('iframe').forEach(f => f.remove()); r.classList.remove('on'); }
 document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openApp(b.dataset.open));
 
@@ -435,7 +443,7 @@ fetch('online/modmaker/', { method: 'HEAD', cache: 'no-store' }).then(r => { if 
 HubTools.check(); addEventListener('storage', HubTools.check); setInterval(HubTools.check, 60000);
 HubModReview.check(); addEventListener('storage', HubModReview.check); setInterval(HubModReview.check, 60000);
 // the old github.io copy only shows the move screens (move.js): it has no server, so sign-in, YouTube and notifications can't run there
-if (!HubMove.oldSite) HubAccount.init(() => HubChat.gate(() => { HubStanding.start(); showCarrier(); showChess(); showGarden(); showTracks(); showMimic(); showStudio(); showHome(); HubFeedback.check(); HubTools.check(); HubApp.check(); HubModReview.check(); fromHash(); addEventListener('hashchange', fromHash); HubChat.askPush(); }));
+if (!HubMove.oldSite) HubAccount.init(() => HubChat.gate(() => { HubStanding.start(); showCarrier(); showChess(); showGarden(); showTracks(); showMimic(); showThrust(); showStudio(); showHome(); HubFeedback.check(); HubTools.check(); HubApp.check(); HubModReview.check(); fromHash(); addEventListener('hashchange', fromHash); HubChat.askPush(); }));
 // an app asks the hub to show one of its tabs
 addEventListener('message', e => { if (e.origin !== location.origin || !e.data || e.data.t !== 'ultranautic') return;
   // Horizons says which server you are playing in ('' = left), for your profile's Join button
