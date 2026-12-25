@@ -361,8 +361,9 @@ export class SocialStore extends DurableObject {
     if (this.ctx.getWebSockets(uid).some(ws => (ws.deserializeAttachment() || {}).vis)) return;
     let subs = this.rows(`SELECT ep FROM subs WHERE uid = ?`, uid);
     if (!subs.length) return;
-    // someone with the app gets the app's notifications only (not Chrome's as well, which open in the browser)
-    if (subs.some(x => x.ep.startsWith('fcm:'))) subs = subs.filter(x => x.ep.startsWith('fcm:'));
+    // someone with the app gets the app's notifications, not the browser's too (they open in the browser), except on
+    // iPhone/iPad (Apple's push service), which has no app and keeps its web notifications (owner's rule, 25 Dec 2026)
+    if (subs.some(x => x.ep.startsWith('fcm:'))) subs = subs.filter(x => x.ep.startsWith('fcm:') || /^https:\/\/[a-z0-9.-]*push\.apple\.com\//.test(x.ep));
     this.sql.exec(`INSERT INTO notes (uid, at, kind, who, name) VALUES (?, ?, ?, ?, ?)`, uid, Date.now(), kind, who, String(name).slice(0, 100));
     if (Math.random() < 0.02) this.sql.exec(`DELETE FROM notes WHERE at < ?`, Date.now() - 2 * 86400000);
     await Promise.all(subs.map(async ({ ep }) => {
