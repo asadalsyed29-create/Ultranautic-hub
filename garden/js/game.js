@@ -6,7 +6,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   // ---------- who can play: Outernautica only while it is a beta ----------
   let account = null; try { account = JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { }
-  const OWNER = !!account && String(account.name || '').toLowerCase() === 'outernautica';
+  const OWNER = !!account && ['outernautica', 'giggle_n5u'].includes(String(account.name || '').toLowerCase()); // giggle: sneak peek (Outernautica, 2026-12-25)
   const params = new URLSearchParams(location.search), TEST = params.has('test') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   if (!OWNER && !TEST) { $('loading').classList.add('hidden'); $('gate').classList.remove('hidden'); return; }
   const inHub = window.parent !== window;

@@ -363,7 +363,8 @@ showCarrier(); addEventListener('storage', showCarrier); setInterval(showCarrier
 function showChess() { let a = null; try { a = JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { } const on = true; $('chessApp').style.display = on ? '' : 'none'; if (on && !APPS.some(x => x[1] === 'chess/')) APPS.push(['chess/sw.js', 'chess/']); }
 showChess(); addEventListener('storage', showChess);
 // Space Fruit Garden: owner-only beta (user, 2026-12-23: "only to me")
-function gardenShown() { let a = null; try { a = JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { } return !!a && String(a.name || '').toLowerCase() === 'outernautica'; }
+// Space Fruit Garden: owner-only beta, plus giggle for a sneak peek (Outernautica, 2026-12-25)
+function gardenShown() { let a = null; try { a = JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { } return !!a && ['outernautica', 'giggle_n5u'].includes(String(a.name || '').toLowerCase()); }
 function showGarden() { const on = gardenShown(); $('gardenApp').style.display = on ? '' : 'none'; if (on && !APPS.some(x => x[1] === 'garden/')) APPS.push(['garden/sw.js', 'garden/']); }
 showGarden(); addEventListener('storage', showGarden);
 // Space Track Builder: owner-only beta, like the garden
