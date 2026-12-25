@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>UltraNautic Hub</title>
+<style>
+html,body{margin:0;background:#071a33;color:#eef4fb;font:15px/1.5 system-ui,sans-serif}
+main{max-width:440px;margin:0 auto;padding:28px 18px}
+img{width:64px;height:64px;display:block;margin-bottom:12px}
+h1{margin:0 0 8px;font-size:22px}
+p{color:#a9bcd3;margin:0 0 10px}
+button{display:block;width:100%;margin-top:10px;padding:12px;font:600 15px system-ui,sans-serif;border:1px solid #21406a;background:transparent;color:#eef4fb}
+button.pri{background:#3fd6c0;border-color:#3fd6c0;color:#04201b}
+</style>
+</head>
+<body>
+<main>
+<img src="../icons/v2/hub2-192.png" alt="">
+<h1>Bringing your stuff</h1>
+<p>Your games, saves, settings and account from your browser are coming into the app.</p>
+<p id="st"></p>
+<button class="pri" id="go" style="display:none"></button>
+
+</main>
+<script src="../hub/move.js"></script>
+<script src="../hub/appmove.js"></script>
+<script>HubAppMove.take();</script>
+</body>
+</html>

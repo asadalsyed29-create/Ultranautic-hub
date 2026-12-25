@@ -1,0 +1,103 @@
+// UltraNautic Hub Android app (app/UltraNauticHub.apk, built from android-hub/).
+// In the browser: Outernautica's Download button downloads the app (owner only for now).
+// In the app (window.NauticApp is there): what the browser did by itself, done through the app: downloads are saved
+// to the phone, games lock the screen sideways, the screen stays on while an app or game is open, and players
+// bring their stuff over from the hub in their browser (hub/appmove.js).
+(() => {
+  const A = window.NauticApp, $ = id => document.getElementById(id);
+  const account = () => { try { return JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { return null; } };
+  const owner = () => String((account() || {}).name || '').toLowerCase() === 'outernautica';
+  const android = /android/i.test(navigator.userAgent);
+  const APK = 'app/UltraNauticHub.apk';
+
+  // ---------- in the browser ----------
+  if (!A) {
+    // the app download is Outernautica's only, for now
+    const apkShown = () => owner() && android;
+    function check() { const b = $('hubInstall'); if (b && apkShown()) b.style.display = ''; }
+    function download() {
+      const a = document.createElement('a'); a.href = APK; a.download = 'UltraNauticHub.apk'; document.body.appendChild(a); a.click(); a.remove();
+      if (window.show) show('Downloading the app', 'Open UltraNauticHub.apk when it has downloaded and tap Install. Then open the app and tap “Bring my stuff from my browser”: your account, games and saves come with you.');
+    }
+    window.HubApp = { inApp: false, apkShown, check, download };
+    addEventListener('storage', check);
+    return;
+  }
+
+  // ---------- in the app ----------
+  document.documentElement.classList.add('in-app');
+  const hideInstall = () => { const hi = $('hubInstall'); if (hi) hi.style.display = 'none'; };
+  hideInstall();
+
+  // downloads from any app in the hub (a[download] with a blob: or data: link) are saved to the phone's Download folder
+  async function send(blob, name) {
+    if (!A.saveStart(name || 'download', blob.type || '')) return;
+    const CH = 393216;
+    for (let i = 0; i < blob.size; i += CH) {
+      const u = new Uint8Array(await blob.slice(i, i + CH).arrayBuffer()); let s = '';
+      for (let k = 0; k < u.length; k += 0x8000) s += String.fromCharCode.apply(null, u.subarray(k, k + 0x8000));
+      A.saveChunk(btoa(s));
+    }
+    A.saveEnd();
+  }
+  const isData = h => /^(blob|data):/.test(h || '');
+  function save(a) { fetch(a.href).then(r => r.blob()).then(b => send(b, a.download)).catch(() => { }); }
+  // the app is always full screen: a game asking for full screen just carries on, and locking the screen
+  // sideways (screen.orientation.lock) goes to the app
+  function patch(w) {
+    try {
+      if (!w || w.__nauticApp) return; w.__nauticApp = 1;
+      const P = w.HTMLAnchorElement.prototype, click = P.click;
+      P.click = function () { if (this.hasAttribute('download') && isData(this.href)) { save(this); return; } return click.call(this); };
+      w.document.addEventListener('click', e => { const a = e.target && e.target.closest && e.target.closest('a[download]'); if (a && isData(a.href)) { e.preventDefault(); save(a); } }, true);
+      w.Element.prototype.requestFullscreen = function () { return Promise.resolve(); };
+      if (w.Element.prototype.webkitRequestFullscreen) w.Element.prototype.webkitRequestFullscreen = function () { };
+      if (w.screen && w.screen.orientation) {
+        const o = w.screen.orientation;
+        try { o.lock = t => { A.setOrientation(String(t || 'any')); return Promise.resolve(); }; o.unlock = () => A.setOrientation('any'); }
+        catch (e) { try { Object.defineProperty(o, 'lock', { value: t => { A.setOrientation(String(t || 'any')); return Promise.resolve(); } }); Object.defineProperty(o, 'unlock', { value: () => A.setOrientation('any') }); } catch (er) { } }
+      }
+      const hook = f => { if (f.__nh) return; f.__nh = 1; f.addEventListener('load', () => { try { patch(f.contentWindow); } catch (e) { } }); try { if (f.contentDocument && f.contentDocument.readyState !== 'loading') patch(f.contentWindow); } catch (e) { } };
+      const scan = () => w.document.querySelectorAll('iframe').forEach(hook);
+      new w.MutationObserver(scan).observe(w.document.documentElement, { childList: true, subtree: true }); scan();
+    } catch (e) { }
+  }
+  patch(window);
+
+  // an app or game open = keep the screen on; back in the hub = the screen turns sideways or back as the phone likes
+  function watchRun() {
+    const r = $('run'); if (!r) return;
+    let was = null;
+    const look = () => { const on = r.classList.contains('on'); if (on === was) return; was = on; A.keepScreenOn(on); if (!on) A.setOrientation('any'); };
+    new MutationObserver(look).observe(r, { attributes: true, attributeFilter: ['class'] }); look();
+  }
+
+  // ---------- bringing stuff over from the browser ----------
+  function bring() {
+    const ov = document.createElement('div'); ov.id = 'appBring';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#071a33;color:#eef4fb;overflow:auto;font:15px/1.5 system-ui,sans-serif';
+    ov.innerHTML = '<div style="max-width:440px;margin:0 auto;padding:28px 16px"><img src="icons/v2/hub2-192.png" alt="" style="width:64px;height:64px;display:block;margin-bottom:12px"><h2 style="margin:0 0 8px;font-size:22px">Welcome to the UltraNautic Hub app</h2>' +
+      '<p style="color:#a9bcd3;margin:0 0 8px">Already play in your browser? Bring everything here: your account, Nautic Online, NauticX games, Carrier Night, gardens, tracks, music, projects and settings.</p>' +
+      '<p style="color:#a9bcd3;margin:0" id="abSt">Your browser opens and sends your stuff. Then tap <b>Open the app</b> there.</p>' +
+      '<div style="display:flex;flex-direction:column;gap:8px;margin-top:16px"><button class="pri" id="abGo">Bring my stuff from my browser</button><button id="abOther">I use a different browser</button><button id="abNew">I\'m new, start fresh</button></div></div>';
+    document.body.appendChild(ov);
+    const close = () => { try { localStorage.setItem('ultranautic.appstart', String(Date.now())); } catch (e) { } ov.remove(); };
+    $('abGo').onclick = () => { A.openHub('app/send', false); $('abSt').innerHTML = 'Chrome opened. When it says Ready, tap <b>Open the app</b>. If your stuff is in another browser, tap below.'; };
+    $('abOther').onclick = () => { A.openHub('app/send', true); $('abSt').innerHTML = 'Pick the browser you play the hub in. When it says Ready, tap <b>Open the app</b>.'; };
+    $('abNew').onclick = close;
+  }
+  window.HubApp = { inApp: true, bring, check: hideInstall, apkShown: () => false, download: () => { } };
+
+  function ready() {
+    watchRun();
+    // first time in the app: offer to bring everything from the browser
+    let seen = null; try { seen = localStorage.getItem('ultranautic.appmoved') || localStorage.getItem('ultranautic.appstart'); } catch (e) { }
+    if (!seen) bring();
+    // also on the sign-in screen and in the Tools tab, for later
+    const fine = document.querySelector('#acMain .fine');
+    if (fine && !$('acFromBrowser')) { const b = document.createElement('button'); b.id = 'acFromBrowser'; b.textContent = 'Bring my stuff from my browser'; b.style.cssText = 'width:100%;margin-top:14px'; b.onclick = bring; fine.after(b); }
+    const tools = document.querySelector('#p-tools .bar');
+    if (tools && !$('toolsBring')) { const b = document.createElement('button'); b.id = 'toolsBring'; b.textContent = 'Bring my stuff from my browser'; b.onclick = bring; tools.appendChild(b); }
+  }
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', ready); else ready();
+})();

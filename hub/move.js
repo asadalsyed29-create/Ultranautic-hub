@@ -194,5 +194,5 @@
   // the old website only moves people: the hub's server (sign-in checks, YouTube linking, notifications) is not on it,
   // so its sign-in, YouTube and notification screens could never finish and sent players round in a loop
   else if (location.origin === OLD) oldSide();
-  window.HubMove = { OLD_HUB, NEW_HUB, oldSite: location.origin === OLD };
+  window.HubMove = { OLD_HUB, NEW_HUB, oldSite: location.origin === OLD, gather, apply, pack, unpack, zip, unzip }; // the Android app's move (hub/appmove.js) uses these too
 })();
