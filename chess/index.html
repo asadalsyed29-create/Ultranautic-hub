@@ -415,6 +415,7 @@ function gen0(G,s,o){
     if((t===25||t===52)&&!capsOnly&&!(G.rules.mv&&G.rules.mv[t]))out.push({f:f,t:f,k:31});
     if(t===51&&!(G.rules.mv&&G.rules.mv[51])){plasmaMoves(G,f,s,x,y,out,capsOnly,add);continue}
     if(((t>=29&&t<=41)||t===49||t===50)&&!(G.rules.mv&&G.rules.mv[t]))specials(G,f,t,s,x,y,out,capsOnly);
+    if(G.rules.fx&&G.rules.fx.jetp&&!capsOnly&&t!==50&&!isCloud(t))jetMoves(G,f,s,x,y,out);
     var cu=cust(G,t);
     if(cu){if(cu.n)for(i=0;i<8;i++){nx=WX(G,x+KN[i][0]);ny=y+KN[i][1];if(nx>=0&&ny>=0&&ny<H)add(f,ny*W+nx)}
       if(cu.lp)cu.lp.forEach(function(LP){LJ(LP).forEach(function(o){var lx=WX(G,x+o[0]),ly=y+o[1];if(lx>=0&&ly>=0&&ly<H)add(f,ly*W+lx)})});
@@ -454,6 +455,9 @@ function gen0(G,s,o){
       for(var j=0;j<P.to.length;j++)if(P.to[j]!==pt)res.push({f:m.f,t:m.t,k:m.k,p:P.to[j]})}
     else res.push(m)}
   return res}
+// Jetpack chess: any piece flies 2 or 3 squares in a straight line over anything to an empty square; then that side's jetpacks recharge for 3 turns
+function jetMoves(G,f,s,x,y,out){if((G.hid||[]).some(function(o){return o.cd===s}))return;var W=G.W,H=G.H,b=G.b,D=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+  for(var i=0;i<8;i++)for(var k=2;k<=3;k++){var nx=x+D[i][0]*k,ny=y+D[i][1]*k;if(nx<0||ny<0||nx>=W||ny>=H)continue;var q=ny*W+nx;if(!b[q])out.push({f:f,t:q,k:28})}}
 function specials(G,f,t,s,x,y,out,capsOnly){var W=G.W,H=G.H,b=G.b,nx,ny,q,v,dx,dy;
   if(t===49&&!capsOnly&&banjoHits(G,f,s).length)out.push({f:f,t:f,k:27});
   if(t===50&&!capsOnly&&!(G.hid||[]).some(function(o){return o.cd===s}))for(dx=-3;dx<=3;dx++)for(dy=-3;dy<=3;dy++){if(Math.max(Math.abs(dx),Math.abs(dy))<2)continue;nx=x+dx;ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=H)continue;q=ny*W+nx;if(!b[q])out.push({f:f,t:q,k:28})}
@@ -1294,7 +1298,7 @@ document.addEventListener('pointerdown',function(e){if(!e.target.closest('#pinfo
 boardEl.addEventListener('pointerdown',function(e){if(GEO.on()){e.preventDefault();var gp=evPos(e);GEO.down(gp[0],gp[1]);if(GEO.painting())try{boardEl.setPointerCapture(e.pointerId)}catch(_){}return}var p=evPos(e),q=at(p[0],p[1]);if(q<0||(G.vd&&G.vd[q]===1))return;e.preventDefault();
   if(benchTap(q))return;
   if(tool==='spawn'||tool==='erase'||tool==='transform'){if(busy){clearTimeout(botTimer);gid++;busy=false;bars()}paint={done:{},ch:0,t:0};hist.push(snapshot());paintAt(q);try{boardEl.setPointerCapture(e.pointerId)}catch(_){}return}
-  if(sel>=0&&q===sel&&(typ(G.b[q])===39||typ(G.b[q])===41||typ(G.b[q])===49||typ(G.b[q])===50||(CLP[typ(G.b[q])]&&CLP[typ(G.b[q])][2]===45))&&!bakeMode&&canTouch(q)){bakeMode=true;targets=targetsFor(q);render();return}
+  if(sel>=0&&q===sel&&(typ(G.b[q])===39||typ(G.b[q])===41||typ(G.b[q])===49||typ(G.b[q])===50||(syncRules(),G.rules.fx&&G.rules.fx.jetp)||(CLP[typ(G.b[q])]&&CLP[typ(G.b[q])][2]===45))&&!bakeMode&&canTouch(q)){bakeMode=true;targets=targetsFor(q);render();return}
   if(sel>=0||xAct){var m=targets.filter(function(t){return t.t===q});if(m.length){bakeMode=false;hideInfo();tryMove(m);return}}
   if(xAct){xAct=null;targets=[]}bakeMode=false;if(tool==='play'||tool==='any')showInfo(q);else hideInfo();
   if(canTouch(q)){sel=q;targets=targetsFor(q);render();
@@ -2913,6 +2917,7 @@ function i960(){for(;;){var r=iShuffle(R8.slice()),b=[],k=r.indexOf(6),rk=[];r.f
 var IDEAS=[
   // pieces that change
   {g:'Pieces',k:'craft',n:'Crafting',d:'Open the crafting bench under the board, put your pieces in it and craft them into new ones by recipe: 4 pawns and a queen make a Great Pawn, 3 rooks and a pawn make a Rook Sword, 2 queens and 3 rooks make 4 Drills, and more in the recipe book. Crafting uses your turn.',W:8,H:8,place:function(G){iStd(G)},set:iFx({craft2:1})},
+  {g:'Pieces',k:'jetpack',n:'Jetpack chess',d:'Every piece has a jetpack. Tap a piece twice to use it: it flies 2 or 3 squares in a straight line, right over anything, to an empty square. After a flight, your jetpacks need 3 turns to recharge.',W:8,H:8,place:function(G){iStd(G)},set:iFx({jetp:1})},
   {g:'Pieces',k:'merge',n:'Merge',d:'Move a piece onto one of your own pieces to merge them into one piece with both of their moves. A bishop and a rook make a queen. Kings can\'t merge.',W:8,H:8,place:function(G){iStd(G)},set:iFx({combine:1})},
   {g:'Pieces',k:'upgrade',n:'Upgrade',d:'Instead of moving, tap a piece twice to upgrade it: pawn to knight, knight to bishop, bishop to rook, rook to queen.',W:8,H:8,place:function(G){iStd(G)},set:iFx({upg:1})},
   {g:'Pieces',k:'evo',n:'Evolution',d:'A piece that takes evolves into the next piece: pawn to knight, knight to bishop, bishop to rook, rook to queen.',W:8,H:8,place:function(G){iStd(G)},set:iFx({evo:1})},
@@ -3948,6 +3953,7 @@ var DSPEC={
 'x:orders':'Kw@c1 Rw@b1 Pw@b2 >b1b4 .b4',
 'x:twink':'Kw@b1 Kw@d1 Rb@a5 Rb@e5',
 // effects from the Special rules and the games
+'fx:jetp':'Rw@b2 Nb@c3 Pw@b3 >b2d4 !jet@b2',
 'fx:boom':'Rw@a3 Nb@c3 >a3c3 !boom@c3 #r:b2,c2,d2,b4,c4,d4,d3',
 'fx:boomS':'Rw@a3 Nb@c3 >a3c3 !boom@c3 #r:b2,c2,d2,b4,c4,d4,d3',
 'fx:become':'Nw@b2 Qb@c4 >b2c4 ~Qw@c4',
@@ -4100,6 +4106,7 @@ function dgText(x,t,p,z){x.save();var f=Math.round(z*(t.length>2?0.34:0.5));x.fo
 function dgIcon(x,k,X,Y,z){x.save();x.translate(X,Y);x.scale(z/24,z/24);x.lineJoin='round';x.lineCap='round';var ink='#2b2a28';
   function P(d,fill,stroke,lw){var p=new Path2D(d);if(fill){x.fillStyle=fill;x.fill(p)}if(stroke){x.strokeStyle=stroke;x.lineWidth=lw||1.6;x.stroke(p)}}
   switch(k){
+  case 'jet':P('M7 4.5h4v10H7zM13 4.5h4v10h-4z','#9aa3ad','#2b2a28',1.3);P('M10 7h4v4h-4z','#5d6670','#2b2a28',1.1);P('M7.6 15.5c.3 2.2 1.4 3.6 1.4 5 1-1.4 1.5-2.8 1.4-5zM13.6 15.5c.3 2.2 1.4 3.6 1.4 5 1-1.4 1.5-2.8 1.4-5z','#f29a2e','#a8401f',1);break;
   case 'boom':P('M12 2.5l2.2 5.3 5.6-2.4-2.6 5.4 4.9 1.8-5 1.9 2.4 5.6-5.4-2.4-2.1 5.6-2.1-5.6-5.4 2.4 2.4-5.6-5-1.9 4.9-1.8-2.6-5.4 5.6 2.4z','#f2a12a','#a8401f',1.2);P('M12 7.5l1.2 3 3-1.2-1.4 2.9 2.7 1-2.7 1 1.3 3-3-1.3-1.1 3-1.1-3-3 1.3 1.3-3-2.7-1 2.7-1-1.4-2.9 3 1.2z','#ffe27a');break;
   case 'fire':P('M12 3c1 4 5 5.5 5 10.5a5 5 0 0 1-10 0c0-2.4 1.2-3.6 2.2-4.6.2 1.6.8 2.4 1.8 2.8C10.2 8.6 11 5.4 12 3z','#f29a2e','#a8401f',1.2);P('M12 12c.6 1.6 2.2 2.3 2.2 4a2.2 2.2 0 0 1-4.4 0c0-1.4 1.2-2.2 2.2-4z','#ffe27a');break;
   case 'ice':P('M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9',null,'#ffffff',3.2);P('M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.6 4.4L12 6.6l2.4-2.2M9.6 19.6L12 17.4l2.4 2.2',null,'#3d8fc4',1.6);break;
@@ -4188,25 +4195,95 @@ var GEO=(function(){
     for(var r=0;r<R;r++)for(var s=0;s<Sn;s++){var r0=1.6+r,r1=2.6+r,a0=(s*22.5-90)*D2R,a1=((s+1)*22.5-90)*D2R,poly=[],k;
       for(k=0;k<=6;k++){var a=a0+(a1-a0)*k/6;poly.push([Math.cos(a)*r1,Math.sin(a)*r1])}for(k=6;k>=0;k--){a=a0+(a1-a0)*k/6;poly.push([Math.cos(a)*r0,Math.sin(a)*r0])}
       var am=(a0+a1)/2,rm=(r0+r1)/2;idx[r+','+s]=cells.length;cells.push({r:r,s:s,x:Math.cos(am)*rm,y:Math.sin(am)*rm,poly:poly,col:(r+s)%2})}
+    var mp=[];for(var k2=0;k2<32;k2++){var a2=k2/32*2*Math.PI;mp.push([Math.cos(a2)*1.6,Math.sin(a2)*1.6])}
+    idx.mid=cells.length;cells.push({r:-1,s:-1,x:0,y:0,poly:mp,col:2,mid:1});
     var B={kind:'circle',cells:cells,R:R,Sn:Sn,idx:idx};
-    B.name=function(k){var c=cells[k];return 'abcdefghijklmnop'[c.s]+(c.r+1)};
+    B.name=function(k){var c=cells[k];return c.mid?'O':'abcdefghijklmnop'[c.s]+(c.r+1)};
     B.setup=function(b){var w=[[0,[4,2,3,6]],[15,[4,2,3,5]]],put=function(s,r,v){b[idx[r+','+s]]=v};
       w.forEach(function(e){e[1].forEach(function(t,r){put(e[0],r,t);put((e[0]+8)%16,r,-t)})});
       for(var r=0;r<R;r++){put(1,r,1);put(14,r,7);put(9,r,-1);put(6,r,-7)}};
     return B}
+  function roundBoard(){var cells=[],RR=5.05;
+    for(var iy=0;iy<10;iy++)for(var ix=0;ix<10;ix++){var x=ix-4.5,y=iy-4.5;if(x*x+y*y>RR*RR)continue;var poly=[];for(var k=0;k<28;k++){var a=k/28*2*Math.PI;poly.push([x+Math.cos(a)*0.47,y+Math.sin(a)*0.47])}
+      cells.push({ix:ix,iy:iy,x:x,y:y,poly:poly,col:(ix+iy+1)%2,round:1})}
+    var B={kind:'round',cells:cells,near:1.5,far:2.5,lineTol:3,rookA:[0,90,180,270],bishA:[45,135,225,315],knight:[2.2,2.3]};
+    B.name=function(k){var c=cells[k];return 'abcdefghij'[c.ix]+(c.iy+1)};
+    B.setup=function(b){var row=function(iy){return cells.map(function(c,k){return c.iy===iy?k:-1}).filter(function(k){return k>=0}).sort(function(a,b2){return cells[a].ix-cells[b2].ix})};
+      var lay=function(iy,sg,ts){row(iy).forEach(function(k,j){if(ts[j])b[k]=ts[j]*sg})};
+      [[0,9,1],[9,0,-1]].forEach(function(e){var sg=e[2],r0=e[0],r1=sg>0?1:8,r2=sg>0?2:7;lay(r0,sg,[3,5,6,3]);lay(r1,sg,[4,2,0,0,0,0,2,4]);lay(r2,sg,[1,1,1,1,1,1,1,1])})};
+    return B}
+  // ---- tile boards with odd shapes: cells are polygons, moves come from which tiles touch ----
+  function centroid(pl){var a=0,cx=0,cy=0;for(var i=0,j=pl.length-1;i<pl.length;j=i++){var f=pl[j][0]*pl[i][1]-pl[i][0]*pl[j][1];a+=f;cx+=(pl[j][0]+pl[i][0])*f;cy+=(pl[j][1]+pl[i][1])*f}if(Math.abs(a)<1e-9){var sx=0,sy=0;pl.forEach(function(p){sx+=p[0];sy+=p[1]});return[sx/pl.length,sy/pl.length]}return[cx/(3*a),cy/(3*a)]}
+  function convexSort(pts){var cx=0,cy=0;pts.forEach(function(p){cx+=p[0];cy+=p[1]});cx/=pts.length;cy/=pts.length;return pts.slice().sort(function(a,b){return Math.atan2(a[1]-cy,a[0]-cx)-Math.atan2(b[1]-cy,b[0]-cx)})}
+  function polyCells(polys,sc){return polys.map(function(pl){pl=pl.map(function(p){return[p[0]*sc,p[1]*sc]});var c=centroid(pl);return{x:c[0],y:c[1],poly:pl}})}
+  function cairoBoard(){var s=1,a=0.732,N=7,P=[],ev=function(i,j){return (i+j)%2===0},cen=function(i,j){return[(i+0.5)*s,(j+0.5)*s]};
+    var hl=function(i,j){var c=cen(i,j);return[c[0]-a/2,c[1]]},hr=function(i,j){var c=cen(i,j);return[c[0]+a/2,c[1]]},vb=function(i,j){var c=cen(i,j);return[c[0],c[1]-a/2]},vt=function(i,j){var c=cen(i,j);return[c[0],c[1]+a/2]};
+    for(var i=0;i<N;i++)for(var j=0;j<N;j++){
+      if(i<N-1){var x=(i+1)*s,e0=[x,j*s],e1=[x,(j+1)*s];P.push(convexSort(ev(i,j)?[e0,e1,hr(i,j),vb(i+1,j),vt(i+1,j)]:[e0,e1,hl(i+1,j),vb(i,j),vt(i,j)]))}
+      if(j<N-1){var y=(j+1)*s,f0=[i*s,y],f1=[(i+1)*s,y];P.push(convexSort(ev(i,j)?[f0,f1,hl(i,j),hr(i,j),vb(i,j+1)]:[f0,f1,vt(i,j),hl(i,j+1),hr(i,j+1)]))}}
+    return polyCells(P,1.25)}
+  function starBoard(){var d=0.34,P=[],n=5;
+    for(var i=0;i<n;i++)for(var j=0;j<n;j++){var x=2*i,y=2*j;P.push([[x+1,y],[x+d,y+d],[x,y+1],[x-d,y+d],[x-1,y],[x-d,y-d],[x,y-1],[x+d,y-d]].reverse());
+      if(i<n-1&&j<n-1){var c=[x+1,y+1];P.push([c,[x+1,y],[x+2-d,y+d],[x+2,y+1]],[c,[x+2,y+1],[x+2-d,y+2-d],[x+1,y+2]],[c,[x+1,y+2],[x+d,y+2-d],[x,y+1]],[c,[x,y+1],[x+d,y+d],[x+1,y]])}}
+    return polyCells(P,0.95)}
+  function lBoard(){var P=[],C=6,R=5;
+    for(var ci=0;ci<C;ci++)for(var rj=0;rj<R;rj++){var ox=ci*2,oy=rj*3,m=(ci+rj)%2,f=function(p){return[ox+(m?2-p[0]:p[0]),oy+p[1]]};
+      P.push([[0,0],[2,0],[2,1],[1,1],[1,2],[0,2]].map(f),[[2,1],[2,3],[0,3],[0,2],[1,2],[1,1]].map(f))}
+    return polyCells(P,0.8)}
+  function crossBoard(){var P=[],sh=[[-.5,-1.5],[.5,-1.5],[.5,-.5],[1.5,-.5],[1.5,.5],[.5,.5],[.5,1.5],[-.5,1.5],[-.5,.5],[-1.5,.5],[-1.5,-.5],[-.5,-.5]];
+    for(var a=-8;a<=8;a++)for(var b=-8;b<=8;b++){var cx=2*a-b,cy=a+2*b;if(Math.abs(cx)>9.6||Math.abs(cy)>10.6)continue;P.push(sh.map(function(p){return[cx+p[0],cy+p[1]]}))}
+    return polyCells(P,0.52)}
+  function scaleBoard(){var P=[],K=8,arc=function(cx,cy,a0,a1){var o=[];for(var k=0;k<=K;k++){var t=a0+(a1-a0)*k/K;o.push([cx+Math.cos(t),cy+Math.sin(t)])}return o},H=Math.PI/2;
+    for(var j=0;j<11;j++)for(var i=0;i<7;i++){var x=2*i+(j%2),y=j;if(j%2&&i===6)continue;
+      var pl=arc(x,y,Math.PI,Math.PI+H).concat(arc(x,y,Math.PI+H,2*Math.PI).slice(1)).concat(arc(x+1,y+1,3*H,2*H).slice(1)).concat(arc(x-1,y+1,0,-H).slice(1,-1));P.push(pl)}
+    return polyCells(P,0.75)}
+  function penroseBoard(){var phi=(1+Math.sqrt(5))/2,T=[],L=function(p,q,t){return[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]},i,k;
+    for(i=0;i<10;i++){var b=[Math.cos((2*i-1)*Math.PI/10),Math.sin((2*i-1)*Math.PI/10)],c=[Math.cos((2*i+1)*Math.PI/10),Math.sin((2*i+1)*Math.PI/10)];if(i%2===0){var t0=b;b=c;c=t0}T.push([0,[0,0],b,c])}
+    for(k=0;k<5;k++){var R=[];T.forEach(function(t){var A=t[1],B=t[2],C=t[3];if(t[0]===0){var p=L(A,B,1/phi);R.push([0,C,p,B],[1,p,C,A])}else{var q=L(B,A,1/phi),r=L(B,C,1/phi);R.push([1,r,C,A],[1,q,r,B],[0,r,q,A])}});T=R}
+    var key=function(p,q){var a=p[0].toFixed(4)+','+p[1].toFixed(4),b2=q[0].toFixed(4)+','+q[1].toFixed(4);return a<b2?a+'|'+b2:b2+'|'+a},E={};
+    T.forEach(function(t){var kk=key(t[2],t[3]);(E[kk]=E[kk]||[]).push(t)});var P=[];
+    Object.keys(E).forEach(function(kk){var g2=E[kk];if(g2.length!==2)return;var t=g2[0],u=g2[1],pl=[t[1],t[2],u[1],t[3]];var c=centroid(pl);if(Math.hypot(c[0],c[1])>0.45)return;P.push(pl)});
+    return polyCells(P,17)}
+  function tileBoard(kind,make){var cells=make(),n=cells.length,i,j,K={},key=function(p){return (Math.round(p[0]*500)/500).toFixed(3)+','+(Math.round(p[1]*500)/500).toFixed(3)};
+    var minx=1e9,maxx=-1e9,miny=1e9,maxy=-1e9,area=0;cells.forEach(function(c){c.poly.forEach(function(p){minx=Math.min(minx,p[0]);maxx=Math.max(maxx,p[0]);miny=Math.min(miny,p[1]);maxy=Math.max(maxy,p[1])})});
+    var ox=(minx+maxx)/2,oy=(miny+maxy)/2;cells.forEach(function(c){c.x-=ox;c.y-=oy;c.poly=c.poly.map(function(p){return[p[0]-ox,p[1]-oy]})});
+    cells.forEach(function(c,ci){var pl=c.poly,a=0;for(var q=0,w=pl.length-1;q<pl.length;w=q++){var p0=pl[w],p1=pl[q],L=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]),m=Math.max(1,Math.ceil(L/0.3-1e-6));a+=p0[0]*p1[1]-p1[0]*p0[1];
+      for(var t=0;t<m;t++){var kk=key([p0[0]+(p1[0]-p0[0])*t/m,p0[1]+(p1[1]-p0[1])*t/m]);(K[kk]=K[kk]||{})[ci]=1}}area+=Math.abs(a)/2});
+    var share=[];for(i=0;i<n;i++)share.push({});Object.keys(K).forEach(function(kk){var ids=Object.keys(K[kk]).map(Number);ids.forEach(function(a2){ids.forEach(function(b2){if(a2!==b2)share[a2][b2]=(share[a2][b2]||0)+1})})});
+    var en=[],vn=[];for(i=0;i<n;i++){en.push([]);vn.push([]);for(j in share[i]){j=+j;(share[i][j]>=2?en:vn)[i].push(j)}}
+    // colours: greedy over edge neighbours
+    var col=[];for(i=0;i<n;i++){var used={};en[i].forEach(function(j2){if(col[j2]!=null)used[col[j2]]=1});col[i]=!used[0]?0:!used[1]?1:2;cells[i].col=col[i]}
+    var B={kind:kind,cells:cells,en:en,vn:vn,tile:1,ps:0.82*Math.sqrt(area/n),cy:0};B.name=function(k){var c=cells[k];return 'abcdefghijklmnopqrstuvwxyz'[Math.max(0,Math.min(25,Math.round(c.x/(maxx-minx)*12+6)))]+Math.max(1,Math.round((c.y-(miny-oy))/(maxy-miny)*12+0.5))};
+    B.setup=function(b){var pieces=[6,5,3,3,2,2,4,4],np=Math.min(8,Math.max(3,Math.floor(n/11)));[1,-1].forEach(function(sd){var taken={};for(var q=0;q<n;q++)if(b[q])taken[q]=1;
+      var order=cells.map(function(c,q){return q}).filter(function(q){return !taken[q]}).sort(function(p,q){return sd*(cells[p].y-cells[q].y)||Math.abs(cells[p].x)-Math.abs(cells[q].x)});
+      var back=order.slice(0,8).sort(function(p,q){return Math.abs(cells[p].x)-Math.abs(cells[q].x)||cells[p].x-cells[q].x});back.forEach(function(q,t){b[q]=pieces[t]*sd});
+      var rest=order.slice(8).filter(function(q){return B.pf(q,sd)>=0}).slice(0,np);rest.forEach(function(q){b[q]=sd})})};
+    return B}
+  function tileTables(B){var C=B.cells,n=C.length,i;B.n=n;var ang=function(a,b){return (Math.atan2(C[b].y-C[a].y,C[b].x-C[a].x)/D2R+360)%360},dist=function(a,b){return Math.hypot(C[b].x-C[a].x,C[b].y-C[a].y)};
+    var ray=function(i0,j0,N){var h=ang(i0,j0),r=[j0],cur=j0,seen={};seen[i0]=1;seen[j0]=1;for(var k=0;k<40;k++){var best=-1,bd=40;N[cur].forEach(function(c){if(seen[c])return;var dv=angDiff(ang(cur,c),h);if(dv<bd&&dist(i0,c)>dist(i0,cur)){bd=dv;best=c}});if(best<0)break;seen[best]=1;r.push(best);cur=best}return r};
+    B.rook=[];B.bish=[];B.king=[];B.kn=[];
+    for(i=0;i<n;i++){B.rook.push(B.en[i].map(function(j){return ray(i,j,B.en)}));B.bish.push(B.vn[i].map(function(j){return ray(i,j,B.vn)}));
+      var kg=B.en[i].concat(B.vn[i]);B.king.push(kg);var kn=[];
+      B.en[i].forEach(function(e){(B.vn[e].length?B.vn[e]:B.en[e]).forEach(function(v){if(v!==i&&kg.indexOf(v)<0&&kn.indexOf(v)<0&&angDiff(ang(i,v),ang(i,e))<55)kn.push(v)})});B.kn.push(kn)}
+    B.pf=function(i,side){var f=side>0?90:270,best=-1,bd=50;B.en[i].forEach(function(j){var dv=angDiff(ang(i,j),f);if(dv<bd){bd=dv;best=j}});return best};
+    B.pc=function(i,side){var f=side>0?90:270,fw=B.pf(i,side),out=[];[1,-1].forEach(function(sg){var best=-1,bd=1e9;B.king[i].forEach(function(j){if(j===fw)return;var a=ang(i,j),dv=angDiff(a,f);if(dv<15||dv>80)return;if(Math.sign(((a-f+540)%360)-180)!==sg)return;var sc=Math.abs(dv-45);if(sc<bd){bd=sc;best=j}});if(best>=0)out.push(best)});return out};
+    B.prom=function(i,side){return B.pf(i,side)<0};B.scan=true;return B}
   // ---- move tables ----
-  function tables(B){var C=B.cells,n=C.length,i,j;B.n=n;
+  function tables(B){if(B.tile)return tileTables(B);var C=B.cells,n=C.length,i,j;B.n=n;
     if(B.kind==='circle'){var R=B.R,Sn=B.Sn,id=function(r,s){if(r<0||r>=R)return -1;return B.idx[r+','+(((s%Sn)+Sn)%Sn)]};
       B.rook=[];B.bish=[];B.king=[];B.kn=[];
+      var M=B.idx.mid,out=function(s){var ray=[];for(var r=0;r<R;r++)ray.push(id(r,s));return ray};
       for(i=0;i<n;i++){var c=C[i],rays=[],br=[];
-        [[0,1],[0,-1],[1,0],[-1,0]].forEach(function(d){var ray=[],k=1;for(;;k++){var t=id(c.r+d[0]*k,c.s+d[1]*k);if(t<0||t===i)break;ray.push(t);if(k>Sn)break}rays.push(ray)});
+        if(c.mid){var ks0=[],kn0=[];for(var s0=0;s0<Sn;s0++){rays.push(out(s0));ks0.push(id(0,s0));kn0.push(id(1,s0))}B.rook.push(rays);B.bish.push([]);B.king.push(ks0);B.kn.push(kn0);continue}
+        [[0,1],[0,-1],[1,0]].forEach(function(d){var ray=[],k=1;for(;;k++){var t=id(c.r+d[0]*k,c.s+d[1]*k);if(t<0||t===i)break;ray.push(t);if(k>Sn)break}rays.push(ray)});
+        var inr=[];for(var r2=c.r-1;r2>=0;r2--)inr.push(id(r2,c.s));inr.push(M);rays.push(inr.concat(out(c.s+8)));
         [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(function(d){var ray=[],k=1;for(;;k++){var t=id(c.r+d[0]*k,c.s+d[1]*k);if(t<0||t===i)break;ray.push(t)}br.push(ray)});
         B.rook.push(rays);B.bish.push(br);
-        var ks=[];for(var dr=-1;dr<=1;dr++)for(var ds=-1;ds<=1;ds++)if(dr||ds){var t2=id(c.r+dr,c.s+ds);if(t2>=0)ks.push(t2)}B.king.push(ks);
-        var kn=[];[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]].forEach(function(d){var t3=id(c.r+d[0],c.s+d[1]);if(t3>=0&&kn.indexOf(t3)<0)kn.push(t3)});B.kn.push(kn)}
-      B.pf=function(i,side,t){var c=C[i],dir=(t===1?1:-1)*1;return id(c.r,c.s+dir)};
-      B.pc=function(i,side,t){var c=C[i],dir=(t===1?1:-1);return [id(c.r+1,c.s+dir),id(c.r-1,c.s+dir)].filter(function(x){return x>=0})};
-      B.prom=function(i,side){var s=C[i].s;return side>0?(s===7||s===8):(s===15||s===0)};
+        var ks=[];for(var dr=-1;dr<=1;dr++)for(var ds=-1;ds<=1;ds++)if(dr||ds){var t2=id(c.r+dr,c.s+ds);if(t2>=0)ks.push(t2)}if(c.r===0)ks.push(M);B.king.push(ks);
+        var kn=[];[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]].forEach(function(d){var t3=id(c.r+d[0],c.s+d[1]);if(t3>=0&&kn.indexOf(t3)<0)kn.push(t3)});if(c.r===1)kn.push(M);B.kn.push(kn)}
+      B.pf=function(i,side,t){var c=C[i];if(c.mid)return -1;var dir=(t===1?1:-1)*1;return id(c.r,c.s+dir)};
+      B.pc=function(i,side,t){var c=C[i];if(c.mid)return [];var dir=(t===1?1:-1);return [id(c.r+1,c.s+dir),id(c.r-1,c.s+dir)].filter(function(x){return x>=0})};
+      B.prom=function(i,side){var s=C[i].s;if(C[i].mid)return false;return side>0?(s===7||s===8):(s===15||s===0)};
       B.pd=function(){return -1};return B}
     var near=[];for(i=0;i<n;i++){var L=[];for(j=0;j<n;j++){if(i===j)continue;var dx=C[j].x-C[i].x,dy=C[j].y-C[i].y,d=Math.hypot(dx,dy);if(d<B.far)L.push({j:j,d:d,a:(Math.atan2(dy,dx)/D2R+360)%360})}near.push(L)}
     var step=function(i,a){var best=-1,bd=1e9;near[i].forEach(function(e){if(e.d<B.near&&angDiff(e.a,a)<B.lineTol&&e.d<bd){bd=e.d;best=e.j}});return best};
@@ -4221,7 +4298,14 @@ var GEO=(function(){
     return B}
   var BOARDS={hex:{n:'Hexagon chess',d:'Every square is a hexagon. Rooks move 6 ways, bishops 6 ways, knights jump to 12 squares.',make:hexBoard},
     tri:{n:'Triangle chess',d:'Every square is a triangle. Pieces slide along the straight lines of the triangles.',make:triBoard},
-    circle:{n:'Circle chess',d:'The board is a ring that goes all the way round, so pieces can wrap around it.',make:circleBoard}};
+    circle:{n:'Circle chess',d:'The board is a ring that goes all the way round, so pieces can wrap around it. Straight lines toward the middle cross it to the other side.',make:circleBoard},
+    cairo:{n:'Pentagon chess',d:'Every tile is a pentagon, laid in the Cairo pattern. Rooks slide across edges, bishops across corners.',make:function(){return tileBoard('cairo',cairoBoard)}},
+    stars:{n:'Stars and diamonds',d:'Four-pointed stars with diamonds between them. Stars touch only at their tips.',make:function(){return tileBoard('stars',starBoard)}},
+    lshape:{n:'L tile chess',d:'Every tile is an L shape made of three squares.',make:function(){return tileBoard('lshape',lBoard)}},
+    cross:{n:'Cross tile chess',d:'Every tile is a plus sign. The crosses lock together with no gaps.',make:function(){return tileBoard('cross',crossBoard)}},
+    scales:{n:'Fish scale chess',d:'Every tile is a curved fish scale, row over row.',make:function(){return tileBoard('scales',scaleBoard)}},
+    penrose:{n:'Penrose chess',d:'Penrose diamonds: two kinds of diamond tiles that never repeat the same pattern.',make:function(){return tileBoard('penrose',penroseBoard)}},
+    round:{n:'Round tile chess',d:'Every tile is a circle and the whole board is round. Pieces move like normal chess along the rows of circles.',make:roundBoard}};
   function memo(B){var pf=B.pf,pc=B.pc,M1={},M2={};B.pf=function(i,s,t){var k=i+'_'+s+'_'+(t||1);if(!(k in M1))M1[k]=pf(i,s,t);return M1[k]};B.pc=function(i,s,t){var k=i+'_'+s+'_'+(t||1);if(!(k in M2))M2[k]=pc(i,s,t);return M2[k]};return B}
   var cache={};function board(k){if(!cache[k])cache[k]=memo(tables(BOARDS[k].make()));return cache[k]}
   // ---- engine ----
@@ -4240,7 +4324,12 @@ var GEO=(function(){
   function unmake(P,u){P.b[u.m.f]=u.v;P.b[u.m.t]=u.c;P.turn=-P.turn}
   function kingAt(B,P,side){for(var i=0;i<B.n;i++)if(P.b[i]===6*side)return i;return -1}
   function pawnFrom(B){if(B.pa)return B.pa;var pa={1:[],'-1':[]};[1,-1].forEach(function(s){for(var i=0;i<B.n;i++)pa[s][i]=[];for(var c=0;c<B.n;c++)[1,7].forEach(function(t){if(t===7&&B.kind!=='circle')return;B.pc(c,s,t).forEach(function(q){pa[s][q].push([c,t*s])})})});B.pa=pa;return pa}
-  function attacked(B,P,sq,by){var b=P.b,i,r,k,v,L;
+  function attackedScan(B,P,sq,by){var b=P.b;for(var i=0;i<B.n;i++){var v=b[i];if(!v||(v>0?1:-1)!==by)continue;var t=v<0?-v:v,k,r,L;
+      if(t===1||t===7){if(B.pc(i,by,t).indexOf(sq)>=0)return true;continue}
+      if(t===2&&B.kn[i].indexOf(sq)>=0)return true;if(t===6&&B.king[i].indexOf(sq)>=0)return true;
+      if(t===4||t===5){L=B.rook[i];for(k=0;k<L.length;k++){r=L[k];for(var m=0;m<r.length;m++){if(r[m]===sq)return true;if(b[r[m]])break}}}
+      if(t===3||t===5){L=B.bish[i];for(k=0;k<L.length;k++){r=L[k];for(var m2=0;m2<r.length;m2++){if(r[m2]===sq)return true;if(b[r[m2]])break}}}}return false}
+  function attacked(B,P,sq,by){if(B.scan)return attackedScan(B,P,sq,by);var b=P.b,i,r,k,v,L;
     L=B.kn[sq];for(i=0;i<L.length;i++)if(b[L[i]]===2*by)return true;
     L=B.king[sq];for(i=0;i<L.length;i++)if(b[L[i]]===6*by)return true;
     L=B.rook[sq];for(i=0;i<L.length;i++){r=L[i];for(k=0;k<r.length;k++){v=b[r[k]];if(v){if(v===4*by||v===5*by)return true;break}}}
@@ -4276,11 +4365,11 @@ var GEO=(function(){
     if(!g.over&&S.board.check!==false){var kk=kingAt(B,P,P.turn);if(kk>=0&&attackedSq(B,P,kk,-P.turn))chk=kk}
     var h='<svg width="'+W+'" height="'+H+'" style="display:block;pointer-events:none">';
     C.forEach(function(c,i){var pts=c.poly.map(function(p){return X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)}).join(' ');
-      var fill=B.kind==='hex'?cols[c.col]:c.col?DARK:LIGHT;h+='<polygon points="'+pts+'" fill="'+fill+'" stroke="#2a2826" stroke-width="'+(B.kind==='hex'?0:0.6)+'"/>';
+      var fill=B.kind==='hex'||B.tile||c.mid?cols[c.col]:c.col?DARK:LIGHT;h+='<polygon points="'+pts+'" fill="'+fill+'" stroke="#2a2826" stroke-width="'+(B.kind==='hex'||B.kind==='round'?0:B.tile?1:0.6)+'"/>';
       if(S.board.last!==false&&g.last&&(g.last[0]===i||g.last[1]===i))h+='<polygon points="'+pts+'" fill="rgba(255,255,51,.45)"/>';
       if(g.sel===i)h+='<polygon points="'+pts+'" fill="rgba(255,255,51,.5)"/>';
       if(chk===i)h+='<polygon points="'+pts+'" fill="rgba(230,40,40,.55)"/>'});
-    var ps=B.kind==='hex'?0.92:B.kind==='tri'?0.52:0.82;
+    var ps=B.ps||(B.kind==='hex'?0.92:B.kind==='tri'?0.52:B.kind==='round'?0.78:0.82);
     C.forEach(function(c,i){var v=P.b[i];if(!v)return;var s=ps*sc;h+='<image href="'+imgOf(v)+'" x="'+(X(c.x)-s/2)+'" y="'+(Y(c.y)-s/2)+'" width="'+s+'" height="'+s+'"/>'});
     if(S.board.dots!==false)g.tg.forEach(function(t){var c=C[t];h+=P.b[t]?'<circle cx="'+X(c.x)+'" cy="'+Y(c.y)+'" r="'+(sc*0.36)+'" fill="none" stroke="rgba(0,0,0,.22)" stroke-width="'+(sc*0.08)+'"/>':'<circle cx="'+X(c.x)+'" cy="'+Y(c.y)+'" r="'+(sc*0.13)+'" fill="rgba(0,0,0,.2)"/>'});
     h+='</svg>';el.innerHTML=h;el.style.width=W+'px';el.style.height=H+'px';return[W,H]}
@@ -4322,8 +4411,8 @@ var GEO=(function(){
     C.forEach(function(c){c.poly.forEach(function(p){minx=Math.min(minx,p[0]);maxx=Math.max(maxx,p[0]);miny=Math.min(miny,p[1]);maxy=Math.max(maxy,p[1])})});
     var Z=cv.width,sc=(Z-8)/Math.max(maxx-minx,maxy-miny),ox=(Z-(maxx-minx)*sc)/2,oy=(Z-(maxy-miny)*sc)/2,X=function(v){return ox+(v-minx)*sc},Y=function(v){return Z-oy-(v-miny)*sc},cols=[LIGHT,DARK,'#b9c79a'];
     x.fillStyle='#262421';x.fillRect(0,0,Z,Z);
-    C.forEach(function(c){x.beginPath();c.poly.forEach(function(p,j){j?x.lineTo(X(p[0]),Y(p[1])):x.moveTo(X(p[0]),Y(p[1]))});x.closePath();x.fillStyle=B.kind==='hex'?cols[c.col]:c.col?DARK:LIGHT;x.fill()});
-    var ps=B.kind==='hex'?0.92:B.kind==='tri'?0.52:0.82;
+    C.forEach(function(c){x.beginPath();c.poly.forEach(function(p,j){j?x.lineTo(X(p[0]),Y(p[1])):x.moveTo(X(p[0]),Y(p[1]))});x.closePath();x.fillStyle=B.kind==='hex'||B.tile||c.mid?cols[c.col]:c.col?DARK:LIGHT;x.fill();if(B.tile){x.strokeStyle='rgba(38,36,33,.55)';x.lineWidth=1;x.stroke()}});
+    var ps=B.ps||(B.kind==='hex'?0.92:B.kind==='tri'?0.52:B.kind==='round'?0.78:0.82);
     C.forEach(function(c,i){var v=P.b[i];if(!v)return;var im=new Image(),s=ps*sc,px=X(c.x)-s/2,py=Y(c.y)-s/2;im.onload=function(){x.drawImage(im,px,py,s,s)};im.src=imgOf(v)})}
   return{_att:attacked,_gen:gen,BOARDS:BOARDS,start:start,stop:stop,on:isOn,draw:draw,down:down,moveTo:moveTo,up:up,painting:painting,undo:undo,redo:redo,mat:mat,restart:function(){if(g)start(g.k)},preview:preview,board:board,legal:legal,botMove:botMove,inCheck:inCheck,_g:function(){return g}}})();
 
