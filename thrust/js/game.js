@@ -21,7 +21,7 @@
   const saveSettings = () => localStorage.setItem('thrust.settings', JSON.stringify(settings));
   const canvas = $('game'), renderer = new THREE.WebGLRenderer({ canvas, antialias: settings.q !== 'low', powerPreference: 'high-performance', preserveDrawingBuffer: TEST });
   renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.82;
-  renderer.shadowMap.enabled = settings.q !== 'low'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = settings.q !== 'low'; renderer.shadowMap.type = isPhone && settings.q !== 'high' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; if (window.HubPerf) HubPerf.wrap(renderer); // phones: cheaper shadow edges; nothing under a pixel drawn (hub/perf3d.js)
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(60, 1, 0.12, 2400);
   function resize() { const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, settings.q === 'high' ? 2 : settings.q === 'low' ? 1 : 1.5); renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
@@ -105,6 +105,9 @@
     // environment light for shiny metal: the world's own sky
     const zo = Kit.zones.out.o, skyMesh = Kit.zones.out.g.children.find(c => c.geometry && c.geometry.type === 'SphereGeometry' && c.material && c.material.side === THREE.BackSide);
     if (skyMesh) { const pm = new THREE.PMREMGenerator(renderer); const e = skyMesh.material.map.clone(); e.mapping = THREE.EquirectangularReflectionMapping; e.needsUpdate = true; scene.environment = pm.fromEquirectangular(e).texture; pm.dispose(); }
+    // thousands of still boxes, posts and stones: merged per material and per patch of ground into a few dozen meshes
+    // (hub/perf3d.js). Pieces the game moves or changes (everything listed in W) and what the world's animations move stay apart.
+    if (window.HubPerf && HubPerf.bakeStill) Object.values(Kit.zones).forEach(z => HubPerf.bakeStill(z.g, W, () => Kit.tick(7.3, 0.4, z.id)));
     // the player's robot
     me = Bot.make({ paint: S.paint, trim: 0xf1ede2, face: S.face, head: 'thruster' }); scene.add(me.root); me.face = S.face;
     // fuel drops: one instanced mesh per zone

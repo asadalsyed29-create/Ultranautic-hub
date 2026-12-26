@@ -21,7 +21,7 @@
   const saveSettings = () => localStorage.setItem('mimic.settings', JSON.stringify(settings));
   const canvas = $('game'), renderer = new THREE.WebGLRenderer({ canvas, antialias: settings.q !== 'low', powerPreference: 'high-performance', preserveDrawingBuffer: TEST });
   renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
-  renderer.shadowMap.enabled = settings.q !== 'low'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = settings.q !== 'low'; renderer.shadowMap.type = isPhone && settings.q !== 'high' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; if (window.HubPerf) HubPerf.wrap(renderer); // phones: cheaper shadow edges; nothing under a pixel drawn (hub/perf3d.js)
   const scene = new THREE.Scene(); scene.userData.renderer = renderer;
   const camera = new THREE.PerspectiveCamera(62, 1, 0.15, 14000);
   function resize() { const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, settings.q === 'high' ? 2 : settings.q === 'low' ? 1 : 1.5); renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
@@ -39,6 +39,9 @@
   const sunCore = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); sunCore.scale.setScalar(380); scene.add(sunCore);
   // one light that goes into whichever brain chamber you're in
   const caveLight = new THREE.PointLight(0xff8a70, 0, 90, 1.6); scene.add(caveLight);
+  // the glow in an open mouth: one light, moved to whichever mimic's mouth is open widest (each planet keeps its own
+  // settings in P.throatLight, hidden), so there are 2 lights for every pixel to work out instead of 8
+  const throatLight = new THREE.PointLight(0xff4020, 0, 10, 2); scene.add(throatLight);
   // floating dust round you, so you can feel your speed in space
   const dust = (() => { const N = 500, pos = new Float32Array(N * 3), r = Tex.rng(9); for (let i = 0; i < N * 3; i++) pos[i] = (r() - 0.5) * 240; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.35, color: 0xb8c8e0, transparent: true, opacity: 0.55, depthWrite: false })); scene.add(p); return p; })();
 
@@ -619,6 +622,8 @@
       if (mode === 'ship') stepShip(dt);
       else if (mode === 'foot') { stepFoot(dt); shipPose(); }
       stepMimics(dt, T);
+      { let best = null; for (const P of planets) if (P.throatLight && P.throatLight.intensity > (best ? best.throatLight.intensity : 0)) best = P;
+        if (best) { const L = best.throatLight; best.body.updateMatrixWorld(); L.getWorldPosition(throatLight.position); throatLight.intensity = L.intensity; throatLight.distance = L.distance; throatLight.decay = L.decay; throatLight.color.copy(L.color); } else throatLight.intensity = 0; }
       if (mode === 'foot') { toWorld(me.P, me.p, holder.position); }
       if (mode === 'eaten') stepEat(dt);
       stepPuzzle(dt);
