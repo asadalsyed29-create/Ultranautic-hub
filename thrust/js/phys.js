@@ -35,7 +35,7 @@ const Phys = (() => {
   }
   // move the robot by its velocity and push it out of everything; sets p.onGround, p.ground, p.slip, p.hitHead, p.bumped
   function step(p, dt, zone) {
-    const R = p.R, H = p.H, prevY = p.y;
+    const R = p.R, H = p.H, prevY = p.y, wasG = p.onGround;
     p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
     p.onGround = false; p.ground = null; p.slip = 0; p.hitHead = false; p.bumped = null; p.wall = null;
     for (let pass = 0; pass < 2; pass++) {
@@ -48,7 +48,7 @@ const Phys = (() => {
         const inside = d2 === 0, top = topAt(b, inside ? lx : cx, inside ? lz : cz), bot = b.y - b.hy;
         if (p.y >= top - 0.0001 || p.y + H <= bot) continue;
         // stand on it (also step up small ledges); the top must be under the feet's centre or close to it
-        if (p.vy <= 0.5 && p.y >= top - STEP && (inside || d2 < R * R * 0.5 || prevY >= top - 0.05)) { p.y = top; if (p.vy < 0) p.vy = 0; p.onGround = true; p.ground = b; p.slip = b.slip || 0; continue; }
+        if (p.vy <= 0.5 && p.y >= top - STEP && (inside || d2 < R * R * 0.5 || prevY >= top - 0.05 || (wasG && top - prevY <= STEP))) { p.y = top; if (p.vy < 0) p.vy = 0; p.onGround = true; p.ground = b; p.slip = b.slip || 0; continue; }
         if (prevY + H <= bot + 0.05 && p.vy > 0) { p.y = bot - H; p.vy = 0; p.hitHead = true; continue; }
         // push out sideways
         let nx, nz, push;

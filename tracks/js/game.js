@@ -540,7 +540,7 @@
     } catch (e) { solo(); toast("Couldn't reach the servers. Playing on your own for now."); }
   }
   function solo() { Net.role = 'solo'; me.plot = 0; setupMine(); spawnAtHome(); entered(); }
-  function entered() { $('menu').classList.add('hidden'); $('srvPanel').classList.add('hidden'); $('hud').classList.remove('hidden'); entering = false; paintOnline(); showHud(); }
+  function entered() { $('menu').classList.add('hidden'); $('srvPanel').classList.add('hidden'); $('hud').classList.remove('hidden'); entering = false; paintOnline(); showHud();  if (window.HubWarm) HubWarm.run({ renderer, scene, camera }); }
   function play(srv) {
     if (entering) return; entering = true; server = srv || null; Sound.start();
     if (me.mesh) scene.remove(me.mesh); me.mesh = playerMesh(look.c1, look.c2, Wardrobe.look()); scene.add(me.mesh); Wardrobe.close();

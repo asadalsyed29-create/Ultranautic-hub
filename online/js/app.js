@@ -973,7 +973,7 @@
     $('shipBtn').classList.toggle('hidden', !window.NAUTIC_GC && !myLook().og.includes('ship'));
     onResize(); last = performance.now();
     showToast(Device.useTouch ? 'Joystick to roll · drag to look · jump button to jump' : 'WASD to roll · drag to look · Space to jump · the station is on your minimap!', 5000);
-    requestAnimationFrame(loop);
+    requestAnimationFrame(loop); if (window.HubWarm) HubWarm.run({});
     // the big open world is 'main'; a server is its id and details (never its password), without the web address in front
     tellHub(G.test ? '' : !G.server ? 'main' : (() => { const l = serverLink(Object.assign({}, G.server, { pw: '' })).replace(/^.*#online=/, ''); return l.length < 1900 ? l : serverLink(Object.assign({}, G.server, { pw: '', mods: [] })).replace(/^.*#online=/, ''); })());
   }

@@ -635,7 +635,7 @@
     } catch (e) { solo(); toast("Couldn't reach the servers. Playing on your own for now."); }
   }
   function solo() { Net.role = 'solo'; me.plot = 0; setOwner(0, myName()); plotBeds[0] = S.beds.slice(0, BEDS); spawnAtHome(); entered(); }
-  function entered() { for (let i = 0; i < World.NPLOT; i++) { World.setCombSeeds(i, []); World.showOutSeed(i, null); } $('menu').classList.add('hidden'); $('srvPanel').classList.add('hidden'); $('hud').classList.remove('hidden'); entering = false; paintOnline(); showComb(); World.showOutSeed(me.plot, S.out ? Seeds.fruit(S.out).pal[0] : null); plotDeco[me.plot] = S.deco.slice(); showDeco(me.plot); if (!S.order) newOrder(); World.alienWant(Seeds.fruit(S.order.k).pal[0]); }
+  function entered() { for (let i = 0; i < World.NPLOT; i++) { World.setCombSeeds(i, []); World.showOutSeed(i, null); } $('menu').classList.add('hidden'); $('srvPanel').classList.add('hidden'); $('hud').classList.remove('hidden'); entering = false; paintOnline(); showComb(); World.showOutSeed(me.plot, S.out ? Seeds.fruit(S.out).pal[0] : null); plotDeco[me.plot] = S.deco.slice(); showDeco(me.plot); if (!S.order) newOrder(); World.alienWant(Seeds.fruit(S.order.k).pal[0]);  if (window.HubWarm) HubWarm.run({ renderer, scene, camera }); }
   function play(srv) {
     if (entering) return; entering = true; server = srv || null; Sound.start();
     if (me.mesh) scene.remove(me.mesh); me.mesh = playerMesh(look.c1, look.c2, Wardrobe.look()); scene.add(me.mesh); Wardrobe.close();
