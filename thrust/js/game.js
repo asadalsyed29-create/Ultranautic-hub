@@ -294,7 +294,7 @@
     if (jumpReq) {
       jumpReq = false;
       if (p.onGround || p.coyote > 0) { p.vy = 9.6; p.onGround = false; p.coyote = 0; p.jumps = 1; Sound.play('jump', 0.6, 0.95 + Math.random() * 0.1); Bot.show(me, 'happy', 0.5); }
-      else if (p.jumps < maxJumps() && !(p.carry && p.carry.heavy)) { p.vy = 8.8; p.jumps = Math.max(2, p.jumps + 1); p.burst = 0.35; Sound.play('burst', 0.9, 0.95 + Math.random() * 0.1); puff(6); Bot.show(me, 'focus', 0.6); }
+      else if (p.jumps < maxJumps() && !(p.carry && p.carry.heavy)) { p.vy = 14; p.jumps = Math.max(2, p.jumps + 1); p.burst = 0.5; Sound.play('burst', 0.9, 0.95 + Math.random() * 0.1); puff(6); Bot.show(me, 'focus', 0.6); }
     }
     // the Hover button: hold it in the air to float on the head thruster until the thruster bar runs out
     if (!p.onGround && hoverHeld && p.vy < 0.5 && p.hover > 0 && !(p.carry && p.carry.heavy)) { p.vy = Math.max(p.vy, -1.1); p.vy += (-0.3 - p.vy) * Math.min(1, dt * 7); p.hover -= dt; thrust = 0.75; p.hovering = true; } else p.hovering = false;
@@ -302,9 +302,12 @@
     const intoWall = !p.onGround && p.wall && il > 0.3 && (dx * p.wall[0] + dz * p.wall[1]) / Math.max(il, 1e-3) < -0.5 && !(p.carry && p.carry.heavy);
     if (intoWall && !p.hovering) {
       p.climbT = (p.climbT || 0) + dt;
-      if (p.climbT < 0.55) { p.vy = 4.6; p.wallSlide = false; if (!p.climbSnd) { p.climbSnd = true; Sound.play('step', 0.5, 1.2); } }
-      else { p.vy = clamp(p.vy, -2.2, 0); p.wallSlide = true; }
-    } else { p.wallSlide = false; p.climbSnd = false; }
+      p.yaw = Math.atan2(-p.wall[0], -p.wall[1]);
+      // near the top: pull yourself up onto it
+      { const mx = p.x - p.wall[0] * 0.7, mz = p.z - p.wall[1] * 0.7, top = Phys.heightAt(mx, mz, zone, p.y + 2.3); if (top > p.y + 0.25 && top < p.y + 2.3 && !Phys.solidAt(mx, top + 0.6, mz, zone)) { p.x = mx; p.z = mz; p.y = top + 0.02; p.vy = 0; p.climbT = 0; Sound.play('land', 0.4); Bot.show(me, 'happy', 0.8); } }
+      if (p.climbT < 1.1) { p.vy = 6.8; p.wallSlide = false; p.climbing = true; p.climbStep = (p.climbStep || 0) + dt * 5.5; if (p.climbStep > 1) { p.climbStep = 0; Sound.play('step', 0.45, 1.1 + Math.random() * 0.2); } }
+      else { p.vy = clamp(p.vy, -2.2, 0); p.wallSlide = true; p.climbing = false; }
+    } else { p.wallSlide = false; p.climbing = false; }
     if (dashReq) {
       dashReq = false;
       if (p.dashCd <= 0 && !(p.carry && p.carry.heavy) && (p.onGround || !p.airDash)) { const sp = mk() >= 2 ? 20 : 17; p.vx = Math.sin(p.yaw) * sp; p.vz = Math.cos(p.yaw) * sp; p.dashT = mk() >= 2 ? 0.3 : 0.22; p.dashCd = 0.55; if (!p.onGround) { p.airDash = true; p.vy = Math.max(p.vy, 1.5); } p.burst = Math.max(p.burst, 0.3); Sound.play('dash', 0.8); puff(4); Bot.show(me, 'focus', 0.5); }
@@ -338,7 +341,7 @@
     const last = trail[trail.length - 1]; if (!last || Math.hypot(last[0] - p.x, last[2] - p.z) + Math.abs(last[1] - p.y) > 0.45) { trail.push([p.x, p.y, p.z]); if (trail.length > 400) trail.shift(); }
     // place the robot
     me.root.position.set(p.x, p.y, p.z); me.root.rotation.y = p.yaw;
-    Bot.tick(me, dt, { speed: clamp(hs / 7.6, 0, 1), air: !p.onGround, vy: p.vy, hover: thrust > 0.5 && p.dashT <= 0 && p.burst <= 0, dash: p.dashT > 0, carry: !!p.carry, thrust: p.thrust, face: mode === 'talk' ? 'talk' : !p.onGround && p.vy < -14 ? 'wow' : null }, T);
+    Bot.tick(me, dt, { speed: clamp(hs / 7.6, 0, 1), air: !p.onGround, vy: p.vy, hover: thrust > 0.5 && p.dashT <= 0 && p.burst <= 0, climb: p.wallSlide ? 'slide' : p.climbing ? 'up' : null, dash: p.dashT > 0, carry: !!p.carry, thrust: p.thrust, face: mode === 'talk' ? 'talk' : !p.onGround && p.vy < -14 ? 'wow' : null }, T);
     headLight.position.set(p.x + Math.sin(p.yaw) * 0.8, p.y + 1.8, p.z + Math.cos(p.yaw) * 0.8);
     if (p.carry) { const c = p.carry.o; c.position.set(p.x + Math.sin(p.yaw) * 0.5, p.y + 0.62, p.z + Math.cos(p.yaw) * 0.5); c.rotation.y = p.yaw; }
   }

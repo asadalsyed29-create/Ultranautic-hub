@@ -241,7 +241,13 @@ const Bot = (() => {
     const ph = B.phase, sw = Math.sin(ph), cw = Math.cos(ph);
     const [L, R] = B.legs, [AL, AR] = B.arms;
     let lean = 0, bob = 0;
-    if (st.air) {
+    if (st.climb) {
+      // scrambling up a wall: hands reach up one after the other, knees kick in turn
+      const c = t * 11, kc = Math.min(1, dt * 22), sliding = st.climb === 'slide';
+      B.arms.forEach((a, i) => { const ph = Math.sin(c + i * Math.PI); a.sh.rotation.x = ease(a.sh.rotation.x, sliding ? -2.75 : -2.55 + ph * 0.6, kc); a.sh.rotation.z = ease(a.sh.rotation.z, a.sx * (sliding ? 0.45 : 0.22), kc); a.el.rotation.x = ease(a.el.rotation.x, sliding ? -0.25 : -0.55 - ph * 0.45, kc); });
+      B.legs.forEach((g, i) => { const ph = Math.sin(c + i * Math.PI + Math.PI); g.hip.rotation.x = ease(g.hip.rotation.x, sliding ? -0.45 : -0.85 + ph * 0.6, kc); g.knee.rotation.x = ease(g.knee.rotation.x, sliding ? 0.8 : 1.25 - ph * 0.55, kc); g.ankle.rotation.x = ease(g.ankle.rotation.x, 0.3, kc); });
+      lean = sliding ? 0.12 : 0.22;
+    } else if (st.air) {
       const up = st.vy > 0;
       for (const [g, sgn] of [[L, 1], [R, -1]]) { g.hip.rotation.x = ease(g.hip.rotation.x, st.hover ? 0.15 * sgn : up ? -0.7 : -0.2, k); g.knee.rotation.x = ease(g.knee.rotation.x, st.hover ? 0.25 : up ? 1.1 : 0.4, k); g.ankle.rotation.x = ease(g.ankle.rotation.x, st.hover ? 0.4 : 0.2, k); }
       for (const a of B.arms) { a.sh.rotation.x = ease(a.sh.rotation.x, st.dash ? 1.2 : st.carry ? -1.3 : up ? -2.4 : -0.6, k); a.sh.rotation.z = ease(a.sh.rotation.z, a.sx * (st.hover ? 1.2 : 0.35), k); a.el.rotation.x = ease(a.el.rotation.x, st.carry ? -0.9 : -0.4, k); }
