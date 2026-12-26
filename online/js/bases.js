@@ -12,7 +12,7 @@ const Bases = window.Bases = {
     this.h = h; this.on = !!window.NAUTIC_BETA; if (!this.on) return;
     this.data = this.load(); this.ui();
   },
-  load() { try { const d = JSON.parse(localStorage.getItem(this.KEY) || 'null'); if (d && Array.isArray(d.pieces)) { d.stuff = Array.isArray(d.stuff) ? d.stuff : []; return d; } } catch (e) {} return null; },
+  load() { try { const d = JSON.parse(localStorage.getItem(this.KEY) || 'null'); if (d && Array.isArray(d.pieces)) { d.stuff = Array.isArray(d.stuff) ? d.stuff : []; if (!d.dfRoom) { for (const p of d.pieces) p[5] = Object.assign({ df: Object.assign({ frame: true, door: false, walls: true }, d.df || {}) }, p[5] || {}); d.dfRoom = 1; } return d; } } catch (e) {} return null; },
   save() { try { if (this.data) localStorage.setItem(this.KEY, JSON.stringify(this.data)); else localStorage.removeItem(this.KEY); } catch (e) {} },
   region(G) { return (G && G.region) || 'berekor'; },
   here(G) { return !!(this.data && this.data.region === this.region(G)); },
@@ -25,7 +25,7 @@ const Bases = window.Bases = {
   rebuild(G) {
     const gm = G && G.game; if (!gm || !this.data) return; const gx = gm.gfx;
     if (this.M) for (const m of Object.values(this.M)) gx.free(m);
-    const o = this.origin(), K = new BKit(true); K.push(o); bkBuild(this.data.pieces, this.data.stuff, { K, df: this.data.df }); K.pop();
+    const o = this.origin(), K = new BKit(true); K.push(o); bkBuild(this.data.pieces, this.data.stuff, { K }); K.pop();
     this.M = K.build(gx); this.pads = K.pads; this.lights = K.lights;
     let tp = 0; for (const p of this.pads) if (p.kind === 'tp') p.n = tp++;
     const grid = new TriGrid(); grid.add(K.c.tris, { base: true }); this.gr = null; this.shafts(); const Gr = this.grid(); this.low = o[1] + bkFY(Gr.lmax); this.high = o[1] + bkFY(Gr.lmin) + BK.H + 3;
@@ -233,7 +233,7 @@ const Bases = window.Bases = {
   deploy(G) {
     if (!this.canDeploy(G)) return; const b = G.body, T = G.game.T;
     const x = +(b.p[0] + G.game.forward()[0] * 2.5).toFixed(2), z = +(b.p[2] + G.game.forward()[1] * 2.5).toFixed(2);
-    this.fresh = { region: this.region(G), x, z, pieces: [['hatch', 4, 4, 0]], stuff: [], made: Date.now() };
+    this.fresh = { region: this.region(G), x, z, pieces: [['hatch', 4, 4, 0]], stuff: [], made: Date.now(), dfRoom: 1 };
     this.data = this.fresh; this.surfDirty = true; this.dropT = 0.7; this.h.Sound.play('shipLand'); this.holdAt = [...b.p];
     setTimeout(() => { this.holdAt = null; const G2 = this.h.G(); if (!G2 || !G2.game || this.data !== this.fresh) return; this.save(); this.rebuild(G2); this.build(true); }, 900);
   },
@@ -319,7 +319,7 @@ const Bases = window.Bases = {
     if (ed.cust) { this.custList(list); return; }
     if (ed.cat === 'doors') { // the doorways all over the base: frames and doors on or off
       const df = Object.assign({ frame: true, door: false, walls: true }, this.data.df || {}), row = (title, k) => { const r = this.el('div', 'ebRow'), t = this.el('span'); t.textContent = title; r.appendChild(t);
-        for (const [v, n] of [[true, 'On'], [false, 'Off']]) { const b = this.el('button', 'ebOpt' + (df[k] === v ? ' on' : '')); b.textContent = n; b.onclick = () => { this.data.df = Object.assign({ frame: true, door: false, walls: true }, this.data.df || {}, { [k]: v }); this.edChanged(); this.h.Sound.play('place'); this.edList(); this.edSay(title + (v ? ' on.' : ' off.') + (k === 'walls' ? (v ? ' Rooms have walls between them again.' : ' Rooms joined by a doorway are now one open space.') : ' This is for every doorway in your base, old and new.')); }; r.appendChild(b); } list.appendChild(r); };
+        for (const [v, n] of [[true, 'On'], [false, 'Off']]) { const b = this.el('button', 'ebOpt' + (df[k] === v ? ' on' : '')); b.textContent = n; b.onclick = () => { this.data.df = Object.assign({ frame: true, door: false, walls: true }, this.data.df || {}, { [k]: v }); this.edChanged(); this.h.Sound.play('place'); this.edList(); this.edSay(title + (v ? ' on' : ' off') + ' for the rooms you build from now on. Rooms already built stay as they are.'); }; r.appendChild(b); } list.appendChild(r); };
       list.classList.add('cust'); row('Door frames', 'frame'); row('Doors', 'door'); row('Walls between rooms', 'walls'); return; }
     const stuff = ed.cat === 'stuff' || ed.cat === 'sstuff', src = stuff ? BK_STUFF : BK_PIECES;
     for (const [k, P] of Object.entries(src)) { if (P.cat !== ed.cat) continue;
@@ -358,7 +358,7 @@ const Bases = window.Bases = {
       let best = null, bs = 1e9; for (const p of this.spots(T.k, l)) { const f = bkFoot(p); if (!f.cells.some(c => c[0] === i && c[1] === j && c[2] === l)) continue; const down = f.l0 > l || (f.l0 === l && f.L > 1), up = f.l0 < l, sc = ((p[3] & 3) === T.r ? 0 : 5) + ((ed.up ? down : up) ? 60 : 0) + (P.stack && f.l0 !== l ? 2 : 0); if (sc < bs) { bs = sc; best = p; } }
       if (!best && P.stack) { const n = Gr.at(i, j, l); if (n >= 0 && this.data.pieces[n][0] === T.k) for (const p of this.spots(T.k, l)) if (p[1] === i && p[2] === j && (ed.up ? p[4] < l : p[4] > l)) best = p; }
       if (!best) { this.edSay(Gr.at(i, j, l) >= 0 ? 'Something is already there. Tap an empty spot next to a green ring.' : 'Tap an empty spot next to a green ring (an open doorway).', true); return; }
-      this.data.pieces.push(best); this.edChanged(); this.h.Sound.play('place');
+      best[5] = Object.assign({}, best[5] || {}, { df: Object.assign({ frame: true, door: false, walls: true }, this.data.df || {}) }); this.data.pieces.push(best); this.edChanged(); this.h.Sound.play('place');
       this.edSay(P.name + ' built.' + ((P.lv || 1) > 1 || best[4] !== l ? ' Use Floor ' + (best[4] + (P.lv || 1) - 1 > l ? 'down' : 'up') + ' to build on the other floor.' : ' Tap again to build another.')); this.edBar(); return; }
     if (T && T.kind === 'stuff') { const s = [T.k, Math.round(x * 4) / 4, Math.round(z * 4) / 4, +(T.r || 0).toFixed(3), bkFY(l)], d = BK_STUFF[T.k];
       if (!bkOnFloor(this.data.pieces, s[1], s[2], Math.max(0.2, Math.min(d.b[0], d.b[1]) * 0.8), Gr, l)) { this.edSay('Stuff goes on the floor of a room or hall', true); return; }
@@ -424,7 +424,7 @@ const Bases = window.Bases = {
   // each frame: the floor being edited (roofs off), the rings and markers
   edTick(G) {
     const ed = this.ed3; if (!ed) return; const gm = G.game; if (this.cave) this.cave.look = ed.glide ? this.lookN : this.lookE; // brighter while you look down on it
-    if (ed.dirty) { ed.dirty = false; if (ed.M) for (const m of Object.values(ed.M)) gm.gfx.free(m); const K = new BKit(false); K.push(this.origin()); bkBuild(this.data.pieces, this.data.stuff, { K, roofless: true, lv: ed.lv, noCollide: true, df: this.data.df }); K.pop(); ed.M = K.build(gm.gfx); }
+    if (ed.dirty) { ed.dirty = false; if (ed.M) for (const m of Object.values(ed.M)) gm.gfx.free(m); const K = new BKit(false); K.push(this.origin()); bkBuild(this.data.pieces, this.data.stuff, { K, roofless: true, lv: ed.lv, noCollide: true }); K.pop(); ed.M = K.build(gm.gfx); }
     const cv = this.ecv, g = cv.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight; if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); if (ed.glide) return; const o = this.origin(), fy = o[1] + bkFY(ed.lv);
     const P = (x, y, z) => gm.project(x, y, z);

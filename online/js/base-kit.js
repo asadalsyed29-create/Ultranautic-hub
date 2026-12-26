@@ -668,7 +668,10 @@ function bkOnFloor(pieces, x, z, rad = 0.4, Gr, l = 0) {
 // build the whole base (in base-local coordinates; the caller moves it to the base's spot)
 function bkBuild(pieces, stuff, opt = {}) {
   const K = opt.K || new BKit(!opt.noCollide), C = BK.C, H = BK.H, T = BK.T, Gr = bkGrid(pieces), open = !!(opt.open || opt.roofless), low = !!opt.open, only = opt.lv; BK.open = open; // open: no roof (and low walls in front, for pictures); lv: just that floor (the 3D editor)
-  K.rnd = 12345; const DF = Object.assign({ frame: true, door: false, walls: true }, opt.df || BK.df || {});
+  K.rnd = 12345; const DF0 = Object.assign({ frame: true, door: false, walls: true }, opt.df || BK.df || {}); let DF = DF0;
+  // door settings are kept per room (as they were when it was placed); a doorway follows the newer of its two rooms
+  const dfOf = n => n >= 0 && pieces[n][5] && pieces[n][5].df ? Object.assign({}, DF0, pieces[n][5].df) : DF0;
+  const dfAt = (i, j, l, s) => dfOf(Math.max(Gr.at(i, j, l), Gr.at(i + BK_SIDES[s][0], j + BK_SIDES[s][1], l)));
   const look = n => bkLookOf(pieces[n]);
   // a window in this wall? (either side can have put it there)
   const winAt = (i, j, l, s) => { const k = (a, b, d) => a + ',' + b + ',' + l + ',' + d, n = Gr.at(i, j, l), [dx, dz] = BK_SIDES[s], m = Gr.at(i + dx, j + dz, l), c = n >= 0 && pieces[n][5], d = m >= 0 && pieces[m][5];
@@ -708,8 +711,8 @@ function bkBuild(pieces, stuff, opt = {}) {
   const lead = (i, j, l, s) => { const m = Gr.at(i + BK_SIDES[s][0], j + BK_SIDES[s][1], l); return s < 2 || (m >= 0 && !!BK_PIECES[pieces[m][0]].cave); };
   // with walls between rooms off, two plain rooms joined by a doorway become one open space
   const plain = n => { const P = n >= 0 && BK_PIECES[pieces[n][0]]; return !!P && P.cat !== 'hall' && !P.vert && !P.cave && !P.way && !P.dome; };
-  const noWall = (i, j, l, s) => !DF.walls && plain(Gr.at(i, j, l)) && plain(Gr.at(i + BK_SIDES[s][0], j + BK_SIDES[s][1], l));
-  const roomWalls = (L, i, j, l, cx, cz, hh, wins) => { for (let s = 0; s < 4; s++) { const J = Gr.join(i, j, l, s); if (J === 'same' || (J === 'door' && noWall(i, j, l, s))) continue; const [dx, dz] = BK_SIDES[s], w = wins && J === 'wall' && winAt(i, j, l, s); K.push([cx + dx * C / 2, 0, cz + dz * C / 2], M4.rotY(BK_ANG[s])); wallSide(L, -C / 2, C / 2, J === 'door', low && (s === 1 || s === 2) ? 1.0 : hh, w && !(low && (s === 1 || s === 2)), w && Gr.at(i + dx, j + dz, l) < 0, lead(i, j, l, s)); K.pop(); } };
+  const noWall = (i, j, l, s) => !dfAt(i, j, l, s).walls && plain(Gr.at(i, j, l)) && plain(Gr.at(i + BK_SIDES[s][0], j + BK_SIDES[s][1], l));
+  const roomWalls = (L, i, j, l, cx, cz, hh, wins) => { for (let s = 0; s < 4; s++) { const J = Gr.join(i, j, l, s); if (J === 'same' || (J === 'door' && noWall(i, j, l, s))) continue; DF = dfAt(i, j, l, s); const [dx, dz] = BK_SIDES[s], w = wins && J === 'wall' && winAt(i, j, l, s); K.push([cx + dx * C / 2, 0, cz + dz * C / 2], M4.rotY(BK_ANG[s])); wallSide(L, -C / 2, C / 2, J === 'door', low && (s === 1 || s === 2) ? 1.0 : hh, w && !(low && (s === 1 || s === 2)), w && Gr.at(i + dx, j + dz, l) < 0, lead(i, j, l, s)); K.pop(); } };
   K.push([0, 0, 0]);
   const cells = [...Gr.g.values()].sort((a, b) => a.c[2] - b.c[2] || a.c[1] - b.c[1] || a.c[0] - b.c[0]);
   for (const { n, c } of cells) {
@@ -749,7 +752,7 @@ function bkBuild(pieces, stuff, opt = {}) {
           if (L.beams && !open) for (const z of [-4.2, -2.6]) { for (const sd of [-1, 1]) K.box('wood', sd * 2 - 0.14, 0, z - 0.14, sd * 2 + 0.14, hh, z + 0.14, L.beams); K.box('wood', -2, hh - 0.3, z - 0.15, 2, hh, z + 0.15, L.beams); }
           if (L.ribs && !open) for (const z of [-4.2, -2.6]) { for (const sd of [-1, 1]) K.box('metal', sd * 2 - 0.1, 0, z - 0.1, sd * 2 + 0.1, hh, z + 0.1, L.ribs); K.box('metal', -2, hh - 0.2, z - 0.1, 2, hh, z + 0.1, L.ribs); }
           // the end of the arm at the cell's edge
-          if (J === 'door') { K.push([0, 0, -C / 2], I3); wallSide(L, -2, 2, true, hw2, false, false, lead(i, j, l, s)); K.pop(); }
+          if (J === 'door') { DF = dfAt(i, j, l, s); K.push([0, 0, -C / 2], I3); wallSide(L, -2, 2, true, hw2, false, false, lead(i, j, l, s)); K.pop(); }
           else if (J !== 'open') { K.push([0, 0, -C / 2], I3); wallSide(L, -2, 2, false, hw2); K.pop(); }
           // a runner rug
           if (L.fm === 'rock') K.box('plain', -0.9, 0.004, -C / 2, 0.9, 0.012, -2, '#7a3a32');
