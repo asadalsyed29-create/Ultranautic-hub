@@ -63,6 +63,8 @@ public class MainActivity extends Activity {
 
     FrameLayout root;
     WebView web;
+    // the Tools tab's native parts (screen recorder, gallery, video jobs), see tools/WebTools.java
+    final com.ultranautic.hub.tools.WebTools tools = new com.ultranautic.hub.tools.WebTools(this, js -> runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); }));
     View fullView;
     WebChromeClient.CustomViewCallback fullCb;
     ValueCallback<Uri[]> fileCb;
@@ -139,7 +141,10 @@ public class MainActivity extends Activity {
             // theme font instead, so the app hands the page the phone's own Roboto files (hub/app.js asks for them)
             @Override
             public android.webkit.WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
-                return font(r.getUrl());
+                Uri u = r.getUrl();
+                String p = u.getPath();
+                if (HOST.equals(u.getHost()) && p != null && (p.startsWith("/__app/pick/") || p.startsWith("/__app/media/") || p.startsWith("/__app/thumb/"))) return tools.serve(u, r.getRequestHeaders());
+                return font(u);
             }
             @Override
             public void onPageFinished(WebView v, String url) {
@@ -396,6 +401,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int code, int res, Intent data) {
         super.onActivityResult(code, res, data);
+        if (tools.onResult(code, res, data)) return;
         if (code == REQ_FILE && fileCb != null) {
             Uri[] out = null;
             if (res == RESULT_OK && data != null) {
@@ -410,6 +416,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        if (tools.onPermissions(code)) return;
         if (code == REQ_WEBPERMS && webPerm != null) {
             ArrayList<String> ok = new ArrayList<>();
             for (String r : webPerm.getResources()) {
@@ -592,6 +599,25 @@ public class MainActivity extends Activity {
                 startActivity(i);
             });
         }
+        // the Tools tab (hub/tools.js) inside the app
+        @JavascriptInterface public int toolsApi() { return 1; }
+        @JavascriptInterface public void toolPick(String accept, boolean multiple) { runOnUiThread(() -> tools.pick(accept, multiple)); }
+        @JavascriptInterface public void toolCancel(String job) { tools.cancel(job); }
+        @JavascriptInterface public void toolCompress(String job, String t, int size, int fps, int q, boolean sound) { tools.compress(job, t, size, fps, q, sound); }
+        @JavascriptInterface public void toolSound(String job, String t, double a, double b, boolean wav) { tools.sound(job, t, (long) a, (long) b, wav); }
+        @JavascriptInterface public void toolGif(String job, String t, double a, double b, int width, int fps, double speed, int colors, boolean dither, int loops) { tools.gif(job, t, (long) a, (long) b, width, fps, speed, colors, dither, loops); }
+        @JavascriptInterface public String recPrefs() { return tools.recPrefs(); }
+        @JavascriptInterface public void recSet(String k, String v) { tools.recSet(k, v); }
+        @JavascriptInterface public String recState() { return tools.recState(); }
+        @JavascriptInterface public void recStart() { runOnUiThread(tools::recStart); }
+        @JavascriptInterface public void recStop() { runOnUiThread(tools::recStop); }
+        @JavascriptInterface public void recOpenOverlay() { runOnUiThread(tools::recOpenOverlay); }
+        @JavascriptInterface public void recOpenXiaomi() { runOnUiThread(tools::recOpenXiaomi); }
+        @JavascriptInterface public void recOpenDevOptions() { runOnUiThread(tools::recOpenDevOptions); }
+        @JavascriptInterface public String galleryList() { return tools.galleryList(); }
+        @JavascriptInterface public void mediaShare(String k, String id) { tools.mediaShare(k, id); }
+        @JavascriptInterface public void mediaDelete(String k, String id) { tools.mediaDelete(k, id); }
+        @JavascriptInterface public void mediaTrim(String job, String k, String id, double a, double b, boolean keep) { tools.mediaTrim(job, k, id, (long) a, (long) b, keep); }
         @JavascriptInterface public String fcmToken() { if (Hub.token.isEmpty()) Hub.fetchToken(); return Hub.token; }
         @JavascriptInterface public String fcmError() { return Hub.tokenError; }
         @JavascriptInterface public boolean notifyOn() {
