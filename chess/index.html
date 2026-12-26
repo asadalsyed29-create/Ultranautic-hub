@@ -46,7 +46,7 @@ html,body{margin:0;height:100%;background:#2f2e2a;color:#fff;font-family:"Nunito
 #pal .ptabs{display:flex;gap:2px;margin-bottom:5px;overflow-x:auto;scrollbar-width:none}
 #pal .ptabs button{flex:1 1 auto;background:none;border:0;border-bottom:2px solid transparent;color:#9e9c98;font:700 13px inherit;font-family:inherit;padding:5px 4px;white-space:nowrap}
 #pal .ptabs button.on{color:#e7e6e3;border-bottom-color:#81b64c}
-#pal .prow{display:flex;flex-wrap:wrap;gap:4px}
+#pal .prow{display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;padding-bottom:3px;-webkit-overflow-scrolling:touch}
 #pal .pi{width:44px;height:44px;flex:none;background:#3c3a36;border-radius:4px;padding:3px;border:2px solid transparent}
 #pal .pi.on{border-color:#81b64c}
 #pal .pi img{width:100%;height:100%}
@@ -1404,13 +1404,13 @@ var ICON={vars:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
   flip:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3 2 8h4v8h2V8h4zm10 18 5-5h-4V8h-2v8h-4z"/></svg>',
   plus:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z"/></svg>'};
 var TOOLS=[['play','Play'],['any','Move anywhere'],['spawn','Spawn'],['transform','Transform'],['erase','Erase']];
-function toolbar(){var h='<button class="tb" id="tbSet">'+ICON.gear+'Settings</button><button class="tb" id="tbVar">'+ICON.vars+'Variants</button>';
+function toolbar(){var h='<button class="tb" id="tbSet">'+ICON.gear+'Settings</button><button class="tb" id="tbVar">'+ICON.vars+'Variants</button><button class="tb" id="tbNormal">Normal chess</button>';
   TOOLS.forEach(function(t){h+='<button class="tb'+(tool===t[0]?' on':'')+'" data-tool="'+t[0]+'">'+t[1]+'</button>'});
   h+='<button class="tb'+(ON.conn?' on':'')+'" id="tbOnline">Online</button><button class="tb" id="tbMates">Checkmates</button><button class="tb" id="tbUndo">'+ICON.undo+'</button><button class="tb" id="tbRedo">'+ICON.redo+'</button><button class="tb" id="tbFlip">'+ICON.flip+'</button><button class="tb" id="tbNew">'+ICON.plus+'New</button>';
   $('tools').innerHTML=h;palette()}
 $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
   var t=b.getAttribute('data-tool');if(t&&t!=='play'&&ON.conn){toast('Sandbox tools are off in online games');return}if(t){hideInfo();tool=t;sel=-1;targets=[];toolbar();render();return}
-  switch(b.id){case 'tbSet':openSettings();break;case 'tbMates':openSettings('mates');break;case 'tbVar':openSettings('variants');break;case 'tbUndo':if(GEO.on())GEO.undo();else undo();break;case 'tbRedo':if(GEO.on())GEO.redo();else redo1();break;
+  switch(b.id){case 'tbSet':openSettings();break;case 'tbMates':openSettings('mates');break;case 'tbVar':openSettings('variants');break;case 'tbNormal':goNormal();break;case 'tbUndo':if(GEO.on())GEO.undo();else undo();break;case 'tbRedo':if(GEO.on())GEO.redo();else redo1();break;
     case 'tbFlip':S.board.flip=!S.board.flip;save();render();askEval();break;
     case 'tbOnline':if(GEO.on()){toast('These boards can\'t be played online yet');break}openOnline();break;
     case 'tbNew':if(ON.conn&&!ON.host){toast('Only the player who made the game can start a new one');break}card('New game','<p>Start a new game?</p>',[['New game','',function(){if(GEO.on())GEO.restart();else newGame2()}],['Cancel','g',null]]);break}});
@@ -1667,7 +1667,6 @@ $('setBody').addEventListener('click',function(e){var t=e.target,b;
   if((b=t.closest('[data-vpk]'))){var pk=b.getAttribute('data-vpk');vFilter.pk=vFilter.pk===pk?'':pk;vFilter.pq='';vFilter.pn=40;drawTab();return}
   if((b=t.closest('[data-vpick]'))){var vk=b.getAttribute('data-vpick');if(vFilter.pk==='r'){var cur=vFilter.mr?vFilter.mr.split('+'):[];if(!vk)cur=[];else{var ix=cur.indexOf(vk);if(ix>=0)cur.splice(ix,1);else cur.push(vk)}vFilter.mr=cur.join('+');drawTab();return}vFilter['m'+vFilter.pk]=vk;vFilter.pk='';drawTab();return}
   if(t.closest('[data-vback]')){if(ON.conn&&!ON.host){toast('Only the player who made the game can change it');return}leaveVariant();S.board.start='universe';S.board.w=12;S.board.h=12;save();closeSettings();newGame2();return}
-  if(t.closest('[data-vnormal]')){if(ON.conn&&!ON.host){toast('Only the player who made the game can change it');return}leaveVariant();S.off=EXO.slice();S.board.start='standard';S.board.w=8;S.board.h=8;save();closeSettings();newGame2();palette();toast('Normal chess');return}
   if((b=t.closest('[data-mate]'))){showMate(MATES[+b.getAttribute('data-mate')]);return}
   var ev=t.closest('[data-ev]'),E2=ev?S.events[+ev.getAttribute('data-ev')]:null;
   if(E2&&(b=t.closest('[data-evpic]'))){E2.pic={p:b.getAttribute('data-evpic')};save();drawTab();return}
@@ -3306,6 +3305,7 @@ function vCard(id){return '<button class="mate'+(S.board.start==='variant'&&S.va
 function vMore(key,left){return left>0?'<button class="btn" data-vmore="'+key+'" style="width:100%;margin:6px 0 14px">Show more ('+left+' left)</button>':''}
 function vChipRow(key,list,cur,all){var c='<div class="vcats"><button data-vf="'+key+':" class="'+(!cur?'on':'')+'">'+all+'</button>';list.forEach(function(x){c+='<button data-vf="'+key+':'+esc(x)+'" class="'+(cur===x?'on':'')+'">'+esc(x)+'</button>'});return c+'</div>'}
 function vMixAt(i){var NS=VSHAPES.length,NR=VRULES.length-1;return VSHAPES[(i*7919+13)%NS].k+'.'+VARMIES[(i*31+5)%VARMIES.length].k+'.'+VRULES[1+(i*104729+7)%NR].k}
+function goNormal(){if(ON.conn&&!ON.host){toast('Only the player who made the game can change it');return}leaveVariant();S.off=EXO.slice();S.board.start='standard';S.board.w=8;S.board.h=8;save();newGame2();palette();toast('Normal chess')}
 function leaveVariant(){S.rules.check=true;S.rules.castle=true;S.rules.double=true;S.rules.kingCapture=false;S.ruleText='';S.fx={};S.x={};['you','bot'].forEach(function(r){S.promo[r]={from:[1],to:[5,4,3,2],sq:null}});if(S._pre){S.moves=S._pre.moves;S.safe=S._pre.safe;S.nocap=S._pre.nocap;S.events=S._pre.events;S.bot.anywhere=S._pre.anywhere;if(S._pre.bot)Object.assign(S.bot,S._pre.bot);S.you.capOwn=!!S._pre.youCap;S.bot.cheat=false;delete S._pre}}
 function variantsUI(){var nb=VSHAPES.filter(function(s){return s.c!=='Sizes'}).length,nr=VRULES.length-1,h='<div style="color:#bdbcb8;font-weight:600;font-size:14px;padding:6px 0">'+nb+' boards that all have a different shape, and '+nr+' rules that each change the game in their own way. Pick one to start a new game with it. You can still change anything in the other settings afterwards.</div>';
   var T=vFilter.tab;if(T!=='hm')h='';var vw=S.vWho||'both';h='<div class="vcats vwho"><span>New moves and powers work for</span>'+[['both','Both'],['you','Only me'],['bot','Only the bot']].map(function(o){return '<button data-vwho="'+o[0]+'" class="'+(vw===o[0]?'on':'')+'">'+o[1]+'</button>'}).join('')+'</div>'+h;
@@ -3326,7 +3326,7 @@ function variantsUI(){var nb=VSHAPES.filter(function(s){return s.c!=='Sizes'}).l
     h+='<input id="vpSearch" class="vsearch" placeholder="Search" value="'+esc(vFilter.pq)+'"><div class="vchips wrap">';var mrs=vFilter.pk==='r'&&vFilter.mr?vFilter.mr.split('+'):[];if(vFilter.pk==='r')h='<div style="color:#bdbcb8;font-size:13px;margin:-2px 0 6px">Tap as many rules as you like. Tap one again to take it off.</div>'.replace(/^/,h);PL.slice(0,vFilter.pn).forEach(function(x){h+='<button data-vpick="'+esc(x.k)+'" class="'+((x.k&&mrs.indexOf(x.k)>=0)||(!x.k&&vFilter.pk==='r'&&!mrs.length)?'on':'')+'">'+esc(x.n||'Normal rules')+'</button>'});h+='</div>'+vMore('p',PL.length-vFilter.pn)}
   var mq=vFilter.mq.toLowerCase(),ML=[];for(var i=0;i<60000&&ML.length<=vFilter.mn;i++){var id=vMixAt(i);if(!mq||(vName(id)+' '+vDesc(id)).toLowerCase().indexOf(mq)>=0)ML.push(id)}
   h+='<div class="sub">Mixed games</div><input id="vmSearch" class="vsearch" placeholder="Search mixed games" value="'+esc(vFilter.mq)+'"><div class="mates">';ML.slice(0,vFilter.mn).forEach(function(id){h+=vCard(id)});h+='</div>'+(ML.length>vFilter.mn?'<button class="btn" data-vmore="m" style="width:100%;margin:6px 0 14px">Show more</button>':'')}
-  return '<div style="display:flex;gap:8px;margin:4px 0 10px"><button class="btn" data-vnormal="1" style="flex:1">Normal chess</button>'+(S.board.start==='variant'?'<button class="btn" data-vback="1" style="flex:1">Back to the Universe board</button>':'')+'</div>'+h}
+  return '<div style="display:flex;gap:8px;margin:4px 0 10px">'+(S.board.start==='variant'?'<button class="btn" data-vback="1" style="flex:1">Back to the Universe board</button>':'')+'</div>'+h}
 function drawVMini(){dgDrawAll($('setBody'));$('setBody').querySelectorAll('[data-dgg]').forEach(function(c){dgGame(c,c.getAttribute('data-dgg'))});$('setBody').querySelectorAll('[data-gc]').forEach(function(c){GEO.preview(c.getAttribute('data-gc'),c)});$('setBody').querySelectorAll('[data-vc]').forEach(function(c){var id=c.getAttribute('data-vc'),P=vParts(id),sh=P.s,x=c.getContext('2d'),W=sh.W,H=sh.H,z=Math.floor(160/Math.max(W,H)),ox=(160-W*z)/2,oy=(160-H*z)/2;
     var m=vMask(sh),g={W:W,H:H,b:new Int16Array(W*H),mv:new Uint8Array(W*H)};if(m.indexOf(0)>=0)g.vd=m.map(function(v){return v?0:1});vPut(g,m,{s:P.s,a:P.a.row?P.a:VARMIES[0]});if(P.r&&P.r.p){g.vd=m.map(function(v){return v?0:1});for(var qq=0;qq<m.length;qq++)if(!m[qq])g.b[qq]=WALL;P.r.p(g,{})}x.fillStyle='#262421';x.fillRect(0,0,160,160);
     for(var y=0;y<H;y++)for(var xx=0;xx<W;xx++){var q=y*W+xx;if(!m[q])continue;var px=ox+xx*z,py=oy+(H-1-y)*z;x.fillStyle=g.tr&&g.tr[q]?(g.tr[q]===1?((xx+y)%2?'#68b0d6':'#3e86b8'):((xx+y)%2?'#e2622a':'#b23416')):P.s.th==='space'?((xx+y)%2?'#343468':'#1c1c42'):(xx+y)%2?LIGHT:DARK;x.fillRect(px,py,z,z);var v=g.b[q];
