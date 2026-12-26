@@ -37,7 +37,7 @@ const Phys = (() => {
   function step(p, dt, zone) {
     const R = p.R, H = p.H, prevY = p.y;
     p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-    p.onGround = false; p.ground = null; p.slip = 0; p.hitHead = false; p.bumped = null;
+    p.onGround = false; p.ground = null; p.slip = 0; p.hitHead = false; p.bumped = null; p.wall = null;
     for (let pass = 0; pass < 2; pass++) {
       for (const b of boxes) {
         if (!b.on || b.zone !== zone || b.ghost) continue;
@@ -56,7 +56,7 @@ const Phys = (() => {
         else { const d = Math.sqrt(d2); nx = ddx / d; nz = ddz / d; push = R - d; }
         const wx = nx * b.c + nz * b.s, wz = -nx * b.s + nz * b.c;
         p.x += wx * push; p.z += wz * push; const vn = p.vx * wx + p.vz * wz; if (vn < 0) { p.vx -= vn * wx; p.vz -= vn * wz; }
-        p.bumped = b;
+        p.bumped = b; p.wall = [wx, wz];
       }
       for (const c of cyls) {
         if (!c.on || c.zone !== zone) continue;
@@ -65,7 +65,7 @@ const Phys = (() => {
         if (p.vy <= 0.5 && p.y >= c.y1 - STEP && d2 < c.r * c.r) { p.y = c.y1; if (p.vy < 0) p.vy = 0; p.onGround = true; p.ground = c; p.slip = c.slip || 0; continue; }
         if (prevY + H <= c.y0 + 0.05 && p.vy > 0) { p.y = c.y0 - H; p.vy = 0; p.hitHead = true; continue; }
         const d = Math.sqrt(d2) || 1e-4, nx = dx / d, nz = dz / d; p.x = c.x + nx * rr; p.z = c.z + nz * rr; const vn = p.vx * nx + p.vz * nz; if (vn < 0) { p.vx -= vn * nx; p.vz -= vn * nz; }
-        p.bumped = c;
+        p.bumped = c; p.wall = [nx, nz];
       }
     }
     if (zone === 'out') { const g = groundFn(p.x, p.z); if (p.y <= g + 0.02 && p.vy <= 0.5 && p.y > g - 3) { p.y = g; if (p.vy < 0) p.vy = 0; p.onGround = true; p.ground = 'terrain'; p.slip = p.groundSlip ? p.groundSlip(p.x, p.z) : 0; } else if (p.y < g - 3) p.y = g; }

@@ -234,7 +234,7 @@
   }
 
   // ---------- input: joystick on the left, drag on the right to look; WASD + mouse on a PC ----------
-  const keys = {}, joy = { x: 0, y: 0, id: null, cx: 0, cy: 0 }; let jumpHeld = false, jumpReq = false, dashReq = false, drag = null, lastDrag = 0;
+  const keys = {}, joy = { x: 0, y: 0, id: null, cx: 0, cy: 0 }; let jumpHeld = false, hoverHeld = false, jumpReq = false, dashReq = false, drag = null, lastDrag = 0;
   const view = $('view');
   view.addEventListener('pointerdown', e => {
     Sound.start(); if (mode !== 'play') return;
@@ -250,6 +250,8 @@
   view.addEventListener('wheel', e => { cam.dist = clamp(cam.dist + e.deltaY * 0.005, 3.5, 12); }, { passive: true });
   const jb = $('jumpBtn'); jb.addEventListener('pointerdown', e => { e.preventDefault(); Sound.start(); jumpReq = true; jumpHeld = true; jb.classList.add('held'); jb.setPointerCapture(e.pointerId); });
   const jUp = () => { jumpHeld = false; jb.classList.remove('held'); }; jb.addEventListener('pointerup', jUp); jb.addEventListener('pointercancel', jUp); jb.addEventListener('lostpointercapture', jUp);
+  const hb = $('hoverBtn'); hb.addEventListener('pointerdown', e => { e.preventDefault(); Sound.start(); hoverHeld = true; hb.classList.add('held'); try { hb.setPointerCapture(e.pointerId); } catch (er) { } });
+  const hUp = () => { hoverHeld = false; hb.classList.remove('held'); }; hb.addEventListener('pointerup', hUp); hb.addEventListener('pointercancel', hUp); hb.addEventListener('lostpointercapture', hUp);
   $('dashBtn').addEventListener('pointerdown', e => { e.preventDefault(); Sound.start(); dashReq = true; });
   $('actionBtn').addEventListener('pointerdown', e => { e.preventDefault(); Sound.start(); doAction(); });
   addEventListener('keydown', e => {
@@ -259,9 +261,10 @@
     if (e.code === 'Space' && !e.repeat) { jumpReq = true; jumpHeld = true; e.preventDefault(); }
     if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyQ') && !e.repeat) dashReq = true;
     if (e.code === 'KeyE' && !e.repeat) doAction();
+    if (e.code === 'KeyF') hoverHeld = true;
   });
-  addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Space') jumpHeld = false; });
-  addEventListener('blur', () => { for (const k in keys) keys[k] = false; jumpHeld = false; });
+  addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Space') jumpHeld = false; if (e.code === 'KeyF') hoverHeld = false; });
+  addEventListener('blur', () => { for (const k in keys) keys[k] = false; jumpHeld = false; hoverHeld = false; });
   // mouse drag on a PC (the view takes it), right-drag too
   view.addEventListener('contextmenu', e => e.preventDefault());
 
@@ -286,14 +289,22 @@
     if (il > 0.1 && p.dashT <= 0) { const want = Math.atan2(dx, dz); let d = want - p.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); p.yaw += d * Math.min(1, dt * 12); }
     // gravity, jumping, the head thruster
     const wasGround = p.onGround; p.coyote = p.onGround ? 0.12 : Math.max(0, p.coyote - dt);
-    if (p.onGround) { p.jumps = 0; p.hover = hoverMax(); p.airDash = false; }
+    if (p.onGround) { p.jumps = 0; p.hover = hoverMax(); p.airDash = false; p.climbT = 0; }
     let thrust = 0;
     if (jumpReq) {
       jumpReq = false;
       if (p.onGround || p.coyote > 0) { p.vy = 9.6; p.onGround = false; p.coyote = 0; p.jumps = 1; Sound.play('jump', 0.6, 0.95 + Math.random() * 0.1); Bot.show(me, 'happy', 0.5); }
       else if (p.jumps < maxJumps() && !(p.carry && p.carry.heavy)) { p.vy = 8.8; p.jumps = Math.max(2, p.jumps + 1); p.burst = 0.35; Sound.play('burst', 0.9, 0.95 + Math.random() * 0.1); puff(6); Bot.show(me, 'focus', 0.6); }
     }
-    if (!p.onGround && jumpHeld && p.vy < 0 && p.hover > 0 && !(p.carry && p.carry.heavy) && p.jumps >= 1) { p.vy = Math.max(p.vy, -1.1); p.vy += (-0.9 - p.vy) * Math.min(1, dt * 6); p.hover -= dt; thrust = 0.75; }
+    // the Hover button: hold it in the air to float on the head thruster until the thruster bar runs out
+    if (!p.onGround && hoverHeld && p.vy < 0.5 && p.hover > 0 && !(p.carry && p.carry.heavy)) { p.vy = Math.max(p.vy, -1.1); p.vy += (-0.3 - p.vy) * Math.min(1, dt * 7); p.hover -= dt; thrust = 0.75; p.hovering = true; } else p.hovering = false;
+    // walls: push into one in the air to scramble up it for a moment, then you slide back down it
+    const intoWall = !p.onGround && p.wall && il > 0.3 && (dx * p.wall[0] + dz * p.wall[1]) / Math.max(il, 1e-3) < -0.5 && !(p.carry && p.carry.heavy);
+    if (intoWall && !p.hovering) {
+      p.climbT = (p.climbT || 0) + dt;
+      if (p.climbT < 0.55) { p.vy = 4.6; p.wallSlide = false; if (!p.climbSnd) { p.climbSnd = true; Sound.play('step', 0.5, 1.2); } }
+      else { p.vy = clamp(p.vy, -2.2, 0); p.wallSlide = true; }
+    } else { p.wallSlide = false; p.climbSnd = false; }
     if (dashReq) {
       dashReq = false;
       if (p.dashCd <= 0 && !(p.carry && p.carry.heavy) && (p.onGround || !p.airDash)) { const sp = mk() >= 2 ? 20 : 17; p.vx = Math.sin(p.yaw) * sp; p.vz = Math.cos(p.yaw) * sp; p.dashT = mk() >= 2 ? 0.3 : 0.22; p.dashCd = 0.55; if (!p.onGround) { p.airDash = true; p.vy = Math.max(p.vy, 1.5); } p.burst = Math.max(p.burst, 0.3); Sound.play('dash', 0.8); puff(4); Bot.show(me, 'focus', 0.5); }
@@ -301,7 +312,7 @@
     p.dashCd -= dt; if (p.burst > 0) { p.burst -= dt; thrust = Math.max(thrust, 1); }
     if (p.dashT > 0) thrust = Math.max(thrust, 0.9);
     p.thrust += (thrust - p.thrust) * Math.min(1, dt * 14);
-    if (!p.onGround || p.vy > 0) p.vy -= (p.dashT > 0 ? 8 : 25) * dt; else p.vy = -2;
+    if (!p.onGround || p.vy > 0) p.vy -= (p.dashT > 0 ? 8 : p.wallSlide ? 6 : 25) * dt; else p.vy = -2;
     p.vy = Math.max(p.vy, -30);
     // warm updrafts (the Windshaft's vents)
     for (const f of W.fans) if (f.zone === zone && (p.x - f.x) ** 2 + (p.z - f.z) ** 2 < f.r * f.r && p.y > f.y0 - 0.5 && p.y < f.y1) { p.vy = Math.min(p.vy + 46 * dt, 8.5); p.hover = Math.max(p.hover, hoverMax() * 0.5); thrust = Math.max(thrust, 0.2); }

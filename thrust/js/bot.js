@@ -23,10 +23,10 @@ const Bot = (() => {
   let base = null;
   function mats() {
     if (base) return base;
-    const pt = Paint.painted([236, 236, 232], 8, 1), dk = Paint.painted([70, 74, 80], 18, 0.6), ht = Paint.heat(9);
+    const pt = Paint.enamel(21), dk = Paint.enamel(23), ht = Paint.heat(9);
     base = {
       coat: pt, steel: new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.8, roughness: 0.38, map: dk.map }),
-      dark: new THREE.MeshStandardMaterial({ color: 0x3a3e44, metalness: 0.55, roughness: 0.55, map: dk.map, bumpMap: dk.bump, bumpScale: 0.12 }),
+      dark: new THREE.MeshStandardMaterial({ color: 0x3a3e44, metalness: 0.55, roughness: 0.55, map: dk.map, bumpMap: dk.bump, bumpScale: 0.04 }),
       rubber: new THREE.MeshStandardMaterial({ color: 0x24262a, metalness: 0, roughness: 0.92 }),
       chrome: new THREE.MeshStandardMaterial({ color: 0xd8dde2, metalness: 1, roughness: 0.16 }),
       bell: new THREE.MeshStandardMaterial({ map: ht.map, metalness: 0.85, roughness: 0.34, side: THREE.DoubleSide }),
@@ -37,7 +37,7 @@ const Bot = (() => {
     };
     return base;
   }
-  function coat(color, worn = 1) { const m = mats(); return new THREE.MeshStandardMaterial({ color, map: m.coat.map, bumpMap: m.coat.bump, bumpScale: 0.12 * worn, metalness: 0.15, roughness: 0.5 }); }
+  function coat(color, worn = 1) { const m = mats(); return new THREE.MeshStandardMaterial({ color, map: m.coat.map, bumpMap: m.coat.bump, bumpScale: 0.05 * worn, metalness: 0.2, roughness: 0.42 }); }
 
   // ---------- the LED face ----------
   const GW = 32, GH = 20, PX = 6;
@@ -109,13 +109,14 @@ const Bot = (() => {
     const shinL = 0.34 * legL, thighL = 0.32 * legL, footH = 0.1, hipY = footH + shinL + thighL + 0.02;
     body.position.y = hipY;
     // pelvis + waist
-    M(rbox(0.38, 0.16, 0.28, 0.06, 3), m.dark, 0, 0.02, 0, body);
+    M(rbox(0.38, 0.16, 0.28, 0.025, 2), m.dark, 0, 0.02, 0, body);
     const torso = G(body, 0, 0.1, 0);
     M(cyl(0.12, 0.14, 0.12, 16), m.steel, 0, 0.04, 0, torso); // waist joint
-    const chest = M(rbox(0.6 * (o.wide || 1), 0.5, 0.42, 0.12, 4), paintM, 0, 0.34, 0, torso);
+    const chest = M(rbox(0.6 * (o.wide || 1), 0.5, 0.42, 0.035, 2), paintM, 0, 0.34, 0, torso);
     // trim band and chest plate with the fuel gauge (shows how much fuel you've gathered in this world)
-    M(rbox(0.62 * (o.wide || 1), 0.07, 0.44, 0.03, 2), trimM, 0, 0.16, 0, torso);
-    M(rbox(0.3, 0.24, 0.06, 0.03, 2), m.bezel, 0, 0.38, 0.2, torso);
+    M(rbox(0.62 * (o.wide || 1), 0.07, 0.44, 0.012, 1), m.dark, 0, 0.16, 0, torso);
+    M(rbox(0.3, 0.24, 0.06, 0.012, 1), m.bezel, 0, 0.38, 0.2, torso);
+    for (const [sx, sy] of [[-0.125, 0.1], [0.125, 0.1], [-0.125, -0.1], [0.125, -0.1]]) M(cyl(0.012, 0.012, 0.012, 6), m.steel, sx, 0.38 + sy, 0.234, torso).rotation.x = Math.PI / 2;
     const gaugeBack = M(new THREE.PlaneGeometry(0.22, 0.16), m.gaugeBack, 0, 0.38, 0.238, torso);
     const fuel = M(new THREE.PlaneGeometry(0.22, 0.16), m.glassFuel.clone(), 0, 0.38, 0.242, torso); fuel.castShadow = false;
     for (const x of [-0.11, 0.11]) M(cyl(0.012, 0.012, 0.2, 6), m.chrome, x, 0.38, 0.235, torso);
@@ -132,20 +133,24 @@ const Bot = (() => {
     if (kind === 'thruster' || kind === 'box' || kind === 'tall') {
       if (kind === 'tall') { hw = 0.46; hh = 0.56; } if (kind === 'box') { hw = 0.56; hh = 0.4; }
       if (kind === 'thruster') {
-        // a round engine casing with cooling ribs; the screen sits in a flat panel on the front
-        const prof = [[0, 0], [0.24, 0], [0.3, 0.03], [0.33, 0.1], [0.34, 0.24], [0.33, 0.38], [0.29, 0.45], [0.2, 0.49], [0, 0.5]];
-        const cas = M(lathe(prof, 36), paintM, 0, 0, 0, head); cas.scale.z = 0.85; hh = 0.5;
-        for (const y of [0.06, 0.42]) { const rb = M(new THREE.TorusGeometry(0.33, 0.022, 8, 36), trimM, 0, y, 0, head); rb.rotation.x = Math.PI / 2; rb.scale.y = 0.85; }
-        M(rbox(hw * 0.84, hh * 0.66, 0.1, 0.04, 3), trimM, 0, hh * 0.5, 0.25, head);
+        // an engine casing: a short steel drum with chamfered rims, two bolted bands and a filler cap on top
+        const prof = [[0, 0], [0.27, 0], [0.3, 0.015], [0.31, 0.045], [0.31, 0.455], [0.3, 0.485], [0.25, 0.5], [0, 0.5]];
+        const cas = M(lathe(prof, 40), paintM, 0, 0, 0, head); cas.scale.z = 0.9; hh = 0.5;
+        for (const y of [0.075, 0.425]) {
+          const band = M(cyl(0.318, 0.318, 0.04, 40, 1, true), m.dark, 0, y, 0, head); band.scale.z = 0.9;
+          for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2 + 0.22; if (Math.abs(Math.sin(a)) < 0.12 && Math.cos(a) > 0) continue; M(sph(0.011, 6), m.steel, Math.sin(a) * 0.322, y, Math.cos(a) * 0.322 * 0.9, head); }
+        }
+        M(cyl(0.07, 0.08, 0.05, 6), m.dark, 0, 0.52, -0.05, head); M(cyl(0.05, 0.05, 0.03, 16), m.steel, 0, 0.555, -0.05, head);
       } else {
         M(rbox(hw, hh, 0.5, 0.13, 4), paintM, 0, hh / 2, 0, head);
         M(rbox(hw + 0.02, 0.06, 0.52, 0.03, 2), trimM, 0, hh - 0.02, 0, head);
       }
       // screen: bezel + glowing display
-      M(rbox(hw * 0.76, hh * 0.58, 0.06, 0.028, 3), m.bezel, 0, hh * 0.5, kind === 'thruster' ? 0.29 : 0.24, head);
+      M(rbox(hw * 0.76, hh * 0.58, kind === 'thruster' ? 0.13 : 0.06, kind === 'thruster' ? 0.014 : 0.028, kind === 'thruster' ? 1 : 3), m.bezel, 0, hh * 0.5, kind === 'thruster' ? 0.235 : 0.24, head);
+      if (kind === 'thruster') for (const [sx, sy] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) M(cyl(0.013, 0.013, 0.012, 6), m.steel, sx * hw * 0.35, hh * 0.5 + sy * hh * 0.25, 0.302, head).rotation.x = Math.PI / 2;
       const c = document.createElement('canvas'); c.width = GW * PX; c.height = GH * PX; const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
       const sm = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 1.25, roughness: 0.12, metalness: 0.1 });
-      screen = M(new THREE.PlaneGeometry(hw * 0.68, hh * 0.5), sm, 0, hh * 0.5, kind === 'thruster' ? 0.323 : 0.282, head); screen.castShadow = false; screen.userData = { c, t, ctx: c.getContext('2d'), expr: '', faceId: '' };
+      screen = M(new THREE.PlaneGeometry(hw * 0.64, hh * 0.46), sm, 0, hh * 0.5, kind === 'thruster' ? 0.302 : 0.282, head); screen.castShadow = false; screen.userData = { c, t, ctx: c.getContext('2d'), expr: '', faceId: '' };
       // side intakes: little fans in rings
       for (const sx of [-1, 1]) {
         const ear = G(head, sx * (kind === 'thruster' ? 0.33 : hw / 2 + 0.01), hh * 0.5, -0.02); ear.rotation.z = sx * Math.PI / 2;
@@ -155,7 +160,7 @@ const Bot = (() => {
       }
       if (kind === 'thruster') {
         // the thruster: a collar and a bell nozzle at the back of the head, pointing down and back
-        nozzle = G(head, 0, hh * 0.5, -0.27); nozzle.rotation.x = 1.05;
+        nozzle = G(head, 0, hh * 0.5, -0.27); nozzle.rotation.x = 1.05; nozzle.scale.setScalar(1.15);
         M(cyl(0.13, 0.15, 0.08, 24), m.dark, 0, 0.0, 0, nozzle); M(new THREE.TorusGeometry(0.135, 0.02, 8, 24), m.chrome, 0, 0.04, 0, nozzle).rotation.x = Math.PI / 2;
         M(lathe([[0.11, 0.02], [0.09, -0.05], [0.11, -0.12], [0.17, -0.25], [0.25, -0.38], [0.26, -0.39]], 32), m.bell, 0, 0, 0, nozzle);
         // the flame: two nested cones, white-hot inside, orange-blue outside; scaled by thrust
@@ -181,11 +186,11 @@ const Bot = (() => {
     const arms = [];
     for (const sx of [-1, 1]) {
       const sh = G(torso, sx * (0.33 * (o.wide || 1)), 0.5, 0);
-      M(sph(0.085, 14), m.steel, 0, 0, 0, sh); M(rbox(0.16, 0.12, 0.2, 0.05, 2), paintM, sx * 0.02, 0.03, 0, sh); // shoulder cap
+      M(sph(0.085, 14), m.steel, 0, 0, 0, sh); M(rbox(0.16, 0.12, 0.2, 0.018, 1), paintM, sx * 0.02, 0.03, 0, sh); // shoulder cap
       const up = G(sh, sx * 0.03, -0.02, 0);
       M(cyl(0.05, 0.045, 0.22 * aL, 12), m.dark, 0, -0.11 * aL, 0, up);
       const el = G(up, 0, -0.23 * aL, 0); M(sph(0.055, 12), m.steel, 0, 0, 0, el);
-      M(rbox(0.11, 0.24 * aL, 0.11, 0.04, 2), trimM, 0, -0.12 * aL, 0, el);
+      M(rbox(0.11, 0.24 * aL, 0.11, 0.016, 1), trimM, 0, -0.12 * aL, 0, el);
       const hand = G(el, 0, -0.26 * aL, 0);
       M(rbox(0.09, 0.07, 0.08, 0.025, 2), m.dark, 0, -0.02, 0, hand);
       const fingers = [];
@@ -197,12 +202,12 @@ const Bot = (() => {
     for (const sx of [-1, 1]) {
       const hip = G(body, sx * 0.12, -0.02, 0);
       M(sph(0.075, 12), m.steel, 0, 0, 0, hip);
-      M(rbox(0.14, thighL, 0.15, 0.05, 2), paintM, 0, -thighL / 2, 0, hip);
+      M(rbox(0.14, thighL, 0.15, 0.018, 1), paintM, 0, -thighL / 2, 0, hip);
       const knee = G(hip, 0, -thighL, 0); M(sph(0.07, 12), m.steel, 0, 0, 0, knee);
       M(rbox(0.12, 0.08, 0.04, 0.02, 2), m.dark, 0, 0, 0.065, knee); // knee guard
       M(cyl(0.055, 0.045, shinL, 12), m.dark, 0, -shinL / 2, 0, knee);
       const ankle = G(knee, 0, -shinL, 0);
-      M(rbox(0.16, footH, 0.28, 0.04, 2), trimM, 0, -footH / 2 + 0.01, 0.04, ankle);
+      M(rbox(0.16, footH, 0.28, 0.016, 1), trimM, 0, -footH / 2 + 0.01, 0.04, ankle);
       M(rbox(0.17, 0.03, 0.29, 0.012, 1), m.rubber, 0, -footH + 0.02, 0.04, ankle);
       legs.push({ hip, knee, ankle, sx });
     }
