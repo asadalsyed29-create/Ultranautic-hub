@@ -38,7 +38,7 @@
   let me = null; // the robot
   const cam = { yaw: PI, pitch: 0.32, dist: 6.6, auto: 0 };
   const mk = () => S ? S.mk : 1;
-  const hoverMax = () => mk() >= 2 ? 2.4 : 1.25, maxJumps = () => mk() >= 3 ? 3 : 2;
+  const hoverMax = () => mk() >= 2 ? 5 : 3, maxJumps = () => mk() >= 3 ? 3 : 2;
   const wst = () => S.worlds[w];
   function area(id) { const st = wst(); if (!st.areas[id]) st.areas[id] = { open: false, done: false, core: false, prog: {} }; return st.areas[id]; }
   const side = id => wst().side[id] || '';
@@ -317,7 +317,7 @@
       else if (p.jumps < maxJumps() && !(p.carry && p.carry.heavy)) { p.vy = 14; p.jumps = Math.max(2, p.jumps + 1); p.burst = 0.5; Sound.play('burst', 0.9, 0.95 + Math.random() * 0.1); puff(6); Bot.show(me, 'focus', 0.6); }
     }
     // the Hover button: hold it in the air to float on the head thruster until the thruster bar runs out
-    if (!p.onGround && hoverHeld && p.vy < 0.5 && p.hover > 0 && !(p.carry && p.carry.heavy)) { p.vy = Math.max(p.vy, -1.1); p.vy += (-0.3 - p.vy) * Math.min(1, dt * 7); p.hover -= dt; thrust = 0.75; p.hovering = true; } else p.hovering = false;
+    if (!p.onGround && hoverHeld && p.vy < 0.5 && p.hover > 0 && !(p.carry && p.carry.heavy)) { p.vy = Math.max(p.vy, 0); p.hover -= dt; thrust = 0.75; p.hovering = true; } else p.hovering = false;
     // walls: push into one in the air to scramble up it for a moment, then you slide back down it
     const intoWall = !p.hang && !p.diving && !p.onGround && p.wall && il > 0.3 && (dx * p.wall[0] + dz * p.wall[1]) / Math.max(il, 1e-3) < -0.5 && !(p.carry && p.carry.heavy);
     if (intoWall && !p.hovering) {
@@ -335,7 +335,7 @@
     p.dashCd -= dt; if (p.burst > 0) { p.burst -= dt; thrust = Math.max(thrust, 1); }
     if (p.dashT > 0) thrust = Math.max(thrust, 0.9);
     p.thrust += (thrust - p.thrust) * Math.min(1, dt * 14);
-    if (p.hang) p.vy = 0; else if (!p.onGround || p.vy > 0) p.vy -= (p.dashT > 0 ? 8 : p.wallSlide ? 6 : 25) * dt; else p.vy = -2;
+    if (p.hang || p.hovering) { if (p.hang) p.vy = 0; else p.vy = Math.max(0, p.vy - 25 * dt); } else if (!p.onGround || p.vy > 0) p.vy -= (p.dashT > 0 ? 8 : p.wallSlide ? 6 : 25) * dt; else p.vy = -2;
     p.vy = Math.max(p.vy, -30);
     // warm updrafts (the Windshaft's vents)
     for (const f of W.fans) if (f.zone === zone && (p.x - f.x) ** 2 + (p.z - f.z) ** 2 < f.r * f.r && p.y > f.y0 - 0.5 && p.y < f.y1) { p.vy = Math.min(p.vy + 46 * dt, 8.5); p.hover = Math.max(p.hover, hoverMax() * 0.5); thrust = Math.max(thrust, 0.2); }
