@@ -7133,7 +7133,7 @@ function editorStart(mode) {
 })();
 
 /* ================= Studio Prism: shell (name, storage, tool rail) ================= */
-const STUDIO_VER = 23;
+const STUDIO_VER = 24;
 document.title = 'Studio Prism';
 Object.assign(ICONS, {
   shape: 'M4 4h7v7H4zM17.5 4.5l3.5 6h-7zM17.5 20a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM4 14h7v6H4z',
@@ -11219,14 +11219,14 @@ function s3AddHubModel(rec) {
 }
 // File > Add a model from Browse Models: the models you took in the hub
 async function s3HubModelPicker() {
-  let L = []; try { L = (await hubmShelf()).filter(r => r.hub && r.spec).sort((a, b) => b.date - a.date); } catch (e) { }
-  const body = h('div');
-  if (!L.length) body.append(h('div', { class: 'hint' }, 'No models yet. Open the hub\'s Models tab, pick a model and tap Studio Prism 3D Model.'));
+  let L = []; try { L = (await hubmShelf()).filter(r => r.spec).sort((a, b) => b.date - a.date); } catch (e) { }
+  const body = h('div', null, h('div', { class: 'hint' }, 'Models you saved in BuildX or the mod editor, took from Browse Models in the hub, or sent from here to BuildX. Tap one to add it.'));
+  if (!L.length) body.append(h('div', { class: 'hint' }, 'No models yet. Open the hub\'s Models tab and pick a model, or save one in BuildX\'s Explorer > Models.'));
   let m_;
   for (const r of L) body.append(h('div', { class: 'opt', style: { display: 'flex', alignItems: 'center', gap: '10px' }, onclick: () => { m_.close(); s3AddHubModel(r); } },
     r.thumb ? h('img', { src: r.thumb, alt: '', style: { width: '48px', height: '48px', objectFit: 'cover', flex: 'none' } }) : h('span', { style: { width: '48px', height: '48px', flex: 'none', background: '#222' } }),
-    h('span', null, h('b', null, r.name), h('div', { class: 'hint', style: { margin: 0 } }, (r.by ? 'by ' + r.by + ', ' : '') + (r.parts | 0) + ' parts'))));
-  m_ = modal('Add a model from Browse Models', body, [{ l: 'Close' }], { width: 460 });
+    h('span', null, h('b', null, r.name), h('div', { class: 'hint', style: { margin: 0 } }, (r.mine ? 'Saved by you, ' : r.hub ? 'From Browse Models, ' : 'Sent from Studio Prism, ') + (r.by ? 'by ' + r.by + ', ' : '') + (r.parts | 0) + ' parts'))));
+  m_ = modal('Model storage', body, [{ l: 'Close' }], { width: 460 });
 }
 // Object panel: which models the part is in, and its Hashline code (it runs when the part is in a BuildX game)
 s3PObj = (orig => function (b, o) {
@@ -11273,7 +11273,7 @@ async function s3PublishModel() {
 s3FileMenu = (orig => function (anchor) {
   orig.apply(this, arguments); const list = $('.phmenu', curPop && curPop.el || document); if (!list) return;
   list.prepend(h('div', { class: 'opt', onclick: () => { closePop(); s3PublishModel(); } }, 'Publish to Browse Models'));
-  list.prepend(h('div', { class: 'opt', onclick: () => { closePop(); s3HubModelPicker(); } }, 'Add a model from Browse Models'));
+  list.prepend(h('div', { class: 'opt', onclick: () => { closePop(); s3HubModelPicker(); } }, 'Model storage (add a saved model)'));
 })(s3FileMenu);
 s3SendMenu = (orig => function () { orig.apply(this, arguments); const g = [...$$('.modal .ebigs')].pop(); if (!g) return; g.append(h('button', { class: 'ebig', onclick: () => { const bg = g.closest('.modal-bg'); if (bg) bg.remove(); s3PublishModel(); } }, h('span', { html: icon('cube3') }), h('b', null, 'Browse Models'), h('small', null, 'Publish it in the hub for everyone'))); })(s3SendMenu);
 
