@@ -111,7 +111,7 @@ void main(){
   float d=max(dot(n,uSun),0.0);
   if(uToon>0.5)d=smoothstep(0.02,0.12,d)*0.55+smoothstep(0.48,0.6,d)*0.45;
   vec3 light=mix(uGround,uSky,n.y*0.5+0.5)+uSunC*d;
-  for(int i=0;i<8;i++){float r=uL[i].w;if(r<=0.0)break;vec3 dv=uL[i].xyz-vR;{float k=max(0.0,1.0-length(dv)/r);light+=uLC[i]*k*k*(0.35+0.65*max(dot(n,normalize(dv)),0.0));}}
+  for(int i=0;i<8;i++){vec4 Li=uL[i];float r=Li.w;if(r<=0.0)break;vec3 dv=Li.xyz-vR;float d2=dot(dv,dv);if(d2<r*r){float dl=sqrt(d2);float k=1.0-dl/r;light+=uLC[i]*k*k*(0.35+0.65*max(dot(n,dv/max(dl,1e-4)),0.0));}}
   vec3 c=vC.rgb*uTint;vec3 vd=normalize(-vR);
   if(uTex>0.5)c=detail(c,n,length(vR));
   float sp=pow(max(dot(reflect(-uSun,n),vd),0.0),24.0)*uSpec*length(uSunC);

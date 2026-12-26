@@ -2350,6 +2350,7 @@
       ['No clouds', () => { lp.m = g.maxClouds; g.maxClouds = 1; g.cloudFresh = true; }, () => { g.maxClouds = lp.m; g.cloudFresh = true; }],
       ['Half sharpness', () => { lp.s = g.scale; g.scale = (g.scale || 1) * 0.5; g.resize(); }, () => { g.scale = lp.s; g.resize(); }],
       ['Nothing drawn', () => { LAGT.noDraw = true; }, () => { LAGT.noDraw = false; }],
+      ['Everything again', () => {}, () => {}], // phones slow down as they warm up: this shows how much
     ];
     for (const [name, off, on] of tests) { box.textContent = 'Lag test: ' + name + '...\n' + lines.join('\n'); try { off(); } catch (e) {} const f = await fps(); try { on(); } catch (e) {} lines.push(name.padEnd(20) + f.toFixed(1) + ' fps'); }
     lines.push((x.R ? x.R.getContext().getParameter(x.R.getContext().VIEWPORT).slice(2).join('x') : '') + ' · ' + (Math.round((g.scale || 1) * 100)) + '% sharp · tap to close');

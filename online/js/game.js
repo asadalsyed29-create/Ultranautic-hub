@@ -687,7 +687,8 @@ class Game {
     if (this.shipHook) this.shipHook.lights(addL);
     L.sort((a, b) => a[3] - b[3]);
     const lp = new Float32Array(32), lc = new Float32Array(24), lk = this.cave || inSt || (typeof Flight !== 'undefined' && Flight.inside) ? 1 : Math.min(1, o.dark / 0.45) * 0.85 + 0.15;
-    L.slice(0, this.noLamps ? 0 : this.maxLights || 8).forEach((l, i) => { lp.set([l[0][0] - c.eye[0], l[0][1] - c.eye[1], l[0][2] - c.eye[2], l[1]], i * 4); lc.set(l[2].map(v => v * lk), i * 3); });
+    // phones by day: lamps only glow faintly, so just the 3 nearest are worked out per pixel
+    L.slice(0, this.noLamps ? 0 : lk < 0.5 && this.maxLights ? Math.min(3, this.maxLights) : this.maxLights || 8).forEach((l, i) => { lp.set([l[0][0] - c.eye[0], l[0][1] - c.eye[1], l[0][2] - c.eye[2], l[1]], i * 4); lc.set(l[2].map(v => v * lk), i * 3); });
     const tanY = Math.tan(this.fov / 2);
     G.begin({ proj, view, focus: c.target, vp: this.vp, eye: c.eye, sun: sun.map(v => v / sl), sunC, sky: amb, ground: gnd, fog, fogD, time: t, horizon: hor, zenith: zen, right: rt, up, fwd: f, tanX: tanY * this.w / this.h, tanY, lp, lc, night, sunDisc: sd.map(v => v / sdl), sunCol: L3([1, 0.95, 0.8], [1, 0.55, 0.3], dusk), pls });
     G.clear(fog);
