@@ -263,7 +263,7 @@ body.playing.ctrl.ctrl-seated.mob #jumpb,body.playing.ctrl.ctrl-jumpoff.mob #jum
 #cmdfilt{display:flex;gap:4px;overflow-x:auto;padding:0 7px 6px;flex-wrap:nowrap;scrollbar-width:none}#cmdfilt::-webkit-scrollbar{display:none}#cmdfilt button{flex:none;font-size:11px;padding:4px 9px;border-radius:999px;border:1px solid var(--ln);background:var(--pn2);color:var(--tx);cursor:pointer}#cmdfilt button.on{background:var(--ac);border-color:var(--ac);color:#fff}
 /* tools the Explorer already has (right-click / long-press menu, Group into a model, Properties) */
 #b_anchor,#b_collide,#b_group,#b_ungroup,#b_dup,#b_del{display:none!important}
-#b_hspace{align-self:stretch;min-width:40px;justify-content:center;font-weight:600}
+#b_hspace,#b_smode{align-self:stretch;min-width:40px;justify-content:center;font-weight:600}
 .aetools{display:flex;gap:5px;margin-bottom:6px}.aetools .tb{flex:1;justify-content:center}
 .aeval{display:flex;justify-content:space-between;font-size:12px;padding:3px 2px;border-bottom:1px solid var(--ln)}.aeval span{color:var(--mu,#9aa3b2)}.aeval b{font-weight:600;font-variant-numeric:tabular-nums}
 .aehelp{font-size:11.5px;color:var(--mu,#9aa3b2);margin:7px 2px;line-height:1.35}
@@ -296,6 +296,7 @@ body.playing.ctrl.ctrl-seated.mob #jumpb,body.playing.ctrl.ctrl-jumpoff.mob #jum
   <button class="tb" data-tool="select" title="Select (1)">🖱️<span class="lbl"> Select</span></button>
   <button class="tb" data-tool="move" title="Move (2)">✥<span class="lbl"> Move</span></button>
   <button class="tb" data-tool="scale" title="Scale (3)">⤡<span class="lbl"> Scale</span></button>
+  <button class="tb" id="b_smode" title="Stretch = the size handles stretch along one side. Scale = they make it bigger or smaller evenly. Works on models too.">Stretch</button>
   <button class="tb" data-tool="rotate" title="Rotate (4)">⟳<span class="lbl"> Rotate</span></button>
   <button class="tb" id="b_hspace" title="D = handles follow the part's rotation. G = handles stay straight with the world.">D</button>
   <select class="tb" id="snapsel" title="Move snap"><option value="0">Snap off</option><option value="0.2">0.2</option><option value="0.5">0.5</option><option value="1" selected>Snap 1</option><option value="2">2</option><option value="4">4</option></select>
@@ -693,28 +694,34 @@ function partMatrix(p){/* p: {Position,Orientation,Size} or runtime state */retu
 let G=null;/* the running game (play mode) */
 function obbOfSt(st){const R=eulerR(st.Orientation);const h=st.Size.map(v=>Math.abs(v)/2);const B={c:st.Position,ax:R,h};
  /* real shapes for collisions: balls are round, wedges and corner wedges are ramps (not boxes) */
- if(st.Shape==='Ball')B.sph=Math.min(h[0],h[1],h[2]);
+ if(st.Shape==='Ball'){const mn=Math.min(h[0],h[1],h[2]),mx=Math.max(h[0],h[1],h[2]);if(mx-mn<=mx*1e-3)B.sph=mn;else{B.el=1;B.h=h.map(v=>Math.max(v,1e-3));}}/* a stretched ball is an ellipsoid */
  else if(st.Shape==='Wedge'||st.Shape==='CornerWedge'){const W=st.Shape==='Wedge';const hs=h.map(v=>Math.max(v,1e-4));
   B.lp=(W?[[0,1,-1]]:[[0,1,-1],[-1,1,0]]).map(a=>norm([a[0]/hs[0],a[1]/hs[1],a[2]/hs[2]]));B.excl=W?['+1','-2']:['+1','-0','-2'];
   B.vtx=W?[[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,1],[1,1,1],[-1,1,1]]:[[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,1],[1,1,1]];}
  return B;}
+/* stretched balls (ellipsoids): closest point, ray hit, push-out and points on the surface */
+function elClosestL(l,h){let u=0;for(let i=0;i<3;i++)u+=(l[i]/h[i])**2;if(u<=1)return l.slice();const f=t=>{let s=0;for(let i=0;i<3;i++)s+=(l[i]*h[i]/(h[i]*h[i]+t))**2;return s-1;};let lo=0,hi=len(l)*Math.max(...h)+1;for(let k=0;k<40;k++){const m=(lo+hi)/2;if(f(m)>0)lo=m;else hi=m;}const t=(lo+hi)/2;return l.map((v,i)=>v*h[i]*h[i]/(h[i]*h[i]+t));}
+const EL_DIRS=[];for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(let c=-1;c<=1;c++)if(a||b||c)EL_DIRS.push(norm([a,b,c]));
 function toLoc(p,B){const r=sub(p,B.c);return [dot(B.ax[0],r),dot(B.ax[1],r),dot(B.ax[2],r)];}
 function toWld(l,B){return add(B.c,add(add(mul(B.ax[0],l[0]),mul(B.ax[1],l[1])),mul(B.ax[2],l[2])));}
-function closestOBB(p,B){if(B.sph){const d=sub(p,B.c),L=len(d);return L<=B.sph?p.slice():add(B.c,mul(d,B.sph/L));}
+function closestOBB(p,B){if(B.el)return toWld(elClosestL(toLoc(p,B),B.h),B);if(B.sph){const d=sub(p,B.c),L=len(d);return L<=B.sph?p.slice():add(B.c,mul(d,B.sph/L));}
  let l=toLoc(p,B);const cl=()=>{for(let i=0;i<3;i++)l[i]=clamp(l[i],-B.h[i],B.h[i]);};cl();
  if(B.lp){for(let it=0;it<8;it++){let ok=true;B.lp.forEach(n=>{const s=dot(n,l);if(s>1e-6){l=sub(l,mul(n,s));ok=false;}});cl();if(ok)break;}}
  return toWld(l,B);}
-function insideOBB(p,B,pad){pad=pad||0;if(B.sph)return len(sub(p,B.c))<=B.sph+pad;const l=toLoc(p,B);for(let i=0;i<3;i++)if(Math.abs(l[i])>B.h[i]+pad)return false;if(B.lp)for(const n of B.lp)if(dot(n,l)>pad)return false;return true;}
+function insideOBB(p,B,pad){pad=pad||0;if(B.el){const l=toLoc(p,B);let u=0;for(let i=0;i<3;i++)u+=(l[i]/(B.h[i]+pad))**2;return u<=1;}if(B.sph)return len(sub(p,B.c))<=B.sph+pad;const l=toLoc(p,B);for(let i=0;i<3;i++)if(Math.abs(l[i])>B.h[i]+pad)return false;if(B.lp)for(const n of B.lp)if(dot(n,l)>pad)return false;return true;}
 function rayOBB(o,d,B,maxT){
+ if(B.el){const lo=toLoc(o,B).map((v,i)=>v/B.h[i]),ld=[0,1,2].map(i=>dot(B.ax[i],d)/B.h[i]);const a=dot(ld,ld),b=dot(lo,ld),c=dot(lo,lo)-1;if(c<=0)return 0;if(b>0||a<1e-12)return null;const disc=b*b-a*c;if(disc<0)return null;const t=(-b-Math.sqrt(disc))/a;return t<=maxT?Math.max(0,t):null;}
  if(B.sph){const m=sub(o,B.c),b=dot(m,d),c=dot(m,m)-B.sph*B.sph;if(c<=0)return 0;if(b>0)return null;const disc=b*b-c;if(disc<0)return null;const t=-b-Math.sqrt(disc);return t<=maxT?Math.max(0,t):null;}
  let t0=0,t1=maxT;const lo=toLoc(o,B),ld=[dot(B.ax[0],d),dot(B.ax[1],d),dot(B.ax[2],d)];
  for(let i=0;i<3;i++){const e=lo[i],f=ld[i];if(Math.abs(f)<1e-9){if(Math.abs(e)>B.h[i])return null;continue;}
   let a=(-B.h[i]-e)/f,b=(B.h[i]-e)/f;if(a>b){const t=a;a=b;b=t;}t0=Math.max(t0,a);t1=Math.min(t1,b);if(t0>t1)return null;}
  if(B.lp)for(const n of B.lp){const no=dot(n,lo),nd=dot(n,ld);if(Math.abs(nd)<1e-9){if(no>0)return null;continue;}const t=-no/nd;if(nd>0)t1=Math.min(t1,t);else t0=Math.max(t0,t);if(t0>t1)return null;}
  return t0;}
-function boxCorners(B){if(B.sph)return [];const V=B.vtx||[0,1,2,3,4,5,6,7].map(i=>[i&1?1:-1,i&2?1:-1,i&4?1:-1]);return V.map(s=>toWld([s[0]*B.h[0],s[1]*B.h[1],s[2]*B.h[2]],B));}
+function boxCorners(B){if(B.sph)return [];if(B.el)return EL_DIRS.map(u=>toWld([u[0]*B.h[0],u[1]*B.h[1],u[2]*B.h[2]],B));const V=B.vtx||[0,1,2,3,4,5,6,7].map(i=>[i&1?1:-1,i&2?1:-1,i&4?1:-1]);return V.map(s=>toWld([s[0]*B.h[0],s[1]*B.h[1],s[2]*B.h[2]],B));}
 /* penetration of point p inside shape B: returns {n,depth} (n points out of B) */
-function penOBB(p,B){if(B.sph){const d=sub(p,B.c),L=len(d);if(L>B.sph)return null;return {n:L>1e-6?mul(d,1/L):[0,1,0],depth:B.sph-L};}
+function penOBB(p,B){if(B.el){const l=toLoc(p,B),h=B.h;const u=Math.hypot(l[0]/h[0],l[1]/h[1],l[2]/h[2]);if(u>1)return null;if(u<1e-6)return {n:B.ax[1].slice(),depth:h[1]};
+  const nl=norm([l[0]/(h[0]*h[0]),l[1]/(h[1]*h[1]),l[2]/(h[2]*h[2])]);const sp=mul(l,1/u);const depth=Math.max(0,dot(sub(sp,l),nl));return {n:norm(add(add(mul(B.ax[0],nl[0]),mul(B.ax[1],nl[1])),mul(B.ax[2],nl[2]))),depth};}
+ if(B.sph){const d=sub(p,B.c),L=len(d);if(L>B.sph)return null;return {n:L>1e-6?mul(d,1/L):[0,1,0],depth:B.sph-L};}
  const l=toLoc(p,B);let best=1e9,n=null;for(let i=0;i<3;i++){const pen=B.h[i]-Math.abs(l[i]);if(pen<0)return null;const sg=l[i]>=0?1:-1;
   if(B.excl&&B.excl.includes((sg>0?'+':'-')+i))continue;if(pen<best){best=pen;n=mul(B.ax[i],sg);}}
  if(B.lp)for(const q of B.lp){const s=dot(q,l);if(s>0)return null;if(-s<best){best=-s;n=norm(add(add(mul(B.ax[0],q[0]),mul(B.ax[1],q[1])),mul(B.ax[2],q[2])));}}
@@ -723,7 +730,7 @@ function penOBB(p,B){if(B.sph){const d=sub(p,B.c),L=len(d);if(L>B.sph)return nul
 function makeBody(o){/* o: runtime part */const st=o.st;const V=st.Size[0]*st.Size[1]*st.Size[2]*(st.Shape==='Ball'?0.52:1);o.mass=o.massSet||Math.max(0.05,V*(st.Density||0.7)*(o.f.heavy?8:o.f.light?0.15:1));
  const s2=st.Size.map(v=>v*v);o.invI=1/(o.mass*(s2[0]+s2[1]+s2[2])/12);o.R=eulerR(st.Orientation);o.vel=o.vel||[0,0,0];o.w=o.w||[0,0,0];o.sleep=0;}
 function makeDynamic(P){if(!P||P.kind!=='part'||!P.alive)return false;if(!P.dyn||!P.mass){P.dyn=true;makeBody(P);}P.kv=null;P.sleep=0;P.wake=1;if(G&&!G.bodies.includes(P))G.bodies.push(P);P.brad=len(P.st.Size)/2;return true;}
-function bodyShape(o){const st=o.st;return st.Shape==='Ball'?{sphere:true,c:st.Position,r:Math.min(...st.Size)/2}:{c:st.Position,ax:o.R||eulerR(st.Orientation),h:st.Size.map(v=>Math.abs(v)/2)};}
+function bodyShape(o){const st=o.st;if(st.Shape==='Ball'){const h=st.Size.map(v=>Math.max(Math.abs(v)/2,1e-3)),mn=Math.min(...h),mx=Math.max(...h);if(mx-mn>mx*1e-3)return {el:1,c:st.Position,ax:o.R||eulerR(st.Orientation),h};}return st.Shape==='Ball'?{sphere:true,c:st.Position,r:Math.min(...st.Size)/2}:{c:st.Position,ax:o.R||eulerR(st.Orientation),h:st.Size.map(v=>Math.abs(v)/2)};}
 function applyImpulse(o,J,r){if(!o||!o.dyn)return;o.vel=add(o.vel,mul(J,1/o.mass));o.w=add(o.w,mul(cross(r,J),o.invI));o.sleep=0;}
 function velAt(o,r){if(!o||!o.dyn)return o&&o.kv?o.kv:[0,0,0];return add(o.vel,cross(o.w,r));}
 function resolveContact(a,b,p,n,depth){/* a dynamic, b static or dynamic; n points from b to a */const ra=sub(p,a.st.Position),rb=b&&b.dyn?sub(p,b.st.Position):[0,0,0];
@@ -1808,6 +1815,18 @@ function bboxOf(objs){let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];objs.forEach(o=>{
 /* ---------- overlay ---------- */
 let HANDLES=[];
 /* D / G handles: D = handles follow the part's rotation (the first part picked), G = handles stay straight with the world */
+/* Stretch / Scale button next to the Scale tool: Stretch = the size handles stretch along one side, Scale = bigger or smaller evenly. Both work on several parts and models (the whole group stretches or scales) */
+let sizeMode=(()=>{try{return localStorage.getItem('buildx-smode')==='Scale'?'Scale':'Stretch';}catch(e){return 'Stretch';}})();
+function groupResize(drag,h,amt){const hd=h.dir||[0,0,0].map((_,k)=>k===h.ax?1:0);const d=mul(hd,h.sg||1);
+ if(!drag.ext){let mn=1e9,mx=-1e9;drag.start.forEach(s=>{let pts;if(s.o.cls==='Bot'){const sc=s.p.Scale||1;const c=add(s.p.Position,[0,2.5*sc,0]);pts=[-1,1].flatMap(a=>[-1,1].flatMap(b=>[-1,1].map(e=>add(c,[a*1.5*sc,b*2.5*sc,e*0.6*sc]))));}
+   else{const B=obbOfSt(s.p);pts=B.sph?[add(B.c,mul(d,B.sph)),add(B.c,mul(d,-B.sph))]:boxCorners(B);if(B.el||B.tm||B.ld){const e=[0,1,2].reduce((t,i)=>t+Math.abs(dot(B.ax[i],d))*B.h[i],0);pts=[add(B.c,mul(d,e)),add(B.c,mul(d,-e))];}}
+   pts.forEach(q=>{const v=dot(q,d);if(v<mn)mn=v;if(v>mx)mx=v;});});drag.ext=[mn,Math.max(1e-3,mx-mn)];}
+ const [mn,L]=drag.ext;const k=Math.max(0.2/L,(L+amt)/L);
+ drag.start.forEach(s=>{const rel=dot(s.p.Position,d)-mn;
+  if(sizeMode==='Scale'){/* keep the far side still, grow evenly from it */const c=drag.bb?drag.bb.c:s.p.Position;const A=add(c,mul(d,mn-dot(c,d)));s.o.props.Position=add(A,mul(sub(s.p.Position,A),k));
+   if(s.o.cls==='Bot')s.o.props.Scale=Math.round((s.p.Scale||1)*k*1000)/1000;else if(s.p.Size)s.o.props.Size=s.p.Size.map(v=>Math.max(0.05,Math.round(v*k*1000)/1000));}
+  else{s.o.props.Position=add(s.p.Position,mul(d,rel*(k-1)));
+   if(s.o.cls==='Part'&&s.p.Size){const R=eulerR(s.p.Orientation||[0,0,0]);s.o.props.Size=s.p.Size.map((v,i)=>{const c=dot(R[i],d);return Math.max(0.05,Math.round(v*(1+(k-1)*c*c)*1000)/1000);});}}});}
 let handleSpace=(()=>{try{return localStorage.getItem('buildx-hspace')==='G'?'G':'D';}catch(e){return 'D';}})();
 function handleFrame(objs,bb){const W={ax:[[1,0,0],[0,1,0],[0,0,1]],s:bb.s};if(handleSpace!=='D')return W;const p=objs.find(o=>o.cls==='Part'&&o.props.Orientation&&o.props.Size);if(!p)return W;const R=eulerR(p.props.Orientation);
  return {ax:[0,1,2].map(k=>norm(R[k])),s:objs.length===1?p.props.Size.slice():bb.s};}
@@ -2043,6 +2062,7 @@ view.addEventListener('pointermove',e=>{if(e.pointerId===joyId){let dx=e.clientX
   drag.start.forEach(s=>{s.o.props.Position=add(s.p.Position,d);});return;}
  if(drag.mode==='axis'||drag.mode==='scale'){const h=drag.h;const C=project(h.c),E=project(h.end);if(!C||!E)return;const sd=[E[0]-C[0],E[1]-C[1]];const sl=Math.hypot(...sd)||1;const pix=((x-drag.x)*sd[0]+(y-drag.y)*sd[1])/sl;const worldPerPix=len(sub(h.end,h.c))/sl;let amt=pix*worldPerPix;
   if(drag.mode==='axis'){amt=snapv(amt,snapMove);const hd=h.dir||[0,0,0].map((_,k)=>k===h.ax?1:0);drag.start.forEach(s=>{s.o.props.Position=add(s.p.Position,mul(hd,amt));});}
+  else if(sizeMode==='Scale'||drag.start.length>1){amt=snapv(amt,snapMove);groupResize(drag,h,amt);}
   else{amt=snapv(amt,snapMove);drag.start.forEach(s=>{if(s.o.cls!=='Part')return;const R=eulerR(s.p.Orientation);/* scale along the local axis most aligned with the world axis */const hd=h.dir||[0,0,0].map((_,k)=>k===h.ax?1:0);let best=0,bv=-1;for(let k=0;k<3;k++){const v=Math.abs(dot(R[k],hd));if(v>bv){bv=v;best=k;}}
    const sz=s.p.Size.slice();const ns=Math.max(0.2,sz[best]+amt);const grow=ns-sz[best];sz[best]=ns;s.o.props.Size=sz;const dir=mul(R[best],h.sg*Math.sign(dot(R[best],hd)||1));s.o.props.Position=add(s.p.Position,mul(dir,grow/2));});}return;}
  if(drag.mode==='rot'){const h=drag.h;const C=project(h.c);if(!C)return;const a0=Math.atan2(drag.y-C[1],drag.x-C[0]),a1=Math.atan2(y-C[1],x-C[0]);let da=(a1-a0)/D2R;const axisDir=h.dir?h.dir.slice():[0,0,0].map((_,k)=>k===h.ax?1:0);const camSide=dot(sub(EYE,h.c),axisDir)>0?-1:1;da=snapv(da*camSide,snapRot);
@@ -2066,7 +2086,7 @@ function flyCam(dt){if(G&&!G.runOnly)return;const s=(keysDown.shift?120:45)*dt;c
 /* ---------- buttons ---------- */
 function togglePlay(){$('pmenu').classList.remove('open');if(G){stopPlay();renderGameMenu();}else{if(codeObj)closeCode();startPlay();}updateToolbar();}
 function bind(){$('playbtn').onclick=togglePlay;{const pm=$('playmenu');$('playmore').onclick=e=>{e.stopPropagation();pm.classList.toggle('open');};addEventListener('pointerdown',e=>{if(pm.classList.contains('open')&&!pm.contains(e.target)&&e.target!==$('playmore'))pm.classList.remove('open');},true);pm.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>{pm.classList.remove('open');if(G)return;window.bxPlayMode(b.dataset.pm);togglePlay();});}document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;updateToolbar();});
- {const hb=$('b_hspace');hb.textContent=handleSpace;hb.onclick=()=>{handleSpace=handleSpace==='D'?'G':'D';hb.textContent=handleSpace;try{localStorage.setItem('buildx-hspace',handleSpace);}catch(e){}};}$('b_undo').onclick=undo;$('b_redo').onclick=redo;$('b_dup').onclick=duplicateSel;$('b_del').onclick=deleteSel;$('b_group').onclick=groupSel;$('b_ungroup').onclick=ungroupSel;$('b_anchor').onclick=()=>toggleProp('Anchored');$('b_collide').onclick=()=>toggleProp('CanCollide');
+ {const sb=$('b_smode');sb.textContent=sizeMode;sb.onclick=()=>{sizeMode=sizeMode==='Stretch'?'Scale':'Stretch';sb.textContent=sizeMode;try{localStorage.setItem('buildx-smode',sizeMode);}catch(e){}};}{const hb=$('b_hspace');hb.textContent=handleSpace;hb.onclick=()=>{handleSpace=handleSpace==='D'?'G':'D';hb.textContent=handleSpace;try{localStorage.setItem('buildx-hspace',handleSpace);}catch(e){}};}$('b_undo').onclick=undo;$('b_redo').onclick=redo;$('b_dup').onclick=duplicateSel;$('b_del').onclick=deleteSel;$('b_group').onclick=groupSel;$('b_ungroup').onclick=ungroupSel;$('b_anchor').onclick=()=>toggleProp('Anchored');$('b_collide').onclick=()=>toggleProp('CanCollide');
  $('b_code').onclick=()=>{const o=byId(sel[0]);if(o&&(o.cls==='Part'||o.cls==='Bot'||o.cls==='Script'||o.cls==='Model'))openCode(o);else{const s=mk('Script',uniqueName('Script'),{},'Scripts','-- game script: runs when you press Play\n');S.items.push(s);expanded.Scripts=true;sel=[s.id];commit();refreshAll();openCode(s);}};
  $('b_multi').onclick=()=>{multiSel=!multiSel;$('b_multi').classList.toggle('on',multiSel);};
  $('snapsel').onchange=e=>{snapMove=parseFloat(e.target.value)||0;};$('rotsel').onchange=e=>{snapRot=parseFloat(e.target.value)||0;};
@@ -7875,6 +7895,7 @@ const T=[
  '- Move: drag the arrows to move along one direction.',
  '- Scale: drag the handles to make it bigger or smaller.',
  '- Rotate: drag the rings to turn it.',
+ '- Stretch / Scale button (next to Scale): on Stretch the size handles stretch it along one side. Tap it to switch to Scale: the handles make it bigger or smaller evenly, keeping its shape. Both work on models and on many picked parts too: the whole group stretches or scales together.',
  '- D / G button (next to Rotate): D means the handles follow the part\'s rotation, so a turned part moves and sizes along its own sides. Tap it to switch to G: the handles stay straight with the world however the part is turned.',
  '- Duplicate puts the copy in the same spot as the original, inside it. Move it away with the handles.',
  '- Snap: how far Move jumps each step (off, 0.2, 0.5, 1, 2, 4 studs).',
