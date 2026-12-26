@@ -1,8 +1,8 @@
 // Cosmic Coaster: plays offline from a saved copy; a new CACHE name downloads the new version
-const CACHE = 'space-tracks-v9';
+const CACHE = 'space-tracks-v10';
 const clean = r => r && r.redirected ? r.blob().then(b => new Response(b, { status: r.status, statusText: r.statusText, headers: r.headers })) : Promise.resolve(r);
 // Horizons's wardrobe (shared with Horizons, see hub/wardrobe.js)
-const SHARED = ['../online/js/gl.js?v=w1', '../online/js/custom.js?v=w1', '../online/js/models.js?v=w1', '../online/js/fx.js?v=w1', '../hub/wardrobe.js?v=2', '../hub/perf3d.js?v=1'];
+const SHARED = ['../online/js/gl.js?v=w1', '../online/js/custom.js?v=w1', '../online/js/models.js?v=w1', '../online/js/fx.js?v=w1', '../hub/wardrobe.js?v=2', '../hub/perf3d.js?v=1', '../hub/fps.js?v=1'];
 const FILES = [...SHARED, './', './index.html', './style.css?v=6', './js/three.min.js?v=r147', ...['tex', 'phys', 'net', 'servers', 'parts', 'trackmesh', 'ship', 'world', 'sound', 'save'].map(f => './js/' + f + '.js?v=6'), './js/game.js?v=6', './icons/icon-192.png',
   ...['tracks', 'click', 'open', 'take', 'snap', 'remove', 'portal', 'spawn', 'boost', 'brake', 'wind', 'rattle', 'jump', 'land', 'roll'].map(f => './audio/' + f + '.mp3')];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(u => fetch(new Request(u, { cache: 'reload' })).then(r => r.ok && clean(r).then(x => c.put(u, x))).catch(() => {})))).then(() => self.skipWaiting())); });

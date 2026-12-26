@@ -308,11 +308,13 @@
       t('View distance'); { const vr = document.createElement('div'); vr.className = 'xSeg';
         for (const [v, n] of [['near', 'Near (faster)'], ['far', 'Far']]) { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', viewWanted() === v); b.onclick = () => { try { localStorage.setItem('nautic.view', v); } catch (e) {} if (G && G.game) G.game.radius = viewRadius(); renderSet(); }; vr.appendChild(b); }
         body.appendChild(vr); }
-      // owner only: frames a second and the game's own work per frame, to see what a phone really manages
-      if (window.NAUTIC_BETA) {
-        t('Frame counter'); const fr = document.createElement('div'); fr.className = 'xSeg'; const on = (() => { try { return localStorage.getItem('nautic.fps') === '1'; } catch (e) { return false; } })();
+      // frames a second and the game's own work per frame, to see what a phone really manages (everyone, on at first)
+      {
+        t('Frame counter'); const fr = document.createElement('div'); fr.className = 'xSeg'; const on = (() => { try { return localStorage.getItem('nautic.fps') !== '0'; } catch (e) { return true; } })();
         for (const [v, n] of [[false, 'Off'], [true, 'On']]) { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', on === v); b.onclick = () => { try { localStorage.setItem('nautic.fps', v ? '1' : '0'); } catch (e) {} fpsBox(); renderSet(); }; fr.appendChild(b); }
         body.appendChild(fr);
+      }
+      if (window.NAUTIC_BETA) {
         t('Lag test'); const lt = document.createElement('div'); lt.className = 'xSeg'; const lb = document.createElement('button'); lb.textContent = 'Run (25 s, stand still)';
         lb.onclick = () => { sBox.classList.add('hidden'); lagTest(); }; lt.appendChild(lb); body.appendChild(lt);
       }
@@ -2324,9 +2326,9 @@
   function viewWanted() { try { const v = localStorage.getItem('nautic.view'); if (v === 'near' || v === 'far') return v; } catch (e) {} return Device.type === 'phone' ? 'near' : 'far'; }
   function viewRadius() { return viewWanted() === 'near' ? 1 : Device.type === 'phone' ? 4 : Device.type === 'tablet' ? 5 : 6; }
   // ---------- loop ----------
-  // the owner's frame counter (Settings > Frame counter): frames a second, the game's own work per frame, how sharp it draws
+  // the frame counter, on for everyone (Settings > Frame counter): frames a second, the game's own work per frame, how sharp it draws
   const FPS = { n: 0, t0: 0, work: 0, el: null };
-  function fpsBox() { let on = false; try { on = !!window.NAUTIC_BETA && localStorage.getItem('nautic.fps') === '1'; } catch (e) {}
+  function fpsBox() { let on = false; try { on = localStorage.getItem('nautic.fps') !== '0'; } catch (e) {}
     if (on && !FPS.el) { FPS.el = document.createElement('div'); FPS.el.style.cssText = 'position:fixed;left:50%;top:2px;transform:translateX(-50%);z-index:99;font:12px monospace;color:#fff;background:rgba(0,0,0,.55);padding:1px 6px;pointer-events:none;white-space:pre;text-align:center'; document.body.appendChild(FPS.el); }
     if (!on && FPS.el) { FPS.el.remove(); FPS.el = null; } }
   fpsBox();

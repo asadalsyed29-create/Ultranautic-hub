@@ -234,7 +234,7 @@
   }
 
   // ---------- input: joystick on the left, drag on the right to look; WASD + mouse on a PC ----------
-  const keys = {}, joy = { x: 0, y: 0, id: null, cx: 0, cy: 0 }; let jumpHeld = false, hoverHeld = false, jumpReq = false, dashReq = false, drag = null, lastDrag = 0;
+  const keys = {}, joy = { x: 0, y: 0, id: null, cx: 0, cy: 0 }; let jumpHeld = false, hoverHeld = false, jumpReq = false, dashReq = false, diveReq = false, drag = null, lastDrag = 0;
   const view = $('view');
   view.addEventListener('pointerdown', e => {
     Sound.start(); if (mode !== 'play') return;
@@ -252,6 +252,7 @@
   const jUp = () => { jumpHeld = false; jb.classList.remove('held'); }; jb.addEventListener('pointerup', jUp); jb.addEventListener('pointercancel', jUp); jb.addEventListener('lostpointercapture', jUp);
   const hb = $('hoverBtn'); hb.addEventListener('pointerdown', e => { e.preventDefault(); Sound.start(); hoverHeld = true; hb.classList.add('held'); try { hb.setPointerCapture(e.pointerId); } catch (er) { } });
   const hUp = () => { hoverHeld = false; hb.classList.remove('held'); }; hb.addEventListener('pointerup', hUp); hb.addEventListener('pointercancel', hUp); hb.addEventListener('lostpointercapture', hUp);
+  $('diveBtn').addEventListener('pointerdown', e => { e.preventDefault(); Sound.start(); diveReq = true; });
   $('dashBtn').addEventListener('pointerdown', e => { e.preventDefault(); Sound.start(); dashReq = true; });
   $('actionBtn').addEventListener('pointerdown', e => { e.preventDefault(); Sound.start(); doAction(); });
   addEventListener('keydown', e => {
@@ -260,6 +261,7 @@
     if (mode !== 'play') return;
     if (e.code === 'Space' && !e.repeat) { jumpReq = true; jumpHeld = true; e.preventDefault(); }
     if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyQ') && !e.repeat) dashReq = true;
+    if ((e.code === 'KeyC' || e.code === 'ControlLeft') && !e.repeat) diveReq = true;
     if (e.code === 'KeyE' && !e.repeat) doAction();
     if (e.code === 'KeyF') hoverHeld = true;
   });
@@ -282,15 +284,33 @@
     const maxV = carrying ? 6 : 7.6, acc = p.onGround ? (slip ? 9 : 46) : 20;
     const tvx = dx * maxV, tvz = dz * maxV;
     if (p.dashT > 0) { p.dashT -= dt; }
+    else if (p.diving || p.hang) { if (p.diving === 'slide') { const f = Math.max(0, 1 - 2.6 * dt); p.vx *= f; p.vz *= f; } }
     else {
       const k = Math.min(1, acc * dt / Math.max(0.001, maxV));
       if (il > 0.05 || p.onGround) { p.vx += (tvx - p.vx) * (il > 0.05 ? k : (slip ? 0.6 : 8) * dt); p.vz += (tvz - p.vz) * (il > 0.05 ? k : (slip ? 0.6 : 8) * dt); }
     }
-    if (il > 0.1 && p.dashT <= 0) { const want = Math.atan2(dx, dz); let d = want - p.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); p.yaw += d * Math.min(1, dt * 12); }
+    if (il > 0.1 && p.dashT <= 0 && !p.diving && !p.hang) { const want = Math.atan2(dx, dz); let d = want - p.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); p.yaw += d * Math.min(1, dt * 12); }
     // gravity, jumping, the head thruster
     const wasGround = p.onGround; p.coyote = p.onGround ? 0.12 : Math.max(0, p.coyote - dt);
     if (p.onGround) { p.jumps = 0; p.hover = hoverMax(); p.airDash = false; p.climbT = 0; }
     let thrust = 0;
+    // hanging from a ledge: Jump (or pushing into the wall) pulls you up, pulling away (or Dash or Dive) lets go
+    p.hangCd = Math.max(0, (p.hangCd || 0) - dt);
+    if (p.hang) {
+      const h = p.hang; p.x = h.x; p.z = h.z; p.y = h.top - 1.45; p.vx = p.vy = p.vz = 0; p.yaw = Math.atan2(-h.wx, -h.wz); p.onGround = false; p.jumps = 1;
+      const push = il > 0.3 ? (dx * h.wx + dz * h.wz) / Math.max(il, 1e-3) : 0;
+      if (jumpReq || push < -0.5) { jumpReq = false; p.x = h.x - h.wx * 0.75; p.z = h.z - h.wz * 0.75; p.y = h.top + 0.02; p.hang = null; p.hangCd = 0.3; Sound.play('land', 0.45); Bot.show(me, 'happy', 0.8); }
+      else if (push > 0.5 || dashReq || diveReq) { p.hang = null; p.hangCd = 0.45; dashReq = diveReq = false; p.vx = h.wx * 2; p.vz = h.wz * 2; }
+    } else if (!p.onGround && p.wall && p.vy < 1.5 && !p.diving && p.hangCd <= 0 && !(p.carry && p.carry.heavy)) {
+      const mx = p.x - p.wall[0] * 0.7, mz = p.z - p.wall[1] * 0.7, top = Phys.heightAt(mx, mz, zone, p.y + 1.9);
+      if (top > p.y + 1.15 && !Phys.solidAt(mx, top + 0.6, mz, zone) && !Phys.solidAt(p.x, top + 0.3, p.z, zone)) { p.hang = { x: p.x, z: p.z, top, wx: p.wall[0], wz: p.wall[1] }; p.climbT = 0; Sound.play('step', 0.6, 0.8); }
+    }
+    // Dive: throw yourself forward, flat out like a superhero; you belly-slide when you land
+    if (diveReq) {
+      diveReq = false;
+      if (!p.diving && !p.hang && !(p.carry && p.carry.heavy)) { const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw); p.vx = fx * 15.5; p.vz = fz * 15.5; p.vy = p.onGround ? 6.5 : Math.max(p.vy, 4); p.onGround = false; p.diving = 'air'; p.dashT = 0; p.burst = Math.max(p.burst || 0, 0.25); Sound.play('dash', 0.8, 0.9); puff(4); Bot.show(me, 'wow', 0.8); }
+    }
+    if (jumpReq && p.diving === 'slide') { p.diving = null; }
     if (jumpReq) {
       jumpReq = false;
       if (p.onGround || p.coyote > 0) { p.vy = 9.6; p.onGround = false; p.coyote = 0; p.jumps = 1; Sound.play('jump', 0.6, 0.95 + Math.random() * 0.1); Bot.show(me, 'happy', 0.5); }
@@ -299,7 +319,7 @@
     // the Hover button: hold it in the air to float on the head thruster until the thruster bar runs out
     if (!p.onGround && hoverHeld && p.vy < 0.5 && p.hover > 0 && !(p.carry && p.carry.heavy)) { p.vy = Math.max(p.vy, -1.1); p.vy += (-0.3 - p.vy) * Math.min(1, dt * 7); p.hover -= dt; thrust = 0.75; p.hovering = true; } else p.hovering = false;
     // walls: push into one in the air to scramble up it for a moment, then you slide back down it
-    const intoWall = !p.onGround && p.wall && il > 0.3 && (dx * p.wall[0] + dz * p.wall[1]) / Math.max(il, 1e-3) < -0.5 && !(p.carry && p.carry.heavy);
+    const intoWall = !p.hang && !p.diving && !p.onGround && p.wall && il > 0.3 && (dx * p.wall[0] + dz * p.wall[1]) / Math.max(il, 1e-3) < -0.5 && !(p.carry && p.carry.heavy);
     if (intoWall && !p.hovering) {
       p.climbT = (p.climbT || 0) + dt;
       p.yaw = Math.atan2(-p.wall[0], -p.wall[1]);
@@ -310,12 +330,12 @@
     } else { p.wallSlide = false; p.climbing = false; }
     if (dashReq) {
       dashReq = false;
-      if (p.dashCd <= 0 && !(p.carry && p.carry.heavy) && (p.onGround || !p.airDash)) { const sp = mk() >= 2 ? 20 : 17; p.vx = Math.sin(p.yaw) * sp; p.vz = Math.cos(p.yaw) * sp; p.dashT = mk() >= 2 ? 0.3 : 0.22; p.dashCd = 0.55; if (!p.onGround) { p.airDash = true; p.vy = Math.max(p.vy, 1.5); } p.burst = Math.max(p.burst, 0.3); Sound.play('dash', 0.8); puff(4); Bot.show(me, 'focus', 0.5); }
+      if (p.dashCd <= 0 && !p.diving && !p.hang && !(p.carry && p.carry.heavy) && (p.onGround || !p.airDash)) { const sp = mk() >= 2 ? 20 : 17; p.vx = Math.sin(p.yaw) * sp; p.vz = Math.cos(p.yaw) * sp; p.dashT = mk() >= 2 ? 0.3 : 0.22; p.dashCd = 0.55; if (!p.onGround) { p.airDash = true; p.vy = Math.max(p.vy, 1.5); } p.burst = Math.max(p.burst, 0.3); Sound.play('dash', 0.8); puff(4); Bot.show(me, 'focus', 0.5); }
     }
     p.dashCd -= dt; if (p.burst > 0) { p.burst -= dt; thrust = Math.max(thrust, 1); }
     if (p.dashT > 0) thrust = Math.max(thrust, 0.9);
     p.thrust += (thrust - p.thrust) * Math.min(1, dt * 14);
-    if (!p.onGround || p.vy > 0) p.vy -= (p.dashT > 0 ? 8 : p.wallSlide ? 6 : 25) * dt; else p.vy = -2;
+    if (p.hang) p.vy = 0; else if (!p.onGround || p.vy > 0) p.vy -= (p.dashT > 0 ? 8 : p.wallSlide ? 6 : 25) * dt; else p.vy = -2;
     p.vy = Math.max(p.vy, -30);
     // warm updrafts (the Windshaft's vents)
     for (const f of W.fans) if (f.zone === zone && (p.x - f.x) ** 2 + (p.z - f.z) ** 2 < f.r * f.r && p.y > f.y0 - 0.5 && p.y < f.y1) { p.vy = Math.min(p.vy + 46 * dt, 8.5); p.hover = Math.max(p.hover, hoverMax() * 0.5); thrust = Math.max(thrust, 0.2); }
@@ -324,6 +344,9 @@
     Phys.step(p, dt, zone);
     // steep ground: slide back down
     if (zone === 'out' && p.ground === 'terrain') { const e = 0.3, gx = (W.ground(p.x + e, p.z) - W.ground(p.x - e, p.z)) / (2 * e), gz = (W.ground(p.x, p.z + e) - W.ground(p.x, p.z - e)) / (2 * e), sl = Math.hypot(gx, gz); if (sl > 1.05) { p.vx -= gx / sl * 30 * dt; p.vz -= gz / sl * 30 * dt; p.coyote = 0; if (sl > 1.3) p.onGround = false; } }
+    if (p.diving === 'air' && p.wall) { p.diving = null; p.vx *= 0.2; p.vz *= 0.2; Sound.play('land', 0.5); Bot.show(me, 'dizzy', 1); }
+    if (p.diving === 'air' && p.onGround) { p.diving = 'slide'; p.slideT = 0.5; Sound.play('land', 0.6); puff(5, true); }
+    else if (p.diving === 'slide') { p.slideT -= dt; if (p.slideT <= 0 || !p.onGround) p.diving = null; }
     if (p.onGround && !wasGround) { if (prevVy < -6) { Sound.play('land', clamp(-prevVy / 18, 0.25, 0.9)); puff(3, true); } }
     // footsteps
     const hs = Math.hypot(p.vx, p.vz);
@@ -341,7 +364,7 @@
     const last = trail[trail.length - 1]; if (!last || Math.hypot(last[0] - p.x, last[2] - p.z) + Math.abs(last[1] - p.y) > 0.45) { trail.push([p.x, p.y, p.z]); if (trail.length > 400) trail.shift(); }
     // place the robot
     me.root.position.set(p.x, p.y, p.z); me.root.rotation.y = p.yaw;
-    Bot.tick(me, dt, { speed: clamp(hs / 7.6, 0, 1), air: !p.onGround, vy: p.vy, hover: thrust > 0.5 && p.dashT <= 0 && p.burst <= 0, climb: p.wallSlide ? 'slide' : p.climbing ? 'up' : null, dash: p.dashT > 0, carry: !!p.carry, thrust: p.thrust, face: mode === 'talk' ? 'talk' : !p.onGround && p.vy < -14 ? 'wow' : null }, T);
+    Bot.tick(me, dt, { speed: clamp(hs / 7.6, 0, 1), air: !p.onGround, vy: p.vy, hover: thrust > 0.5 && p.dashT <= 0 && p.burst <= 0, climb: p.wallSlide ? 'slide' : p.climbing ? 'up' : null, hang: !!p.hang, dive: p.diving || null, dash: p.dashT > 0, carry: !!p.carry, thrust: p.thrust, face: mode === 'talk' ? 'talk' : !p.onGround && p.vy < -14 ? 'wow' : null }, T);
     headLight.position.set(p.x + Math.sin(p.yaw) * 0.8, p.y + 1.8, p.z + Math.cos(p.yaw) * 0.8);
     if (p.carry) { const c = p.carry.o; c.position.set(p.x + Math.sin(p.yaw) * 0.5, p.y + 0.62, p.z + Math.cos(p.yaw) * 0.5); c.rotation.y = p.yaw; }
   }
