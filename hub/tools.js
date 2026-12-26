@@ -1,12 +1,14 @@
-// Tools tab (for everyone). The tools are part of the hub itself: there is no separate Tools app any more.
-// In the UltraNautic Hub Android app every tool opens natively (NauticApp.openTool). In a browser (and the Windows app)
-// the tools a browser can do open right here; the rest say they're in the hub's Android app.
+// Tools tab (for everyone). Every tool is right here in the hub, each on its own sub tab: there is no separate Tools
+// app and nothing opens outside the hub. In the UltraNautic Hub Android app (window.NauticApp.toolsApi) the page asks
+// the app for what a web page can't do: the screen recorder, the Gallery of recordings and the heavy video jobs
+// (compress, video to GIF, video to sound, trim; see android-hub tools/WebTools.java). In a browser and the Windows
+// app the tools a browser can do work here too; the rest say they're in the hub's Android app.
 (() => {
   const $ = id => document.getElementById(id);
   const TOOLS = [
     ['recorder', 'Screen recorder', 'Record your screen as video, sound or both, with face cam, pen and screenshots.'],
     ['gallery', 'Gallery', 'Your recordings: watch, trim, share or delete them.'],
-    ['voice', 'Voice recorder', 'Record your voice with noise removal, boost and pause.'],
+    ['voice', 'Voice recorder', 'Record your voice with noise removal and pause.'],
     ['gif', 'Video to GIF', 'Turn part of a video into a GIF.'],
     ['sound', 'Video to sound', 'Take the sound out of a video as M4A or WAV.'],
     ['compress', 'Compress video', 'Make a video file smaller.'],
@@ -15,19 +17,16 @@
     ['pdf', 'Pictures to PDF', 'Put pictures into one PDF file.'],
     ['color', 'Colour picker', 'Get the exact colour of any spot in a picture.'],
     ['qr', 'QR code maker', 'Make a QR code for text, a link or Wi-Fi.']];
-  // what a browser can do, with the browser's own words for the tool
+  const A = window.NauticApp || null;
+  const nat = !!(A && A.toolsApi);                       // this app can do every tool inside the page
+  const oldApp = !nat && !!(A && (A.openTool || A.openTools)); // an older hub app: its tools open on their own screen until it updates
   const phone = /Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const md = navigator.mediaDevices || {};
   const WEB = {
     recorder: () => !phone && !!md.getDisplayMedia && !!window.MediaRecorder,
     voice: () => !!md.getUserMedia && !!window.MediaRecorder,
     sound: () => !!(window.AudioContext || window.webkitAudioContext),
-    frames: () => true, image: () => true, pdf: () => true, color: () => true
-  };
-  const WEB_TEXT = {
-    recorder: 'Record your screen, a window or a tab as video, with its sound and your microphone.',
-    voice: 'Record your voice with noise removal and pause.',
-    sound: 'Take the sound out of a video as WAV.'
+    frames: () => true, image: () => true, pdf: () => true, color: () => true, qr: () => true
   };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function save(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
@@ -39,9 +38,9 @@
   function segWire(id, cb) { $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); if (cb) cb(b.dataset.v); }; }
   const recMime = kinds => { for (const t of kinds) if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t; return ''; };
 
-  let stopAll = null; // stops whatever the open tool is recording when you go back
-  function back() { if (stopAll) { try { stopAll(); } catch (e) { } stopAll = null; } $('toolView').style.display = 'none'; $('toolView').innerHTML = ''; $('toolList').style.display = ''; }
-  function view(title, html) { $('toolList').style.display = 'none'; const v = $('toolView'); v.style.display = ''; v.innerHTML = '<div class="bar" style="margin-top:0"><button id="toolBack">Back</button><h2 style="margin:0;font-size:20px">' + esc(title) + '</h2></div><div class="toolBody">' + html + '</div>'; $('toolBack').onclick = back; }
+  let stopAll = null, pollT = 0; // stops whatever the open tool is doing when you pick another tool
+  function leave() { if (stopAll) { try { stopAll(); } catch (e) { } stopAll = null; } clearInterval(pollT); pollT = 0; }
+  function view(title, html) { leave(); const v = $('toolView'); v.innerHTML = '<h2 style="margin:0;font-size:20px">' + esc(title) + '</h2><div class="toolBody">' + html + '</div>'; }
   const st = (id, t) => { const e = $(id); if (e) e.textContent = t; };
 
   // ---------- Screen recorder (PC browsers and the Windows app) ----------
@@ -253,40 +252,261 @@
     $('tcCopy').onclick = () => { const t = $('tcHex').textContent; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => st('tcCopy', 'Copied'), () => { }); setTimeout(() => st('tcCopy', 'Copy'), 1500); };
   }
 
-  const OPEN = { recorder, voice, sound, frames, image, pdf, color };
+
+  // ---------- QR code maker (everywhere) ----------
+  function qr() {
+    view('QR code maker', '<div class="bar">' + seg('tqKind', [['0', 'Text or link'], ['1', 'Wi-Fi']], '0') + '</div>'
+      + '<div id="tqText"><textarea id="tqT" rows="3" placeholder="Type text or paste a link" class="tin" style="width:100%;margin-top:12px"></textarea></div>'
+      + '<div id="tqWifi" style="display:none"><div class="bar"><input id="tqN" class="tin" placeholder="Wi-Fi name"><input id="tqP" class="tin" placeholder="Password"></div><div class="bar">' + seg('tqSec', [['WPA', 'WPA/WPA2/WPA3'], ['WEP', 'WEP'], ['nopass', 'None']], 'WPA') + '</div></div>'
+      + '<p class="tlab">Damage it can survive</p><div class="bar" style="margin-top:6px">' + seg('tqE', [['0', 'Low 7%'], ['1', 'Medium 15%'], ['2', 'High 25%'], ['3', 'Highest 30%']], '1') + '</div>'
+      + '<p class="tlab">Colours</p><div class="bar" style="margin-top:6px">' + seg('tqC', [['0', 'Black on white'], ['1', 'White on black'], ['2', 'Navy on white'], ['3', 'Green on white']], '0') + '</div>'
+      + '<p class="tlab">Picture size</p><div class="bar" style="margin-top:6px">' + seg('tqS', [['512', '512 px'], ['1024', '1024 px'], ['2048', '2048 px']], '1024') + '</div>'
+      + '<canvas id="tqCv" width="512" height="512" style="display:block;width:min(260px,70vw);height:auto;margin-top:14px;image-rendering:pixelated"></canvas><p id="tqSt" class="tdim"></p>'
+      + '<div class="bar"><button class="pri" id="tqSave">Save picture</button></div>');
+    const COL = [['#000000', '#ffffff'], ['#ffffff', '#000000'], ['#071a33', '#ffffff'], ['#0b6b5d', '#ffffff']];
+    const wesc = s => s.replace(/([\\;,:"])/g, '\\$1');
+    const content = () => {
+      if (segVal('tqKind') === '0') return $('tqT').value;
+      const n = $('tqN').value; if (!n) return '';
+      const t = segVal('tqSec'); return 'WIFI:T:' + t + ';S:' + wesc(n) + ';' + (t === 'nopass' ? '' : 'P:' + wesc($('tqP').value) + ';') + ';';
+    };
+    const draw = (c, px) => {
+      const t = content(); if (!t) return 0;
+      const q = HubQr.make(t, +segVal('tqE')); if (!q) return -1;
+      const n = q.size + 8, cell = Math.max(1, Math.floor(px / n)), side = cell * n, col = COL[+segVal('tqC')];
+      c.width = side; c.height = side; const g = c.getContext('2d');
+      g.fillStyle = col[1]; g.fillRect(0, 0, side, side); g.fillStyle = col[0];
+      for (let y = 0; y < q.size; y++) for (let x = 0; x < q.size; x++) if (q.dark[y][x]) g.fillRect((x + 4) * cell, (y + 4) * cell, cell, cell);
+      return 1;
+    };
+    const redraw = () => { const r = draw($('tqCv'), 512); $('tqCv').style.visibility = r === 1 ? '' : 'hidden'; st('tqSt', r === -1 ? 'Too long for a QR code. Use less text or less damage protection.' : ''); };
+    segWire('tqKind', v => { $('tqText').style.display = v === '0' ? '' : 'none'; $('tqWifi').style.display = v === '1' ? '' : 'none'; redraw(); });
+    ['tqSec', 'tqE', 'tqC'].forEach(i => segWire(i, redraw)); segWire('tqS');
+    ['tqT', 'tqN', 'tqP'].forEach(i => $(i).oninput = redraw);
+    redraw();
+    $('tqSave').onclick = () => {
+      const c = document.createElement('canvas'), r = draw(c, +segVal('tqS'));
+      if (r !== 1) { st('tqSt', r === 0 ? 'Type something first.' : 'Too long for a QR code.'); return; }
+      const px = +segVal('tqS'); let out = c;
+      if (c.width !== px) { out = document.createElement('canvas'); out.width = out.height = px; const g = out.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, px, px); }
+      out.toBlob(b => save(b, 'QR_' + stamp() + '.png'), 'image/png');
+    };
+  }
+
+  // ---------- the app's native parts ----------
+  const jobs = {};   // job id -> { prog(f), done(ok, msg) }
+  let pickCb = null; // waiting for the app's file picker
+  const newJob = (prog, done) => { const id = 'j' + Date.now() + Math.random().toString(36).slice(2, 6); jobs[id] = { prog, done }; return id; };
+  const fmtT = ms => { const s = Math.max(0, ms / 1000); return Math.floor(s / 60) + ':' + (s % 60).toFixed(1).padStart(4, '0'); };
+  const fmtSize = b => b >= 1 << 30 ? (b / 1073741824).toFixed(1) + ' GB' : b >= 1 << 20 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+  function appPick(accept, cb) { pickCb = cb; A.toolPick(accept, false); }
+  // a progress bar with a Stop button, for jobs the app does
+  function progressHtml(p) { return '<div id="' + p + 'Prog" style="display:none;margin-top:14px"><div style="height:10px;border:1px solid var(--line)"><div id="' + p + 'Bar" style="height:100%;width:0;background:var(--acc)"></div></div><div class="bar"><span id="' + p + 'Pct" class="tdim"></span><button id="' + p + 'Stop">Stop</button></div></div><p id="' + p + 'Msg" class="tdim"></p>'; }
+  function runJob(p, goId, start) {
+    $(p + 'Msg').textContent = ''; $(p + 'Prog').style.display = ''; $(p + 'Bar').style.width = '0'; st(p + 'Pct', 'Working…'); $(goId).disabled = true;
+    const id = newJob(f => { if ($(p + 'Bar')) { $(p + 'Bar').style.width = Math.round(f * 100) + '%'; st(p + 'Pct', Math.round(f * 100) + '%'); } },
+      (ok, msg) => { if (!$(p + 'Prog')) return; $(p + 'Prog').style.display = 'none'; $(goId).disabled = false; st(p + 'Msg', msg); stopAll = null; });
+    $(p + 'Stop').onclick = () => A.toolCancel(id);
+    stopAll = () => A.toolCancel(id);
+    start(id);
+  }
+  // a picked video with a start and end to pick
+  function rangeHtml(p) {
+    return '<div id="' + p + 'Box" style="display:none"><p id="' + p + 'Name" class="tdim" style="margin-top:12px"></p><video id="' + p + 'V" playsinline controls style="display:block;max-width:100%;max-height:45vh;margin-top:10px;background:#000"></video>'
+      + '<div class="bar"><button id="' + p + 'SetA">Start here</button><span id="' + p + 'A" class="tdim">0:00.0</span><button id="' + p + 'SetB">End here</button><span id="' + p + 'B" class="tdim"></span></div></div>';
+  }
+  function rangeWire(p, file) {
+    const v = $(p + 'V'), r = { a: 0, b: file.dur || 0 };
+    $(p + 'Box').style.display = ''; st(p + 'Name', file.name + (file.size > 0 ? ' (' + fmtSize(file.size) + ')' : ''));
+    v.src = '/__app/pick/' + file.t;
+    v.onloadedmetadata = () => { if (!r.b && isFinite(v.duration)) r.b = Math.round(v.duration * 1000); show(); };
+    const show = () => { st(p + 'A', fmtT(r.a)); st(p + 'B', fmtT(r.b)); };
+    $(p + 'SetA').onclick = () => { r.a = Math.round(v.currentTime * 1000); if (r.b <= r.a) r.b = Math.min(file.dur || r.a + 5000, r.a + 5000); show(); };
+    $(p + 'SetB').onclick = () => { r.b = Math.round(v.currentTime * 1000); if (r.b <= r.a) r.a = Math.max(0, r.b - 1000); show(); };
+    show(); return r;
+  }
+
+  function natGif() {
+    view('Video to GIF', '<div class="bar"><button class="pri" id="tgPick">Pick a video</button></div>' + rangeHtml('tg')
+      + '<p class="tlab">Width</p><div class="bar" style="margin-top:6px">' + seg('tgW', [['240', '240 px'], ['320', '320 px'], ['480', '480 px'], ['640', '640 px']], '480') + '</div>'
+      + '<p class="tlab">Smoothness (frames per second)</p><div class="bar" style="margin-top:6px">' + seg('tgF', [['5', '5'], ['10', '10'], ['15', '15'], ['20', '20'], ['25', '25']], '15') + '</div>'
+      + '<p class="tlab">Speed</p><div class="bar" style="margin-top:6px">' + seg('tgS', [['0.5', '0.5x'], ['1', '1x'], ['1.5', '1.5x'], ['2', '2x']], '1') + '</div>'
+      + '<p class="tlab">Colours</p><div class="bar" style="margin-top:6px">' + seg('tgC', [['32', '32'], ['64', '64'], ['128', '128'], ['256', '256']], '256') + '</div>'
+      + '<p class="tlab">Dithering (smoother shading, bigger file)</p><div class="bar" style="margin-top:6px">' + seg('tgD', [['0', 'Off'], ['1', 'On']], '1') + '</div>'
+      + '<p class="tlab">Play</p><div class="bar" style="margin-top:6px">' + seg('tgL', [['0', 'Forever'], ['-1', 'Once'], ['2', '3 times']], '0') + '</div>'
+      + '<div class="bar"><button class="pri" id="tgGo" disabled>Make GIF</button></div>' + progressHtml('tg'));
+    ['tgW', 'tgF', 'tgS', 'tgC', 'tgD', 'tgL'].forEach(i => segWire(i));
+    let file = null, r = null;
+    $('tgPick').onclick = () => appPick('video/*', fs => { if (!fs[0]) return; file = fs[0]; r = rangeWire('tg', file); if (!file.dur || file.dur > 5000) r.b = Math.min(file.dur || 5000, 5000); st('tgB', fmtT(r.b)); $('tgGo').disabled = false; });
+    $('tgGo').onclick = () => runJob('tg', 'tgGo', id => A.toolGif(id, file.t, r.a, r.b, +segVal('tgW'), +segVal('tgF'), +segVal('tgS'), +segVal('tgC'), segVal('tgD') === '1', +segVal('tgL')));
+  }
+  function natSound() {
+    view('Video to sound', '<div class="bar"><button class="pri" id="tnPick">Pick a video</button></div>' + rangeHtml('tn')
+      + '<p class="tlab">Save as</p><div class="bar" style="margin-top:6px">' + seg('tnF', [['m4a', 'M4A (small)'], ['wav', 'WAV (exact)']], 'm4a') + '</div>'
+      + '<div class="bar"><button class="pri" id="tnGo" disabled>Take out the sound</button></div>' + progressHtml('tn'));
+    segWire('tnF');
+    let file = null, r = null;
+    $('tnPick').onclick = () => appPick('video/*', fs => { if (!fs[0]) return; file = fs[0]; r = rangeWire('tn', file); $('tnGo').disabled = false; });
+    $('tnGo').onclick = () => runJob('tn', 'tnGo', id => A.toolSound(id, file.t, r.a, r.b || 0, segVal('tnF') === 'wav'));
+  }
+  function natCompress() {
+    view('Compress video', '<div class="bar"><button class="pri" id="tkPick">Pick a video</button><span id="tkName" class="tdim"></span></div>'
+      + '<p class="tlab">Size</p><div class="bar" style="margin-top:6px">' + seg('tkS', [['0', 'Same'], ['1', '1080p'], ['2', '720p'], ['3', '480p']], '2') + '</div>'
+      + '<p class="tlab">Sharpness</p><div class="bar" style="margin-top:6px">' + seg('tkQ', [['0', 'High'], ['1', 'Normal'], ['2', 'Smallest file']], '1') + '</div>'
+      + '<p class="tlab">Frames per second</p><div class="bar" style="margin-top:6px">' + seg('tkF', [['0', 'Same'], ['1', '30'], ['2', '24']], '0') + '</div>'
+      + '<p class="tlab">Sound</p><div class="bar" style="margin-top:6px">' + seg('tkA', [['1', 'Keep'], ['0', 'Remove']], '1') + '</div>'
+      + '<div class="bar"><button class="pri" id="tkGo" disabled>Compress</button></div>' + progressHtml('tk'));
+    ['tkS', 'tkQ', 'tkF', 'tkA'].forEach(i => segWire(i));
+    let file = null;
+    $('tkPick').onclick = () => appPick('video/*', fs => { if (!fs[0]) return; file = fs[0]; st('tkName', file.name + (file.size > 0 ? ' (' + fmtSize(file.size) + ')' : '')); $('tkGo').disabled = false; });
+    $('tkGo').onclick = () => runJob('tk', 'tkGo', id => A.toolCompress(id, file.t, +segVal('tkS'), +segVal('tkF'), +segVal('tkQ'), segVal('tkA') === '1'));
+  }
+
+  // the screen recorder: settings here, recording by the app (Android's own screen capture)
+  function natRecorder() {
+    let P = {}; try { P = JSON.parse(A.recPrefs() || '{}'); } catch (e) { }
+    const sg = (id, key, opts) => seg(id, opts, String(P[key] === true ? 1 : P[key] === false ? 0 : P[key]));
+    const row = (label, html) => '<p class="tlab">' + label + '</p><div class="bar" style="margin-top:6px">' + html + '</div>';
+    const onoff = [['1', 'On'], ['0', 'Off']];
+    view('Screen recorder', '<div class="bar" style="margin-top:12px"><button class="pri" id="trGo" style="min-width:180px">Start recording</button><span id="trSt" class="tdim"></span></div><div id="trAsk"></div>'
+      + row('What to record', sg('trMode', 'mode', [['both', 'Video and sound'], ['video', 'Video only'], ['audio', 'Sound only'], ['shots', 'Screenshots']]))
+      + row('Microphone (your voice mixed in)', sg('trMic', 'mic', onoff))
+      + '<h3 class="tsec">Recording</h3>'
+      + row('Countdown before it starts', sg('trCd', 'countdown', [['0', 'Off'], ['1', '3 s'], ['2', '5 s'], ['3', '10 s']]))
+      + row('Stop by itself after', sg('trAs', 'autoStop', [['0', 'Off'], ['1', '30 s'], ['2', '1 min'], ['3', '5 min'], ['4', '10 min'], ['5', '30 min']]))
+      + '<h3 class="tsec">Video quality</h3>'
+      + row('Size', sg('trRes', 'res', [['0', '1080p'], ['1', '720p'], ['2', '480p']]))
+      + row('Frames per second', sg('trFps', 'fps', [['0', '60'], ['1', '30'], ['2', '24']]))
+      + row('Sharpness (bigger files look better)', sg('trQ', 'quality', [['0', 'High'], ['1', 'Normal'], ['2', 'Small file']]))
+      + row('Leave out the top bar (time, battery)', sg('trCt', 'cropTop', onoff))
+      + row('Leave out the navigation bar', sg('trCn', 'cropNav', onoff))
+      + '<h3 class="tsec">Stopping</h3><p class="tdim">Nothing floats over the screen. Give the phone two quick shakes to stop and save, even inside a game. In Screenshots mode a shake takes a screenshot instead. Stop in the notification works too; then the last 2 seconds are cut.</p>'
+      + row('Shake the phone to stop and save', sg('trSh', 'shake', onoff))
+      + row('How hard to shake', sg('trShH', 'shakeHard', [['0', 'Light'], ['1', 'Normal'], ['2', 'Hard']]))
+      + '<p class="tdim" style="margin-top:12px">Extra buttons in the notification:</p>'
+      + row('Screenshot button', sg('trSb', 'shotBtn', onoff))
+      + row('Screenshots per tap', sg('trBu', 'burst', [['0', '1'], ['1', '3'], ['2', '5'], ['3', '10']]))
+      + row('Time between them', sg('trBg', 'burstGap', [['0', '0.5 s'], ['1', '1 s'], ['2', '2 s']]))
+      + row('Pen button (draw on the screen)', sg('trPen', 'penBtn', onoff))
+      + '<h3 class="tsec">Face cam</h3><p class="tdim">Your front camera in a small bubble you can drag. It shows in the video.</p>'
+      + row('Face cam', sg('trFc', 'faceCam', onoff))
+      + row('Size', sg('trFs', 'camSize', [['0', 'Small'], ['1', 'Medium'], ['2', 'Big']]))
+      + row('Shape', sg('trFh', 'camShape', [['0', 'Round'], ['1', 'Square']]))
+      + '<h3 class="tsec">Show taps</h3><p class="tdim">Android can draw a dot wherever you touch, and it shows in recordings. Turn on "Show taps" in Developer options. If you don\'t see Developer options: Settings, About phone, tap "Build number" (on Xiaomi: "OS version") 7 times.</p><div class="bar"><button id="trDev">Open Developer options</button></div>');
+    const KEYS = { trMode: 'mode', trMic: 'mic', trCd: 'countdown', trAs: 'autoStop', trRes: 'res', trFps: 'fps', trQ: 'quality', trCt: 'cropTop', trCn: 'cropNav', trSh: 'shake', trShH: 'shakeHard', trSb: 'shotBtn', trBu: 'burst', trBg: 'burstGap', trPen: 'penBtn', trFc: 'faceCam', trFs: 'camSize', trFh: 'camShape' };
+    Object.keys(KEYS).forEach(id => segWire(id, v => A.recSet(KEYS[id], v)));
+    $('trDev').onclick = () => A.recOpenDevOptions();
+    const paint = () => {
+      let s = {}; try { s = JSON.parse(A.recState() || '{}'); } catch (e) { }
+      if (!$('trGo')) return;
+      $('trGo').textContent = s.running ? 'Stop and save' : 'Start recording';
+      st('trSt', s.running ? (s.shots ? 'Taking screenshots. Shake the phone or tap Screenshot in the notification.' : 'Recording. Shake the phone or tap Stop in the notification.') : s.last ? 'Saved to ' + s.last + '. It\'s in the Gallery tab.' : '');
+      $('trGo').dataset.on = s.running ? '1' : '';
+    };
+    $('trGo').onclick = () => { $('trAsk').innerHTML = ''; if ($('trGo').dataset.on) A.recStop(); else A.recStart(); setTimeout(paint, 400); };
+    paint(); pollT = setInterval(paint, 1000);
+  }
+  function recAsk(kind) {
+    const box = $('trAsk'); if (!box) return;
+    const T = {
+      mic: ['Sound needs the microphone. Pick Video only to record without sound, or allow the microphone in the app\'s settings.', ''],
+      overlay: ['The countdown, pen and face cam show over other apps. Allow "Display over other apps" for UltraNautic Hub, then come back and tap Start recording.', 'Allow'],
+      xiaomi: ['On Xiaomi phones the pen and face cam also need "Display pop-up windows while running in the background". Tap Open settings, turn it on in Other permissions, then come back and tap Start recording.', 'Open settings']
+    }[kind];
+    if (!T) return;
+    box.innerHTML = '<div class="app" style="margin-top:12px"><p>' + T[0] + '</p>' + (T[1] ? '<div class="row"><button class="pri" id="trAskGo">' + T[1] + '</button></div>' : '') + '</div>';
+    if ($('trAskGo')) $('trAskGo').onclick = () => { box.innerHTML = ''; if (kind === 'overlay') A.recOpenOverlay(); else A.recOpenXiaomi(); };
+  }
+
+  // the Gallery: recordings, sound and pictures the tools saved (Movies, Music and Pictures / UltraNautic)
+  function natGallery() {
+    view('Gallery', '<div id="tlList" class="tgal"></div><div id="tlOne" style="display:none"></div>');
+    const list = () => {
+      let items = []; try { items = JSON.parse(A.galleryList() || '[]'); } catch (e) { }
+      if (!$('tlList')) return;
+      $('tlOne').style.display = 'none'; $('tlList').style.display = '';
+      $('tlList').innerHTML = items.length ? items.map(it => '<button class="tgi" data-k="' + it.k + '" data-id="' + esc(it.id) + '" data-name="' + esc(it.name) + '" data-dur="' + it.dur + '">'
+        + (it.k === 'a' ? '<span class="tgt tga">Sound</span>' : '<img class="tgt" loading="lazy" src="/__app/thumb/' + it.k + '/' + encodeURIComponent(it.id) + '" alt="">')
+        + '<span class="tgn"><b>' + esc(it.name) + '</b><span class="tdim">' + (it.k === 'i' ? 'Picture' : fmtT(it.dur).replace(/\.\d$/, '')) + ' · ' + fmtSize(it.size) + ' · ' + new Date(it.date * 1000).toLocaleDateString() + '</span></span></button>').join('')
+        : '<p class="tdim">Your screen recordings, sound recordings and pictures show here.</p>';
+    };
+    $('tlList').onclick = e => { const b = e.target.closest('.tgi'); if (b) one(b.dataset.k, b.dataset.id, b.dataset.name, +b.dataset.dur); };
+    function one(k, id, name, dur) {
+      $('tlList').style.display = 'none'; const o = $('tlOne'); o.style.display = '';
+      const src = '/__app/media/' + k + '/' + encodeURIComponent(id);
+      o.innerHTML = '<div class="bar" style="margin-top:12px"><button id="tlBack">All recordings</button><b>' + esc(name) + '</b></div>'
+        + (k === 'i' ? '<img src="' + src + '" style="display:block;max-width:100%;max-height:60vh;margin-top:12px">' : k === 'a' ? '<audio id="tlM" controls src="' + src + '" style="width:100%;margin-top:12px"></audio>' : '<video id="tlM" controls playsinline src="' + src + '" style="display:block;max-width:100%;max-height:55vh;margin-top:12px;background:#000"></video>')
+        + (k === 'i' ? '' : '<h3 class="tsec">Trim</h3><p class="tdim">Play to a spot and set the start and end of a part. The trimmed copy is saved next to the recording.</p><div class="bar"><button id="tlSetA">Start here</button><span id="tlA" class="tdim">0:00.0</span><button id="tlSetB">End here</button><span id="tlB" class="tdim">' + fmtT(dur) + '</span></div><div class="bar"><button class="pri" id="tlKeep">Keep this part</button><button id="tlCut">Cut this part out</button></div>' + progressHtml('tl'))
+        + '<div class="bar"><button id="tlShare">Share</button><button id="tlDel">Delete</button></div>';
+      $('tlBack').onclick = list;
+      $('tlShare').onclick = () => A.mediaShare(k, id);
+      $('tlDel').onclick = () => { if ($('tlDel').dataset.sure) { A.mediaDelete(k, id); } else { $('tlDel').dataset.sure = '1'; $('tlDel').textContent = 'Tap again to delete'; setTimeout(() => { if ($('tlDel')) { delete $('tlDel').dataset.sure; $('tlDel').textContent = 'Delete'; } }, 3000); } };
+      if (k === 'i') return;
+      const m = $('tlM'), r = { a: 0, b: dur };
+      m.onloadedmetadata = () => { if (!r.b && isFinite(m.duration)) { r.b = Math.round(m.duration * 1000); st('tlB', fmtT(r.b)); } };
+      $('tlSetA').onclick = () => { r.a = Math.round(m.currentTime * 1000); if (r.b <= r.a) r.b = Math.max(r.a + 1000, dur); st('tlA', fmtT(r.a)); st('tlB', fmtT(r.b)); };
+      $('tlSetB').onclick = () => { r.b = Math.round(m.currentTime * 1000); if (r.b <= r.a) r.a = Math.max(0, r.b - 1000); st('tlA', fmtT(r.a)); st('tlB', fmtT(r.b)); };
+      const trim = keep => { if (r.b - r.a < 200) { st('tlMsg', 'Pick a longer part first.'); return; } runJob('tl', keep ? 'tlKeep' : 'tlCut', jid => A.mediaTrim(jid, k, id, r.a, r.b, keep)); };
+      $('tlKeep').onclick = () => trim(true); $('tlCut').onclick = () => trim(false);
+    }
+    galleryRefresh = list;
+    list();
+  }
+  let galleryRefresh = null;
+
+  // what only the hub's Android app can do
+  function appOnly(t) {
+    const android = /Android/i.test(navigator.userAgent);
+    view(t[1], '<p class="tdim" style="margin-top:8px">' + esc(t[2]) + '</p><p style="margin-top:12px">This tool is in the UltraNautic Hub app for Android.</p>'
+      + (android ? '<div class="bar"><button class="pri" id="taGet">Get the hub app</button></div>' : ''));
+    if ($('taGet')) $('taGet').onclick = () => { if (window.HubApp && HubApp.download) HubApp.download(); };
+  }
+  // an older hub app: the tool opens on its own screen until the app updates
+  function oldOpen(t) {
+    view(t[1], '<p class="tdim" style="margin-top:8px">' + esc(t[2]) + '</p><div class="bar"><button class="pri" id="toOpen">Open</button></div><p class="tdim">Update the hub app to use this tool right here.</p>');
+    $('toOpen').onclick = () => { if (A.openTool) A.openTool(t[0]); else A.openTools(t[0] === 'recorder' ? 0 : t[0] === 'gallery' ? 1 : 2); };
+  }
+
+  const WEBOPEN = { recorder, voice, sound, frames, image, pdf, color, qr };
+  const NATOPEN = { recorder: natRecorder, gallery: natGallery, voice, gif: natGif, sound: natSound, compress: natCompress, frames, image, pdf, color, qr };
+  function open(k) {
+    const t = TOOLS.find(x => x[0] === k) || TOOLS[0];
+    try { localStorage.setItem('hub.tool', t[0]); } catch (e) { }
+    document.querySelectorAll('#toolTabs button').forEach(b => b.classList.toggle('on', b.dataset.tool === t[0]));
+    if (nat) NATOPEN[t[0]]();
+    else if (oldApp && !['frames', 'image', 'pdf', 'color', 'qr', 'voice'].includes(t[0])) oldOpen(t);
+    else if (WEB[t[0]] && WEB[t[0]]()) WEBOPEN[t[0]]();
+    else appOnly(t);
+  }
 
   function build() {
     if ($('toolsTab')) return;
     const b = document.createElement('button'); b.dataset.tab = 'tools'; b.id = 'toolsTab'; b.textContent = 'Tools';
     $('tabs').insertBefore(b, $('tabs').querySelector('[data-tab="updates"]'));
     const p = document.createElement('div'); p.className = 'page'; p.id = 'p-tools';
-    const A = window.NauticApp, inApp = !!(A && (A.openTool || A.openTools));
-    const android = /Android/i.test(navigator.userAgent);
-    const card = (t, btn, note) => '<section class="app"><div class="top"><div><h2>' + t[1] + '</h2></div></div><p>' + t[2] + '</p>' + (note ? '<p class="tdim" style="font-size:13.5px">' + note + '</p>' : '') + (btn ? '<div class="row">' + btn + '</div>' : '') + '</section>';
-    let html;
-    if (inApp) html = TOOLS.map(t => card(t, '<button class="pri" data-tool="' + t[0] + '">Open</button>')).join('');
-    else {
-      // tools the browser can do first, then the ones only the hub's Android app has
-      const web = TOOLS.filter(t => WEB[t[0]] && WEB[t[0]]()), rest = TOOLS.filter(t => !(WEB[t[0]] && WEB[t[0]]()));
-      html = web.map(t => card([t[0], t[1], WEB_TEXT[t[0]] || t[2]], '<button class="pri" data-webtool="' + t[0] + '">Open</button>')).join('')
-        + rest.map(t => card(t, android ? '<button data-getapp="1">Get the hub app</button>' : '', 'In the UltraNautic Hub app for Android.')).join('');
-    }
-    p.innerHTML = '<style>#p-tools .tdim{color:var(--dim);margin:0}#p-tools .toolBody{margin-top:8px}#p-tools .toolBody>p{margin:10px 0 0}#p-tools input[type=number]{font:15px system-ui,sans-serif;background:transparent;color:var(--tx);border:1px solid var(--line);padding:8px;margin-left:6px}</style>'
-      + '<div id="toolList" class="apps toolList">' + html + '</div><div id="toolView" style="display:none;margin-top:18px"></div>';
+    p.innerHTML = '<style>#p-tools .tdim{color:var(--dim);margin:0}#p-tools .toolBody{margin-top:4px}#p-tools .toolBody>p{margin:10px 0 0}#p-tools .tlab{margin:14px 0 0;font-weight:600}#p-tools .tsec{margin:22px 0 0;font-size:16px}'
+      + '#p-tools input[type=number],#p-tools .tin{font:15px system-ui,sans-serif;background:transparent;color:var(--tx);border:1px solid var(--line);padding:8px;margin-left:6px;box-sizing:border-box}#p-tools textarea.tin{margin-left:0}#p-tools .seg{flex-wrap:wrap}'
+      + '#toolTabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--line);margin-top:14px;scrollbar-width:none}#toolTabs::-webkit-scrollbar{display:none}#toolTabs button{flex:none;border:0;border-bottom:3px solid transparent;min-height:42px;padding:8px 14px;color:var(--dim);font-size:14px}#toolTabs button.on{color:var(--tx);border-bottom-color:var(--acc)}'
+      + '#toolView{margin-top:16px}.tgal{display:flex;flex-direction:column;gap:8px;margin-top:12px}.tgi{display:flex;gap:12px;align-items:center;justify-content:flex-start;text-align:left;padding:8px;width:100%}.tgt{width:112px;height:63px;object-fit:cover;background:#000;flex:none;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:13px}.tgn{display:flex;flex-direction:column;gap:2px;min-width:0}.tgn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}</style>'
+      + '<nav id="toolTabs">' + TOOLS.map(t => '<button data-tool="' + t[0] + '">' + t[1] + '</button>').join('') + '</nav><div id="toolView"></div>';
     $('p-help').parentNode.insertBefore(p, $('p-help'));
-    document.addEventListener('click', e => {
-      const t = e.target.closest && e.target.closest('[data-tool],[data-webtool],[data-getapp]'); if (!t) return;
-      if (t.dataset.tool) { const k = t.dataset.tool; if (A.openTool) A.openTool(k); else A.openTools(k === 'recorder' ? 0 : k === 'gallery' ? 1 : 2); }
-      else if (t.dataset.webtool) OPEN[t.dataset.webtool]();
-      else if (window.HubApp && HubApp.download) HubApp.download();
-    });
-    if (inApp) {
-      // a Tools button in the bottom bar
+    $('toolTabs').onclick = e => { const x = e.target.closest('button'); if (x) { open(x.dataset.tool); x.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } };
+    let first = 'recorder'; try { first = localStorage.getItem('hub.tool') || first; } catch (e) { }
+    open(first);
+    if (A && (nat || oldApp)) {
+      // a Tools button in the bottom bar of the app
       const nav = $('bnav');
       if (nav && !$('bnavTools')) { const t = document.createElement('button'); t.id = 'bnavTools'; t.dataset.tab = 'tools'; t.innerHTML = '<svg viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0 5 5L21 13l-8 8-3-3 6.5-6.5a4 4 0 0 1-2-5z"/><path d="M3 21l6-6M7 3l4 4-2 2-4-4z"/></svg>Tools'; t.onclick = () => { if (window.goTab) goTab('tools'); }; const inbox = nav.querySelector('[data-tab="inbox"]'); nav.insertBefore(t, inbox ? inbox.nextSibling : null); }
     }
   }
   function check() { build(); }
   build();
-  window.HubTools = { check, pdfFrom, wav };
+  window.HubTools = {
+    check, pdfFrom, wav, open,
+    onPick: arr => { const cb = pickCb; pickCb = null; if (cb) cb(arr || []); },
+    onProg: (id, f) => { const j = jobs[id]; if (j) j.prog(f); },
+    onDone: (id, ok, msg) => { const j = jobs[id]; delete jobs[id]; if (j) j.done(ok, msg); },
+    onRecAsk: recAsk, onRecState: () => { },
+    onGallery: () => { if (galleryRefresh && $('tlList')) galleryRefresh(); }
+  };
 })();

@@ -257,11 +257,9 @@
     const since = k => { try { return +(localStorage.getItem(k) || 0) > 1798212000000; } catch (e) { return false; } };
     const seen = since('ultranautic.appmoved') || since('ultranautic.appstart');
     if (!seen) bring();
-    // also on the sign-in screen and in the Tools tab, for later
+    // also on the sign-in screen, for later
     const fine = document.querySelector('#acMain .fine');
     if (fine && !$('acFromBrowser')) { const b = document.createElement('button'); b.id = 'acFromBrowser'; b.textContent = 'Bring my stuff from my browser'; b.style.cssText = 'width:100%;margin-top:14px'; b.onclick = bring; fine.after(b); }
-    const tools = document.querySelector('#p-tools .bar');
-    if (tools && !$('toolsBring')) { const b = document.createElement('button'); b.id = 'toolsBring'; b.textContent = 'Bring my stuff from my browser'; b.onclick = bring; tools.appendChild(b); }
   }
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', ready); else ready();
 })();
