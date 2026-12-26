@@ -634,13 +634,40 @@ Search.prototype.ab=function(d,a,be,ply){var G=this.G;
     if(sc>best)best=sc;if(sc>a)a=sc;if(a>=be)break}
   if(!any){if(G.rules.fx&&G.rules.fx.anti)return MATE-ply;if(G.rules.x&&G.rules.x.nodraw&&!(G.rules.check&&inCheck(G,s)))return s<0?-MATE+ply:MATE-ply;if(G.rules.check&&inCheck(G,s))return -MATE+ply;if(kings(G,s).length===0&&!G.rules.check&&!G.rules.stale)return evaluate(G)*s;return G.rules.stale==='win'?-MATE+ply:G.rules.stale==='lose'?MATE-ply:0}
   return best};
-// Elo -> how the bot thinks
-function eloStyle(elo){elo=Math.max(100,Math.min(3200,elo));
+// Elo -> how the bot thinks. -1 resigns, 0 and 1 try to lose (loseThink), 2-99 mostly random, above 3200 searches deeper up to the engine's limit
+function eloStyle(elo){elo=Math.max(-1,Math.min(2e9,elo));
+  if(elo<100){var r=(100-Math.max(2,elo))/98;return{depth:1,q:false,noise:170+r*400,blunder:0.45+r*0.55,time:700}}
+  if(elo>3200){var k=Math.log(elo/3200)/Math.LN2;return{depth:Math.min(12,6+Math.floor(k*1.5)),q:true,noise:0,blunder:0,time:Math.min(6000,Math.round(2600+k*600))}}
   return{depth:elo<500?1:elo<1000?2:elo<1500?3:elo<2100?4:elo<2700?5:6,
     q:elo>=900,noise:Math.max(0,(2300-elo)/2200*170),blunder:Math.max(0,(1000-elo)/900*0.45),
     time:elo<1500?700:elo<2200?1400:2600}}
+// Elo 0 and 1: plays as hard as it can to LOSE. You want to win anyway, so every turn (yours and the bot's) is searched as the move that is worst for the bot.
+function loseThink(G,opt){var bs=G.turn,t0=Date.now(),tl=opt.time||2600,stop=false,nodes=0;
+  var S=new Search(G,{time:tl,capOwn:opt.capOwn,capSide:bs});
+  function bad(s){return (G.rules.check&&inCheck(G,s))||xBad(G,s)}
+  function ended(m,u,s,ply){var wc=winCheck(G,m,u.cap,s);if(wc===2)return 0;if(wc===1||kcap(G,u,s))return s===bs?MATE-ply:-MATE+ply;if(wc===-1)return s===bs?-MATE+ply:MATE-ply;return null}
+  function noMoves(s,ply){var v;if(G.rules.fx&&G.rules.fx.anti)v=MATE-ply;else if(G.rules.x&&G.rules.x.nodraw&&!(G.rules.check&&inCheck(G,s)))v=s<0?-MATE+ply:MATE-ply;
+    else if(G.rules.check&&inCheck(G,s))v=-MATE+ply;else if(kings(G,s).length===0&&!G.rules.check&&!G.rules.stale)v=evaluate(G)*s;
+    else v=G.rules.stale==='win'?-MATE+ply:G.rules.stale==='lose'?MATE-ply:0;return s===bs?v:-v}
+  function leaf(qd,ply){if((++nodes&511)===0&&Date.now()-t0>tl)stop=true;if(stop)return 0;var sp=evaluate(G)*bs;if(qd<=0)return sp;var s=G.turn,ms=S.order(S.moves(s,true)),best=sp;
+    for(var i=0;i<ms.length;i++){var m=ms[i],u=make(G,m);if(bad(s)){unmake(G,u);continue}var v=ended(m,u,s,ply);if(v===null)v=leaf(qd-1,ply+1);unmake(G,u);if(v<best)best=v}
+    return best}
+  function lo(d,ply){if((++nodes&511)===0&&Date.now()-t0>tl)stop=true;if(stop)return 0;if(d<=0)return leaf(4,ply);
+    var s=G.turn,ms=S.order(S.moves(s)),any=false,best=MATE*2;
+    for(var i=0;i<ms.length;i++){var m=ms[i],u=make(G,m);if(bad(s)){unmake(G,u);continue}any=true;var v=ended(m,u,s,ply);if(v===null)v=lo(d-1,ply+1);unmake(G,u);if(stop)return 0;if(v<best)best=v}
+    return any?best:noMoves(s,ply)}
+  var ms=legal(G,bs,{capOwn:!!opt.capOwn});if(!ms.length)return{move:null};
+  for(var d=1;d<=6;d++){var done=true;
+    for(var i=0;i<ms.length;i++){var u=make(G,ms[i]);var v=ended(ms[i],u,bs,0);if(v===null)v=lo(d-1,1);unmake(G,u);if(stop&&d>1){done=false;break}ms[i].tsc=v}
+    if(!done)break;for(i=0;i<ms.length;i++)ms[i].sc=ms[i].tsc;if(stop)break;ms.sort(function(a,b){return a.sc-b.sc});if(ms[0].sc<=-MATE+50)break}
+  var low=MATE*3;for(i=0;i<ms.length;i++)if(ms[i].sc<low)low=ms[i].sc;
+  var pool=ms.filter(function(m){return m.sc<=low+(low>-MATE+200?8:0)});var pick=pool[(Math.random()*pool.length)|0];
+  return{move:pick,score:pick.sc*bs,nodes:nodes}}
 function think(G,opt){ // returns {move,score}
-  var st=eloStyle(opt.elo||1500),s=G.turn;
+  var elo=opt.elo!=null&&isFinite(opt.elo)?+opt.elo:1500;
+  if(elo<0)return{move:null,resign:true};
+  if(elo<=1)return loseThink(G,opt);
+  var st=eloStyle(elo),s=G.turn;
   var ms=legal(G,s,{capOwn:!!opt.capOwn});if(!ms.length)return{move:null};
   if(Math.random()<st.blunder)return{move:ms[(Math.random()*ms.length)|0],score:0,blunder:true};
   var S=new Search(G,{time:opt.time||st.time,capOwn:opt.capOwn,capSide:s});S.useQ=st.q;
@@ -1220,14 +1247,15 @@ function rotateBoard(){var W=G.W,H=G.H;if(W!==H)return;var nb=new Int16Array(W*H
 var EVRND={randPiece:1,swapRand:1,rotate:1,vanish:1,recolor:1,roulette:1,hole:1};
 function runEvent(e){if(EVRND[e.what]){var keep=snapshot(),ok=false;for(var tr=0;tr<12&&!ok;tr++){if(tr)restoreBoard(keep);runEvent0(e);ok=!kings(G,-G.turn).some(function(k){return attacked(G,k,G.turn)})}if(!ok)restoreBoard(keep);return}runEvent0(e)}
 function restoreBoard(s){G.b=Int16Array.from(s.G.b);G.mv=Uint8Array.from(s.G.mv);G.vd=s.G.vd||undefined;G.tr=s.G.tr?Uint8Array.from(s.G.tr):null;G.hid=JSON.parse(JSON.stringify(s.G.hid||[]));lastMv=s.lastMv}
+function eloVal(v,old){return v!==''&&v!=null&&isFinite(+v)?+v:old}
 function runEvent0(e){var q;
   switch(e.what){
-    case 'botElo':live.bot.elo=+e.val||live.bot.elo;break;
+    case 'botElo':live.bot.elo=eloVal(e.val,live.bot.elo);break;
     case 'botName':live.bot.name=e.val||live.bot.name;break;
     case 'botPic':live.bot.pic=e.pic||live.bot.pic;break;
     case 'botOn':live.bot.on=!!e.on;break;
     case 'botAnywhere':live.bot.anywhere=!!e.on;break;
-    case 'youElo':live.you.elo=+e.val||live.you.elo;break;
+    case 'youElo':live.you.elo=eloVal(e.val,live.you.elo);break;
     case 'youName':live.you.name=e.val||live.you.name;break;
     case 'youPic':live.you.pic=e.pic||live.you.pic;break;
     case 'spawn':q=parseSq(e.sq);if(q>=0){G.b[q]=e.piece===20?WALL:e.piece*e.color;G.mv[q]=0;play('spawn')}break;
@@ -1256,15 +1284,17 @@ function resize(edge,d){var W=G.W,H=G.H,nW=W,nH=H,dx=0,dy=0;
 // ---------- bot ----------
 var botTimer=null;
 function maybeBot(){if(GEO.on())return;clearTimeout(botTimer);syncRules();if(!isBotTurn()||busy)return;busy=true;bars();var g=gid,t0=Date.now();
-  var s=G.turn;
-  // cheats first
+  var s=G.turn,be=eloVal(live.bot.elo,1200);
+  if(be<0&&!ON.conn){busy=false;over={title:'Resigned',text:live.bot.name+' resigned. '+(s>0?'Black':'White')+' wins',win:-s,mate:true};play('gameend');render();saveGame();toast(live.bot.name+' resigned');if(S.rules.endCard)setTimeout(function(){showEnd(over)},450);return}
+  // cheats first (not when the bot is trying to lose)
+  if(be>1){
   if(S.bot.cheat&&Math.random()<0.12){var ups=[];for(var ci=0;ci<G.b.length;ci++){var cv=G.b[ci];if(cv&&cv!==WALL&&side(cv)===s&&(typ(cv)===1||typ(cv)===2||typ(cv)===3))ups.push(ci)}
     if(ups.length){var cq=ups[(Math.random()*ups.length)|0],ct=typ(G.b[cq]);hist.push(snapshot());G.b[cq]=5*s;play('spawn');toast(live.bot.name+' cheated: its '+TNAME[ct].toLowerCase()+' is a queen now');render()}}
   if(live.bot.anywhere&&Math.random()*100<S.bot.anyChance){var m=bestTeleport(s,false);if(m)return later(m)}
   if(S.bot.moveYours&&Math.random()*100<S.bot.moveYoursChance){m=bestTeleport(s,true);if(m)return later(m)}
   if(S.bot.capOwn&&Math.random()*100<S.bot.capOwnChance){var own=legal(G,s,{capOwn:true}).filter(function(m){return G.b[m.t]&&side(G.b[m.t])===s});
-    if(own.length){own.forEach(function(m){var u=make(G,m);m.sc=evaluate(G)*s;unmake(G,u)});own.sort(function(a,b){return b.sc-a.sc});return later(own[Math.random()<0.6?0:(Math.random()*own.length)|0])}}
-  ask('think',{opt:{elo:+live.bot.elo||1200,capOwn:S.bot.capOwn}},function(r){if(g!==gid)return;later(r.move)});
+    if(own.length){own.forEach(function(m){var u=make(G,m);m.sc=evaluate(G)*s;unmake(G,u)});own.sort(function(a,b){return b.sc-a.sc});return later(own[Math.random()<0.6?0:(Math.random()*own.length)|0])}}}
+  ask('think',{opt:{elo:be,capOwn:S.bot.capOwn}},function(r){if(g!==gid)return;later(r.move)});
   function later(m){var wait=Math.max(0,S.bot.speed-(Date.now()-t0));botTimer=setTimeout(function(){if(g!==gid){return}busy=false;
     if(!m){bars();return}if(m.k!==9&&!legalCheck(m,s)){/* position changed */maybeBot();return}apply(m,'bot');
     if(S.bot.cheat&&!over&&G.turn===-s&&!ON.conn&&Math.random()<0.12){G.turn=s;toast(live.bot.name+' cheated: it moves again');render();saveGame();maybeBot()}},wait)}}
@@ -1538,7 +1568,7 @@ function drawTab(){var h='';
     h+='<div class="sub">Pick a bot</div><div class="pics">'+BOTS.map(function(b,i){return '<div style="text-align:center;width:64px"><div class="av" data-bot="'+i+'">'+picHTML(b.pic)+'</div><small style="font-size:11px;font-weight:700;color:#bdbcb8">'+esc(b.name)+'<br>'+b.elo+'</small></div>'}).join('')+'</div>';
     h+=sw('bot.on','Enable bot','When it is off, you move both sides');
     h+=seg('bot.side','Bot plays',[['b','Black'],['w','White'],['both','Both']]);
-    h+=txt('bot.name','Bot name');h+=num('bot.elo','Bot Elo','100 to 3200. Higher thinks deeper',100,3200,50);
+    h+=txt('bot.name','Bot name');h+=num('bot.elo','Bot Elo','-1 to 2,000,000,000. -1 resigns on its first move, 0 and 1 try as hard as they can to lose, higher thinks deeper',-1,2000000000,1);
     h+='<div class="sub">Bot picture</div>'+pics('bot.pic');
     h+='<div class="sub">Bot default picture</div><div style="color:#9e9c98;font-size:12.5px;font-weight:600">Every new game starts with this one</div>'+pics('bot.defPic');
     h+=range('bot.speed','Bot move delay',0,3000,'ms');
@@ -1657,7 +1687,7 @@ $('setBody').addEventListener('input',function(e){var t=e.target,k;
   if(t.id==='ruleBox'){S.ruleText=t.value;$('ruleCheck').innerHTML=ruleCheckHTML(parseRules(t.value));syncRules();save();return}
   if((k=t.getAttribute('data-rng'))){setk(k,+t.value);var o=$('setBody').querySelector('[data-rv="'+k+'"]');if(o)o.textContent=t.value+(/speed/.test(k)?'ms':'%')}
   if((k=t.getAttribute('data-txt'))){setk(k,t.value)}
-  if((k=t.getAttribute('data-num'))){if(t.value!=='')setk(k,+t.value)}
+  if((k=t.getAttribute('data-num'))){if(t.value!==''&&isFinite(+t.value))setk(k,k==='bot.elo'?Math.max(-1,Math.min(2000000000,Math.round(+t.value))):+t.value)}
   var ev=t.closest('[data-ev]');if(ev){var E2=S.events[+ev.getAttribute('data-ev')];if((k=t.getAttribute('data-evk'))){E2[k]=k==='n'?+t.value:t.value;if(k==='n')E2.done=+t.value<=movesMade&&E2.done;save()}
     if((k=t.getAttribute('data-evsel'))){E2[k]=k==='edge'?t.value:+t.value;save()}}});
 $('setBody').addEventListener('change',function(e){var t=e.target,k=t.getAttribute('data-upload');if(!k||!t.files||!t.files[0])return;
