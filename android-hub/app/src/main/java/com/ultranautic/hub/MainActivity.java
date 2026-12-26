@@ -222,6 +222,7 @@ public class MainActivity extends Activity {
         });
         web.setDownloadListener((url, ua, cd, mime, len) -> {
             if (!url.startsWith("http")) return; // blob: and data: downloads come through NauticApp.save*
+            if (oldTools(url) || oldTools(cd)) { blockedTools(); return; }
             try {
                 DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
                 String name = URLUtil.guessFileName(url, cd, mime);
@@ -327,8 +328,15 @@ public class MainActivity extends Activity {
     }
 
     // where a link goes: the hub stays here, intent: and ultranautic-hub: links are handled, the rest opens in the browser
+    // the old separate UltraNautic Tools app is gone: links that would download, update or open it do nothing
+    static boolean oldTools(String s) {
+        String l = s == null ? "" : s.toLowerCase(java.util.Locale.US);
+        return l.contains("ultranautictools") || l.contains("ultranautic-tools") || l.contains("com.ultranautic.tools");
+    }
+    void blockedTools() { Toast.makeText(this, "UltraNautic Tools is gone. Every tool is on the Tools tab here.", Toast.LENGTH_LONG).show(); }
     boolean route(Uri u) {
         String sc = u.getScheme() == null ? "" : u.getScheme();
+        if (oldTools(u.toString())) { blockedTools(); return true; }
         if (sc.equals("ultranautic-hub")) { handle(new Intent(Intent.ACTION_VIEW, u)); return true; }
         if (sc.equals("intent")) {
             try {
@@ -348,6 +356,7 @@ public class MainActivity extends Activity {
     }
 
     void openOutside(Uri u) {
+        if (oldTools(String.valueOf(u))) { blockedTools(); return; }
         try { Intent i = new Intent(Intent.ACTION_VIEW, u); i.addCategory(Intent.CATEGORY_BROWSABLE); startActivity(i); }
         catch (Exception e) { Toast.makeText(this, "No app can open this link", Toast.LENGTH_SHORT).show(); }
     }
@@ -629,6 +638,7 @@ public class MainActivity extends Activity {
         // a file from the page, sent in base64 pieces, saved to Download/UltraNautic
         @JavascriptInterface public boolean saveStart(String name, String mime) {
             closeDownload();
+            if (oldTools(name)) { runOnUiThread(MainActivity.this::blockedTools); return false; }
             try {
                 name = name.replaceAll("[\\\\/:*?\"<>|]", "_");
                 if (name.isEmpty()) name = "download";
