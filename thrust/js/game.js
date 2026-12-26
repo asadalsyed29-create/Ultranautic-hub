@@ -292,6 +292,7 @@
     else {
       const k = Math.min(1, acc * dt / Math.max(0.001, maxV));
       if (il > 0.05 || p.onGround) { p.vx += (tvx - p.vx) * (il > 0.05 ? k : (slip ? 0.6 : 8) * dt); p.vz += (tvz - p.vz) * (il > 0.05 ? k : (slip ? 0.6 : 8) * dt); }
+      else { const f = Math.max(0, 1 - 3 * dt); p.vx *= f; p.vz *= f; } // let go of the stick in the air and you stop drifting
     }
     if (il > 0.1 && p.dashT <= 0 && !p.diving && !p.hang) { const want = Math.atan2(dx, dz); let d = want - p.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); p.yaw += d * Math.min(1, dt * 12); }
     // gravity, jumping, the head thruster
@@ -324,7 +325,7 @@
     if (jumpReq) {
       jumpReq = false;
       if (p.onGround || p.coyote > 0) { p.vy = 9.6; p.onGround = false; p.coyote = 0; p.jumps = 1; Sound.play('jump', 0.6, 0.95 + Math.random() * 0.1); Bot.show(me, 'happy', 0.5); }
-      else if (p.jumps < maxJumps() && !(p.carry && p.carry.heavy)) { p.vy = 14; p.jumps = Math.max(2, p.jumps + 1); p.burst = 0.5; Sound.play('burst', 0.9, 0.95 + Math.random() * 0.1); puff(6); Bot.show(me, 'focus', 0.6); }
+      else if (p.jumps < maxJumps() && !(p.carry && p.carry.heavy)) { p.vy = 14; p.vx *= 0.45; p.vz *= 0.45; p.jumps = Math.max(2, p.jumps + 1); p.burst = 0.5; Sound.play('burst', 0.9, 0.95 + Math.random() * 0.1); puff(6); Bot.show(me, 'focus', 0.6); }
     }
     // the Hover button: hold it in the air to float on the head thruster until the thruster bar runs out
     if (!p.onGround && hoverHeld && p.vy < 0.5 && p.hover > 0 && !(p.carry && p.carry.heavy)) { p.vy = Math.max(p.vy, 0); p.hover -= dt; thrust = 0.75; p.hovering = true; } else p.hovering = false;
