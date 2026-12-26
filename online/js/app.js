@@ -2326,7 +2326,7 @@
   function viewWanted() { try { const v = localStorage.getItem('nautic.view'); if (v === 'near' || v === 'far') return v; } catch (e) {} return Device.type === 'phone' ? 'near' : 'far'; }
   function viewRadius() { return viewWanted() === 'near' ? 1 : Device.type === 'phone' ? 4 : Device.type === 'tablet' ? 5 : 6; }
   // ---------- loop ----------
-  // the owner's frame counter (Settings > Frame counter): frames a second, the game's own work per frame, how sharp it draws
+  // the frame counter, on for everyone (Settings > Frame counter): frames a second, the game's own work per frame, how sharp it draws
   const FPS = { n: 0, t0: 0, work: 0, el: null };
   function fpsBox() { let on = false; try { on = localStorage.getItem('nautic.fps') !== '0'; } catch (e) {}
     if (on && !FPS.el) { FPS.el = document.createElement('div'); FPS.el.style.cssText = 'position:fixed;left:50%;top:2px;transform:translateX(-50%);z-index:99;font:12px monospace;color:#fff;background:rgba(0,0,0,.55);padding:1px 6px;pointer-events:none;white-space:pre;text-align:center'; document.body.appendChild(FPS.el); }
