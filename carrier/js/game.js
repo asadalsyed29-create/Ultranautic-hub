@@ -716,7 +716,7 @@
       toast("Couldn't reach the servers. Playing on your own for now.");
     }
   }
-  function entered() { $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); entering = false; $('online').textContent = (others.size + 1) + ' online'; }
+  function entered() { $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); entering = false; $('online').textContent = (others.size + 1) + ' online';  if (window.HubWarm) HubWarm.run({ renderer, scene, camera }); }
   function showMenu() { $('menu').classList.remove('hidden'); $('hud').classList.add('hidden'); }
   function play(srv) {
     if (entering) return; const n = myName(); if (!n) { $('menuMsg').textContent = 'Type your name first.'; return; }

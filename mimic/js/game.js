@@ -693,6 +693,7 @@
     respawn(); camera.position.copy(ship.p).add(V(0, 8, 20));
     if (!S.intro) { S.intro = true; Save.changed(); openPanel('howPanel'); }
     if (!S.target) { S.target = 'verdance'; Save.changed(); }
+    if (window.HubWarm) HubWarm.run({ renderer, scene, camera });
   };
   (async () => {
     S = await Save.load(); applySave();

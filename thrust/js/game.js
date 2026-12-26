@@ -275,6 +275,9 @@
   // ---------- the robot moving ----------
   const trail = []; // where you've walked, for followers
   let tAct = null, stepPhase = 0;
+  // does the robot's whole body fit standing at (x, top, z), and is the way straight up from y0 to y1 free of ceilings
+  const room = (x, z, top) => { for (const h of [0.15, 0.75, 1.4]) if (Phys.solidAt(x, top + h, z, zone)) return false; return true; };
+  const clearUp = (x, z, y0, y1) => { for (let y = y0; y <= y1 + 0.01; y += 0.25) for (const [ox, oz] of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) if (Phys.solidAt(x + ox, y, z + oz, zone)) return false; return true; };
   function stepPlayer(dt) {
     let ix = 0, iz = 0;
     if (mode === 'play') { if (keys.KeyW || keys.ArrowUp) iz -= 1; if (keys.KeyS || keys.ArrowDown) iz += 1; if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1; ix += joy.x; iz += joy.y; }
@@ -299,16 +302,23 @@
     const wasGround = p.onGround; p.coyote = p.onGround ? 0.12 : Math.max(0, p.coyote - dt);
     if (p.onGround) { p.jumps = 0; p.hover = hoverMax(); p.airDash = false; p.climbT = 0; p.boosted = false; }
     let thrust = 0;
-    // hanging from a ledge: Jump (or pushing into the wall) pulls you up, pulling away (or Dash or Dive) lets go
+    // hanging from a ledge: you stay there until you press Jump to pull yourself up; pulling away (or Dash or Dive) lets go
     p.hangCd = Math.max(0, (p.hangCd || 0) - dt);
-    if (p.hang) {
+    const pulling = !!p.pull;
+    if (p.pull) {
+      // pulling up: arms lift the body to the top, then a step forward onto it
+      const q = p.pull; q.t += dt; const a = Math.min(1, q.t / 0.34), b = clamp((q.t - 0.34) / 0.2, 0, 1), sm = a * a * (3 - 2 * a);
+      p.y = q.y0 + (q.top + 0.02 - q.y0) * sm; p.x = q.x0 + (q.tx - q.x0) * b; p.z = q.z0 + (q.tz - q.z0) * b;
+      p.vx = p.vy = p.vz = 0; p.onGround = false; p.jumps = 1; jumpReq = dashReq = diveReq = boostReq = false;
+      if (q.t >= 0.54) { p.pull = null; p.y = q.top + 0.02; Sound.play('land', 0.45); Bot.show(me, 'happy', 0.8); }
+    } else if (p.hang) {
       const h = p.hang; p.x = h.x; p.z = h.z; p.y = h.top - 1.45; p.vx = p.vy = p.vz = 0; p.yaw = Math.atan2(-h.wx, -h.wz); p.onGround = false; p.jumps = 1;
       const push = il > 0.3 ? (dx * h.wx + dz * h.wz) / Math.max(il, 1e-3) : 0;
-      if (jumpReq || push < -0.5) { jumpReq = false; p.x = h.x - h.wx * 0.75; p.z = h.z - h.wz * 0.75; p.y = h.top + 0.02; p.hang = null; p.hangCd = 0.3; Sound.play('land', 0.45); Bot.show(me, 'happy', 0.8); }
+      if (jumpReq) { jumpReq = false; p.pull = { t: 0, x0: p.x, z0: p.z, y0: p.y, top: h.top, tx: h.x - h.wx * 0.75, tz: h.z - h.wz * 0.75 }; p.hang = null; p.hangCd = 0.6; Sound.play('step', 0.6, 0.9); }
       else if (push > 0.5 || dashReq || diveReq) { p.hang = null; p.hangCd = 0.45; dashReq = diveReq = false; p.vx = h.wx * 2; p.vz = h.wz * 2; }
     } else if (!p.onGround && p.wall && p.vy < 1.5 && !p.diving && p.hangCd <= 0 && !(p.carry && p.carry.heavy)) {
       const mx = p.x - p.wall[0] * 0.7, mz = p.z - p.wall[1] * 0.7, top = Phys.heightAt(mx, mz, zone, p.y + 1.9);
-      if (top > p.y + 1.15 && !Phys.solidAt(mx, top + 0.6, mz, zone) && !Phys.solidAt(p.x, top + 0.3, p.z, zone)) { p.hang = { x: p.x, z: p.z, top, wx: p.wall[0], wz: p.wall[1] }; p.climbT = 0; Sound.play('step', 0.6, 0.8); }
+      if (top > p.y + 1.15 && room(p.x - p.wall[0] * 0.75, p.z - p.wall[1] * 0.75, top) && clearUp(p.x, p.z, p.y + p.H, top + p.H)) { p.hang = { x: p.x, z: p.z, top, wx: p.wall[0], wz: p.wall[1] }; p.climbT = 0; Sound.play('step', 0.6, 0.8); }
     }
     // Dive: throw yourself forward, flat out like a superhero; you belly-slide when you land
     if (diveReq) {
@@ -330,12 +340,16 @@
     // the Hover button: hold it in the air to float on the head thruster until the thruster bar runs out
     if (!p.onGround && hoverHeld && p.vy < 0.5 && p.hover > 0 && !(p.carry && p.carry.heavy)) { p.vy = Math.max(p.vy, 0); p.hover -= dt; thrust = 0.75; p.hovering = true; } else p.hovering = false;
     // walls: push into one in the air to scramble up it for a moment, then you slide back down it
-    const intoWall = !p.hang && !p.diving && !p.onGround && p.wall && il > 0.3 && (dx * p.wall[0] + dz * p.wall[1]) / Math.max(il, 1e-3) < -0.5 && !(p.carry && p.carry.heavy);
-    if (intoWall && !p.hovering) {
+    const intoWall = !p.hang && !p.pull && !p.diving && !p.onGround && p.wall && il > 0.3 && (dx * p.wall[0] + dz * p.wall[1]) / Math.max(il, 1e-3) < -0.5 && !(p.carry && p.carry.heavy);
+    if (intoWall && !p.hovering && !p.hang && !p.pull) {
       p.climbT = (p.climbT || 0) + dt;
       p.yaw = Math.atan2(-p.wall[0], -p.wall[1]);
       // near the top: pull yourself up onto it
-      { const mx = p.x - p.wall[0] * 0.7, mz = p.z - p.wall[1] * 0.7, top = Phys.heightAt(mx, mz, zone, p.y + 2.3); if (top > p.y + 0.25 && top < p.y + 2.3 && !Phys.solidAt(mx, top + 0.6, mz, zone)) { p.x = mx; p.z = mz; p.y = top + 0.02; p.vy = 0; p.climbT = 0; Sound.play('land', 0.4); Bot.show(me, 'happy', 0.8); } }
+      { const mx = p.x - p.wall[0] * 0.7, mz = p.z - p.wall[1] * 0.7, top = Phys.heightAt(mx, mz, zone, p.y + 2.3);
+        if (top > p.y + 0.25 && top < p.y + 2.3 && room(p.x - p.wall[0] * 0.75, p.z - p.wall[1] * 0.75, top) && clearUp(p.x, p.z, p.y + p.H, top + p.H)) {
+          if (top > p.y + 0.9) { p.hang = { x: p.x, z: p.z, top, wx: p.wall[0], wz: p.wall[1] }; p.climbT = 0; p.climbing = false; Sound.play('step', 0.6, 0.8); }
+          else { p.pull = { t: 0.2, x0: p.x, z0: p.z, y0: p.y, top, tx: mx, tz: mz }; p.climbT = 0; }
+        } }
       if (p.climbT < 1.1) { p.vy = 6.8; p.wallSlide = false; p.climbing = true; p.climbStep = (p.climbStep || 0) + dt * 5.5; if (p.climbStep > 1) { p.climbStep = 0; Sound.play('step', 0.45, 1.1 + Math.random() * 0.2); } }
       else { p.vy = clamp(p.vy, -2.2, 0); p.wallSlide = true; p.climbing = false; }
     } else { p.wallSlide = false; p.climbing = false; }
@@ -346,13 +360,13 @@
     p.dashCd -= dt; if (p.burst > 0) { p.burst -= dt; thrust = Math.max(thrust, 1); }
     if (p.dashT > 0) thrust = Math.max(thrust, 0.9);
     p.thrust += (thrust - p.thrust) * Math.min(1, dt * 14);
-    if (p.hang || p.hovering) { if (p.hang) p.vy = 0; else p.vy = Math.max(0, p.vy - 25 * dt); } else if (!p.onGround || p.vy > 0) p.vy -= (p.dashT > 0 ? 8 : p.wallSlide ? 6 : 25) * dt; else p.vy = -2;
+    if (p.hang || p.pull || p.hovering) { if (p.hang || p.pull) p.vy = 0; else p.vy = Math.max(0, p.vy - 25 * dt); } else if (!p.onGround || p.vy > 0) p.vy -= (p.dashT > 0 ? 8 : p.wallSlide ? 6 : 25) * dt; else p.vy = -2;
     p.vy = Math.max(p.vy, -30);
     // warm updrafts (the Windshaft's vents)
     for (const f of W.fans) if (f.zone === zone && (p.x - f.x) ** 2 + (p.z - f.z) ** 2 < f.r * f.r && p.y > f.y0 - 0.5 && p.y < f.y1) { p.vy = Math.min(p.vy + 46 * dt, 8.5); p.hover = Math.max(p.hover, hoverMax() * 0.5); thrust = Math.max(thrust, 0.2); }
     const prevVy = p.vy;
     p.groundSlip = WD.groundSlip || null;
-    Phys.step(p, dt, zone);
+    if (!pulling) Phys.step(p, dt, zone);
     // steep ground: slide back down
     if (zone === 'out' && p.ground === 'terrain') { const e = 0.3, gx = (W.ground(p.x + e, p.z) - W.ground(p.x - e, p.z)) / (2 * e), gz = (W.ground(p.x, p.z + e) - W.ground(p.x, p.z - e)) / (2 * e), sl = Math.hypot(gx, gz); if (sl > 1.05) { p.vx -= gx / sl * 30 * dt; p.vz -= gz / sl * 30 * dt; p.coyote = 0; if (sl > 1.3) p.onGround = false; } }
     if (p.diving === 'air' && p.wall) { p.diving = null; p.vx *= 0.2; p.vz *= 0.2; Sound.play('land', 0.5); Bot.show(me, 'dizzy', 1); }
@@ -375,7 +389,7 @@
     const last = trail[trail.length - 1]; if (!last || Math.hypot(last[0] - p.x, last[2] - p.z) + Math.abs(last[1] - p.y) > 0.45) { trail.push([p.x, p.y, p.z]); if (trail.length > 400) trail.shift(); }
     // place the robot
     me.root.position.set(p.x, p.y, p.z); me.root.rotation.y = p.yaw;
-    Bot.tick(me, dt, { speed: clamp(hs / 7.6, 0, 1), air: !p.onGround, vy: p.vy, hover: thrust > 0.5 && p.dashT <= 0 && p.burst <= 0, climb: p.wallSlide ? 'slide' : p.climbing ? 'up' : null, hang: !!p.hang, dive: p.diving || null, fly: p.flying && hs > 3, dash: p.dashT > 0, carry: !!p.carry, thrust: p.thrust, face: mode === 'talk' ? 'talk' : !p.onGround && p.vy < -14 ? 'wow' : null }, T);
+    Bot.tick(me, dt, { speed: clamp(hs / 7.6, 0, 1), air: !p.onGround, vy: p.vy, hover: thrust > 0.5 && p.dashT <= 0 && p.burst <= 0, climb: p.wallSlide ? 'slide' : p.climbing || p.pull ? 'up' : null, hang: !!p.hang && !p.pull, dive: p.diving || null, fly: p.flying && hs > 3, dash: p.dashT > 0, carry: !!p.carry, thrust: p.thrust, face: mode === 'talk' ? 'talk' : !p.onGround && p.vy < -14 ? 'wow' : null }, T);
     headLight.position.set(p.x + Math.sin(p.yaw) * 0.8, p.y + 1.8, p.z + Math.cos(p.yaw) * 0.8);
     if (p.carry) { const c = p.carry.o; c.position.set(p.x + Math.sin(p.yaw) * 0.5, p.y + 0.62, p.z + Math.cos(p.yaw) * 0.5); c.rotation.y = p.yaw; }
   }
@@ -569,7 +583,10 @@
   // ---------- panels ----------
   const panels = ['shipPanel', 'facePanel', 'paintPanel', 'setPanel', 'howPanel'];
   const panelOpen = () => panels.some(id => !$(id).classList.contains('hidden'));
-  function openPanel(id) { panels.forEach(x => $(x).classList.toggle('hidden', x !== id)); if (mode === 'play') mode = 'panel'; Sound.play('click', 0.5); }
+  // a tap that opens a panel must not also press the button that appears under your finger
+  let panelT = 0;
+  document.addEventListener('click', e => { if (performance.now() - panelT < 500 && panels.some(x => e.target.closest && e.target.closest('#' + x))) { e.stopPropagation(); e.preventDefault(); } }, true);
+  function openPanel(id) { if ($(id).classList.contains('hidden')) panelT = performance.now(); panels.forEach(x => $(x).classList.toggle('hidden', x !== id)); if (mode === 'play') mode = 'panel'; Sound.play('click', 0.5); }
   function closePanels() { panels.forEach(x => $(x).classList.add('hidden')); if (mode === 'panel') mode = 'play'; }
   document.querySelectorAll('.closeX').forEach(b => b.onclick = closePanels);
   function openShip() {
@@ -744,6 +761,8 @@
     camera.position.set(p.x - Math.sin(p.yaw) * 7, p.y + 3.5, p.z - Math.cos(p.yaw) * 7);
     mode = 'play'; $('hud').classList.remove('hidden'); $('menu').classList.add('hidden'); hud();
     if (!S.intro) setTimeout(() => toast('Talk to Captain Rivet by the ship.'), 1200);
+    p.hang = p.pull = null;
+    if (window.HubWarm) HubWarm.run({ renderer, scene, camera });
   }
   $('playBtn').onclick = () => { Sound.start(); startWorld(); };
   (async () => {
