@@ -282,6 +282,8 @@ const Bot = (() => {
     B.body.rotation.x = ease(B.body.rotation.x, st.dive ? 1.4 : st.fly ? 0.8 : 0, Math.min(1, dt * 12));
     if (st.fly) for (const a of B.arms) { a.sh.rotation.x = ease(a.sh.rotation.x, 0.5, k); a.sh.rotation.z = ease(a.sh.rotation.z, a.sx * 0.25, k); }
     if (st.dive === 'slide') B.body.position.y = 0.3;
+    // cheering: both arms thrown up over the head, pumping, with a little bounce
+    if (st.cheer) { const pump = Math.sin(t * 11); for (const a of B.arms) { a.sh.rotation.x = ease(a.sh.rotation.x, -2.75 + pump * 0.22, k); a.sh.rotation.z = ease(a.sh.rotation.z, a.sx * 0.45, k); a.el.rotation.x = ease(a.el.rotation.x, -0.25 - pump * 0.2, k); } B.body.position.y += Math.abs(Math.sin(t * 5.5)) * 0.06; }
     B.torso.rotation.x = ease(B.torso.rotation.x, lean, k);
     B.head.rotation.x = ease(B.head.rotation.x, st.look ? st.look : -lean * 0.6 + (sp < 0.1 && !st.air ? Math.sin(t * 0.7) * 0.05 : 0), k);
     B.head.rotation.y = ease(B.head.rotation.y, st.turn || (sp < 0.1 && !st.air ? Math.sin(t * 0.37) * 0.25 : 0), k * 0.4);

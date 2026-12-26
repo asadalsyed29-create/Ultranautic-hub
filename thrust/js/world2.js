@@ -112,6 +112,7 @@ Worlds.frost = (() => {
     K.chip('visor', roofs[3][0], roofs[3][1] + 1.2, roofs[3][2]);
     K.chip('ember', 54, ground(54, -30) + 1.2, -30);
     K.chip('rose', -62, ground(-62, -20) + 13.6, -20);
+    K.box(3, 11.6, 3, 'cliff', -62, ground(-62, -20) - 0.5, -20); // a rock spire to climb up to it
     K.chip('sun', 0, 2.8, -6);
     // ---------- fuel drops ----------
     K.trail([[0, 66], [0, 40], [10, 26], [44, 8], [54, 2]], 1.8); K.trail([[0, 40], [-28, 38]], 1.8); K.trail([[10, 26], [-20, 14], [-44, -12]], 1.8); K.trail([[2, 22], [8, -40], [10, -70]], 2);

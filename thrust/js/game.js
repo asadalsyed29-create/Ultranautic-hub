@@ -389,7 +389,7 @@
     const last = trail[trail.length - 1]; if (!last || Math.hypot(last[0] - p.x, last[2] - p.z) + Math.abs(last[1] - p.y) > 0.45) { trail.push([p.x, p.y, p.z]); if (trail.length > 400) trail.shift(); }
     // place the robot
     me.root.position.set(p.x, p.y, p.z); me.root.rotation.y = p.yaw;
-    Bot.tick(me, dt, { speed: clamp(hs / 7.6, 0, 1), air: !p.onGround, vy: p.vy, hover: thrust > 0.5 && p.dashT <= 0 && p.burst <= 0, climb: p.wallSlide ? 'slide' : p.climbing || p.pull ? 'up' : null, hang: !!p.hang && !p.pull, dive: p.diving || null, fly: p.flying && hs > 3, dash: p.dashT > 0, carry: !!p.carry, thrust: p.thrust, face: mode === 'talk' ? 'talk' : !p.onGround && p.vy < -14 ? 'wow' : null }, T);
+    Bot.tick(me, dt, { speed: clamp(hs / 7.6, 0, 1), air: !p.onGround, vy: p.vy, hover: thrust > 0.5 && p.dashT <= 0 && p.burst <= 0, climb: p.wallSlide ? 'slide' : p.climbing || p.pull ? 'up' : null, hang: !!p.hang && !p.pull, cheer: !!cut && cut.t < 2.3, dive: p.diving || null, fly: p.flying && hs > 3, dash: p.dashT > 0, carry: !!p.carry, thrust: p.thrust, face: mode === 'talk' ? 'talk' : !p.onGround && p.vy < -14 ? 'wow' : null }, T);
     headLight.position.set(p.x + Math.sin(p.yaw) * 0.8, p.y + 1.8, p.z + Math.cos(p.yaw) * 0.8);
     if (p.carry) { const c = p.carry.o; c.position.set(p.x + Math.sin(p.yaw) * 0.5, p.y + 0.62, p.z + Math.cos(p.yaw) * 0.5); c.rotation.y = p.yaw; }
   }
@@ -428,16 +428,35 @@
     // chips
     for (const o of chipObjs) { if (o.c.zone !== zone || S.chips[o.c.id]) continue; o.g.rotation.y = T * 1.6; o.g.position.y = o.c.y + Math.sin(T * 2) * 0.12; if ((o.c.x - cx) ** 2 + (o.c.y - cy) ** 2 + (o.c.z - cz) ** 2 < 2) gotChip(o.c.id); }
     // cores
-    for (const a of WD.AREAS) { const co = coreObjs[a.id]; if (!co || !co.o.visible || co.sp.zone !== zone) continue; co.o.rotation.y = T; co.o.userData.ring.rotation.z = T * 2; co.o.position.y = co.sp.y + Math.sin(T * 2) * 0.15; if ((co.sp.x - cx) ** 2 + (co.sp.y - cy) ** 2 + (co.sp.z - cz) ** 2 < 2.4) gotCore(a); }
+    for (const a of WD.AREAS) { const co = coreObjs[a.id]; if (!co || cut || !co.o.visible || co.sp.zone !== zone) continue; co.o.rotation.y = T; co.o.userData.ring.rotation.z = T * 2; co.o.position.y = co.sp.y + Math.sin(T * 2) * 0.15; if ((co.sp.x - cx) ** 2 + (co.sp.y - cy) ** 2 + (co.sp.z - cz) ** 2 < 2.4) gotCore(a); }
     // bag items (touch to collect)
     for (const io of itemObjs) { if (io.gone || io.it.zone !== zone) continue; io.o.userData.glow.material.opacity = 0.3 + Math.sin(T * 3) * 0.15; if (io.it.bag && (io.it.x - cx) ** 2 + (io.it.y + 0.3 - cy) ** 2 + (io.it.z - cz) ** 2 < 2.2) { io.gone = true; io.o.visible = false; const a = WD.AREAS.find(x => x.id === io.it.quest); if (a) { const pr = area(a.id).prog; pr.bag = (pr.bag || 0) + 1; pr.items = pr.items || []; pr.items.push(itemObjs.filter(x => x.it.quest === io.it.quest).indexOf(io)); } Sound.play('pick', 0.8); toast(`${io.it.label || 'Got it'}! (${area(a.id).prog.bag} of ${a.quest.count})`); Save.changed(); hud(); } }
   }
   let pickT = 0;
   function gotChip(id) { S.chips[id] = true; Sound.play('chip', 0.9); Bot.show(me, 'love', 2); popup('Face chip found!', `${Bot.FACES[id][0]}. Print it at the Face Machine to wear it.`, Bot.facePic(id, 'happy', 1)); refreshWorldState(); Save.changed(); }
+  // grabbing a Fuel Core: it lifts over your head spinning, you cheer, then it drops into your chest with a burst of smoke
+  let cut = null;
   function gotCore(a) {
-    const st = area(a.id); st.core = true; Sound.play('core', 1); Bot.show(me, 'love', 3); refreshWorldState();
-    const n = coresHere(); popup('Fuel Core!', n >= WD.AREAS.length ? `That's all ${n}! Take them to the ship and upgrade.` : `${n} of ${WD.AREAS.length} cores for the ship.`);
-    Save.changed();
+    if (cut) return;
+    const st = area(a.id); st.core = true; Sound.play('core', 1); Bot.show(me, 'love', 3); Save.changed();
+    const co = coreObjs[a.id]; cut = { t: 0, a, o: co.o, x0: co.o.position.x, y0: co.o.position.y, z0: co.o.position.z, yaw0: cam.yaw };
+    mode = 'cut'; if (p.carry) dropCarry(true);
+  }
+  function stepCut(dt) {
+    if (!cut) return;
+    const c = cut, o = c.o; c.t += dt; jumpReq = dashReq = diveReq = boostReq = false;
+    const hx = p.x, hy = p.y + 2.7, hz = p.z, sm = k => k * k * (3 - 2 * k);
+    if (c.t < 1) { const k = sm(c.t); o.position.set(c.x0 + (hx - c.x0) * k, c.y0 + (hy - c.y0) * k, c.z0 + (hz - c.z0) * k); o.scale.setScalar(1 + 0.4 * k); }
+    else if (c.t < 1.7) { o.position.set(hx, hy + Math.sin((c.t - 1) * 9) * 0.08, hz); }
+    else { const k = sm(Math.min(1, (c.t - 1.7) / 0.4)); o.position.set(hx, hy - 1.6 * k, hz); o.scale.setScalar(1.4 * (1 - k) + 0.15); }
+    o.rotation.y += dt * (3 + c.t * 9); if (o.userData.ring) o.userData.ring.rotation.z += dt * 12;
+    // the camera swings round to look at the robot's face
+    let d = p.yaw - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * Math.min(1, dt * 2.5); cam.pitch += (0.12 - cam.pitch) * Math.min(1, dt * 2.5);
+    if (c.t >= 2.1 && !c.done) { c.done = true; o.visible = false; o.scale.setScalar(1); puff(14, true); Sound.play('burst', 0.8); Bot.show(me, 'love', 2); }
+    if (c.t >= 2.6) {
+      cut = null; mode = 'play'; refreshWorldState();
+      const n = coresHere(); popup('Fuel Core!', n >= WD.AREAS.length ? `That's all ${n}! Take them to the ship and upgrade.` : `${n} of ${WD.AREAS.length} cores for the ship.`);
+    }
   }
 
   // ---------- doing things: talk, open, go in, pick up, put down, water, follow ----------
@@ -743,7 +762,7 @@
     // 2 physics steps per frame keeps fast dashes from passing through thin things
     Phys.moveAll(T, p);
     const sub = 2; for (let i = 0; i < sub; i++) stepPlayer(dt / sub);
-    stepPickups(dt); stepFollowers(dt); stepNpcs(dt); stepRace(dt); stepPuffs(dt); stepDebris(dt); Kit.tick(T, dt, zone); stepCamera(dt);
+    stepCut(dt); stepPickups(dt); stepFollowers(dt); stepNpcs(dt); stepRace(dt); stepPuffs(dt); stepDebris(dt); Kit.tick(T, dt, zone); stepCamera(dt);
     const a = nearAction(); const ab = $('actionBtn'); if (a) { ab.textContent = a.label; ab.classList.remove('hidden'); } else ab.classList.add('hidden');
     $('boostBtn').classList.toggle('hidden', mk() < 2); $('boostBtn').classList.toggle('used', !!p.boosted);
     $('hoverBar').style.width = (clamp(p.hover / hoverMax(), 0, 1) * 100) + '%'; $('hoverBox').classList.toggle('show', !p.onGround && p.hover < hoverMax() - 0.01);
@@ -761,7 +780,7 @@
     camera.position.set(p.x - Math.sin(p.yaw) * 7, p.y + 3.5, p.z - Math.cos(p.yaw) * 7);
     mode = 'play'; $('hud').classList.remove('hidden'); $('menu').classList.add('hidden'); hud();
     if (!S.intro) setTimeout(() => toast('Talk to Captain Rivet by the ship.'), 1200);
-    p.hang = p.pull = null;
+    p.hang = p.pull = null; if (cut) { cut.o.scale.setScalar(1); cut = null; }
     if (window.HubWarm) HubWarm.run({ renderer, scene, camera });
   }
   $('playBtn').onclick = () => { Sound.start(); startWorld(); };
