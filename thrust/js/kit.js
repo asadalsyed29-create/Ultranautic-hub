@@ -23,7 +23,10 @@ const Kit = (() => {
   // ---------- materials (painted once, shared) ----------
   function mat(key) {
     if (mats[key]) return mats[key];
-    const T = (t, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ map: t.map, bumpMap: t.bump || null, bumpScale: 0.25, roughness: 0.85, metalness: 0 }, o));
+    // phones (Medium / Low graphics) get the same painted textures with simple matte lighting, which costs a
+    // fraction of the full metal-and-roughness lighting; High keeps the full look
+    const SM = o => { if (q === 'high') return new THREE.MeshStandardMaterial(o); const l = {}; for (const k of ['map', 'color', 'transparent', 'opacity', 'alphaTest', 'side', 'depthWrite']) if (o[k] !== undefined) l[k] = o[k]; return new THREE.MeshLambertMaterial(l); };
+    const T = (t, o = {}) => SM(Object.assign({ map: t.map, bumpMap: t.bump || null, bumpScale: 0.25, roughness: 0.85, metalness: 0 }, o));
     const defs = {
       plaster: () => T(Paint.plaster(1)), plasterWarm: () => T(Paint.plaster(2, [240, 222, 190])), plasterPink: () => T(Paint.plaster(3, [236, 200, 190])), plasterBlue: () => T(Paint.plaster(4, [196, 214, 226])),
       tiles: () => T(Paint.tiles(2)), bricks: () => T(Paint.bricks(17)), bricksGrey: () => T(Paint.bricks(18, [138, 130, 120])), cobbles: () => T(Paint.cobbles(3)), sand: () => T(Paint.sand(4)), grass: () => T(Paint.grass(5)), cliff: () => T(Paint.cliff(10)),
@@ -31,14 +34,14 @@ const Kit = (() => {
       stones: () => T(Tex.stones(21)), bark: () => T(Tex.bark(5)), rock: () => T(Tex.rock(41)),
       blue: () => T(Paint.painted([46, 104, 160], 31, 1.2), { roughness: 0.6 }), green: () => T(Paint.painted([60, 120, 90], 32, 1.2), { roughness: 0.6 }), red: () => T(Paint.painted([176, 58, 46], 33, 1), { roughness: 0.6 }), yellow: () => T(Paint.painted([228, 180, 60], 34, 1), { roughness: 0.6 }),
       iron: () => T(Paint.painted([62, 66, 72], 35, 0.8), { metalness: 0.6, roughness: 0.5 }), brass: () => T(Paint.brass(11), { metalness: 0.9, roughness: 0.32 }), steel: () => T(Paint.painted([150, 156, 164], 36, 0.5), { metalness: 0.8, roughness: 0.35 }),
-      glass: () => new THREE.MeshStandardMaterial({ map: Paint.glass(), transparent: true, opacity: 0.55, roughness: 0.05, metalness: 0.1, depthWrite: false, side: THREE.DoubleSide }),
-      window: () => new THREE.MeshStandardMaterial({ color: 0x1d2a33, roughness: 0.08, metalness: 0.5 }),
-      snow: () => T(Paint.snow(6), { roughness: 0.75 }), ice: () => T(Paint.ice(7), { roughness: 0.08, metalness: 0.1 }), logs: () => T(Paint.logs(13)), mine: () => T(Paint.mineRock(14)), crate: () => new THREE.MeshStandardMaterial({ map: Paint.crate(16), roughness: 0.8 }),
-      leaf: () => new THREE.MeshStandardMaterial({ map: frondTex(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.75 }),
-      broad: () => new THREE.MeshStandardMaterial({ map: Tex.leaf('broad', 82), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.7 }),
-      pine: () => new THREE.MeshStandardMaterial({ map: pineTex(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.85 }),
-      cloth: () => T(Paint.painted([226, 214, 180], 37, 0.3), { roughness: 0.95 }), soil: () => T(Tex.soil(11)), rope: () => new THREE.MeshStandardMaterial({ color: 0xb09060, roughness: 1 }),
-      dark: () => new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.9 })
+      glass: () => SM({ map: Paint.glass(), transparent: true, opacity: 0.55, roughness: 0.05, metalness: 0.1, depthWrite: false, side: THREE.DoubleSide }),
+      window: () => SM({ color: 0x1d2a33, roughness: 0.08, metalness: 0.5 }),
+      snow: () => T(Paint.snow(6), { roughness: 0.75 }), ice: () => T(Paint.ice(7), { roughness: 0.08, metalness: 0.1 }), logs: () => T(Paint.logs(13)), mine: () => T(Paint.mineRock(14)), crate: () => SM({ map: Paint.crate(16), roughness: 0.8 }),
+      leaf: () => SM({ map: frondTex(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.75 }),
+      broad: () => SM({ map: Tex.leaf('broad', 82), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.7 }),
+      pine: () => SM({ map: pineTex(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.85 }),
+      cloth: () => T(Paint.painted([226, 214, 180], 37, 0.3), { roughness: 0.95 }), soil: () => T(Tex.soil(11)), rope: () => SM({ color: 0xb09060, roughness: 1 }),
+      dark: () => SM({ color: 0x15171a, roughness: 0.9 })
     };
     mats[key] = defs[key](); return mats[key];
   }
@@ -67,7 +70,7 @@ const Kit = (() => {
   }
   // ---------- meshes ----------
   function mesh(geo, m, x = 0, y = 0, z = 0, ry = 0, parent) {
-    const o = new THREE.Mesh(geo, m); const [X, Y, Zz] = P(x, y, z); o.position.set(X, Y, Zz); o.rotation.y = ry; o.castShadow = true; o.receiveShadow = true; (parent || grp()).add(o); return o;
+    const o = new THREE.Mesh(geo, m); const [X, Y, Zz] = P(x, y, z); o.position.set(X, Y, Zz); o.rotation.y = ry; o.castShadow = q === 'high'; o.receiveShadow = true; (parent || grp()).add(o); return o;
   }
   // a box with world-sized UVs (textures keep their size whatever the box), optionally solid
   function boxGeo(w, h, d, tile = 2) {
@@ -213,11 +216,11 @@ const Kit = (() => {
     const y0 = y == null ? W.ground(x, z) : y, g = new THREE.Group(); const [X, Y, Zz] = P(x, y0, z); g.position.set(X, Y, Zz); grp().add(g);
     const lean = (rand() - 0.5) * 0.5, dir = rand() * 6.28, pts = [];
     for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(V(Math.cos(dir) * lean * h * t * t, t * h, Math.sin(dir) * lean * h * t * t)); }
-    const curve = new THREE.CatmullRomCurve3(pts), tm = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.2, 8), withRep(mat('bark'), 1, 6)); tm.castShadow = true; g.add(tm);
+    const curve = new THREE.CatmullRomCurve3(pts), tm = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.2, 8), withRep(mat('bark'), 1, 6)); tm.castShadow = q === 'high'; g.add(tm);
     for (let i = 1; i < 10; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.035, 5, 10), mat('woodDark')); r.position.copy(curve.getPoint(i / 10)); r.rotation.x = Math.PI / 2; g.add(r); }
     const top = curve.getPoint(1), fr = new THREE.PlaneGeometry(2.2, 3.8, 1, 6); fr.translate(0, 1.8, 0);
     const pp = fr.attributes.position; for (let i = 0; i < pp.count; i++) { const yy = pp.getY(i) / 3.6; pp.setZ(i, -yy * yy * 1.6); } fr.computeVertexNormals();
-    for (let k = 0; k < 9; k++) { const f = new THREE.Mesh(fr, mat('leaf')); f.position.copy(top); f.rotation.order = 'YXZ'; f.rotation.y = k / 9 * 6.28 + rand() * 0.3; f.rotation.x = -1.0 - rand() * 0.4; f.castShadow = true; g.add(f); }
+    for (let k = 0; k < 9; k++) { const f = new THREE.Mesh(fr, mat('leaf')); f.position.copy(top); f.rotation.order = 'YXZ'; f.rotation.y = k / 9 * 6.28 + rand() * 0.3; f.rotation.x = -1.0 - rand() * 0.4; f.castShadow = q === 'high'; g.add(f); }
     for (let k = 0; k < 3; k++) { const n = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), mat('woodDark')); n.position.copy(top).add(V(Math.cos(k * 2) * 0.2, -0.2, Math.sin(k * 2) * 0.2)); g.add(n); }
     Phys.addCyl({ x: X, z: Zz, r: 0.3, y0: Y - 1, y1: Y + h * 0.95, zone: Z });
     return g;
@@ -225,12 +228,12 @@ const Kit = (() => {
   // a pine: stacked rings of drooping boughs, snow on top in the cold world
   function pine(x, z, h = 8, y = null) {
     const y0 = y == null ? W.ground(x, z) : y, g = new THREE.Group(); const [X, Y, Zz] = P(x, y0, z); g.position.set(X, Y, Zz); grp().add(g);
-    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.3, h, 8), withRep(mat('bark'), 1, 3)); tr.position.y = h / 2; tr.castShadow = true; g.add(tr);
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.3, h, 8), withRep(mat('bark'), 1, 3)); tr.position.y = h / 2; tr.castShadow = q === 'high'; g.add(tr);
     const bough = new THREE.PlaneGeometry(1, 1); bough.translate(0, 0.5, 0); bough.rotateX(-Math.PI / 2);
     const rings = Math.round(h / 1.1);
     for (let i = 0; i < rings; i++) {
       const t = i / rings, rad = (1 - t) * h * 0.32 + 0.4, yy = h * 0.18 + t * h * 0.8, n = Math.max(4, Math.round(rad * 4));
-      for (let k = 0; k < n; k++) { const b = new THREE.Mesh(bough, mat('pine')); b.scale.set(rad * 0.9, 1, rad * 1.15); b.position.y = yy; b.rotation.order = 'YXZ'; b.rotation.y = k / n * 6.28 + i; b.rotation.x = 0.45 + t * 0.2; b.castShadow = true; g.add(b); }
+      for (let k = 0; k < n; k++) { const b = new THREE.Mesh(bough, mat('pine')); b.scale.set(rad * 0.9, 1, rad * 1.15); b.position.y = yy; b.rotation.order = 'YXZ'; b.rotation.y = k / n * 6.28 + i; b.rotation.x = 0.45 + t * 0.2; b.castShadow = q === 'high'; g.add(b); }
     }
     Phys.addCyl({ x: X, z: Zz, r: 0.35, y0: Y - 1, y1: Y + h, zone: Z });
     return g;
