@@ -34,7 +34,7 @@
   <div id="arrow" class="hidden"></div>
   <div id="joy"><div id="joyKnob"></div></div>
   <div id="footBtns"><button id="actionBtn" class="hidden"></button><button id="jumpBtn">Jump</button></div>
-  <div id="shipBtns" class="hidden"><button id="outBtn" class="hidden">Get out</button><button id="brakeBtn">Brake</button><button id="thrustBtn" class="pri">Thrust</button></div>
+  <div id="shipBtns" class="hidden"><button id="towBtn" class="hidden">Tow me home</button><button id="outBtn" class="hidden">Get out</button><button id="brakeBtn">Brake</button><button id="thrustBtn" class="pri">Thrust</button></div>
   <div id="speedBox" class="hidden"></div>
   <div id="toast"></div>
 
@@ -54,6 +54,8 @@
     <p class="lbl">Flying: pushing the stick up</p>
     <div id="invRow" class="seg"><button data-i="0">Points the nose up</button><button data-i="1">Points the nose down</button></div>
     <div id="paintBox" class="hidden"><p class="lbl">Ship paint (Garage)</p><div id="paintRow" class="sws"></div></div>
+    <button id="homeBtn" class="full">Go back to my base</button>
+    <p class="hint">Use this if you are stuck or out of fuel. You and your ship go back to your base.</p>
     <p class="hint">Progress: <span id="saveState"></span></p>
     <p class="hint">Music is played on real recorded instruments; sound effects are real recordings.</p>
     <button id="restartBtn" class="full">Start the whole game again</button>
@@ -86,7 +88,7 @@
 <script src="../online/js/models.js?v=w1"></script>
 <script src="../online/js/fx.js?v=w1"></script>
 <script src="../hub/wardrobe.js?v=2"></script>
-<script src="js/game.js?v=2"></script>
+<script src="js/game.js?v=3"></script>
 <script>if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>
