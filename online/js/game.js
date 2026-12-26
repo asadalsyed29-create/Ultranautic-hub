@@ -584,7 +584,7 @@ class Game {
     hor = L3(hor, [1.0, 0.58, 0.38], dusk * 0.75); zen = L3(zen, [0.32, 0.3, 0.62], dusk * 0.4);
     let amb = L3([0.42, 0.47, 0.58], [0.08, 0.1, 0.22], k), gnd = L3([0.3, 0.27, 0.22], [0.05, 0.05, 0.1], k);
     let sunC = L3([0.78, 0.72, 0.6], [0.04, 0.05, 0.1], k); sunC = L3(sunC, [0.95, 0.55, 0.32], dusk * 0.6);
-    let fog = hor, fogD = 1 / (this.radius * CHUNK * 0.66), night = Math.max(0, (k - 0.55) / 0.45);
+    let fog = hor, fogD = 1 / (Math.max(this.radius, 1.4) * CHUNK * 0.66), night = Math.max(0, (k - 0.55) / 0.45);
     // weather here: rain darkens the light and thickens the haze; storms flash with lightning
     // clouds near you (they drift with the wind); rain only falls under rain clouds, lightning only near storm clouds
     const W = windShift(), CC = CLOUD_CELL, ci = Math.floor((c.target[0] - W) / CC), cj = Math.floor(c.target[2] / CC);

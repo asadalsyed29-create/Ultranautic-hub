@@ -36,8 +36,12 @@ const GL3_TEXFN = `precision highp sampler2DArray;
 uniform sampler2DArray uTexA;uniform float uTexOn;varying vec3 vO;varying vec3 vON;uniform float uObj;uniform mat3 uObjR;
 // each sample also carries the slope of the surface bumps (blue/alpha); B gathers them as a world-space nudge for the normal
 vec3 B;
-vec4 tpl(float L,vec3 p,vec3 w,float sc){vec4 a=texture(uTexA,vec3(p.zy*sc,L)),b=texture(uTexA,vec3(p.xz*sc,L)),c=texture(uTexA,vec3(p.xy*sc,L));
-  B+=(vec3(0.0,a.a-0.5,a.b-0.5)*w.x+vec3(b.b-0.5,0.0,b.a-0.5)*w.y+vec3(c.b-0.5,c.a-0.5,0.0)*w.z);return a*w.x+b*w.y+c*w.z;}
+// a side that adds under 2% is skipped (flat ground and plain walls read one picture instead of three; same look)
+vec4 tpl(float L,vec3 p,vec3 w,float sc){vec4 r=vec4(0.0);float ws=0.0;vec3 q=p*sc,gx=dFdx(q),gy=dFdy(q); // slopes taken outside the ifs, so the pictures' mip levels stay right
+  if(w.x>0.02){vec4 a=textureGrad(uTexA,vec3(q.zy,L),gx.zy,gy.zy);B+=vec3(0.0,a.a-0.5,a.b-0.5)*w.x;r+=a*w.x;ws+=w.x;}
+  if(w.y>0.02){vec4 b=textureGrad(uTexA,vec3(q.xz,L),gx.xz,gy.xz);B+=vec3(b.b-0.5,0.0,b.a-0.5)*w.y;r+=b*w.y;ws+=w.y;}
+  if(w.z>0.02){vec4 c=textureGrad(uTexA,vec3(q.xy,L),gx.xy,gy.xy);B+=vec3(c.b-0.5,c.a-0.5,0.0)*w.z;r+=c*w.z;ws+=w.z;}
+  return r/max(ws,0.001);}
 vec4 tTop(float L,vec3 p,float sc){vec4 b=texture(uTexA,vec3(p.xz*sc,L));B+=vec3(b.b-0.5,0.0,b.a-0.5);return b;}
 vec4 tBark(vec3 p,vec3 w,float sc){vec2 q=vec2(p.x*0.8+p.z*0.6,p.y*0.3);vec4 a=texture(uTexA,vec3(q*sc,4.0));B+=vec3((a.b-0.5)*0.8,(a.a-0.5)*0.3,(a.b-0.5)*0.6)*(1.0-w.y);return a*(1.0-w.y)+texture(uTexA,vec3(p.xz*sc,4.0))*w.y;}
 vec3 perturbN(vec3 sp,vec3 sn,vec2 dh){vec3 sx=dFdx(sp),sy=dFdy(sp);vec3 r1=cross(sy,sn),r2=cross(sn,sx);float det=dot(sx,r1);vec3 g=sign(det)*(dh.x*r1+dh.y*r2);return normalize(abs(det)*sn-g);}
