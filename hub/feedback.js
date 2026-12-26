@@ -41,9 +41,10 @@ const HubFeedback = (() => {
 .fbItem .bar{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .fbItem .bar button{min-height:36px;padding:6px 12px;font-size:13.5px}
 .fbTop{display:flex;align-items:baseline;gap:10px;margin:4px 0 12px}.fbTop h2{margin:0;font-size:22px}.fbTop span{color:var(--dim);font-size:13px}
-.fbWait{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px}
+.fbWait{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 14px}
 .fbWait button{flex-direction:column;align-items:flex-start;gap:2px;min-height:64px;padding:10px 12px;text-align:left}
 .fbWait b{font-size:20px}.fbWait span{font-size:12.5px;color:var(--dim);font-weight:400}
+@media (max-width:520px){.fbWait{grid-template-columns:repeat(2,1fr)}}
 .fbItem .fc{margin-top:8px;padding:8px 10px;background:rgba(0,0,0,.18);font-size:14px;line-height:1.4;overflow-wrap:anywhere}
 .fbItem .fc .rt{color:#ffb3a3;margin-top:4px}
 .inboxTab.has:after{content:"";display:inline-block;width:7px;height:7px;margin-left:6px;background:#ff7a5c;border-radius:50%;vertical-align:2px}
@@ -139,8 +140,8 @@ const HubFeedback = (() => {
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Something went wrong.'); return j;
   }
   const waiting = async () => {
-    const [mods, games] = await Promise.all([api('requests').then(j => j.requests.length).catch(() => 0), api('games/requests').then(j => j.requests.length).catch(() => 0)]);
-    return { mods, games };
+    const [mods, games, models] = await Promise.all([api('requests').then(j => j.requests.length).catch(() => 0), api('games/requests').then(j => j.requests.length).catch(() => 0), api('models/requests').then(j => j.requests.length).catch(() => 0)]);
+    return { mods, games, models };
   };
   // the red dot on the Inbox tab
   async function check() {
@@ -149,14 +150,14 @@ const HubFeedback = (() => {
     if (!own) return;
     try {
       const [f, r, w, ap] = await Promise.all([rpc('feedback-list', { peek: 1 }), rpc('reports'), waiting(), rpc('appeal-list').catch(() => ({ list: [] }))]);
-      const n = f.list.filter(x => x.status === 'new').length + r.reports.length + w.mods + w.games + ap.list.filter(x => x.status === 'wait').length;
+      const n = f.list.filter(x => x.status === 'new').length + r.reports.length + w.mods + w.games + w.models + ap.list.filter(x => x.status === 'wait').length;
       document.querySelectorAll('.inboxTab').forEach(b => b.classList.toggle('has', n > 0));
       const d = document.querySelector('#bnav .inboxTab .dot'); if (d) d.style.display = n ? 'block' : 'none';
     } catch (e) { }
   }
   addEventListener('hubfeedback', () => { if (owner()) { check(); const p = $('p-inbox'); if (p && p.classList.contains('on')) page(); } });
 
-  let modsOpen = false;
+  let modsOpen = false, modelsOpen = false;
   async function page() {
     const box = $('p-inbox'); if (!box) return;
     if (!owner()) { box.innerHTML = '<p class="note">Only Outernautica has an Inbox.</p>'; return; }
@@ -177,13 +178,18 @@ const HubFeedback = (() => {
       <div class="fbWait">
         <button data-go="mods"><b>${w.mods}</b><span>Mod request${w.mods === 1 ? '' : 's'}</span></button>
         <button data-go="games"><b>${w.games}</b><span>Game request${w.games === 1 ? '' : 's'}</span></button>
+        <button data-go="models"><b>${w.models}</b><span>Model request${w.models === 1 ? '' : 's'}</span></button>
         <button data-go="chat"><b>Chat</b><span>Your messages</span></button>
-      </div><div id="fbModReq" class="apps"${modsOpen ? '' : ' style="display:none"'}></div>` + seg('fbF', F, filter) + (L.length ? L.map(x => x.chat ? chatCard(x) : x.appeal ? appealCard(x) : card(x)).join('') : '<p class="note">Nothing here.</p>');
+      </div><div id="fbModReq" class="apps"${modsOpen ? '' : ' style="display:none"'}></div><div id="fbModelReq"${modelsOpen ? '' : ' style="display:none"'}></div>` + seg('fbF', F, filter) + (L.length ? L.map(x => x.chat ? chatCard(x) : x.appeal ? appealCard(x) : card(x)).join('') : '<p class="note">Nothing here.</p>');
     // mod requests open right here in the Inbox
     const mr = $('fbModReq');
     if (modsOpen) HubModReview.requests(mr);
+    const ml = $('fbModelReq');
+    if (modelsOpen) HubModels.requests(ml);
     box.querySelectorAll('.fbWait button').forEach(b => b.onclick = () => {
       if (b.dataset.go === 'mods') { modsOpen = !modsOpen; mr.style.display = modsOpen ? '' : 'none'; if (modsOpen) HubModReview.requests(mr); return; }
+      // model requests open right here too: look at each one in 3D, with its parts and code, then accept or decline
+      if (b.dataset.go === 'models') { modelsOpen = !modelsOpen; ml.style.display = modelsOpen ? '' : 'none'; if (modelsOpen) HubModels.requests(ml); return; }
       goTab(b.dataset.go);
     });
     $('fbF').querySelectorAll('button').forEach(b => b.onclick = () => { filter = b.dataset.k; page(); });

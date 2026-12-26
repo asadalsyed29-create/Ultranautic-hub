@@ -49,6 +49,19 @@ function nxmBake(o, mn, mx) {
   return keyed ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', .9);
 }
 
+/* ---- the parts in their models again (each part remembers the models it was in, with their code) ---- */
+function nxmTree(parts, nm) {
+  const P = parts.map(p => p._path || []), root = { cls: 'Model', name: nm, code: '', parts: [] };
+  if (P.length && P.every(x => x.length && x[0].name === P[0][0].name)) { root.code = P[0][0].code || ''; P.forEach((x, i) => P[i] = x.slice(1)); }
+  const nodes = new Map();
+  parts.forEach((p, i) => {
+    let at = root, key = '';
+    for (const lv of P[i]) { key += '/' + lv.name; let n = nodes.get(key); if (!n) { n = { cls: 'Model', name: lv.name, code: lv.code || '', parts: [] }; nodes.set(key, n); at.parts.push(n); } at = n; }
+    delete p._path; at.parts.push(p);
+  });
+  if (root.parts.length === 1 && root.parts[0].cls === 'Part' && !root.code) return Object.assign(root.parts[0], { name: nm });
+  return root;
+}
 /* ---- the model as BuildX parts (same parts as the Horizons export, but placed round the middle so it lands where you put it) ---- */
 function nxmParts(U) {
   const parts = [], base = { Anchored: true, CanCollide: true, CanTouch: true, Locked: false, Transparency: 0, Reflectance: 0, Material: 'Plastic', Density: .7, Friction: .3, Elasticity: .5 };
@@ -65,6 +78,13 @@ function nxmParts(U) {
       const me = S3T.meshes.get(o.id); me.updateMatrixWorld(); me.matrixWorld.decompose(P, Q, Sc);
       const wc = new THREE.Vector3(...mid).applyMatrix4(me.matrixWorld);
       E.setFromQuaternion(Q, 'YXZ'); // BuildX turns parts Y, then X, then Z (like Roblox)
+      // a part that came from BuildX (Browse Models) and was not reshaped goes back as its own BuildX shape
+      if (o.nx && o.nx.props && o.nx.sig === s3NxSig(o)) {
+        const c = me.localToWorld(new THREE.Vector3(0, 0, 0)), props = JSON.parse(JSON.stringify(o.nx.props));
+        Object.assign(props, { Position: [c.x * U, c.y * U, c.z * U].map(r3), Size: [Math.abs(Sc.x), Math.abs(Sc.y), Math.abs(Sc.z)].map(v => r3(v * U)), Orientation: [E.x, E.y, E.z].map(a => r3(a * 180 / Math.PI)), Color: o.mat.color, Transparency: r3(1 - o.mat.opacity / 100) });
+        parts.push({ cls: 'Part', name: o.name, props, code: o.nx.code || '', _path: o.nx.path || [] });
+        continue;
+      }
       const props = Object.assign({}, base, {
         Shape: 'Mesh', Mesh: { v: M.v.map(p => p.map((x, k) => r3((x - mid[k]) / sz[k]))), t: M.t }, Position: [wc.x * U, wc.y * U, wc.z * U],
         Size: [sz[0] * Math.abs(Sc.x) * U, sz[1] * Math.abs(Sc.y) * U, sz[2] * Math.abs(Sc.z) * U].map(r3), Orientation: [E.x, E.y, E.z].map(a => r3(a * 180 / Math.PI)),
@@ -74,7 +94,7 @@ function nxmParts(U) {
       if (M.o) props.Mesh.o = 1;
       props.MeshRef = props.Size.slice();
       if (nxmNeedsTex(o)) { const t = nxmBake(o, mn, mx); if (t) { props.Texture = t; props.Material = o.mat.metal > 50 ? 'Metal' : 'Plastic'; } }
-      parts.push({ cls: 'Part', name: o.name, props, code: '' });
+      parts.push({ cls: 'Part', name: o.name, props, code: (o.nx && o.nx.code) || '', _path: (o.nx && o.nx.path) || [] });
     }
   }
   if (!parts.length) return parts;
@@ -109,7 +129,7 @@ async function s3NauticXExport() {
       if (!parts.length) { toast('Add a shape first'); return; }
       if (parts.length > 3000) { toast('Too many blocks for BuildX. Lower Cubes per unit in World.'); return; }
       const thumb = (() => { try { return s3Shot(256, 256).toDataURL('image/jpeg', .8); } catch (e) { return ''; } })();
-      const spec = parts.length === 1 ? Object.assign(parts[0], { name: nm }) : { cls: 'Model', name: nm, parts };
+      const spec = nxmTree(parts, nm);
       try { await nxmPut({ key: nm.toLowerCase(), name: nm, date: Date.now(), thumb, parts: parts.length, spec }); toast('Sent to BuildX. It is in the Toolbox under Studio Prism.', 4500); }
       catch (e) { console.error(e); toast('Not enough space on this device to send it'); }
     } }], { width: 480 });

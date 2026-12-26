@@ -1,0 +1,212 @@
+// Browse Models: models that players publish from BuildX, the mod editor or Studio Prism.
+// A model waits in Outernautica's Inbox until it is accepted; then everyone can see it here, like it, comment on it,
+// and use it in BuildX, the mod editor, or Studio Prism's 3D Model and 3D Animate. A model keeps its real parts,
+// their names and their code. Kept by the hub's Cloudflare Worker at /api/mods/models/ (worker/worker.js, ModStore).
+// Using a model puts it in this phone's model shelf (IndexedDB 'nauticx-studio-models', the one Studio Prism already
+// sends models to): BuildX and the mod editor list it in the Toolbox under "Browse Models", Studio Prism under File.
+const HubModels = (() => {
+  const $ = id => document.getElementById(id);
+  const API = new URL('api/mods/models/', location.href).href;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const account = () => { try { return JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { return null; } };
+  const owner = () => String((account() || {}).name || '').toLowerCase() === 'outernautica';
+  const okPic = s => typeof s === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
+  async function call(path, body, signed) {
+    const h = {};
+    if (signed || body) { const u = await HubAccount.user(); if (!u) { HubAccount.needSignIn(); throw new Error('Sign in first.'); } h.authorization = 'Bearer ' + await u.getIdToken(); }
+    if (body) h['content-type'] = 'application/json';
+    let r; try { r = await fetch(API + path, { method: body ? 'POST' : 'GET', headers: h, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }); } catch (e) { throw new Error('No internet. Try again.'); }
+    let j = {}; try { j = await r.json(); } catch (e) { }
+    if (!r.ok) throw new Error(j.error || 'Something went wrong. Try again.');
+    return j;
+  }
+  let list = null, loading = null;
+  function all(fresh) { if (list && !fresh) return Promise.resolve(list); if (!loading) loading = call('').then(j => (list = j.models || [])).finally(() => { loading = null; }); return loading; }
+
+  // ---------- the model shelf on this phone (shared with BuildX and Studio Prism) ----------
+  const DBN = 'nauticx-studio-models';
+  const db = () => new Promise((res, rej) => { const r = indexedDB.open(DBN, 1); r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('models')) r.result.createObjectStore('models', { keyPath: 'key' }); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  async function shelfPut(rec) {
+    const d = await db();
+    await new Promise((res, rej) => { const tx = d.transaction('models', 'readwrite'); tx.objectStore('models').put(rec); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+    d.close(); try { const bc = new BroadcastChannel(DBN); bc.postMessage('changed'); bc.close(); } catch (e) { }
+  }
+  const APPS = {
+    buildx: { url: 'nauticx/index.html', name: 'BuildX' },
+    mod: { url: 'nauticx/index.html?app=1&mod=1', name: 'the mod editor' },
+    model3d: { url: 'studio/index.html?s3=model', name: 'Studio Prism 3D Model' },
+    anim3d: { url: 'studio/index.html?s3=anim', name: 'Studio Prism 3D Animate' }
+  };
+  // put the model on the shelf, then open the app; the app adds it to what you are making (sessionStorage 'hub-add-model')
+  async function use(m, data, app) {
+    let d; try { d = JSON.parse(data); } catch (e) { throw new Error('This model could not be read.'); }
+    const key = (m.rid ? 'hubreq:' : 'hub:') + (m.rid || m.id);
+    await shelfPut({ key, name: m.name, by: m.by, date: Date.now(), thumb: okPic(m.thumb) ? m.thumb : '', parts: m.parts | 0, spec: d.spec, hub: true });
+    if (!m.rid) call('use', { id: m.id }).catch(() => { });
+    try { sessionStorage.setItem('hub-add-model', key); } catch (e) { }
+    openApp(APPS[app].url);
+  }
+
+  // BuildX and Studio Prism call these (they run inside the hub, on the same site)
+  async function send(m) {
+    if (!account()) throw new Error('Sign in to the hub first.');
+    const j = await call('send', { id: m.id, name: m.name, about: m.about || '', data: m.data, thumb: m.thumb || '', src: m.src });
+    return j.again ? 'Sent again. The newer version replaces the one waiting for review.' : 'Sent! Outernautica will look at it. If it is accepted, everyone can find it in Browse Models.';
+  }
+  const mine = () => call('mine', null, true).then(j => j.sent || []);
+
+  const count = (n, one, many) => ((n | 0) >= 1000 ? (Math.round((n | 0) / 100) / 10) + 'k' : (n | 0)) + ' ' + ((n | 0) === 1 ? one : many);
+  const SRC = { buildx: 'BuildX', mod: 'Mod editor', studio: 'Studio Prism' };
+  const tile = m => `<button class="gmTile" data-model="${esc(m.id)}"><div class="im">${okPic(m.thumb) ? `<img src="${esc(m.thumb)}" alt="">` : ''}${Date.now() - m.at < 7 * 86400000 ? '<span>NEW</span>' : ''}</div><b>${esc(m.name)}</b><i>by ${esc(m.by)} · ${count(m.parts, 'part', 'parts')}${m.likes ? ' · ' + count(m.likes, 'like', 'likes') : ''}</i></button>`;
+
+  // ---------- the Models page ----------
+  let sort = 'new', q = '';
+  async function page() {
+    const el = $('p-models'); if (!el) return;
+    el.innerHTML = `<div class="hmHead"><h3>Browse Models</h3></div>
+      <p class="note" style="margin:0 0 10px">Models made by players. Tap one to see its parts, like it, comment, or use it in BuildX, the mod editor or Studio Prism.</p>
+      <details class="mdHow"><summary>How to publish your own model</summary>
+        <p><b>BuildX or the mod editor:</b> pick your model in the Explorer (group parts into a model first), then tap <b>Publish model</b> in Properties.</p>
+        <p><b>Studio Prism:</b> in 3D Model, tap <b>Send</b>, then <b>Browse Models</b>.</p>
+        <p>Outernautica looks at every model first. When it is accepted, everyone can find it here.</p></details>
+      <div class="mdTools"><input id="mdQ" type="search" placeholder="Search models" value="${esc(q)}"><div class="seg" id="mdSort">${[['new', 'Newest'], ['likes', 'Most liked'], ['uses', 'Most used']].map(([k, t]) => `<button data-sort="${k}" class="${sort === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
+      <div class="gmGrid" id="mdAll"><p class="note">Loading…</p></div>`;
+    el.onclick = e => { const t = e.target.closest('[data-model],[data-sort]'); if (!t) return; if (t.dataset.model) return show(t.dataset.model); sort = t.dataset.sort; el.querySelectorAll('#mdSort button').forEach(b => b.classList.toggle('on', b.dataset.sort === sort)); grid(); };
+    $('mdQ').oninput = () => { q = $('mdQ').value; grid(); };
+    try { await all(true); grid(); } catch (e) { $('mdAll').innerHTML = `<p class="note">${esc(e.message)}</p>`; }
+  }
+  function grid() {
+    const box = $('mdAll'); if (!box || !list) return;
+    const w = q.trim().toLowerCase();
+    const L = list.filter(m => !w || (m.name + ' ' + m.by + ' ' + (m.about || '')).toLowerCase().includes(w)).sort((a, b) => sort === 'likes' ? (b.likes | 0) - (a.likes | 0) || b.at - a.at : sort === 'uses' ? (b.uses | 0) - (a.uses | 0) || b.at - a.at : b.at - a.at);
+    box.innerHTML = L.length ? L.map(tile).join('') : `<p class="note">${list.length ? 'No models match that search.' : 'No models yet. Be the first to publish one!'}</p>`;
+  }
+
+  // ---------- a model's own page (also used by Outernautica to look at a request) ----------
+  let cur = null, talk = null, data = null, stop3d = null;
+  const ago = t => { const s = Math.max(0, (Date.now() - t) / 1000); if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + ' min ago'; if (s < 86400) return Math.floor(s / 3600) + ' h ago'; const d = Math.floor(s / 86400); return d === 1 ? 'yesterday' : d < 30 ? d + ' days ago' : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); };
+  function ov() {
+    let d = $('mdOv'); if (d) return d;
+    d = document.createElement('div'); d.id = 'mdOv'; d.className = 'ov';
+    d.innerHTML = `<div class="hd"><button data-x="close">Back</button><h3 id="mdOvT"></h3></div><div class="bd" id="mdOvB"></div>`;
+    document.body.append(d);
+    d.addEventListener('click', onOv);
+    addEventListener('popstate', () => { if (history.state && history.state.ov === 'model' || !d.classList.contains('on')) return; close(); });
+    return d;
+  }
+  function close() { const d = $('mdOv'); if (d) d.classList.remove('on'); if (stop3d) { stop3d(); stop3d = null; } }
+  function open() { const d = ov(); if (stop3d) { stop3d(); stop3d = null; } cur = null; talk = null; data = null; $('mdOvT').textContent = ''; $('mdOvB').innerHTML = '<p class="note">Loading…</p>'; if (!d.classList.contains('on')) { d.classList.add('on'); history.pushState({ ov: 'model' }, ''); } }
+  async function show(id) {
+    open();
+    let L = []; try { L = await all(); } catch (e) { }
+    let m = L.find(x => x.id === id); if (!m) { try { L = await all(true); } catch (e) { } m = L.find(x => x.id === id); }
+    if (!m) { $('mdOvB').innerHTML = '<p class="note">That model is not in Browse Models any more.</p>'; return; }
+    cur = m; paint();
+    const [one, t] = await Promise.all([call('one/' + encodeURIComponent(id)).catch(e => ({ error: e.message })), call('talk/' + encodeURIComponent(id), null, !!account()).catch(e => ({ likes: m.likes | 0, liked: false, comments: [], error: e.message }))]);
+    if (cur !== m) return;
+    data = one.data || null; talk = t; if (one.error) talk.dataError = one.error;
+    paint(true); mount3d();
+  }
+  async function showReq(rid) {
+    open();
+    let r; try { r = await call('requests/' + encodeURIComponent(rid), null, true); } catch (e) { $('mdOvB').innerHTML = `<p class="note">${esc(e.message)}</p>`; return; }
+    cur = Object.assign(r, { req: true }); data = r.data; paint(true); mount3d();
+  }
+  function spec() { try { return JSON.parse(data).spec; } catch (e) { return null; } }
+  // the model's parts, names and code, as a tree
+  function tree(o, depth) {
+    if (!o || depth > 40) return '';
+    const code = o.code && String(o.code).trim() ? `<pre class="mdCode">${esc(String(o.code).slice(0, 4000))}</pre>` : '';
+    if (o.cls === 'Model') return `<div class="mdNode"><div class="mdRow"><span class="mdK">Model</span><b>${esc(o.name)}</b></div>${code}<div class="mdKids">${(o.parts || []).map(k => tree(k, depth + 1)).join('')}</div></div>`;
+    const p = o.props || {}, col = /^#[0-9a-f]{6}$/i.test(p.Color || '') ? p.Color : '#999999';
+    return `<div class="mdNode"><div class="mdRow"><i class="mdSw" style="background:${col}"></i><b>${esc(o.name)}</b><span class="mdK">${esc(p.Shape || 'Block')}${p.Material ? ', ' + esc(p.Material) : ''}</span></div>${code}</div>`;
+  }
+  function paint(full) {
+    const m = cur, me = account(), T = talk, S = full ? spec() : null;
+    $('mdOvT').textContent = m.name;
+    const C = T ? T.comments : null, n = T ? T.likes : m.likes | 0;
+    const canDel = c => me && (c.uid === me.uid || m.uid === me.uid || owner());
+    const useBar = data ? `<div class="hmHead"><h3>Use it in</h3></div><div class="mdUse">${Object.keys(APPS).map(k => `<button class="${k === 'buildx' ? 'pri' : ''}" data-use="${k}">${k === 'buildx' ? 'BuildX' : k === 'mod' ? 'Mod editor' : k === 'model3d' ? 'Studio Prism 3D Model' : 'Studio Prism 3D Animate'}</button>`).join('')}</div>` : '';
+    const nums = m.req ? `${count(m.parts, 'part', 'parts')} · ${count(m.scripts, 'part with code', 'parts with code')} · from ${SRC[m.src] || 'BuildX'}`
+      : `${count(m.parts, 'part', 'parts')} · ${count(m.uses, 'use', 'uses')} · <span>${count(n, 'like', 'likes')}</span> · ${count(T && C ? C.length : m.comments, 'comment', 'comments')}`;
+    $('mdOvB').innerHTML = `<div class="mdView" id="mdView">${okPic(m.thumb) ? `<img src="${esc(m.thumb)}" alt="">` : ''}</div>
+      <div class="mdTop"><div class="t"><h2>${esc(m.name)}</h2><button class="gmBy" data-uid="${esc(m.uid || '')}">by ${esc(m.by)}</button>
+        <div class="gmNums">${nums}</div>
+        <div class="bar">${m.req ? `<button class="pri" data-acc="${esc(m.rid)}">Accept</button><button data-dec="${esc(m.rid)}">Decline</button>`
+          : `<button id="mdLike" class="${T && T.liked ? 'on' : ''}" ${T ? '' : 'disabled'}><svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg>${T && T.liked ? 'Liked' : 'Like'}</button>${me && (me.uid === m.uid || owner()) ? '<button class="bad" id="mdDown">Take it down</button>' : ''}`}</div></div></div>
+      ${m.about ? `<p class="gmAbout">${esc(m.about)}</p>` : ''}
+      <p class="note" id="mdErr" style="display:none"></p>
+      ${useBar}
+      <div class="hmHead"><h3>Parts</h3></div>
+      <div class="mdTree">${S ? tree(S, 0) : full ? `<p class="note">${esc((T && T.dataError) || 'The parts could not be read.')}</p>` : '<p class="note">Loading parts…</p>'}</div>
+      ${m.req ? '' : `<div class="hmHead"><h3>Comments</h3></div>
+      <div class="gmWrite"><textarea id="mdText" placeholder="${me ? 'Write a comment' : 'Sign in to write a comment'}" rows="2"></textarea><button class="pri" id="mdSend">Post</button></div>
+      <div id="mdList">${!C ? '<p class="note">Loading comments…</p>' : T.error ? `<p class="note">${esc(T.error)}</p>` : !C.length ? '<p class="note">No comments yet. Be the first!</p>'
+        : C.map(c => `<div class="gmCom"><div class="h"><button class="gmBy" data-uid="${esc(c.uid)}">${esc(c.by)}</button><span>${ago(c.at)}</span>${canDel(c) ? `<button class="gmDel" data-del="${esc(c.cid)}">Delete</button>` : ''}</div><p>${esc(c.text)}</p></div>`).join('')}</div>`}`;
+  }
+  // the turning 3D picture (once per page)
+  function mount3d() { const S = spec(), box = $('mdView'), mine = cur; if (!S || !box || stop3d) return; HubModel3D.mount(box, S).then(s => { if (cur === mine && box.isConnected && !stop3d) stop3d = s; else s(); }).catch(() => { }); }
+  const err = m => { const e = $('mdErr'); if (e) { e.textContent = m || ''; e.style.display = m ? '' : 'none'; } };
+  async function onOv(e) {
+    const t = e.target.closest('[data-x],[data-use],[data-uid],[data-del],[data-acc],[data-dec],#mdLike,#mdSend,#mdDown'); if (!t) return;
+    if (t.dataset.x) return history.back();
+    if (!cur) return;
+    const m = cur; err('');
+    if (t.dataset.uid) { if (window.HubChat && t.dataset.uid) HubChat.profile(t.dataset.uid); return; }
+    if (t.dataset.use) { if (!data) return; try { history.back(); await use(m, data, t.dataset.use); } catch (er) { show2(er.message); } return; }
+    if (t.dataset.acc || t.dataset.dec) {
+      t.disabled = true;
+      try { await call(t.dataset.acc ? 'accept' : 'decline', { rid: m.rid }); dispatchEvent(new Event('hubfeedback')); toast2(t.dataset.acc ? '"' + m.name + '" is in Browse Models now.' : '"' + m.name + '" was declined.'); list = null; history.back(); }
+      catch (er) { t.disabled = false; err(er.message); }
+      return;
+    }
+    if (t.id === 'mdLike') {
+      if (!talk) return; const on = !talk.liked; t.disabled = true;
+      try { const j = await call('like', { id: m.id, on }); talk.liked = j.liked; talk.likes = j.likes; m.likes = j.likes; } catch (er) { err(er.message); }
+      return cur === m && repaint();
+    }
+    if (t.id === 'mdSend') {
+      const text = $('mdText').value.trim(); if (!text) return;
+      t.disabled = true;
+      try { const j = await call('comment', { id: m.id, text }); if (talk) talk.comments.unshift(j.comment); m.comments = (m.comments | 0) + 1; if (cur === m) repaint(); }
+      catch (er) { t.disabled = false; err(er.message); }
+      return;
+    }
+    if (t.id === 'mdDown' || t.dataset.del) {
+      // two taps, so a slip of the finger doesn't delete it
+      if (!t.classList.contains('sure')) { t.classList.add('sure'); t.textContent = 'Tap again to ' + (t.id === 'mdDown' ? 'take it down' : 'delete'); return; }
+      t.disabled = true;
+      if (t.id === 'mdDown') { try { await call('remove', { id: m.id }); list = null; history.back(); setTimeout(page, 60); } catch (er) { t.disabled = false; err(er.message); } return; }
+      try { await call('uncomment', { cid: t.dataset.del }); if (talk) talk.comments = talk.comments.filter(c => c.cid !== t.dataset.del); m.comments = Math.max(0, (m.comments | 0) - 1); } catch (er) { err(er.message); }
+      if (cur === m) repaint();
+    }
+  }
+  // repaint the words but keep the turning 3D picture
+  function repaint() { const v = $('mdView'), keep = v ? [...v.childNodes] : []; paint(!!data); const nv = $('mdView'); if (nv && keep.length) { nv.innerHTML = ''; nv.append(...keep); } }
+  const toast2 = t => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 3000); };
+  const show2 = t => show('Could not do that', t);
+
+  // ---------- model requests (Outernautica, shown in the Inbox) ----------
+  const waiting = () => owner() ? call('requests', null, true).then(j => (j.requests || []).length).catch(() => 0) : Promise.resolve(0);
+  async function requests(box) {
+    const say = t => { box.innerHTML = `<p class="note">${esc(t)}</p>`; };
+    say('Loading…');
+    let j; try { j = await call('requests', null, true); } catch (e) { say(e.message); return; }
+    if (!box.isConnected) return;
+    if (!j.requests.length) { say('No model requests right now.'); return; }
+    box.innerHTML = j.requests.map(r => `<section class="gmReq">${okPic(r.thumb) ? `<img src="${esc(r.thumb)}" alt="">` : '<div></div>'}<div class="t"><b>${esc(r.name)}</b><div>by ${esc(r.by)} · ${count(r.parts, 'part', 'parts')} · from ${SRC[r.src] || 'BuildX'} · ${ago(r.at)}</div>${r.about ? `<p>${esc(r.about)}</p>` : ''}
+      <div class="bar"><button data-look="${esc(r.rid)}">Look at it</button><button class="pri" data-racc="${esc(r.rid)}">Accept</button><button data-rdec="${esc(r.rid)}">Decline</button></div></div></section>`).join('');
+    box.onclick = async e => {
+      const t = e.target.closest('[data-look],[data-racc],[data-rdec]'); if (!t) return;
+      if (t.dataset.look) return showReq(t.dataset.look);
+      t.disabled = true;
+      try { await call(t.dataset.racc ? 'accept' : 'decline', { rid: t.dataset.racc || t.dataset.rdec }); list = null; dispatchEvent(new Event('hubfeedback')); } catch (er) { t.disabled = false; show2(er.message); return; }
+      requests(box);
+    };
+  }
+  // after Outernautica accepts or declines from a request's own page, the Inbox list updates
+  addEventListener('popstate', () => { const b = $('fbModelReq'); if (b && b.style.display !== 'none' && !($('mdOv') || {}).classList?.contains('on')) requests(b); });
+
+  return { all, send, mine, page, show, showReq, requests, waiting, use, tile };
+})();
+window.HubModels = HubModels;
