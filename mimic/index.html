@@ -18,7 +18,7 @@
 <div id="menu" class="hidden">
   <div class="box">
     <h1>Mimic Planets</h1>
-    <p class="sub">Some of the planets out here aren't planets. They're mimics: they open like flowers and eat whatever they see. Sneak round to the back where they can't see you, cut the nerve seals, slip in through the hatch and calm the brain. A tamed mimic is yours: a base that gives you something new.</p>
+    <p class="sub">Some of the planets out here aren't planets. They're mimics: they open like flowers and eat whatever they see. Sneak round to the back where they can't see you, drop in through the open hatch and calm the brain. A tamed mimic is yours: a base that gives you something new.</p>
     <p class="who">Playing as <b id="nameShow"></b></p>
     <div class="look"><canvas id="ballPrev" width="64" height="64"></canvas><button id="wardBtn" class="hidden">Wardrobe</button><span id="progShow" class="hint"></span></div>
     <div class="row"><button id="playBtn" class="pri">Play</button><button id="howBtn">How to play</button><button id="menuHub" class="hidden">Hub</button></div>
@@ -65,7 +65,7 @@
       <p><b>Fly.</b> Steer with the stick, hold Thrust to speed up (slide your finger on it to look around) and Brake to slow down. Fly slowly onto a planet to land, then Get out.</p>
       <p><b>Spot the mimics.</b> A mimic breathes: watch it swell and shrink. You can see the seams of its petals, and it has a ring of eyes round its mouth.</p>
       <p><b>Don't be seen.</b> Its eyes open and shut. When they're open it sees anything that moves on its front side, unless you're behind a rock, a tree or a pillar. Stand still and it loses you. The lids twitch just before they open.</p>
-      <p><b>The back is blind.</b> The hatch is on the opposite side from the flower mouth. Once you know a planet is a mimic, a yellow arrow by you points to the next seal and then the hatch. Land round the back. Find the glowing nerve seals (follow the glowing nerves away from the hatch) and cut every one. Then the hatch opens.</p>
+      <p><b>The back is blind.</b> The hatch is on the opposite side from the flower mouth, and it's always open. Land round the back and roll into it to drop straight in. Once you know a planet is a mimic, a yellow arrow by you points to the hatch.</p>
       <p><b>The brain.</b> Inside, wake the brain. Its nodes light up in an order: roll into them in the same order to calm it. Then it's tamed, and it's your base.</p>
       <p><b>The Colossus.</b> The giant in the middle stays locked until you've tamed all six mimics. Tame it and it becomes your megabase.</p>
     </div>
@@ -87,7 +87,7 @@
 <script src="../online/js/models.js?v=w1"></script>
 <script src="../online/js/fx.js?v=w1"></script>
 <script src="../hub/wardrobe.js?v=2"></script>
-<script src="js/game.js?v=7"></script>
+<script src="js/game.js?v=8"></script>
 <script>if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>

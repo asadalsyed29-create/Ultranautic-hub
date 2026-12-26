@@ -359,7 +359,7 @@
     if (e.t > 2.3 && !e.shut) { e.shut = true; P.openTo = 0; P.openSpeed = 1.6; Sound.play('creak', 0.9); Sound.play('chomp', 0.9); $('fade').classList.add('red'); $('fade').style.opacity = 1; }
     if ((e.t > 3.4 || e.real > 8) && !e.done) {
       e.done = true; S.eaten++; Save.changed();
-      const lines = ['It saw you move. Stand still while its eyes are open, or hide behind something.', 'Mimics only see you on their front side. The back, round the hatch, is blind.', 'Its lids twitch just before the eyes open. That\'s your warning.', 'From your ship, come in from behind where its eyes can\'t see.'];
+      const lines = ['It saw you move. Stand still while its eyes are open, or hide behind something.', 'Mimics only see you on their front side. The back, where the open hatch is, is blind.', 'Its lids twitch just before the eyes open. That\'s your warning.', 'From your ship, come in from behind where its eyes can\'t see.'];
       respawn(); toast(lines[S.eaten % lines.length], 5); return;
     }
     // the camera watches it happen
@@ -392,7 +392,7 @@
       const nearHatch = Math.hypot(me.p.x, me.p.z) < P.hatchR + 4 && me.p.y < 0;
       if (nearHatch && !P.canEnter()) {
         const left = P.seals.filter(s => !s.cut).length;
-        action = { label: left ? left + (left === 1 ? ' seal left' : ' seals left') : '6 locks: ' + planets.filter(x => x !== boss && x.def.mimic && x.tamed).length + ' of 6 open', off: true, go: () => toast(left ? 'Each glowing nerve on the ground leads from the hatch to a seal. Cut them all.' : 'The Colossus has a lock for each of the six mimics. Tame them all first.', 4) };
+        action = { label: left ? left + (left === 1 ? ' seal left' : ' seals left') : '6 locks: ' + planets.filter(x => x !== boss && x.def.mimic && x.tamed).length + ' of 6 open', off: true, go: () => toast(left ? '' : 'The Colossus has a lock for each of the six mimics. Tame them all first.', 4) };
       }
       return;
     }
