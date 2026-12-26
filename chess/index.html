@@ -1386,7 +1386,9 @@ function pickPromo(m,s,opts,cb,keep){var el=$('promo'),p=pos(m.t),h='';
   el.innerHTML=h;el.style.display='flex';var br=boardEl.getBoundingClientRect(),mr=$('mid').getBoundingClientRect();
   var top=br.top-mr.top+p[1],H2=opts.length*SQ+SQ*(keep?1:0.5);if(top+H2>mr.height)top=Math.max(0,top+SQ-H2);
   el.style.left=(br.left-mr.left+p[0])+'px';el.style.top=top+'px';
-  el.onclick=function(e){var t=e.target.getAttribute('data-t');if(t==null)return;el.style.display='none';cb(+t)}}
+  // the tap that moved the pawn ends on this picker: only a tap that also STARTS on the picker counts
+  el._armed=false;el.onpointerdown=function(){el._armed=true};
+  el.onclick=function(e){if(!el._armed)return;var t=e.target.getAttribute('data-t');if(t==null)return;el.style.display='none';cb(+t)}}
 // ---------- transform picker ----------
 function openTransform(q){var v=G.b[q],c=side(v)||1,h='<div class="sub">Turn this '+(TNAME[typ(v)]||'piece').toLowerCase()+' into</div><div class="pics">';
   [1,-1].forEach(function(s){TYPES.forEach(function(t){h+='<div class="av" data-v="'+(t*s)+'" style="background:#3c3a36"><img src="'+img(t*s)+'"></div>'})});
