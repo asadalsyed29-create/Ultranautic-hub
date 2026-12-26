@@ -122,7 +122,14 @@
   view.addEventListener('wheel', e => { const c = mode === 'ship' ? shipCam : cam; c.dist = clamp(c.dist * (e.deltaY > 0 ? 1.1 : 0.9), mode === 'ship' ? 9 : 3, mode === 'ship' ? 60 : 16); }, { passive: true });
   $('jumpBtn').addEventListener('pointerdown', e => { jumpReq = true; e.preventDefault(); });
   const hold = (id, set) => { const b = $(id); b.addEventListener('pointerdown', e => { set(true); b.classList.add('held'); b.setPointerCapture(e.pointerId); e.preventDefault(); Sound.start(); }); const up = () => { set(false); b.classList.remove('held'); }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up); };
-  hold('thrustBtn', v => thrustHeld = v); hold('brakeBtn', v => brakeHeld = v);
+  hold('thrustBtn', v => { thrustHeld = v; if (!v) thrustLook = null; }); hold('brakeBtn', v => brakeHeld = v);
+  // the Thrust button is a look stick too: hold it and slide your finger to turn the camera round the ship
+  let thrustLook = null;
+  $('thrustBtn').addEventListener('pointerdown', e => { thrustLook = { x: e.clientX, y: e.clientY }; });
+  $('thrustBtn').addEventListener('pointermove', e => {
+    if (!thrustLook || !thrustHeld) return; const dx = e.clientX - thrustLook.x, dy = e.clientY - thrustLook.y; thrustLook.x = e.clientX; thrustLook.y = e.clientY;
+    shipCam.yaw -= dx * 0.008; shipCam.pitch = clamp(shipCam.pitch + dy * 0.008, -1.2, 1.35); thrustLook.moved = true;
+  });
   $('outBtn').onclick = () => getOut();
   $('actionBtn').onclick = () => doAction();
 
@@ -165,7 +172,7 @@
     }
     // steer: the stick turns and tilts the nose; the ship rolls a little into turns
     const inv = settings.inv ? -1 : 1;
-    if (!drag && (Math.abs(ix) > 0.08 || Math.abs(iy) > 0.08)) { const k = Math.min(1, dt * 2.5); shipCam.yaw -= shipCam.yaw * k; shipCam.pitch += (0.18 - shipCam.pitch) * k; }
+    if (!drag && !(thrustLook && thrustLook.moved) && (Math.abs(ix) > 0.08 || Math.abs(iy) > 0.08)) { const k = Math.min(1, dt * 2.5); shipCam.yaw -= shipCam.yaw * k; shipCam.pitch += (0.18 - shipCam.pitch) * k; }
     tq.setFromAxisAngle(V(0, 1, 0), -ix * 1.25 * dt); ship.q.multiply(tq);
     tq.setFromAxisAngle(V(1, 0, 0), -iy * inv * 1.0 * dt); ship.q.multiply(tq);
     const f = fwdOf(ship.q);
@@ -381,7 +388,7 @@
     if (ship.landed && ship.landed !== 'dock' && ship.landed.P === P && !me.inside && holder.position.distanceTo(ship.p) < 5) { action = { label: 'Get in', go: getIn }; return; }
     if (!P.def.mimic) return;
     if (!me.inside) {
-      for (const [i, s] of P.seals.entries()) if (!s.cut && me.p.distanceTo(s.pos) < (P.def.boss ? 4.2 : 3.4)) { action = { label: 'Cut the nerve', go: () => cutSeal(P, i) }; return; }
+      for (const [i, s] of P.seals.entries()) if (!s.cut && me.p.distanceTo(s.pos) < (P.def.boss ? 6.5 : 5.5)) { action = { label: 'Cut the nerve', go: () => cutSeal(P, i) }; return; }
       const nearHatch = Math.hypot(me.p.x, me.p.z) < P.hatchR + 4 && me.p.y < 0;
       if (nearHatch && !P.canEnter()) {
         const left = P.seals.filter(s => !s.cut).length;

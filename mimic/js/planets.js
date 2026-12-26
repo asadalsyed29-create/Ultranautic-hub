@@ -14,13 +14,13 @@ const Planets = (() => {
   const LIST = [
     { id: 'verdance', name: 'Verdance', mimic: true, R: 72, pos: [720, 140, 1850], biome: 'meadow', seals: 2, seq: 3, reward: 'tank', tilt: [0.5, 0.2] },
     { id: 'ruddle', name: 'Ruddle', mimic: false, R: 56, pos: [-680, -90, 1820], biome: 'redrock', tilt: [0.2, 1.2] },
-    { id: 'dunebelly', name: 'Dunebelly', mimic: true, R: 86, pos: [-1550, 220, 1060], biome: 'desert', seals: 3, seq: 4, reward: 'engine', tilt: [-0.7, 0.9] },
-    { id: 'frostjaw', name: 'Frostjaw', mimic: true, R: 96, pos: [1650, -260, 820], biome: 'ice', seals: 3, seq: 5, reward: 'scanner', tilt: [1.1, -0.4] },
+    { id: 'dunebelly', name: 'Dunebelly', mimic: true, R: 86, pos: [-1550, 220, 1060], biome: 'desert', seals: 2, seq: 3, reward: 'engine', tilt: [-0.7, 0.9] },
+    { id: 'frostjaw', name: 'Frostjaw', mimic: true, R: 96, pos: [1650, -260, 820], biome: 'ice', seals: 2, seq: 4, reward: 'scanner', tilt: [1.1, -0.4] },
     { id: 'palemoon', name: 'Pale Moon', mimic: false, R: 44, pos: [1240, 420, -560], biome: 'moon', tilt: [0, 0] },
-    { id: 'coralmaw', name: 'Coralmaw', mimic: true, R: 106, pos: [-1760, -160, -720], biome: 'coral', seals: 4, seq: 5, reward: 'garage', tilt: [-1.3, 0.3] },
-    { id: 'emberlid', name: 'Emberlid', mimic: true, R: 114, pos: [320, 320, -1850], biome: 'ember', seals: 4, seq: 6, reward: 'quiet', tilt: [2.2, 0.6] },
-    { id: 'gloomcap', name: 'Gloomcap', mimic: true, R: 124, pos: [1950, 160, -1560], biome: 'gloom', seals: 5, seq: 6, reward: 'boots', tilt: [0.9, 2.4] },
-    { id: 'colossus', name: 'The Colossus', mimic: true, boss: true, R: 300, pos: [0, 0, 0], biome: 'colossus', seals: 6, seq: 8, reward: 'megabase', tilt: [0.6, -2.6] },
+    { id: 'coralmaw', name: 'Coralmaw', mimic: true, R: 106, pos: [-1760, -160, -720], biome: 'coral', seals: 3, seq: 4, reward: 'garage', tilt: [-1.3, 0.3] },
+    { id: 'emberlid', name: 'Emberlid', mimic: true, R: 114, pos: [320, 320, -1850], biome: 'ember', seals: 3, seq: 5, reward: 'quiet', tilt: [2.2, 0.6] },
+    { id: 'gloomcap', name: 'Gloomcap', mimic: true, R: 124, pos: [1950, 160, -1560], biome: 'gloom', seals: 3, seq: 5, reward: 'boots', tilt: [0.9, 2.4] },
+    { id: 'colossus', name: 'The Colossus', mimic: true, boss: true, R: 300, pos: [0, 0, 0], biome: 'colossus', seals: 4, seq: 6, reward: 'megabase', tilt: [0.6, -2.6] },
   ];
   // what each tamed mimic gives you (shown in its brain chamber and in the map)
   const REWARDS = {
@@ -85,10 +85,10 @@ const Planets = (() => {
     P.ceilY = -R + P.shaft; P.floorY = P.ceilY + P.Hc; P.cx = P.Rc * 0.55; // the chamber's middle is off to the side of the shaft
     P.rb = Math.max(6, -P.floorY - 4); // the mimic's gullet sits just inside the chamber floor
 
-    // seals: spread round the planet between 55 and 115 degrees from the mouth, near the middle of a petal
+    // seals: spread round the planet between 118 and 134 degrees from the mouth (round the back, where the eyes can't see), near the middle of a petal
     if (def.mimic) {
       for (let k = 0; k < def.seals; k++) {
-        const pi = Math.floor(k * N / def.seals + 0.3) % N, phi = (pi + 0.5 + (rnd() - 0.5) * 0.35) / N * TAU, th = (60 + rnd() * 50) * PI / 180;
+        const pi = Math.floor(k * N / def.seals + 0.3) % N, phi = (pi + 0.5 + (rnd() - 0.5) * 0.35) / N * TAU, th = (118 + rnd() * 16) * PI / 180;
         P.seals.push({ pi, phi, th, cut: false, dir: V(Math.sin(th) * Math.cos(phi), Math.cos(th), Math.sin(th) * Math.sin(phi)) });
       }
     }
