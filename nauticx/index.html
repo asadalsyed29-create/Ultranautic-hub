@@ -263,7 +263,7 @@ body.playing.ctrl.ctrl-seated.mob #jumpb,body.playing.ctrl.ctrl-jumpoff.mob #jum
 #cmdfilt{display:flex;gap:4px;overflow-x:auto;padding:0 7px 6px;flex-wrap:nowrap;scrollbar-width:none}#cmdfilt::-webkit-scrollbar{display:none}#cmdfilt button{flex:none;font-size:11px;padding:4px 9px;border-radius:999px;border:1px solid var(--ln);background:var(--pn2);color:var(--tx);cursor:pointer}#cmdfilt button.on{background:var(--ac);border-color:var(--ac);color:#fff}
 /* tools the Explorer already has (right-click / long-press menu, Group into a model, Properties) */
 #b_anchor,#b_collide,#b_group,#b_ungroup,#b_dup,#b_del{display:none!important}
-#b_hspace,#b_smode{align-self:stretch;min-width:40px;justify-content:center;font-weight:600}
+#b_hspace,#b_smode,#b_pickmode{align-self:stretch;min-width:40px;justify-content:center;font-weight:600}
 .aetools{display:flex;gap:5px;margin-bottom:6px}.aetools .tb{flex:1;justify-content:center}
 .aeval{display:flex;justify-content:space-between;font-size:12px;padding:3px 2px;border-bottom:1px solid var(--ln)}.aeval span{color:var(--mu,#9aa3b2)}.aeval b{font-weight:600;font-variant-numeric:tabular-nums}
 .aehelp{font-size:11.5px;color:var(--mu,#9aa3b2);margin:7px 2px;line-height:1.35}
@@ -298,6 +298,7 @@ body.playing.ctrl.ctrl-seated.mob #jumpb,body.playing.ctrl.ctrl-jumpoff.mob #jum
   <button class="tb" data-tool="scale" title="Scale (3)">⤡<span class="lbl"> Scale</span></button>
   <button class="tb" id="b_smode" title="Stretch = the size handles stretch along one side. Scale = they make it bigger or smaller evenly. Works on models too.">Stretch</button>
   <button class="tb" data-tool="rotate" title="Rotate (4)">⟳<span class="lbl"> Rotate</span></button>
+  <button class="tb" id="b_pickmode" title="Pick model = tapping a part of a model picks the whole model. Pick parts = tapping picks just that one part, even inside a model.">Pick model</button>
   <button class="tb" id="b_hspace" title="D = handles follow the part's rotation. G = handles stay straight with the world.">D</button>
   <select class="tb" id="snapsel" title="Move snap"><option value="0">Snap off</option><option value="0.2">0.2</option><option value="0.5">0.5</option><option value="1" selected>Snap 1</option><option value="2">2</option><option value="4">4</option></select>
   <select class="tb" id="rotsel" title="Rotate snap"><option value="0">Rot free</option><option value="5">5°</option><option value="15" selected>15°</option><option value="45">45°</option><option value="90">90°</option></select>
@@ -1806,7 +1807,9 @@ function pick(x,y){if(pickW!==cv.width||pickH!==cv.height){pickW=cv.width;pickH=
 function project(p){const q=M4.xf(VP,p);const w4=VP[3]*p[0]+VP[7]*p[1]+VP[11]*p[2]+VP[15];if(w4<=0.05)return null;return [(q[0]+1)/2*ov.width,(1-q[1])/2*ov.height];}
 function rayAt(x,y){const nx=x/cv.width*2-1,ny=1-y/cv.height*2;const a=M4.xf(IVP,[nx,ny,-1]),b=M4.xf(IVP,[nx,ny,1]);return {o:a,d:norm(sub(b,a))};}
 /* ---------- selection helpers ---------- */
-function topPickable(o){let x=o;while(typeof x.parent==='number'){const p=byId(x.parent);if(!p||p.cls!=='Model')break;x=p;}return x;}
+/* Pick model / Pick parts button: on Pick parts, tapping a part inside a model picks just that part */
+let pickParts=(()=>{try{return localStorage.getItem('buildx-pickparts')==='1';}catch(e){return false;}})();
+function topPickable(o){if(pickParts)return o;let x=o;while(typeof x.parent==='number'){const p=byId(x.parent);if(!p||p.cls!=='Model')break;x=p;}return x;}
 function selItems(){return sel.map(byId).filter(Boolean);}
 function selParts(){const out=[];selItems().forEach(o=>{if(o.cls==='Part')out.push(o);else if(o.cls==='Model')out.push(...partsOf(o));});return [...new Set(out)];}
 function selMovables(){const out=[];selItems().forEach(o=>{if(o.cls==='Part'||o.cls==='Bot')out.push(o);else if(o.cls==='Model')out.push(...descendants(o.id).filter(x=>x.cls==='Part'||x.cls==='Bot'));});return [...new Set(out)];}
@@ -2086,7 +2089,7 @@ function flyCam(dt){if(G&&!G.runOnly)return;const s=(keysDown.shift?120:45)*dt;c
 /* ---------- buttons ---------- */
 function togglePlay(){$('pmenu').classList.remove('open');if(G){stopPlay();renderGameMenu();}else{if(codeObj)closeCode();startPlay();}updateToolbar();}
 function bind(){$('playbtn').onclick=togglePlay;{const pm=$('playmenu');$('playmore').onclick=e=>{e.stopPropagation();pm.classList.toggle('open');};addEventListener('pointerdown',e=>{if(pm.classList.contains('open')&&!pm.contains(e.target)&&e.target!==$('playmore'))pm.classList.remove('open');},true);pm.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>{pm.classList.remove('open');if(G)return;window.bxPlayMode(b.dataset.pm);togglePlay();});}document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;updateToolbar();});
- {const sb=$('b_smode');sb.textContent=sizeMode;sb.onclick=()=>{sizeMode=sizeMode==='Stretch'?'Scale':'Stretch';sb.textContent=sizeMode;try{localStorage.setItem('buildx-smode',sizeMode);}catch(e){}};}{const hb=$('b_hspace');hb.textContent=handleSpace;hb.onclick=()=>{handleSpace=handleSpace==='D'?'G':'D';hb.textContent=handleSpace;try{localStorage.setItem('buildx-hspace',handleSpace);}catch(e){}};}$('b_undo').onclick=undo;$('b_redo').onclick=redo;$('b_dup').onclick=duplicateSel;$('b_del').onclick=deleteSel;$('b_group').onclick=groupSel;$('b_ungroup').onclick=ungroupSel;$('b_anchor').onclick=()=>toggleProp('Anchored');$('b_collide').onclick=()=>toggleProp('CanCollide');
+ {const pb=$('b_pickmode');const pl=()=>pb.textContent=pickParts?'Pick parts':'Pick model';pl();pb.onclick=()=>{pickParts=!pickParts;pl();try{localStorage.setItem('buildx-pickparts',pickParts?'1':'0');}catch(e){}};}{const sb=$('b_smode');sb.textContent=sizeMode;sb.onclick=()=>{sizeMode=sizeMode==='Stretch'?'Scale':'Stretch';sb.textContent=sizeMode;try{localStorage.setItem('buildx-smode',sizeMode);}catch(e){}};}{const hb=$('b_hspace');hb.textContent=handleSpace;hb.onclick=()=>{handleSpace=handleSpace==='D'?'G':'D';hb.textContent=handleSpace;try{localStorage.setItem('buildx-hspace',handleSpace);}catch(e){}};}$('b_undo').onclick=undo;$('b_redo').onclick=redo;$('b_dup').onclick=duplicateSel;$('b_del').onclick=deleteSel;$('b_group').onclick=groupSel;$('b_ungroup').onclick=ungroupSel;$('b_anchor').onclick=()=>toggleProp('Anchored');$('b_collide').onclick=()=>toggleProp('CanCollide');
  $('b_code').onclick=()=>{const o=byId(sel[0]);if(o&&(o.cls==='Part'||o.cls==='Bot'||o.cls==='Script'||o.cls==='Model'))openCode(o);else{const s=mk('Script',uniqueName('Script'),{},'Scripts','-- game script: runs when you press Play\n');S.items.push(s);expanded.Scripts=true;sel=[s.id];commit();refreshAll();openCode(s);}};
  $('b_multi').onclick=()=>{multiSel=!multiSel;$('b_multi').classList.toggle('on',multiSel);};
  $('snapsel').onchange=e=>{snapMove=parseFloat(e.target.value)||0;};$('rotsel').onchange=e=>{snapRot=parseFloat(e.target.value)||0;};
@@ -7895,6 +7898,7 @@ const T=[
  '- Move: drag the arrows to move along one direction.',
  '- Scale: drag the handles to make it bigger or smaller.',
  '- Rotate: drag the rings to turn it.',
+ '- Pick model / Pick parts button: on Pick model, tapping any part of a model picks the whole model. Tap it to switch to Pick parts: tapping picks just that one part, even inside a model, so you can move, size or delete it on its own.',
  '- Stretch / Scale button (next to Scale): on Stretch the size handles stretch it along one side. Tap it to switch to Scale: the handles make it bigger or smaller evenly, keeping its shape. Both work on models and on many picked parts too: the whole group stretches or scales together.',
  '- D / G button (next to Rotate): D means the handles follow the part\'s rotation, so a turned part moves and sizes along its own sides. Tap it to switch to G: the handles stay straight with the world however the part is turned.',
  '- Duplicate puts the copy in the same spot as the original, inside it. Move it away with the handles.',
