@@ -634,10 +634,10 @@ Search.prototype.ab=function(d,a,be,ply){var G=this.G;
     if(sc>best)best=sc;if(sc>a)a=sc;if(a>=be)break}
   if(!any){if(G.rules.fx&&G.rules.fx.anti)return MATE-ply;if(G.rules.x&&G.rules.x.nodraw&&!(G.rules.check&&inCheck(G,s)))return s<0?-MATE+ply:MATE-ply;if(G.rules.check&&inCheck(G,s))return -MATE+ply;if(kings(G,s).length===0&&!G.rules.check&&!G.rules.stale)return evaluate(G)*s;return G.rules.stale==='win'?-MATE+ply:G.rules.stale==='lose'?MATE-ply:0}
   return best};
-// Elo -> how the bot thinks. -1 resigns, 0 and 1 try to lose (loseThink), 2-99 mostly random, above 3200 searches deeper up to the engine's limit
-function eloStyle(elo){elo=Math.max(-1,Math.min(2e9,elo));
+// Elo -> how the bot thinks. -1 resigns, 0 and 1 try to lose (loseThink), 2-99 mostly random, 3200 to 1,000,000 searches deeper up to the engine's limit
+function eloStyle(elo){elo=Math.max(-1,Math.min(1e6,elo));
   if(elo<100){var r=(100-Math.max(2,elo))/98;return{depth:1,q:false,noise:170+r*400,blunder:0.45+r*0.55,time:700}}
-  if(elo>3200){var k=Math.log(elo/3200)/Math.LN2;return{depth:Math.min(12,6+Math.floor(k*1.5)),q:true,noise:0,blunder:0,time:Math.min(6000,Math.round(2600+k*600))}}
+  if(elo>3200){var f=Math.min(1,Math.log(elo/3200)/Math.log(1e6/3200));return{depth:6+Math.round(f*6),q:true,noise:0,blunder:0,time:Math.round(2600+f*3400)}}
   return{depth:elo<500?1:elo<1000?2:elo<1500?3:elo<2100?4:elo<2700?5:6,
     q:elo>=900,noise:Math.max(0,(2300-elo)/2200*170),blunder:Math.max(0,(1000-elo)/900*0.45),
     time:elo<1500?700:elo<2200?1400:2600}}
@@ -1568,7 +1568,7 @@ function drawTab(){var h='';
     h+='<div class="sub">Pick a bot</div><div class="pics">'+BOTS.map(function(b,i){return '<div style="text-align:center;width:64px"><div class="av" data-bot="'+i+'">'+picHTML(b.pic)+'</div><small style="font-size:11px;font-weight:700;color:#bdbcb8">'+esc(b.name)+'<br>'+b.elo+'</small></div>'}).join('')+'</div>';
     h+=sw('bot.on','Enable bot','When it is off, you move both sides');
     h+=seg('bot.side','Bot plays',[['b','Black'],['w','White'],['both','Both']]);
-    h+=txt('bot.name','Bot name');h+=num('bot.elo','Bot Elo','-1 to 2,000,000,000. -1 resigns on its first move, 0 and 1 try as hard as they can to lose, higher thinks deeper',-1,2000000000,1);
+    h+=txt('bot.name','Bot name');h+=num('bot.elo','Bot Elo','-1 to 1,000,000. -1 resigns on its first move, 0 and 1 try as hard as they can to lose, higher thinks deeper',-1,1000000,1);
     h+='<div class="sub">Bot picture</div>'+pics('bot.pic');
     h+='<div class="sub">Bot default picture</div><div style="color:#9e9c98;font-size:12.5px;font-weight:600">Every new game starts with this one</div>'+pics('bot.defPic');
     h+=range('bot.speed','Bot move delay',0,3000,'ms');
@@ -1687,7 +1687,7 @@ $('setBody').addEventListener('input',function(e){var t=e.target,k;
   if(t.id==='ruleBox'){S.ruleText=t.value;$('ruleCheck').innerHTML=ruleCheckHTML(parseRules(t.value));syncRules();save();return}
   if((k=t.getAttribute('data-rng'))){setk(k,+t.value);var o=$('setBody').querySelector('[data-rv="'+k+'"]');if(o)o.textContent=t.value+(/speed/.test(k)?'ms':'%')}
   if((k=t.getAttribute('data-txt'))){setk(k,t.value)}
-  if((k=t.getAttribute('data-num'))){if(t.value!==''&&isFinite(+t.value))setk(k,k==='bot.elo'?Math.max(-1,Math.min(2000000000,Math.round(+t.value))):+t.value)}
+  if((k=t.getAttribute('data-num'))){if(t.value!==''&&isFinite(+t.value))setk(k,k==='bot.elo'?Math.max(-1,Math.min(1000000,Math.round(+t.value))):+t.value)}
   var ev=t.closest('[data-ev]');if(ev){var E2=S.events[+ev.getAttribute('data-ev')];if((k=t.getAttribute('data-evk'))){E2[k]=k==='n'?+t.value:t.value;if(k==='n')E2.done=+t.value<=movesMade&&E2.done;save()}
     if((k=t.getAttribute('data-evsel'))){E2[k]=k==='edge'?t.value:+t.value;save()}}});
 $('setBody').addEventListener('change',function(e){var t=e.target,k=t.getAttribute('data-upload');if(!k||!t.files||!t.files[0])return;
