@@ -7931,7 +7931,8 @@ const T=[
  '- Models you used also stay in the Toolbox under Browse Models, ready to add again.',
  '- To publish your own: group your parts into a model, pick the model in the Explorer, then tap Publish model in Properties (or long-press the model in the Explorer). Give it a name and say what it is.',
  '- Outernautica looks at every model first. When it is accepted, everyone can like it, comment on it and use it.',
- 'Publishing works the same in the mod editor.']],
+ 'Publishing works the same in the mod editor.',
+ 'Model storage: the Models tab in the Explorer has every model on this phone: ones you saved (pick a model, then Save picked model to storage), ones from Browse Models and ones sent from Studio Prism. Tap Spawn to put one in your game.']],
 ['Writing code (Hashline)',[
  'BuildX code is called Hashline.',
  'Select a part, bot, model or script and press Code. Each line is one command that starts with #.',
@@ -8739,11 +8740,11 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
  let sig='';
  async function load(){let L;try{L=await all();}catch(e){return;}L.sort((a,b)=>b.date-a.date);const s=L.map(m=>m.key+m.date).join('|');if(s===sig)return;sig=s;
   for(let i=SCR.length-1;i>=0;i--)if(SCR[i].nxm)SCR.splice(i,1);
-  L.forEach(m=>SCR.push({c:m.hub?'Browse Models':'Studio Prism',n:m.name,nxm:m.key,i:m.thumb?'<img src="'+m.thumb+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">':'▣',d:(m.hub&&m.by?'By '+m.by+'. ':'')+(m.parts>1?m.parts+' parts. Tap to add it':'Tap to add it'),code:'',kit:()=>put(m)}));
+  L.forEach(m=>SCR.push({c:m.mine?'Saved models':m.hub?'Browse Models':'Studio Prism',n:m.name,nxm:m.key,i:m.thumb?'<img src="'+m.thumb+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">':'▣',d:(m.hub&&m.by?'By '+m.by+'. ':'')+(m.parts>1?m.parts+' parts. Tap to add it':'Tap to add it'),code:'',kit:()=>put(m)}));
   try{refreshToolbox();}catch(e){}}
  /* a Remove button on each model */
  const _rt=refreshToolbox;refreshToolbox=function(){_rt.apply(this,arguments);let any=false;document.querySelectorAll('#tblist .scr').forEach(b=>{const s=SCR[+b.dataset.s];if(!s||!s.nxm)return;any=true;const x=document.createElement('span');x.className='nxmdel';x.textContent='Remove';x.onpointerdown=e=>e.stopPropagation();
-   x.onclick=async e=>{e.stopPropagation();e.preventDefault();if(!await bxConfirm('Remove "'+s.n+'" from the Toolbox? Copies already in your games stay.'))return;await del(s.nxm);sig='';load();};b.appendChild(x);});if(any&&$('tbcount'))$('tbcount').textContent=tbCat==='Browse Models'?'Models you took from Browse Models in the hub. Tap one to put it in your game':'Models you sent from Studio Prism. Tap one to put it in your game';};
+   x.onclick=async e=>{e.stopPropagation();e.preventDefault();if(!await bxConfirm('Remove "'+s.n+'" from the Toolbox? Copies already in your games stay.'))return;await del(s.nxm);sig='';load();};b.appendChild(x);});if(any&&$('tbcount'))$('tbcount').textContent=tbCat==='Saved models'?'Models you saved to Model storage. Tap one to put it in your game':tbCat==='Browse Models'?'Models you took from Browse Models in the hub. Tap one to put it in your game':'Models you sent from Studio Prism. Tap one to put it in your game';};
  const st=document.createElement('style');st.textContent='.tbi.scr{position:relative}.tbi.scr .nxmdel{display:block;margin-top:4px;font-size:11px;color:var(--mu,#9aa3b2);text-decoration:underline;cursor:pointer}';document.head.appendChild(st);
  load();document.addEventListener('visibilitychange',()=>{if(!document.hidden)load();});window.addEventListener('focus',load);
  try{const bc=new BroadcastChannel(DBN);bc.onmessage=()=>load();}catch(e){}
@@ -8816,7 +8817,7 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
     try{await bxAlert(await h.send({id,name:got.name,about:got.about,thumb:got.thumb,src:window.BX_MODMODE?'mod':'buildx',data:JSON.stringify({v:1,spec:info.spec})}));}
     catch(e){bxAlert(e.message||'Could not send it. Try again.');}
   }
-  window.bxPublishModel=publish;
+  window.bxPublishModel=publish;window.bxModelSpec=specOf;window.bxModelShot=shotOf;
   // Properties: a Publish model button on every model
   const _rp=refreshProps;refreshProps=function(){_rp.apply(this,arguments);const pp=$('props');const o=typeof sel[0]==='number'?byId(sel[0]):null;if(!pp||!o||(o.cls!=='Model'&&o.cls!=='Folder')||!HM())return;
     const w=document.createElement('div');w.innerHTML='<button class="codebtn" id="ppubmodel">Publish model</button><div class="hint">Sends this model to Browse Models in the hub, with its parts, names and code.</div>';pp.append(...w.childNodes);
@@ -8831,6 +8832,58 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
       const ins=insertSpec({spec:[JSON.parse(JSON.stringify(rec.spec))]});
       if(ins&&ins.length){const root=ins.find(o=>o.parent==null||!ins.some(p=>p.id===o.parent))||ins[0];sel=[root.id];if(typeof expanded==='object')expanded[root.id]=true;refreshAll();toastEd('Added '+rec.name+'. It is also in the Toolbox under Browse Models.');}};
     setTimeout(go,window.BX_MODMODE?2500:1200);}
+})();
+</script>
+<script>
+/* ---------- Model storage: an Explorer tab with every model on this phone, ready to spawn ----------
+   Holds models you saved here (Save picked model), models you took from the hub's Browse Models, and models sent
+   from Studio Prism. They live in IndexedDB 'nauticx-studio-models' (shared with the hub and Studio Prism), so the
+   same storage shows in BuildX, the mod editor and Studio Prism (File > Model storage). */
+(function(){
+  if(window.BX_PLAYONLY||(window.BX_MOD&&BX_MOD.run)||!window.indexedDB)return;
+  const DBN='nauticx-studio-models';
+  const open=()=>new Promise((res,rej)=>{const r=indexedDB.open(DBN,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('models'))r.result.createObjectStore('models',{keyPath:'key'});};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
+  const tx=async(mode,fn)=>{const db=await open();return new Promise((res,rej)=>{const t=db.transaction('models',mode),st=t.objectStore('models');let out;const q=fn(st);if(q)q.onsuccess=()=>{out=q.result;};t.oncomplete=()=>{db.close();res(out);};t.onerror=()=>{db.close();rej(t.error);};});};
+  const changed=()=>{try{const bc=new BroadcastChannel(DBN);bc.postMessage('changed');bc.close();}catch(e){}};
+  let L=null,loading=false,filt='all';
+  const kind=m=>m.mine?'saved':m.hub?'hub':'studio';
+  const KN={saved:'Saved by you',hub:'From Browse Models',studio:'From Studio Prism'};
+  async function load(){if(loading)return;loading=true;try{L=(await tx('readonly',st=>st.getAll()))||[];L.sort((a,b)=>b.date-a.date);}catch(e){L=[];}loading=false;if(exTab==='Models')refreshExplorer();}
+  const esc2=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+  EXTABS.push(['Models','📦','Models']);
+  const css=document.createElement('style');css.textContent='.msf{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.msf button,.msb{font:600 12px system-ui,sans-serif;padding:5px 8px;background:transparent;color:inherit;border:1px solid var(--line,#3a4150);cursor:pointer}.msf button.on{background:#3d8bff;border-color:#3d8bff;color:#fff}.msb{flex:none}.msb.pri{background:#3d8bff;border-color:#3d8bff;color:#fff}#right.msopen>#propsh,#right.msopen>#props{display:none!important}html body #right.msopen #explorer#explorer{display:block!important;flex:1 1 auto!important;height:auto!important;max-height:none!important;overflow:auto}#right.msopen #extabs{display:flex!important}';document.head.appendChild(css);
+  const _ref=refreshExplorer;refreshExplorer=function(){_ref.apply(this,arguments);try{$('right').classList.toggle('msopen',exTab==='Models');}catch(e){}if(exTab!=='Models')return;const ex=$('explorer');
+    if(!L){ex.innerHTML='<div class="hint" style="padding:10px">Loading…</div>';load();return;}
+    const o=typeof sel[0]==='number'?byId(sel[0]):null,isM=o&&(o.cls==='Model'||o.cls==='Folder');
+    const show=L.filter(m=>m.spec&&(filt==='all'||kind(m)===filt));
+    ex.innerHTML='<div class="exbar" style="padding:6px 8px 4px"><div class="hint" style="padding:0 0 6px">Your saved and downloaded models. Tap Spawn to put one in your game.</div>'
+      +'<button class="exact" data-ms="save"'+(isM?'':' style="opacity:.55"')+'>📦 Save picked model to storage'+(isM?' ('+esc2(o.name)+')':'')+'</button>'
+      +'<div class="msf">'+[['all','All'],['saved','Saved'],['hub','Browse Models'],['studio','Studio Prism']].map(([k,t])=>'<button class="'+(filt===k?'on':'')+'" data-mf="'+k+'">'+t+'</button>').join('')+'</div></div>'
+      +(show.length?show.map(m=>'<div class="msrow" style="display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line,#2a303a)">'
+        +(m.thumb?'<img src="'+esc2(m.thumb)+'" alt="" style="width:46px;height:46px;object-fit:cover;flex:none;background:#0b1a2e">':'<div style="width:46px;height:46px;flex:none;background:#0b1a2e"></div>')
+        +'<div style="flex:1;min-width:0"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc2(m.name)+'</div><div class="hint" style="padding:0;font-size:11.5px">'+KN[kind(m)]+(m.by?' · by '+esc2(m.by):'')+' · '+(m.parts|0)+' part'+((m.parts|0)===1?'':'s')+'</div></div>'
+        +'<button class="msb pri" data-sp="'+esc2(m.key)+'">Spawn</button><button class="msb" data-rm="'+esc2(m.key)+'">Remove</button></div>').join('')
+        :'<div class="hint" style="padding:14px 10px">'+(L.length?'Nothing here yet.':'No models yet. Pick a model in the World tab and tap Save picked model to storage, or take one from Browse Models in the hub.')+'</div>');
+    ex.querySelectorAll('[data-mf]').forEach(b=>b.onclick=()=>{filt=b.dataset.mf;refreshExplorer();});
+    ex.querySelector('[data-ms="save"]').onclick=()=>save(isM?o:null);
+    ex.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>spawn(L.find(m=>m.key===b.dataset.sp)));
+    ex.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{const m=L.find(x=>x.key===b.dataset.rm);if(!m)return;if(!await bxConfirm('Remove "'+m.name+'" from Model storage? Copies already in your games stay.'))return;try{await tx('readwrite',st=>{st.delete(m.key);});}catch(e){}changed();L=null;load();});
+  };
+  function spawn(m){if(!m||!m.spec)return;if(G&&!G.inEdit){bxAlert('Stop playing first.');return;}
+    const ins=insertSpec({spec:[JSON.parse(JSON.stringify(m.spec))]});if(ins&&ins.length){toastEd('Spawned '+m.name);if(typeof DEVICE!=='undefined'&&DEVICE==='mob'){try{$('right').classList.remove('open');}catch(e){}}}}
+  async function save(o){
+    if(!o){bxAlert('Pick a model first: tap it in the World tab, then come back here. To make a model, group your parts first.');return;}
+    if(G&&!G.inEdit){bxAlert('Stop playing first.');return;}
+    const info=window.bxModelSpec(o);if(!info.parts){bxAlert('This model has no parts yet.');return;}
+    const name=await bxPrompt('Name for this model in storage',o.name);if(name==null)return;const nm=String(name).trim().slice(0,60)||o.name;
+    info.spec.name=nm;const thumb=window.bxModelShot(o);
+    try{await tx('readwrite',st=>{st.put({key:'mine:'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:nm,date:Date.now(),thumb,parts:info.parts,spec:info.spec,mine:true});});}
+    catch(e){bxAlert('Not enough space on this phone to save it.');return;}
+    changed();toastEd('Saved "'+nm+'" to Model storage');filt='all';L=null;load();}
+  // keep the list fresh when the hub or Studio Prism change it
+  try{const bc=new BroadcastChannel(DBN);bc.onmessage=()=>{L=null;if(exTab==='Models')load();};}catch(e){}
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){L=null;if(exTab==='Models')load();}});
+  window.bxModelStorage={open:()=>{exTab='Models';refreshAll();},spawn,save};
 })();
 </script>
 </body></html>
