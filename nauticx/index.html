@@ -351,7 +351,7 @@ body.playing.ctrl.ctrl-seated.mob #jumpb,body.playing.ctrl.ctrl-jumpoff.mob #jum
  <div id="output"></div>
 </div>
 <div id="codeov"><div id="codebox">
- <div id="codehead"><span id="codetitle">Code</span><button class="tb" id="codetest">▶ Test</button><button class="tb" id="codeclose">✔ Done</button></div>
+ <div id="codehead"><span id="codetitle">Hashline code</span><button class="tb" id="codetest">▶ Test</button><button class="tb" id="codeclose">✔ Done</button></div>
  <textarea id="codeta" spellcheck="false" placeholder="#if = toucher = touch = kill = toucher&#10;#line1 = next = wait = 5s"></textarea>
  <div id="cmdside"><input id="cmdsearch" placeholder="Search commands… (try: kill, portal, delete)"><div id="cmdcount"></div><div id="cmdlist"></div></div>
  <div id="sugbar"></div><div id="codeerr"></div>
@@ -1991,7 +1991,7 @@ function refreshToolbox(){const cats=[...new Set(CATALOG.map(c=>c.cat))];$('tbca
  $('tblist').querySelectorAll('.tbi').forEach(b=>b.onclick=()=>{insertSpec(CATALOG[+b.dataset.i]);if(DEVICE==='mob')$('left').classList.remove('open');});}
 /* ---------- code editor ---------- */
 let codeObj=null;
-function openCode(o){if(!o)return;codeObj=o;$('codeov').style.display='flex';$('codetitle').textContent='📝 '+o.name+' — code';$('codeta').value=o.code||'';codeCheck();setTimeout(updateSug,60);refreshCmdList();setTimeout(()=>$('codeta').focus(),50);}
+function openCode(o){if(!o)return;codeObj=o;$('codeov').style.display='flex';$('codetitle').textContent='📝 '+o.name+' — Hashline code';$('codeta').value=o.code||'';codeCheck();setTimeout(updateSug,60);refreshCmdList();setTimeout(()=>$('codeta').focus(),50);}
 function closeCode(){if(codeObj){codeObj.code=$('codeta').value;commit();}$('codeov').style.display='none';codeObj=null;refreshAll();}
 function codeCheck(){const {res,cmds}=checkCode($('codeta').value);const nE=res.filter(r=>r.lvl==='err').length,nW=res.length-nE;
  $('codeerr').innerHTML=(res.length?`<div class="cksum">${nE?'❌ '+nE+' problem'+(nE>1?'s':''):''}${nE&&nW?' · ':''}${nW?'⚠️ '+nW+' warning'+(nW>1?'s':''):''} <small>(${cmds} command${cmds===1?'':'s'} checked)</small></div>`+res.map(r=>`<div class="ck ${r.lvl}" data-ln="${r.ln}"><b>Line ${r.ln}</b> ${r.lvl==='err'?'❌':'⚠️'} ${esc(r.msg)}</div>`).join(''):`✅ All good! ${cmds} command${cmds===1?'':'s'} checked`);
@@ -2002,7 +2002,7 @@ function updateSug(){const ta=$('codeta');if(!codeObj){return;}SUG=suggestFor(ta
  b.innerHTML=SUG.length?'<span class="sgl">💡</span>'+SUG.map((s,i)=>`<button class="sg" data-i="${i}" title="${esc(s.help||'')}">${esc(s.label)}${i===0&&DEVICE==='pc'?' <kbd>Tab</kbd>':''}</button>`).join(''):'<span class="sgl">💡 type # to see commands</span>';
  b.querySelectorAll('.sg').forEach(x=>{x.addEventListener('pointerdown',e=>e.preventDefault());x.onclick=()=>applySug(SUG[+x.dataset.i]);});}
 function applySug(s){if(!s)return;const ta=$('codeta');const c=ta.selectionStart;const v=ta.value;ta.value=v.slice(0,s.from)+s.ins+v.slice(c);const p=s.from+s.ins.length;ta.setSelectionRange(p,p);ta.focus();codeCheck();updateSug();}
-function refreshCmdList(){const q=$('cmdsearch').value.trim().toLowerCase();const names=Object.keys(CMDS);$('cmdcount').textContent=names.length.toLocaleString()+' commands · '+CONNS.length+' connectors';
+function refreshCmdList(){const q=$('cmdsearch').value.trim().toLowerCase();const names=Object.keys(CMDS);$('cmdcount').textContent=names.length.toLocaleString()+' Hashline commands · '+CONNS.length+' connectors';
  let html='';if(!q){html+=`<div class="cc">🔗 Connectors — stick on the end of any command</div>`+CONNS.map(c=>`<div class="ci" data-ins="#kill_${c}${['if','unless','until','while'].includes(c)?' = player_main.touch = self : ':['every','after','for'].includes(c)?' = 2s : ':c==='chance'?' = 30% : ':c==='times'?' = 3 : ':EVARG.includes(c)?' = e : ':''}"><b>_${c}</b> <span>${CONN_HELP[c]||''}</span></div>`).join('');
   html+=`<div class="cc">🎯 Targets — add after a command</div>`+['player_main','bot_1','all','bots','toucher','nearest','part_1'].map(t=>`<div class="ci" data-ins="#kill_${t}"><b>#kill_${t}</b> <span>${{player_main:'you',bot_1:'the first bot (or a bot named bot 1)',all:'everyone',bots:'every bot',toucher:'whoever touched/clicked',nearest:'the nearest one',part_1:'a part named Part1'}[t]}</span></div>`).join('');
   html+=`<div class="cc">💡 Examples</div>`+EXAMPLES.map(([t,c])=>`<div class="ci ex" data-ins="${esc(c)}"><b>${esc(t)}</b><pre>${esc(c)}</pre></div>`).join('');}
@@ -3182,7 +3182,7 @@ function geSide(){const side=$('ge_side');if(!side||!GE)return;const g=GE.g;cons
  const b=(id,f)=>{const x=$(id);if(x)x.onclick=f;};
  b('ge_up',()=>{el.z=(el.z||1)+1;commit();geDraw();});b('ge_dn',()=>{el.z=Math.max(0,(el.z||1)-1);commit();geDraw();});b('ge_center',()=>{el.x=50-el.w/2;el.y=50-el.h/2;commit();geDraw();});
  b('ge_dup',()=>geDup(el));b('ge_del',()=>geDelete(el));b('ge_desel',()=>{GE.sel=null;geDraw();});
- b('ge_code',()=>{openCode(el);$('codetitle').textContent='📝 '+g.name+' · '+el.name+' (GUI)';const iv=setInterval(()=>{if($('codeov').style.display==='none'){clearInterval(iv);geDraw();}},300);});
+ b('ge_code',()=>{openCode(el);$('codetitle').textContent='📝 '+g.name+' · '+el.name+' (GUI) — Hashline code';const iv=setInterval(()=>{if($('codeov').style.display==='none'){clearInterval(iv);geDraw();}},300);});
  b('ge_img',()=>$('ge_imgf').click());b('ge_imgx',()=>{el.img='';commit();geDraw();});
  const fi=$('ge_imgf');if(fi)fi.onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const M=512,s=Math.min(1,M/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);el.img=c.toDataURL(/png|gif|webp/.test(f.type)?'image/png':'image/jpeg',0.86);commit();geDraw();};im.src=r.result;};r.readAsDataURL(f);};}
 function absRect(el){const g=GE.g;let r={x:el.x,y:el.y,w:el.w,h:el.h};let p=el.parent&&g.els.find(x=>x.id===el.parent);while(p){const ph=p.type==='Scroll'?(p.content||100)/100:1;r={x:p.x+r.x*p.w/100,y:p.y+r.y*p.h*ph/100,w:r.w*p.w/100,h:r.h*p.h*ph/100};p=p.parent&&g.els.find(x=>x.id===p.parent);}return r;}
@@ -7840,7 +7840,7 @@ body.mob #props .pr{grid-template-columns:110px 1fr}
 /* each topic: [title, lines]. A line that starts with "- " is a bullet, "1. " a step, "## " a small heading; `#code` shows as code */
 const T=[
 ['Getting started',[
- 'BuildX is a game maker. You build a world out of parts, give the parts code, and press Play to try your game.',
+ 'BuildX is a game maker. You build a world out of parts, give the parts code (Hashline), and press Play to try your game.',
  '## Your first game in 5 steps',
  '1. Press Part (bottom bar) to add a block. Drag it to move it.',
  '2. Use Move, Scale and Rotate to place it.',
@@ -7918,7 +7918,8 @@ const T=[
  '- Kits: a whole game idea at once, like Gem Hunt (gems that appear around the map).',
  '- Items: apple, potions, sword, torch, bomb, key, coin and more, ready to pick up and use.',
  'Some scripts need a spot (like Teleport pad). Open the code and press Pick a spot.']],
-['Writing code',[
+['Writing code (Hashline)',[
+ 'BuildX code is called Hashline.',
  'Select a part, bot, model or script and press Code. Each line is one command that starts with #.',
  '- A command on its own happens to everyone straight away: `#kill`',
  '- When something is touched: `#if = toucher = touch = kill = toucher`',
