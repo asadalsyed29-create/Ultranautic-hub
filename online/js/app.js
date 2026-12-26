@@ -305,6 +305,9 @@
         body.appendChild(dr);
         const why = Detail.why(G && G.game && G.game.gfx); if (why) { const n = document.createElement('p'); n.className = 'xDim'; n.textContent = why; body.appendChild(n); }
       }
+      t('View distance'); { const vr = document.createElement('div'); vr.className = 'xSeg';
+        for (const [v, n] of [['near', 'Near (faster)'], ['far', 'Far']]) { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', viewWanted() === v); b.onclick = () => { try { localStorage.setItem('nautic.view', v); } catch (e) {} if (G && G.game) G.game.radius = viewRadius(); renderSet(); }; vr.appendChild(b); }
+        body.appendChild(vr); }
       // owner only: frames a second and the game's own work per frame, to see what a phone really manages
       if (window.NAUTIC_BETA) {
         t('Frame counter'); const fr = document.createElement('div'); fr.className = 'xSeg'; const on = (() => { try { return localStorage.getItem('nautic.fps') === '1'; } catch (e) { return false; } })();
@@ -870,7 +873,7 @@
     let game;
     try { game = new Game($('game'), $('ov'), SEED, B, region); }
     catch (e) { console.error(e); $('serversBtn').disabled = false; menuMsg('Your device can\'t show 3D graphics (WebGL). Try another browser.'); return; }
-    game.radius = Device.type === 'phone' ? 4 : Device.type === 'tablet' ? 5 : 6; game.near = Device.type === 'phone' ? 1.3 : 2.3;
+    game.radius = viewRadius(); game.near = Device.type === 'phone' ? 1.3 : 2.3;
     if (Device.type !== 'computer') { game.maxDpr = 1.5; game.maxClouds = 1400; game.maxLights = 5; game.crFar = 55; } else game.maxDpr = 1.25;
     game.resize();
     game.allPartsChanged();
@@ -2314,6 +2317,10 @@
       if (m) setTimeout(() => { if (!myName()) { const n = (() => { try { return (JSON.parse(localStorage.getItem('ultranautic.account') || 'null') || {}).name; } catch (e) { return null; } })(); if (n) $('nameInput').value = n; }
         play({ id: 'modtest', name: 'Testing ' + m.name, vis: 'link', pw: '', mods: [ModKit.clean(m)], test: true, at: at.length === 3 && at.every(isFinite) ? [at[0], at[1] + 1.5, at[2]] : null }); }, 400); } }
 
+  // how much world is drawn round you (Settings > View distance). 'near': only the squares next to yours, the rest in fog
+  // (a phone's default: every square is two draws, and the far ones were most of a phone's work)
+  function viewWanted() { try { const v = localStorage.getItem('nautic.view'); if (v === 'near' || v === 'far') return v; } catch (e) {} return Device.type === 'phone' ? 'near' : 'far'; }
+  function viewRadius() { return viewWanted() === 'near' ? 1 : Device.type === 'phone' ? 4 : Device.type === 'tablet' ? 5 : 6; }
   // ---------- loop ----------
   // the owner's frame counter (Settings > Frame counter): frames a second, the game's own work per frame, how sharp it draws
   const FPS = { n: 0, t0: 0, work: 0, el: null };
