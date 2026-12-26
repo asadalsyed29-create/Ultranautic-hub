@@ -93,6 +93,27 @@ const Paint = (() => {
     for (let k = 0; k < 12 * wear; k++) { const px = r() * S, g = x.createLinearGradient(0, 0, 0, S); g.addColorStop(0, 'rgba(60,40,20,0)'); g.addColorStop(1, 'rgba(60,40,20,0.12)'); x.fillStyle = g; x.fillRect(px, r() * S * 0.5, 1 + r() * 3, S); }
     return out(col, grey(S, S, bump));
   }
+  // enamel paint on sheet metal, as on a hand-textured model: one flat coat with faint brush marks, chipped back to
+  // bare steel only along the edges of each panel (the UVs of a box run 0..1 across every face), a few scratches
+  function enamel(seed = 21) {
+    const S = 256, n = fbm(S, S, seed, 2, 3, 0.5), ch = fbm(S, S, seed + 3, 10, 4, 0.55), r = rng(seed), bump = new Float32Array(S * S);
+    const col = paint(S, S, (x, y, i) => {
+      const e = Math.min(x, y, S - 1 - x, S - 1 - y) / S; // 0 at a panel edge
+      const lim = 0.008 + ch[i] * 0.034, bare = e < lim && ch[i] > 0.54, rim = !bare && e < lim + 0.008 && ch[i] > 0.5;
+      bump[i] = bare ? 0.35 : 0.62 + n[i] * 0.05;
+      if (bare) return mix([118, 120, 124], [168, 170, 172], n[i]);
+      if (rim) return [200, 198, 194];
+      return [246, 244, 240].map(v => v * (0.965 + n[i] * 0.05 - (y / S) * 0.025));
+    });
+    const x = col.getContext('2d');
+    // brush marks running one way, barely there
+    for (let k = 0; k < 90; k++) { x.strokeStyle = `rgba(${r() < 0.5 ? '255,255,255' : '120,110,100'},${0.025 + r() * 0.035})`; x.lineWidth = 2 + r() * 4; const px = r() * S, py = r() * S; x.beginPath(); x.moveTo(px, py); x.lineTo(px + 14 + r() * 30, py + (r() - 0.5) * 3); x.stroke(); }
+    // a few scratches down to the metal
+    for (let k = 0; k < 7; k++) { x.strokeStyle = `rgba(150,150,154,${0.35 + r() * 0.3})`; x.lineWidth = 0.8; const px = 20 + r() * (S - 40), py = 20 + r() * (S - 40), a = r() * 6.28, L = 6 + r() * 16; x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + Math.cos(a) * L * 0.5 + 2, py + Math.sin(a) * L * 0.5, px + Math.cos(a) * L, py + Math.sin(a) * L); x.stroke(); }
+    // a little grime settled along the bottom edge
+    const g = x.createLinearGradient(0, S * 0.86, 0, S); g.addColorStop(0, 'rgba(70,60,50,0)'); g.addColorStop(1, 'rgba(70,60,50,0.16)'); x.fillStyle = g; x.fillRect(0, S * 0.86, S, S * 0.14);
+    const t = out(col, grey(S, S, bump)); t.map.wrapS = t.map.wrapT = THREE.ClampToEdgeWrapping; if (t.bump) t.bump.wrapS = t.bump.wrapT = THREE.ClampToEdgeWrapping; return t;
+  }
   // dark bluish steel heated to straw and blue near one end (the thruster bells)
   function heat(seed = 9) {
     const W = 64, H = 256, n = fbm(W, H, seed, 2, 3, 0.5);
@@ -178,5 +199,5 @@ const Paint = (() => {
     x.fillStyle = 'rgba(40,24,12,0.8)'; for (const [px, py] of [[22, 22], [W - 22, 22], [22, W - 22], [W - 22, W - 22]]) { x.beginPath(); x.arc(px, py, 4, 0, 6.28); x.fill(); }
     return Tex.tex(c);
   }
-  return { bricks, plaster, tiles, cobbles, sand, grass, snow, ice, painted, heat, cliff, brass, screenGrid, skyGrad, cloud, logs, mineRock, glass, crate, dabs, mix };
+  return { enamel, bricks, plaster, tiles, cobbles, sand, grass, snow, ice, painted, heat, cliff, brass, screenGrid, skyGrad, cloud, logs, mineRock, glass, crate, dabs, mix };
 })();
