@@ -180,7 +180,7 @@ Worlds.cove = (() => {
     for (let k = 0; k < 24; k++) { const a = k / 24 * 6.28; K.box(2.9, 22, 0.8, 'plaster', Math.cos(a) * R, 0, Math.sin(a) * R, -a + Math.PI / 2, { noCam: false }); }
     K.cylinder(R, 0.3, 'planks', 0, -0.3, 0, { seg: 32 });
     // floors at 5.5, 11, 16.5: rings with a gap so you can drop down
-    for (const [y, gap] of [[5.5, 0], [11, 2.2], [16.5, 4.4]]) for (let k = 0; k < 12; k++) { if ((k + Math.round(gap)) % 12 === 0 || (k + Math.round(gap)) % 12 === 1) continue; const a = k / 12 * 6.28 + gap * 0.3; K.box(4.4, 0.3, 4.6, 'planks', Math.cos(a) * 6.4, y, Math.sin(a) * 6.4, -a + Math.PI / 2); }
+    for (const [y, gap] of [[5.5, 0], [11, 2.2], [16.5, 4.4]]) for (let k = 0; k < 12; k++) { if ((k + Math.round(gap)) % 12 === 0 || (k + Math.round(gap)) % 12 === 1) continue; const a = k / 12 * 6.28 + gap * 0.3; K.box(4.4, 0.3, 3, 'planks', Math.cos(a) * 5.6, y, Math.sin(a) * 5.6, -a + Math.PI / 2); }
     // spiral stair round the wall
     for (let i = 0; i < 55; i++) { const a = i * 0.2, y = i * 0.3; K.box(2.2, 0.25, 1.1, 'woodPale', Math.cos(a) * 8.6, y, Math.sin(a) * 8.6, -a); }
     // the shaft and its gears
@@ -193,7 +193,7 @@ Worlds.cove = (() => {
     const hop = K.mesh(new THREE.CylinderGeometry(1.5, 0.5, 1.6, 4, 1, true), K.mat('planks'), -3.8, 2.2, 2.6, Math.PI / 4); hop.material.side = THREE.DoubleSide; K.box(0.5, 1.4, 0.5, 'woodDark', -3.8, 0, 2.6);
     K.spot('hopper', -3.8, 0, 2.6, { r: 2.6, label: 'Hopper' });
     K.spot('millCore', 3.6, 1.6, -3);
-    for (const [x, y, z] of [[-6, 5.8, -4], [6.4, 5.8, 3], [-5, 11.3, 4.5], [4, 11.3, -6], [0, 16.8, -6.6], [-6.4, 16.8, 1]]) K.item({ kind: 'sack', quest: 'mill', x, y, z });
+    for (const [x, y, z] of [[-5.1, 5.8, -3.4], [5.4, 5.8, 2.5], [-4.3, 11.3, 3.8], [3.4, 11.3, -5.1], [0, 16.8, -5.6], [-5.4, 16.8, 0.9]]) K.item({ kind: 'sack', quest: 'mill', x, y, z });
     // rafters with drops up high
     for (let k = 0; k < 4; k++) { const a = k * Math.PI / 4; K.box(18, 0.3, 0.4, 'woodDark', 0, 20, 0, a); }
     K.circle(0, 21, 0, 6, 12); K.circle(0, 6.7, 0, 6.4, 10); K.circle(0, 12.2, 0, 6.4, 10);
@@ -206,34 +206,35 @@ Worlds.cove = (() => {
     const S = 16;
     for (const [x, z, w, d] of [[0, -S / 2, S, 1], [0, S / 2, S, 1], [-S / 2, 0, 1, S], [S / 2, 0, 1, S]]) K.box(w, 62, d, 'bricks', x, -1, z, 0, { tile: 2.5 });
     K.box(S, 0.4, S, 'stones', 0, -0.4, 0);
+    // every jump here needs a real move (double jump, a ledge grab or a climb), and there's always room to stand up
     // section 1: ledges up the walls
-    const led = [[-6, 1.4, 5], [-6, 2.8, 1.6], [-6, 4.2, -2], [-4, 5.6, -6], [0, 7, -6], [4, 8.4, -6], [6, 9.8, -3]];
+    const led = [[-5.5, 2.2, 4.5], [-5.5, 4.6, 0], [-5.5, 7, -4.5], [-1, 9.4, -5.5], [6, 11.4, -2.5]];
     for (const [x, y, z] of led) K.box(2.4, 0.4, 2.4, 'brass', x, y, z);
-    // a turning minute hand to ride across to floor A
-    const hand1 = K.box(9, 0.35, 1.2, 'iron', 0, 10.6, 0); const hp1 = hand1.userData.phys; K.cylinder(0.6, 11, 'brass', 0, 0, 0);
+    // a turning minute hand to ride across to the north walkway
+    const hand1 = K.box(9, 0.35, 1.2, 'iron', 0, 13.2, 0); const hp1 = hand1.userData.phys; K.cylinder(0.6, 13.2, 'brass', 0, 0, 0);
     hp1.move = (t, b) => { b.r = t * 0.45; hand1.rotation.y = b.r; };
-    K.box(S - 1, 0.5, 7, 'planks', 0, 12, -4.2); // floor A (north half)
-    K.drop(0, 13.4, -4); K.trail(led.map(([x, y, z]) => [x, y + 1.3, z]), 1.6, 0, false);
+    K.box(S - 1, 0.5, 2.5, 'planks', 0, 14, -6.25); // walkway A (north wall, clear of the hand)
+    K.drop(0, 15.6, -6.2); K.trail(led.map(([x, y, z]) => [x, y + 1.3, z]), 1.6, 0, false);
     // section 2: pistons that rise and fall, then a swinging pendulum
-    const pist = [[-5, 13, 2, 0], [-1.5, 14.6, 4.5, 1.3], [2.5, 16.2, 4.5, 2.6], [5.5, 17.8, 1.5, 3.9]];
+    const pist = [[-5.5, 15.5, -2, 0], [-5.5, 18, 2.5, 1.3], [-1, 20.5, 5.5, 2.6], [3.5, 23, 5.5, 3.9]];
     for (const [x, y, z, ph] of pist) { const p = K.box(2.2, 0.5, 2.2, 'brass', x, y, z); const b = p.userData.phys, by = b.y; b.move = (t, bb) => { bb.y = by + (Math.sin(t * 1.4 + ph) * 0.5 + 0.5) * 2.4; p.position.y = bb.y; }; K.box(0.5, 0.5, 0.5, 'iron', x, y - 0.5, z, 0, { solid: false }); }
-    const pend = K.box(2.6, 0.4, 2.6, 'iron', 4, 21, -2.5); const pb = pend.userData.phys; const rodM = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 8, 8), K.mat('brass')); K.grp().add(rodM);
-    pb.move = (t, b) => { const a = Math.sin(t * 1.1) * 0.7; b.x = 1400 + Math.sin(a) * 8 - 1.5; b.y = 29 - Math.cos(a) * 8; b.z = -2.5; pend.position.set(b.x, b.y, b.z); rodM.position.set((b.x + 1400 - 1.5) / 2, (b.y + 29) / 2, -2.5); rodM.rotation.z = -a; };
-    K.box(6, 0.4, 3, 'brass', -4.5, 22.5, -5); K.box(3, 0.4, 3, 'brass', -5.5, 24.2, -1); K.box(3, 0.4, 3, 'brass', -5.5, 25.8, 3);
-    K.box(S - 1, 0.5, 7, 'planks', 0, 27.5, 4.2); // floor B (south half)
-    for (const [x, y, z] of pist) K.drop(x, y + 2, z); K.trail([[-4.5, 23.8, -5], [-5.5, 25.5, -1], [-5.5, 27.1, 3]], 1.5, 0, false);
+    const pend = K.box(2.6, 0.4, 2.6, 'iron', 0, 25, 1.5); const pb = pend.userData.phys; const rodM = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 8, 8), K.mat('brass')); K.grp().add(rodM);
+    pb.move = (t, b) => { const a = Math.sin(t * 1.1) * 0.7; b.x = 1400 + Math.sin(a) * 8; b.y = 33 - Math.cos(a) * 8; b.z = 1.5; pend.position.set(b.x, b.y, b.z); rodM.position.set((b.x + 1400) / 2, (b.y + 33) / 2, 1.5); rodM.rotation.z = -a; };
+    K.box(S - 1, 0.5, 3, 'planks', 0, 28.5, -6); // walkway B (north wall): jump to it off the pendulum
+    for (const [x, y, z] of pist) K.drop(x, y + 2, z); K.drop(0, 30.1, -6);
     // section 3: two hour hands turning opposite ways, then the bell
-    const hA = K.box(10, 0.35, 1.2, 'iron', 0, 31, -1), hB = K.box(10, 0.35, 1.2, 'iron', 0, 35.5, -1);
-    for (const [h, w, y] of [[hA, 0.5, 31], [hB, -0.6, 35.5]]) { const b = h.userData.phys; b.move = (t, bb) => { bb.r = t * w; h.rotation.y = bb.r; }; }
-    K.cylinder(0.6, 37, 'brass', 0, 0, -1, { solid: false });
-    K.box(2.4, 0.4, 2.4, 'brass', 5.5, 38, -5.5); K.box(2.4, 0.4, 2.4, 'brass', 2, 40, -6); K.box(2.4, 0.4, 2.4, 'brass', -2, 42, -6); K.box(2.4, 0.4, 2.4, 'brass', -5.5, 44, -4);
+    const hA = K.box(10, 0.35, 1.2, 'iron', 0, 31.6, -1), hB = K.box(10, 0.35, 1.2, 'iron', 0, 36.2, -1);
+    for (const [h, w] of [[hA, 0.5], [hB, -0.6]]) { const b = h.userData.phys; b.move = (t, bb) => { bb.r = t * w; h.rotation.y = bb.r; }; }
+    K.cylinder(0.6, 37.6, 'brass', 0, 0, -1, { solid: false });
+    const top = [[5.5, 38.7, -5.5], [2, 40.7, -6], [-2, 42.7, -6], [-5.5, 44.7, -4]];
+    for (const [x, y, z] of top) K.box(2.4, 0.4, 2.4, 'brass', x, y, z);
     K.box(7, 0.5, 7, 'planks', -3.5, 46, 3.5); // the bell floor
     const bell = K.mesh(Bot.lathe([[0, 2.6], [0.6, 2.55], [1.1, 2.2], [1.3, 1.2], [1.6, 0.4], [2.0, 0], [1.9, -0.05], [0, 0.2]], 32), K.mat('brass'), -3.5, 50.5, 3.5); bell.castShadow = true;
     K.box(5, 0.4, 0.4, 'woodDark', -3.5, 53.2, 3.5);
     K.spot('clockCore', -3.5, 47.6, 2);
-    K.trail([[5.5, 39.3, -5.5], [2, 41.3, -6], [-2, 43.3, -6], [-5.5, 45.3, -4]], 1.4, 0, false);
+    K.trail(top.map(([x, y, z]) => [x, y + 1.3, z]), 1.4, 0, false);
     // a big lit dial on the north wall
-    const dial2 = K.mesh(new THREE.CircleGeometry(5, 48), new THREE.MeshStandardMaterial({ map: clockFace(), emissive: 0xffe8c0, emissiveMap: clockFace(), emissiveIntensity: 0.6, transparent: true, opacity: 0.9 }), 0, 24, -7.45); dial2.castShadow = false;
+    const dial2 = K.mesh(new THREE.CircleGeometry(5, 48), new THREE.MeshStandardMaterial({ map: clockFace(), emissive: 0xffe8c0, emissiveMap: clockFace(), emissiveIntensity: 0.6, transparent: true, opacity: 0.9 }), 0, 21.5, -7.45); dial2.castShadow = false;
     K.door({ id: 'clockOut', to: 'out', x: 0, y: 0, z: S / 2 - 1.2, ry: Math.PI, label: 'Outside', exit: [2, null, -62, 0] });
     K.npc({ id: 'tockIn', name: 'Old Tock', x: 3, z: 5, yaw: Math.PI, look: { paint: 0x5a6a8a, trim: 0xd8c890, head: 'tall', face: 'white', legs: 1.2 } });
     K.light(0xffe0b0, 2.2, 40, 0, 8, 0); K.light(0xffe0b0, 2, 40, 0, 26, 0); K.light(0xffd090, 2.4, 40, 0, 44, 0);
@@ -285,7 +286,7 @@ Worlds.cove = (() => {
     for (const [z, y] of [[-26.5, -0.4], [-29.5, 0.4], [-32.5, -0.2], [-35.5, 0.2]]) K.box(1.6, 0.3, 1.6, 'woodPale', (z % 2 ? 0.8 : -0.8), y, z);
     for (let k = 0; k < 3; k++) for (let j = 0; j < 4; j++) K.crate(-1.65 + j * 1.1, k * 1.1, -18, 2);
     // east tunnel: up a ramp to a high ledge
-    T(9, 0, 24, 0); K.ramp(4.4, 8, 0, 3, 'mine', 28, 0, 0, Math.PI / 2); T(32, 0, 50, 0, 3); for (const s of [-1, 1]) K.box(8, 8, 0.8, 'mine', 28, 0, s * 2.6); K.box(8, 0.6, 5.2, 'mine', 28, 8, 0, 0, { noCam: true });
+    T(9, 0, 24, 0); K.ramp(4.4, 8, 0, 3, 'mine', 28, 0, 0, Math.PI / 2); T(32, 0, 50, 0, 3, 8); K.box(0.8, 2.4, 5.2, 'mine', 32, 8.6, 0, 0, { noCam: true }); for (const s of [-1, 1]) K.box(8, 8, 0.8, 'mine', 28, 0, s * 2.6); K.box(8, 0.6, 5.2, 'mine', 28, 8, 0, 0, { noCam: true });
     K.box(3, 3.2, 4.4, 'mine', 44, 3, 0); K.box(3, 1.2, 4.4, 'mine', 47.5, 6.2, 0);
     // west tunnel: two crate walls, then a side room
     T(-9, 0, -30, 0); for (const xx of [-16, -24]) for (let k = 0; k < 3; k++) for (let j = 0; j < 4; j++) K.crate(xx, k * 1.1, -1.65 + j * 1.1, 2);
@@ -321,7 +322,7 @@ Worlds.cove = (() => {
       case 'grist': return A('mill').open ? ['The sacks are inside, go on!'] : ['The wind blew my grain sacks all over the mill loft.', 'Open the Windmill door and I\'ll show you.'];
       case 'gristIn': return A('mill').done ? ['Fresh flour again, thanks to you!'] : ['Six sacks are up on the floors. Carry them down one at a time and drop them in the hopper.', 'You can\'t hover or dash with a sack in your arms. Jumping\'s fine.'];
       case 'tock': return A('clock').open ? ['Up you go. Mind the hands, they never stop.'] : ['The tower\'s bell has a Fuel Core stuck in it.', 'Climb up there if you dare. The door costs 60 fuel.'];
-      case 'tockIn': return A('clock').done ? ['Ding dong! Ha. Well climbed.'] : ['Ride the turning hands, hop the pistons, catch the pendulum.', 'If you fall, you land on the floor below. Keep going up to the bell.'];
+      case 'tockIn': return A('clock').done ? ['Ding dong! Ha. Well climbed.'] : ['Ride the turning hands, hop the pistons, then jump off the pendulum to the high walkway.', 'Every jump in here needs a double jump or a ledge grab. Catch an edge, then press Jump to pull up.'];
       case 'fern': return A('green').open ? ['My poor plants are waiting.'] : ['My greenhouse plants are all wilted. Open the door for 120 fuel and help me?'];
       case 'fernIn': return A('green').done ? ['Look at them bloom! Thank you!'] : ['Take the watering can from the bench. It holds three pours.', 'Fill it again at the pump. Some plants are up on the shelves and baskets.'];
       case 'ore': return A('mine').open ? ['Three of my lads are still down there.'] : ['My mine bots got lost in the old tunnels.', 'Open the mine for 200 fuel. It\'s dark down there, so your face screen will light the way.'];

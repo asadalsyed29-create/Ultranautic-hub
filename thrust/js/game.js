@@ -331,7 +331,7 @@
       if (mk() >= 2 && !p.boosted && !(p.carry && p.carry.heavy)) { p.hang = null; p.diving = null; p.vy = 21; p.onGround = false; p.boosted = true; p.jumps = Math.max(p.jumps, 1); p.burst = 0.9; Sound.play('liftoff', 0.8); puff(10, true); Bot.show(me, 'wow', 1.2); }
       else if (mk() >= 2) Sound.play('nope', 0.4);
     }
-    if (jumpReq && p.diving === 'slide') { p.diving = null; }
+    if (jumpReq && p.diving) { p.diving = null; } // Jump cancels a dive (and still jumps if you have one left)
     if (jumpReq) {
       jumpReq = false;
       if (p.onGround || p.coyote > 0) { p.vy = 9.6; p.onGround = false; p.coyote = 0; p.jumps = 1; Sound.play('jump', 0.6, 0.95 + Math.random() * 0.1); Bot.show(me, 'happy', 0.5); }
