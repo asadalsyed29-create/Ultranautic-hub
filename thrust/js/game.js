@@ -34,7 +34,7 @@
 
   // ---------- state ----------
   let S = null, w = null, WD = null, W = null, zone = 'out', mode = 'menu', T = 0;
-  const p = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, R: 0.4, H: 1.85, yaw: 0, onGround: false, jumps: 0, coyote: 0, hover: 0, dashT: 0, dashCd: 0, airDash: false, thrust: 0, safe: [0, 0, 0], carry: null, burst: 0, stepT: 0, landV: 0 };
+  const p = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, R: 0.4, H: 1.5, yaw: 0, onGround: false, jumps: 0, coyote: 0, hover: 0, dashT: 0, dashCd: 0, airDash: false, thrust: 0, safe: [0, 0, 0], carry: null, burst: 0, stepT: 0, landV: 0 };
   let me = null; // the robot
   const cam = { yaw: PI, pitch: 0.32, dist: 6.6, auto: 0 };
   const mk = () => S ? S.mk : 1;
@@ -109,7 +109,7 @@
     // (hub/perf3d.js). Pieces the game moves or changes (everything listed in W) and what the world's animations move stay apart.
     if (window.HubPerf && HubPerf.bakeStill) Object.values(Kit.zones).forEach(z => HubPerf.bakeStill(z.g, W, () => Kit.tick(7.3, 0.4, z.id)));
     // the player's robot
-    me = Bot.make({ paint: S.paint, trim: 0xf1ede2, face: S.face, head: 'thruster' }); scene.add(me.root); me.face = S.face;
+    me = Bot.make({ paint: S.paint, trim: 0xf1ede2, face: S.face, head: 'thruster', legs: 0.5 }); scene.add(me.root); me.face = S.face;
     // fuel drops: one instanced mesh per zone
     const dg = Bot.lathe([[0, -0.26], [0.1, -0.22], [0.17, -0.12], [0.19, 0], [0.15, 0.1], [0.08, 0.2], [0.02, 0.3], [0, 0.32]], 14);
     const dm = new THREE.MeshStandardMaterial({ color: 0xff8410, emissive: 0xff4a00, emissiveIntensity: 0.45, roughness: 0.12, metalness: 0.0 });
@@ -328,8 +328,8 @@
     // place the robot
     me.root.position.set(p.x, p.y, p.z); me.root.rotation.y = p.yaw;
     Bot.tick(me, dt, { speed: clamp(hs / 7.6, 0, 1), air: !p.onGround, vy: p.vy, hover: thrust > 0.5 && p.dashT <= 0 && p.burst <= 0, dash: p.dashT > 0, carry: !!p.carry, thrust: p.thrust, face: mode === 'talk' ? 'talk' : !p.onGround && p.vy < -14 ? 'wow' : null }, T);
-    headLight.position.set(p.x + Math.sin(p.yaw) * 0.8, p.y + 2.1, p.z + Math.cos(p.yaw) * 0.8);
-    if (p.carry) { const c = p.carry.o; c.position.set(p.x + Math.sin(p.yaw) * 0.5, p.y + 0.95, p.z + Math.cos(p.yaw) * 0.5); c.rotation.y = p.yaw; }
+    headLight.position.set(p.x + Math.sin(p.yaw) * 0.8, p.y + 1.8, p.z + Math.cos(p.yaw) * 0.8);
+    if (p.carry) { const c = p.carry.o; c.position.set(p.x + Math.sin(p.yaw) * 0.5, p.y + 0.62, p.z + Math.cos(p.yaw) * 0.5); c.rotation.y = p.yaw; }
   }
   // thruster smoke puffs
   const puffMat = new THREE.SpriteMaterial({ map: glowT, color: 0xdcd6cc, transparent: true, opacity: 0.5, depthWrite: false });
@@ -352,7 +352,7 @@
   // ---------- picking things up ----------
   function addFuel(n) { const st = wst(); st.fuel += n; st.total += n; hudFuel(true); }
   function stepPickups(dt) {
-    const cx = p.x, cy = p.y + 0.9, cz = p.z;
+    const cx = p.x, cy = p.y + 0.75, cz = p.z;
     const dmz = dropMeshes[zone];
     if (dmz) {
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = V(1, 1, 1), pos = V(), e = new THREE.Euler();
@@ -604,7 +604,7 @@
   // ---------- camera ----------
   const camT = V(), camP = V();
   function stepCamera(dt) {
-    const tx = p.x, ty = p.y + 1.55, tz = p.z;
+    const tx = p.x, ty = p.y + 1.3, tz = p.z;
     camT.x += (tx - camT.x) * Math.min(1, dt * 14); camT.y += (ty - camT.y) * Math.min(1, dt * 7); camT.z += (tz - camT.z) * Math.min(1, dt * 14);
     // drift behind the robot while walking when you haven't looked round for a bit
     const hs = Math.hypot(p.vx, p.vz); if (T - lastDrag > 1.6 && hs > 2 && mode === 'play') { let d = (p.yaw + PI) - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * Math.min(1, dt * 0.7); }
@@ -651,7 +651,7 @@
   // ---------- starting ----------
   function startWorld() {
     buildWorld(S.world); shipSolid();
-    const sp = WD.info.spawn; p.x = sp[0]; p.y = sp[1]; p.z = sp[2]; p.yaw = sp[3]; p.vx = p.vy = p.vz = 0; p.safe = [p.x, p.y, p.z]; cam.yaw = p.yaw + PI; camT.set(p.x, p.y + 1.5, p.z);
+    const sp = WD.info.spawn; p.x = sp[0]; p.y = sp[1]; p.z = sp[2]; p.yaw = sp[3]; p.vx = p.vy = p.vz = 0; p.safe = [p.x, p.y, p.z]; cam.yaw = p.yaw + PI; camT.set(p.x, p.y + 1.3, p.z);
     camera.position.set(p.x - Math.sin(p.yaw) * 7, p.y + 3.5, p.z - Math.cos(p.yaw) * 7);
     mode = 'play'; $('hud').classList.remove('hidden'); $('menu').classList.add('hidden'); hud();
     if (!S.intro) setTimeout(() => toast('Talk to Captain Rivet by the ship.'), 1200);
