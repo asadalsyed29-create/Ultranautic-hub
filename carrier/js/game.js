@@ -506,7 +506,9 @@
   function renderBuild() {
     $('buildCoins').textContent = '';
     const g = $('buildGrid'); g.innerHTML = '';
-    for (const id of Models.EXT_IDS) {
+    const mine = Models.EXT_IDS.filter(id => save.pack.some(p => p.t === 'e' && p.id === id)); // only expansions you have
+    if (!mine.length) g.innerHTML = `<p class="empty">You have no expansions yet. Take them free from the Outside modules deck of the Supply Station (${ST.label(Models.STATION.SECTIONS.findIndex(s => s.ext)).toLowerCase()}).</p>`;
+    for (const id of mine) {
       const inf = Models.EXT[id], b = document.createElement('button'); b.className = 'item wide';
       const dk = ST.label(Models.STATION.SECTIONS.findIndex(s => s.ext && s.ext.includes(id))).toLowerCase(), have = save.pack.findIndex(p => p.t === 'e' && p.id === id), n = save.pack.filter(p => p.t === 'e' && p.id === id).length;
       b.innerHTML = `<img src="${thumb('e', id)}" alt=""><span><b>${inf.name}</b><small>${inf.desc}</small><em>${n ? `In your pack: ${n}. Tap to place` : `Free at the station, ${dk}`}</em></span>`;
