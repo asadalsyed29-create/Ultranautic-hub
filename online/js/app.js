@@ -305,6 +305,12 @@
         body.appendChild(dr);
         const why = Detail.why(G && G.game && G.game.gfx); if (why) { const n = document.createElement('p'); n.className = 'xDim'; n.textContent = why; body.appendChild(n); }
       }
+      // owner only: frames a second and the game's own work per frame, to see what a phone really manages
+      if (window.NAUTIC_BETA) {
+        t('Frame counter'); const fr = document.createElement('div'); fr.className = 'xSeg'; const on = (() => { try { return localStorage.getItem('nautic.fps') === '1'; } catch (e) { return false; } })();
+        for (const [v, n] of [[false, 'Off'], [true, 'On']]) { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', on === v); b.onclick = () => { try { localStorage.setItem('nautic.fps', v ? '1' : '0'); } catch (e) {} fpsBox(); renderSet(); }; fr.appendChild(b); }
+        body.appendChild(fr);
+      }
       const slider = (label, val, min, max, step, fmt, on) => {
         t(label); const r = document.createElement('div'); r.className = 'xSlide';
         const i = document.createElement('input'); i.type = 'range'; i.min = min; i.max = max; i.step = step; i.value = val; const v = document.createElement('span'); v.textContent = fmt(val);
@@ -2309,18 +2315,27 @@
         play({ id: 'modtest', name: 'Testing ' + m.name, vis: 'link', pw: '', mods: [ModKit.clean(m)], test: true, at: at.length === 3 && at.every(isFinite) ? [at[0], at[1] + 1.5, at[2]] : null }); }, 400); } }
 
   // ---------- loop ----------
+  // the owner's frame counter (Settings > Frame counter): frames a second, the game's own work per frame, how sharp it draws
+  const FPS = { n: 0, t0: 0, work: 0, el: null };
+  function fpsBox() { let on = false; try { on = !!window.NAUTIC_BETA && localStorage.getItem('nautic.fps') === '1'; } catch (e) {}
+    if (on && !FPS.el) { FPS.el = document.createElement('div'); FPS.el.style.cssText = 'position:fixed;left:50%;top:2px;transform:translateX(-50%);z-index:99;font:12px monospace;color:#fff;background:rgba(0,0,0,.55);padding:1px 6px;pointer-events:none'; document.body.appendChild(FPS.el); }
+    if (!on && FPS.el) { FPS.el.remove(); FPS.el = null; } }
+  fpsBox();
   let last = performance.now();
   function loop(now) {
     if (!G || !G.running) return;
+    if (FPS.el) { const w0 = performance.now(); FPS.n++; if (!FPS.t0) FPS.t0 = now; if (now - FPS.t0 >= 1000) { const g = G.game, sc = g.scale || 1; FPS.el.textContent = Math.round(FPS.n * 1000 / (now - FPS.t0)) + ' fps · ' + (FPS.work / FPS.n).toFixed(1) + ' ms work · ' + Math.round(sc * 100) + '% sharp' + (g.gfx && g.gfx.R && !g.gfx.R.shadowMap.enabled ? ' · no shadows' : ''); FPS.n = 0; FPS.work = 0; FPS.t0 = now; } FPS.w0 = w0; }
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     // keep it smooth: draw the 3D a bit smaller when frames are slow, sharper again when there's room
     { const P = G.perf || (G.perf = { t: 0, n: 0, sum: 0, good: 0 }); P.sum += (now - (P.last || now)) / 1000; P.last = now; P.n++;
       if (P.n >= 40 && !NO_RENDER) { const avg = P.sum / P.n, g = G.game; P.n = 0; P.sum = 0;
-        const hq = /[?&]hq/.test(location.search), floor = P.lowered ? 0.6 : 0.85;
-        if (avg > 1 / 40 && (g.scale || 1) > floor + 0.01) { g.scale = Math.max(floor, (g.scale || 1) - 0.05); g.resize(); P.good = 0; }
+        // aim for 60 a second: below ~50 the 3D is drawn less sharp, down to the screen's own size (0.67 of the usual 1.5x);
+        // only if it's still under 40 there do shadows go. A sharpness that turned out too slow isn't tried again for a minute.
+        const hq = /[?&]hq/.test(location.search), floor = P.lowered ? 0.6 : 0.67, sc = g.scale || 1, ceil = P.ceilT > now ? P.ceil : 1;
+        if (avg > 1 / 50 && sc > floor + 0.01) { if (P.rose && now - P.rose < 6000) { P.ceil = sc - 0.01; P.ceilT = now + 60000; } P.rose = 0; g.scale = Math.max(floor, sc - 0.08); g.resize(); P.good = 0; }
         else if (avg > 1 / 40 && !hq && !P.lowered && g.gfx.lower) { if (!g.gfx.lower()) P.lowered = true; P.good = 0; }
         else if (avg > 1 / 40 && !hq && g.gfx.lower) { P.lowered = true; }
-        else if (avg < 1 / 56 && (g.scale || 1) < 1) { if (++P.good >= 3) { g.scale = Math.min(1, (g.scale || 1) + 0.1); g.resize(); P.good = 0; } } else P.good = 0; } }
+        else if (avg < 1 / 57 && sc < Math.min(1, ceil) - 0.01) { if (++P.good >= 3) { g.scale = Math.min(1, ceil, sc + 0.08); g.resize(); P.good = 0; P.rose = now; } } else P.good = 0; } }
     const m = G.me, b = G.body, cam = G.game.cam;
     for (const k in G.effects) if (G.effects[k] < now) delete G.effects[k];
     let ix = 0, iy = 0;
@@ -2433,6 +2448,7 @@
     if (mouse && G.myId && !drags.size && G.building) { const k = curTool(); const t = target(mouse.x, mouse.y, k === 0 || k === 'wire' || k === 'cut' ? 'pick' : 'place'); if (t) cursor = t; }
     const items = G.game.nearbyItems(b.p).filter(it => !G.taken.has(it.id) && !(it.type === 'trophy' && G.inv.trophy));
     if (!NO_RENDER) G.game.render([...G.players.values(), ...G.mgBots.values()], m, { now, dt, dark, cu: window.Cumulus, chase: G.chase, shipPitch: G.ship ? G.ship.pitch : 0, shipFx: G.ship && G.ship.st !== 'fly' ? { p: G.ship.p, hd: G.ship.hd, pitch: G.ship.pitch || 0, open: G.ship.open || 0, id: G.ship.id } : null, sunAngle: ph * Math.PI * 2 + Math.PI / 2, cursor, items, race: G.race, wireFrom: G.wireFrom, budget: Device.type === 'phone' ? 7 : 10 });
+    if (FPS.el && FPS.w0) { FPS.work += performance.now() - FPS.w0; FPS.w0 = 0; }
     requestAnimationFrame(loop);
   }
 })();
