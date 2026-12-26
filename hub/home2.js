@@ -67,9 +67,10 @@ const HubHome2 = (() => {
   }
   function paintPosters() {
     const c = (data && data.counts) || {};
+    const whoIn = (d, k) => { const L = (d && d.who && d.who[k]) || []; return L.length ? ': ' + L.slice(0, 5).join(', ') + (L.length > 5 ? ` and ${L.length - 5} more` : '') : ''; };
     $('h2Hub').textContent = c.hub ? num(c.hub) + ' in the hub now' : '';
     $('h2Posters').innerHTML = APPS.filter(a => !a.when || a.when()).map(a => { const n = c[a.key] || 0;
-      return `<button class="h2P" data-app="${a.key}"><div class="im" style="background-image:url('${esc(a.poster)}')">${n ? `<span><i class="dot"></i>${num(n)} ${a.verb}</span>` : ''}</div><b>${esc(a.name)}</b><i>${esc(a.kind)}</i></button>`; }).join('');
+      return `<button class="h2P" data-app="${a.key}"><div class="im" style="background-image:url('${esc(a.poster)}')">${n ? `<span><i class="dot"></i>${num(n)} ${a.verb}${esc(whoIn(data, a.key))}</span>` : ''}</div><b>${esc(a.name)}</b><i>${esc(a.kind)}</i></button>`; }).join('');
   }
   function paintGames() {
     if (!$('h2Games')) return; // games by players are only on the Games tab
@@ -169,7 +170,8 @@ const HubHome2 = (() => {
     onHome = t === 'home'; clearInterval(tickT); clearInterval(refreshT); if (!onHome) return;
     build(); paint(); load();
     tickT = setInterval(tick, 1000);
-    refreshT = setInterval(() => { if (onHome && !document.hidden && !$('run').classList.contains('on')) load(); }, 30000);
+    refreshT = setInterval(() => { if (onHome && !document.hidden && !$('run').classList.contains('on')) load(); }, 10000);
   }
+  addEventListener('hub-app-closed', () => { if (onHome) load(); });
   return { on, shown, openSearch };
 })();

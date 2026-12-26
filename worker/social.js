@@ -240,6 +240,13 @@ export class SocialStore extends DurableObject {
     for (const w of this.ctx.getWebSockets()) { if (w.readyState !== 1) continue; const a = w.deserializeAttachment() || {}; if (!a.uid) continue; if (!where.has(a.uid) || a.app) where.set(a.uid, a.app || ''); }
     const counts = { hub: where.size };
     for (const a of where.values()) if (a) counts[a] = (counts[a] || 0) + 1;
+    // the owner also sees who is in each app (names only, nobody else gets this)
+    let who;
+    const me = this.person(uid);
+    if (me && String(me.name || '').toLowerCase() === OWNER && me.nameok !== 0) {
+      who = {};
+      for (const [u, a] of where) { if (!a) continue; const p = this.person(u); (who[a] = who[a] || []).push(p ? p.name : 'Someone'); }
+    }
     const fr = this.rows(`SELECT p.uid, p.name, p.photo, p.yt, p.admin, p.ytid, p.ytname, p.ytpic, p.ytat, p.nameok, p.pub, p.here, p.hereat FROM friends f JOIN people p ON p.uid = f.b WHERE f.a = ? AND f.state = 'yes'`, uid)
       .map(p => Object.assign(this.card(p, uid), { inHub: where.has(p.uid), app: where.get(p.uid) || '', here: p.here || '' }));
     const ids = [uid].concat(fr.map(f => f.uid)), cards = new Map(fr.map(f => [f.uid, f]));
@@ -255,7 +262,7 @@ export class SocialStore extends DurableObject {
     }
     const day = Date.now() - 86400000;
     const stats = { badges: this.rows(`SELECT COUNT(*) AS n FROM acts WHERE kind = 'badge' AND at > ?`, day)[0].n, players: this.rows(`SELECT COUNT(*) AS n FROM people WHERE nameok IS NOT 0`)[0].n };
-    return { counts, friends: fr, acts: out, stats };
+    return { counts, friends: fr, acts: out, stats, who };
   }
   didBlock(a, b) { return this.rows(`SELECT 1 FROM blocks WHERE a = ? AND b = ?`, a, b).length > 0; }
   // either one blocked the other: no friend requests and no messages between them

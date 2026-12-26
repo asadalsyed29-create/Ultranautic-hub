@@ -74,11 +74,12 @@ const HubHome = (() => {
 
   function paintGrid() {
     const c = (data && data.counts) || {}, r = recent();
+    const whoIn = (d, k) => { const L = (d && d.who && d.who[k]) || []; return L.length ? ': ' + L.slice(0, 5).join(', ') + (L.length > 5 ? ` and ${L.length - 5} more` : '') : ''; };
     $('hmHub').textContent = c.hub ? c.hub + ' in the hub now' : '';
     const L = APPS.filter(a => !a.when || a.when());
     $('hmGrid').innerHTML = L.map(a => {
       const n = c[a.key] || (a.key === 'studio' ? c.nautic || 0 : 0);
-      const line = n ? `<span class="g">${n} ${a.verb}</span>` : r[a.key] ? `<span>You: ${ago(r[a.key])}</span>` : `<span>${esc(a.kind)}</span>`;
+      const line = n ? `<span class="g">${n} ${a.verb}${esc(whoIn(data, a.key))}</span>` : r[a.key] ? `<span>You: ${ago(r[a.key])}</span>` : `<span>${esc(a.kind)}</span>`;
       return `<button class="hmTile" data-app="${a.key}" style="background-image:url('${esc(a.img)}')"><div class="in"><b>${esc(a.name)}</b>${line}</div></button>`;
     }).join('') + (document.querySelector('#tabs [data-tab=mods]') && $('modsTab').style.display !== 'none'
       ? `<button class="hmTile hmMods" data-go="mods" style="background-image:url('icons/v2/online.jpg')"><div class="in"><b>Mods</b><span>${c.modmaker ? `<span class="g">${c.modmaker} making</span>` : mods.length ? mods.length + ' in the Mod Gallery' : 'Make and share mods'}</span></div></button>` : '');
@@ -143,7 +144,7 @@ const HubHome = (() => {
     if (typeof HubHome2 !== 'undefined' && HubHome2.on()) { onHome = false; return HubHome2.shown(t); }
     onHome = t === 'home'; if (!onHome) return;
     build(); paint(); load(); loadMods();
-    clearInterval(refreshT); refreshT = setInterval(() => { if (onHome && !document.hidden && !$('run').classList.contains('on')) load(); }, 30000);
+    clearInterval(refreshT); refreshT = setInterval(() => { if (onHome && !document.hidden && !$('run').classList.contains('on')) load(); }, 10000);
   }
   // the beta is only for Outernautica until it's released
   const on = () => true;

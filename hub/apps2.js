@@ -31,7 +31,8 @@ const HubApps2 = (() => {
       line: 'Animate, draw, edit photos, model in 3D and make music.', about: 'Video editing with keyframes, painting with rulers and symmetry, pro photo tools, 3D models and a music maker, all in one.' }
   ];
   const shownApps = () => APPS.filter(a => !a.when || a.when());
-  let counts = {}, games = [], mods = [], group = 'all', built = false, slide = 0, slideT = 0, here = false;
+  const whoIn = (d, k) => { const L = (d && d.who && d.who[k]) || []; return L.length ? ': ' + L.slice(0, 5).join(', ') + (L.length > 5 ? ` and ${L.length - 5} more` : '') : ''; };
+  let homeData = null, counts = {}, games = [], mods = [], group = 'all', built = false, slide = 0, slideT = 0, here = false;
 
   function build() {
     if (built) return; built = true;
@@ -57,7 +58,7 @@ const HubApps2 = (() => {
     const L = shownApps();
     $('ap2Show').innerHTML = L.map(a => { const n = counts[a.key] || 0;
       return `<div class="ap2Slide" style="background-image:url('${esc(a.still)}')"><div class="in">
-        <img src="${esc(a.icon)}" alt=""><div class="t"><i>${esc(a.kind)}</i><b>${esc(a.name)}</b><span>${esc(a.line)}</span>${n ? `<em><i class="dot"></i>${num(n)} ${a.verb} now</em>` : ''}</div>
+        <img src="${esc(a.icon)}" alt=""><div class="t"><i>${esc(a.kind)}</i><b>${esc(a.name)}</b><span>${esc(a.line)}</span>${n ? `<em><i class="dot"></i>${num(n)} ${a.verb} now${esc(whoIn(homeData, a.key))}</em>` : ''}</div>
         <button class="pri" data-app="${a.key}">${a.btn}</button></div></div>`; }).join('');
     dots();
   }
@@ -73,7 +74,7 @@ const HubApps2 = (() => {
       const all = typeof HubBadges !== 'undefined' ? HubBadges.LIST.filter(b => b.app === a.key) : [], got = all.filter(b => have.has(b.id)).length;
       return `<div class="ap2Card">
         <div class="top"><img src="${esc(a.icon)}" alt=""><div class="t"><i>${esc(a.kind)}</i><b>${esc(a.name)}</b>
-          <div class="st">${n ? `<span class="live"><i class="dot"></i>${num(n)} ${a.verb}</span>` : '<span>Nobody in it right now</span>'}${r[a.key] ? `<span>${ago(r[a.key])}</span>` : ''}</div></div>
+          <div class="st">${n ? `<span class="live"><i class="dot"></i>${num(n)} ${a.verb}${esc(whoIn(homeData, a.key))}</span>` : '<span>Nobody in it right now</span>'}${r[a.key] ? `<span>${ago(r[a.key])}</span>` : ''}</div></div>
           <button class="pri" data-app="${a.key}">${a.btn}</button></div>
         <p>${esc(a.about)}</p>
         ${all.length ? `<div class="bd"><div class="row"><span>Your badges</span><span>${got} of ${all.length}</span></div><div class="bar"><i style="width:${Math.round(100 * got / all.length)}%"></i></div></div>` : ''}
@@ -91,7 +92,7 @@ const HubApps2 = (() => {
   function paint() { $('ap2Live').textContent = counts.hub ? num(counts.hub) + ' in the hub now' : ''; paintShow(); paintList(); paintGames(); paintMods(); }
   async function load() {
     await Promise.all([
-      HubChat.home().then(d => { counts = (d && d.counts) || {}; }).catch(() => { }),
+      HubChat.home().then(d => { homeData = d; counts = (d && d.counts) || {}; }).catch(() => { }),
       fetch('api/mods/gallery', { cache: 'no-store' }).then(r => r.json()).then(j => { mods = j.mods || []; }).catch(() => { }),
       HubGames.all(true).then(L => { games = L; }).catch(() => { })
     ]);
