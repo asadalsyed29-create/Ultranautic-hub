@@ -318,9 +318,9 @@ const Bases = window.Bases = {
     const ed = this.ed3, list = this.eb.querySelector('.ebStrip'); list.textContent = ''; list.classList.toggle('cust', !!ed.cust);
     if (ed.cust) { this.custList(list); return; }
     if (ed.cat === 'doors') { // the doorways all over the base: frames and doors on or off
-      const df = Object.assign({ frame: true, door: false }, this.data.df || {}), row = (title, k) => { const r = this.el('div', 'ebRow'), t = this.el('span'); t.textContent = title; r.appendChild(t);
-        for (const [v, n] of [[true, 'On'], [false, 'Off']]) { const b = this.el('button', 'ebOpt' + (df[k] === v ? ' on' : '')); b.textContent = n; b.onclick = () => { this.data.df = Object.assign({}, df, { [k]: v }); this.edChanged(); this.h.Sound.play('place'); this.edList(); this.edSay(title + (v ? ' on.' : ' off.') + ' This is for every doorway in your base.'); }; r.appendChild(b); } list.appendChild(r); };
-      list.classList.add('cust'); row('Door frames', 'frame'); row('Doors', 'door'); return; }
+      const df = Object.assign({ frame: true, door: false, walls: true }, this.data.df || {}), row = (title, k) => { const r = this.el('div', 'ebRow'), t = this.el('span'); t.textContent = title; r.appendChild(t);
+        for (const [v, n] of [[true, 'On'], [false, 'Off']]) { const b = this.el('button', 'ebOpt' + (df[k] === v ? ' on' : '')); b.textContent = n; b.onclick = () => { this.data.df = Object.assign({ frame: true, door: false, walls: true }, this.data.df || {}, { [k]: v }); this.edChanged(); this.h.Sound.play('place'); this.edList(); this.edSay(title + (v ? ' on.' : ' off.') + (k === 'walls' ? (v ? ' Rooms have walls between them again.' : ' Rooms joined by a doorway are now one open space.') : ' This is for every doorway in your base, old and new.')); }; r.appendChild(b); } list.appendChild(r); };
+      list.classList.add('cust'); row('Door frames', 'frame'); row('Doors', 'door'); row('Walls between rooms', 'walls'); return; }
     const stuff = ed.cat === 'stuff' || ed.cat === 'sstuff', src = stuff ? BK_STUFF : BK_PIECES;
     for (const [k, P] of Object.entries(src)) { if (P.cat !== ed.cat) continue;
       const c = this.el('button', 'bbCard' + (ed.tool && ed.tool.k === k ? ' on' : '')), cv = this.el('canvas'); cv.width = 150; cv.height = 100; const n = this.el('b'); n.textContent = P.name; c.append(cv, n); if (P.about) c.title = P.about;

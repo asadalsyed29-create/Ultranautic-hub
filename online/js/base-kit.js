@@ -668,7 +668,7 @@ function bkOnFloor(pieces, x, z, rad = 0.4, Gr, l = 0) {
 // build the whole base (in base-local coordinates; the caller moves it to the base's spot)
 function bkBuild(pieces, stuff, opt = {}) {
   const K = opt.K || new BKit(!opt.noCollide), C = BK.C, H = BK.H, T = BK.T, Gr = bkGrid(pieces), open = !!(opt.open || opt.roofless), low = !!opt.open, only = opt.lv; BK.open = open; // open: no roof (and low walls in front, for pictures); lv: just that floor (the 3D editor)
-  K.rnd = 12345; const DF = Object.assign({ frame: true, door: false }, opt.df || BK.df || {});
+  K.rnd = 12345; const DF = Object.assign({ frame: true, door: false, walls: true }, opt.df || BK.df || {});
   const look = n => bkLookOf(pieces[n]);
   // a window in this wall? (either side can have put it there)
   const winAt = (i, j, l, s) => { const k = (a, b, d) => a + ',' + b + ',' + l + ',' + d, n = Gr.at(i, j, l), [dx, dz] = BK_SIDES[s], m = Gr.at(i + dx, j + dz, l), c = n >= 0 && pieces[n][5], d = m >= 0 && pieces[m][5];
@@ -701,12 +701,15 @@ function bkBuild(pieces, stuff, opt = {}) {
       if (DF.frame) { for (const s of [-1, 1]) K.box(fm, s * BK.DW - (s > 0 ? 0 : 0.14), 0, -0.02, s * BK.DW + (s > 0 ? 0.14 : 0), Math.min(hh, BK.DH + 0.14), T + 0.06, fc);
         if (hh > BK.DH) K.box(fm, -BK.DW - 0.14, BK.DH, -0.02, BK.DW + 0.14, BK.DH + 0.16, T + 0.06, fc); }
       if (DF.door && lead && hh > 2) bkDoors(K, L, Math.min(hh, BK.DH));
-      K.box(L.fm, -BK.DW, -0.3, -0.001, BK.DW, 0.002, T + 0.001, L.trim || L.fc);
+      if (DF.frame) K.box(L.fm, -BK.DW, -0.3, -0.001, BK.DW, 0.002, T + 0.001, L.trim || L.fc);
     }
   };
   // which side builds the doors of a doorway (only one of the two, and never a cave, which has no walls)
   const lead = (i, j, l, s) => { const m = Gr.at(i + BK_SIDES[s][0], j + BK_SIDES[s][1], l); return s < 2 || (m >= 0 && !!BK_PIECES[pieces[m][0]].cave); };
-  const roomWalls = (L, i, j, l, cx, cz, hh, wins) => { for (let s = 0; s < 4; s++) { const J = Gr.join(i, j, l, s); if (J === 'same') continue; const [dx, dz] = BK_SIDES[s], w = wins && J === 'wall' && winAt(i, j, l, s); K.push([cx + dx * C / 2, 0, cz + dz * C / 2], M4.rotY(BK_ANG[s])); wallSide(L, -C / 2, C / 2, J === 'door', low && (s === 1 || s === 2) ? 1.0 : hh, w && !(low && (s === 1 || s === 2)), w && Gr.at(i + dx, j + dz, l) < 0, lead(i, j, l, s)); K.pop(); } };
+  // with walls between rooms off, two plain rooms joined by a doorway become one open space
+  const plain = n => { const P = n >= 0 && BK_PIECES[pieces[n][0]]; return !!P && P.cat !== 'hall' && !P.vert && !P.cave && !P.way && !P.dome; };
+  const noWall = (i, j, l, s) => !DF.walls && plain(Gr.at(i, j, l)) && plain(Gr.at(i + BK_SIDES[s][0], j + BK_SIDES[s][1], l));
+  const roomWalls = (L, i, j, l, cx, cz, hh, wins) => { for (let s = 0; s < 4; s++) { const J = Gr.join(i, j, l, s); if (J === 'same' || (J === 'door' && noWall(i, j, l, s))) continue; const [dx, dz] = BK_SIDES[s], w = wins && J === 'wall' && winAt(i, j, l, s); K.push([cx + dx * C / 2, 0, cz + dz * C / 2], M4.rotY(BK_ANG[s])); wallSide(L, -C / 2, C / 2, J === 'door', low && (s === 1 || s === 2) ? 1.0 : hh, w && !(low && (s === 1 || s === 2)), w && Gr.at(i + dx, j + dz, l) < 0, lead(i, j, l, s)); K.pop(); } };
   K.push([0, 0, 0]);
   const cells = [...Gr.g.values()].sort((a, b) => a.c[2] - b.c[2] || a.c[1] - b.c[1] || a.c[0] - b.c[0]);
   for (const { n, c } of cells) {
