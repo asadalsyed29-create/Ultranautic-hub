@@ -2365,8 +2365,9 @@
     { const P = G.perf || (G.perf = { t: 0, n: 0, sum: 0, good: 0 }); P.sum += (now - (P.last || now)) / 1000; P.last = now; P.n++;
       if (P.n >= 40 && !NO_RENDER && !LAGT) { const avg = P.sum / P.n, g = G.game; P.n = 0; P.sum = 0;
         // aim for 60 a second: below ~50 the 3D is drawn less sharp, down to the screen's own size (0.67 of the usual 1.5x);
+        // phones still under 25 a second may go down to 0.55 (the owner chose that over staying slow).
         // only if it's still under 40 there do shadows go. A sharpness that turned out too slow isn't tried again for a minute.
-        const hq = /[?&]hq/.test(location.search), floor = P.lowered ? 0.6 : 0.67, sc = g.scale || 1, ceil = P.ceilT > now ? P.ceil : 1;
+        const hq = /[?&]hq/.test(location.search), floor = avg > 1 / 25 && Device.type !== 'computer' ? 0.55 : P.lowered ? 0.6 : 0.67, sc = g.scale || 1, ceil = P.ceilT > now ? P.ceil : 1;
         if (avg > 1 / 50 && sc > floor + 0.01) { if (P.rose && now - P.rose < 6000) { P.ceil = sc - 0.01; P.ceilT = now + 60000; } P.rose = 0; g.scale = Math.max(floor, sc - 0.08); g.resize(); P.good = 0; }
         else if (avg > 1 / 40 && !hq && !P.lowered && g.gfx.lower) { if (!g.gfx.lower()) P.lowered = true; P.good = 0; }
         else if (avg > 1 / 40 && !hq && g.gfx.lower) { P.lowered = true; }
