@@ -12,7 +12,7 @@ const World = (() => {
   // ---------- plots ----------
   // six mooring decks in a ring. Local frame: +z points away from the station; the deck runs z 0..180, x -48..48, top at y = 0.
   // The ring sits at the far end of the space highway (HZ metres from the station along +z), round a junction.
-  const PLOT = { N: 6, R0: 110, W: 96, D: 180, CARRIER_Z: 30, HZ: 420 };
+  const PLOT = { N: 6, R0: 110, W: 96, D: 180, CARRIER_Z: 30, HZ: 210 };
   const plots = [];
   for (let i = 0; i < PLOT.N; i++) { const a = (i + 0.5) / PLOT.N * PI * 2; plots.push({ i, a, x: Math.sin(a) * PLOT.R0, z: PLOT.HZ + Math.cos(a) * PLOT.R0, c: Math.cos(a), s: Math.sin(a) }); }
   const toWorld = (p, lx, lz) => [p.x + lx * p.c + lz * p.s, p.z - lx * p.s + lz * p.c];
