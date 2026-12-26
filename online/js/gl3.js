@@ -214,7 +214,7 @@ class GL3 {
   // ---- per frame ----
   begin(S) {
     this.S = S; this.order = 0; this.layer = 0; this.blendOn = false; this.depthOn = true; this.fogOver = null;
-    this.used[0] = this.used[1] = 0; this.wUsed = 0; this.bUsed = 0; this.pUsed = 0; this.skyOn = false;
+    this.used[0] = this.used[1] = 0; this.wUsed = 0; (this.wShare || (this.wShare = new Map())).clear(); this.bUsed = 0; this.pUsed = 0; this.skyOn = false;
     this.st = { toon: 0, rim: 0, spec: 0.18, tex: 0, flat: 1, obj: 0 };
     this.lastTris = this.tris; this.tris = 0; this.calls = 0;
     const U = this.U;
@@ -334,9 +334,23 @@ class GL3 {
   }
   draw(m, model, alpha = 1, tint, glow = 0) {
     if (!m || !m.n || !m.geo) return;
-    const mat = this._wMat(), u = mat.uniforms, tr = this.blendOn;
+    // draws that look alike share one material this frame: the phone then skips sending every light and setting again
+    // for each of them (three.js re-sends all of a material's settings whenever the material changes)
+    const tr = this.blendOn, st = this.st; let mat, u;
+    if (st.obj) { mat = this._wMat(); u = mat.uniforms; }
+    else {
+      const fd = this.fogOver == null ? this.S.fogD : this.fogOver;
+      const key = st.toon + '|' + st.rim + '|' + st.spec + '|' + st.tex + '|' + st.flat + '|' + fd + '|' + (st.zh ? st.zh.join(',') : '') + '|' + alpha + '|' + (tint ? tint[0] + ',' + tint[1] + ',' + tint[2] : '') + '|' + glow + '|' + (tr ? 1 : 0) + (this.depthOn ? 1 : 0);
+      mat = this.wShare.get(key);
+      if (mat) { u = mat.uniforms; this._setMesh(m, model, mat); return; }
+      mat = this._wMat(); u = mat.uniforms; this.wShare.set(key, mat);
+    }
     u.uAlpha.value = alpha; if (tint) u.uTint.value.fromArray(tint); else u.uTint.value.set(1, 1, 1); u.uGlow.value = glow; u.uOutline.value = 0;
     u.uMask.value = tr ? 0 : 1; mat.side = THREE.FrontSide; this._blending(mat, tr);
+    this._setMesh(m, model, mat);
+  }
+  _setMesh(m, model, mat) {
+    const tr = this.blendOn, u = mat.uniforms;
     const o = this._mesh(m.geo, mat); this._setM(o, model);
     if (this.st.obj && model) u.uObjR.value.set(model[0], model[4], model[8], model[1], model[5], model[9], model[2], model[6], model[10]);
     o.castShadow = !tr && this.layer === 0; o.receiveShadow = true;

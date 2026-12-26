@@ -103,5 +103,21 @@ const Net = (() => {
     if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
   }
 
-  return { MAIN_ID, on, connect, markBad, leave, toKeeper, toOne, toAll, drop, count: () => conns.size };
+  // A keeper on a backup name (the first name's phone didn't answer, so it started the world under '-b'...) checks now
+  // and then whether someone holds an earlier name again and answers. If so the world was split in two (both halves see
+  // nobody from the other): the app then joins that one, and its own players follow it there.
+  function earlierAlive() {
+    return new Promise(resolve => {
+      if (!peer || keeperConn || !ready()) return resolve(false);
+      const sfx = BACKUPS.slice(1).find(s => s && WORLD_ID.endsWith(s)); if (!sfx) return resolve(false);
+      const base = WORLD_ID.slice(0, -sfx.length), ids = BACKUPS.slice(0, BACKUPS.indexOf(sfx)).map(s => base + s).filter(id => !isBad(id)); if (!ids.length) return resolve(false);
+      const p = new Peer(); let done = false; const cs = [];
+      const end = v => { if (done) return; done = true; clearTimeout(t); for (const c of cs) try { c.close(); } catch (e) {} try { p.destroy(); } catch (e) {} resolve(v); };
+      const t = setTimeout(() => end(false), 9000);
+      p.on('open', () => ids.forEach(id => { const c = p.connect(id, { reliable: true }); cs.push(c); c.on('open', () => end(true)); }));
+      p.on('error', () => {});
+    });
+  }
+
+  return { MAIN_ID, on, connect, markBad, leave, toKeeper, toOne, toAll, drop, earlierAlive, count: () => conns.size };
 })();

@@ -871,7 +871,7 @@
     try { game = new Game($('game'), $('ov'), SEED, B, region); }
     catch (e) { console.error(e); $('serversBtn').disabled = false; menuMsg('Your device can\'t show 3D graphics (WebGL). Try another browser.'); return; }
     game.radius = Device.type === 'phone' ? 4 : Device.type === 'tablet' ? 5 : 6; game.near = Device.type === 'phone' ? 1.3 : 2.3;
-    if (Device.type !== 'computer') { game.maxDpr = 1.5; game.maxClouds = 1400; game.maxLights = 5; } else game.maxDpr = 1.25;
+    if (Device.type !== 'computer') { game.maxDpr = 1.5; game.maxClouds = 1400; game.maxLights = 5; game.crFar = 55; } else game.maxDpr = 1.25;
     game.resize();
     game.allPartsChanged();
     game.onTouch = () => { prog.add('touched'); questCheck(); };
@@ -2404,6 +2404,11 @@
     if (G.role === 'guest' && G.myId && now - G.lastSend > 66) {
       G.lastSend = now; Net.toKeeper({ t: 'pos', p: b.p.map(v => +v.toFixed(2)), fl: !!m.fly, big: m.big, gl: m.glow, sh: typeof m.ship === 'string' ? m.ship : !!m.ship });
       if (now - G.lastHeard > 12000 && !G.welcomeWait) reconnect();
+    }
+    // the world split in two (we started it under a backup name while the first one didn't answer, and now it does):
+    // join that one, our players follow (Net.earlierAlive)
+    if (G.role === 'keeper' && !G.test && !G.reconnecting && now - (G.mergeAt || 0) > 30000 && Net.earlierAlive) {
+      G.mergeAt = now; const g0 = G; Net.earlierAlive().then(ok => { if (ok && G === g0 && G.role === 'keeper' && !G.reconnecting) { saveWorld(); reconnect(true); } });
     }
     // offline because the world couldn't be reached: quietly try again every minute
     if (G.role === 'offline' && !G.test && !G.reconnecting && G.offlineAt && now - G.offlineAt > 60000) reconnect(true);
