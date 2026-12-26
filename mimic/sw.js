@@ -1,5 +1,5 @@
 // Mimic Planets: plays offline from a saved copy; a new CACHE name downloads the new version
-const CACHE = 'mimic-planets-v3';
+const CACHE = 'mimic-planets-v4';
 const clean = r => r && r.redirected ? r.blob().then(b => new Response(b, { status: r.status, statusText: r.statusText, headers: r.headers })) : Promise.resolve(r);
 // Horizons's wardrobe (shared with Horizons, see hub/wardrobe.js)
 const SHARED = ['../online/js/gl.js?v=w1', '../online/js/custom.js?v=w1', '../online/js/models.js?v=w1', '../online/js/fx.js?v=w1', '../hub/wardrobe.js?v=2', '../hub/perf3d.js?v=1'];

@@ -91,7 +91,6 @@
   let cam = { yaw: 0, pitch: 0.35, dist: 6.5 }, shipCam = { yaw: 0, pitch: 0.18, dist: 17 };
   let eat = null; // the eaten sequence
   const ups = () => { const t = S ? S.tamed : {}, has = r => (planets.some(P => t[P.def.id] && P.def.reward === r) || !!t.colossus); return { tank: has('tank'), engine: has('engine'), scanner: has('scanner'), garage: has('garage'), quiet: has('quiet'), boots: has('boots'), mega: !!t.colossus }; };
-  const maxFuel = () => ups().tank ? 170 : 100;
 
   // ---------- frames ----------
   const tmpM = new THREE.Matrix4(), tq = new THREE.Quaternion(), tv = V(), tv2 = V(), tv3 = V();
@@ -125,7 +124,6 @@
   const hold = (id, set) => { const b = $(id); b.addEventListener('pointerdown', e => { set(true); b.classList.add('held'); b.setPointerCapture(e.pointerId); e.preventDefault(); Sound.start(); }); const up = () => { set(false); b.classList.remove('held'); }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up); };
   hold('thrustBtn', v => thrustHeld = v); hold('brakeBtn', v => brakeHeld = v);
   $('outBtn').onclick = () => getOut();
-  $('towBtn').onclick = () => goHome('Towed back to your base.');
   $('actionBtn').onclick = () => doAction();
 
   // ---------- messages ----------
@@ -157,10 +155,9 @@
     const U = ups(), vmax = U.engine ? 165 : 110, acc = U.engine ? 46 : 32;
     let ix = 0, iy = 0;
     ix += joy.x; iy += joy.y; if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1; if (keys.ArrowUp) iy -= 1; if (keys.ArrowDown) iy += 1;
-    const thrust = (thrustHeld || keys.KeyW || keys.ShiftLeft) && S.fuel > 0, brake = brakeHeld || keys.KeyS;
+    const thrust = (thrustHeld || keys.KeyW || keys.ShiftLeft), brake = brakeHeld || keys.KeyS;
     ship.thrust += ((thrust ? 1 : 0) - ship.thrust) * Math.min(1, dt * 4);
     if (ship.landed) {
-      if (ship.landed !== 'dock' && ship.landed.P.tamed || ship.landed === 'dock' || (ship.landed !== 'dock' && U.mega && ship.landed.P === boss)) S.fuel = Math.min(maxFuel(), S.fuel + dt * 30);
       if (thrust) { // lift off
         const up = upOf(ship.q); if (ship.landed !== 'dock') { ship.p.addScaledVector(up, 0.8); } else ship.p.y += 0.8;
         ship.v.copy(up).multiplyScalar(9).addScaledVector(fwdOf(ship.q), 6); ship.landed = null; Sound.play('liftoff', 0.6);
@@ -171,7 +168,7 @@
     tq.setFromAxisAngle(V(0, 1, 0), -ix * 1.25 * dt); ship.q.multiply(tq);
     tq.setFromAxisAngle(V(1, 0, 0), -iy * inv * 1.0 * dt); ship.q.multiply(tq);
     const f = fwdOf(ship.q);
-    if (thrust) { ship.v.addScaledVector(f, acc * dt); if (!U.mega) S.fuel = Math.max(0, S.fuel - dt * 0.9); }
+    if (thrust) ship.v.addScaledVector(f, acc * dt);
     if (brake) ship.v.multiplyScalar(Math.max(0, 1 - dt * 1.6));
     ship.v.multiplyScalar(1 - dt * 0.06);
     // keep the ship moving the way it points, like a plane, so it's easy to fly
@@ -198,7 +195,7 @@
     if (a2 < 1.2 && P.open < 0.05) {
       const radialW = dirWorld(P, d), vin = ship.v.dot(radialW);
       if (a2 < 0) { pl.copy(d).multiplyScalar(g + base); toWorld(P, pl, ship.p); }
-      if (ship.v.length() < 26 && !thrust) { landOn(P, d, dirLocal(P, f)); Sound.play('land', 0.7, 0.6); learnLand(P); }
+      if (ship.v.length() < (U.tank ? 45 : 26) && !thrust) { landOn(P, d, dirLocal(P, f)); Sound.play('land', 0.7, 0.6); learnLand(P); }
       else if (vin < 0) { ship.v.addScaledVector(radialW, -vin * 1.4); if (vin < -12) { Sound.play('slam', 0.6); toast('Careful! Slow down before you land.', 2); } }
     }
     // the dock: land on the pad from above, bump off the rest
@@ -223,7 +220,7 @@
   }
   function getIn() { mode = 'ship'; shipCam.yaw = 0; shipCam.pitch = 0.2; Sound.play('click', 0.6); setHud(); }
   function learnLand(P) {
-    if (!P.def.mimic && S.known[P.def.id] !== 'real') { S.known[P.def.id] = 'real'; Save.changed(); toast(P.def.name + ' is a real planet. Nothing here wants to eat you.' + (P.def.fuel ? ' The orange crystals are fuel.' : ''), 5); }
+    if (!P.def.mimic && S.known[P.def.id] !== 'real') { S.known[P.def.id] = 'real'; Save.changed(); toast(P.def.name + ' is a real planet. Nothing here wants to eat you.', 5); }
   }
   // up, gravity and ground for where you are on (or in) the planet
   function zoneOf(P, p) {
@@ -261,7 +258,7 @@
       for (const s of P.seals) { const dd = me.p.distanceTo(s.pos), m = (P.def.boss ? 2.4 : 1.8) + ballR; if (dd < m) { const n = me.p.clone().sub(s.pos); n.addScaledVector(d, -n.dot(d)).normalize(); me.p.addScaledVector(n, m - dd); } }
     } else if (z2 === 'shaft') {
       const h = Math.hypot(me.p.x, me.p.z), lim = P.hatchR - 0.35 - ballR; if (h > lim) { me.p.x *= lim / h; me.p.z *= lim / h; }
-      if (me.p.y > P.ceilY) { me.inside = true; Sound.play('slam', 0.4, 0.7); if (P.tamed) toast(P === boss ? 'Your megabase. Every machine is here, and your fuel never runs out.' : 'Your base. Your ship fills up with fuel here, and you come back here if you get eaten.', 4); }
+      if (me.p.y > P.ceilY) { me.inside = true; Sound.play('slam', 0.4, 0.7); if (P.tamed) toast(P === boss ? 'Your megabase. Every machine is here.' : 'Your base. You come back here if you get eaten.', 4); }
     } else { // in the chamber: the floor is towards the planet's middle (+y in the body frame)
       const fy = P.floorY - ballR;
       if (me.p.y > fy - 0.04) { if (me.p.y > fy) me.p.y = fy; if (me.v.y > 0) { if (me.v.y > 7) Sound.play('land', 0.6, 0.9); me.v.y = 0; } gnd = true; }
@@ -354,7 +351,7 @@
     if ((e.t > 3.4 || e.real > 8) && !e.done) {
       e.done = true; S.eaten++; Save.changed();
       const lines = ['It saw you move. Stand still while its eyes are open, or hide behind something.', 'Mimics only see you on their front side. The back, round the hatch, is blind.', 'Its lids twitch just before the eyes open. That\'s your warning.', 'From your ship, come in from behind where its eyes can\'t see.'];
-      $('eatenLine').textContent = lines[S.eaten % lines.length]; $('eatenPanel').classList.remove('hidden');
+      respawn(); toast(lines[S.eaten % lines.length], 5); return;
     }
     // the camera watches it happen
         // the camera follows you in: first it pulls back to show the flower opening, then it goes in behind you
@@ -363,18 +360,13 @@
     const close = pos.clone().addScaledVector(pos.clone().sub(throatW).normalize(), near).addScaledVector(upW, near * 0.3);
     camera.position.lerp(wide.lerp(close, k * k), Math.min(1, dt * 2.5)); camera.up.copy(upW); camera.lookAt(k > 0.3 ? throatW.clone().lerp(pos, 0.5) : pos);
   }
-  function goHome(msg) { if (eat) { const P = eat.P; P.openTo = 0; } me.inside = false; me.v.set(0, 0, 0); respawn(); toast(msg, 3); }
-  // stuck in the ship with no fuel: on a planet that gives no fuel, or drifting
-  const strandedShip = () => mode === 'ship' && S.fuel <= 0 && !ups().mega && (!ship.landed || (ship.landed !== 'dock' && !ship.landed.P.tamed && !ship.landed.P.def.fuel));
   function respawn() {
-    $('eatenPanel').classList.add('hidden'); eat = null; frame.warned = false;
+    eat = null;
     for (const P of planets) { P.open = 0; P.openTo = 0; P.alert = 0; P.lunge = null; P.look = null; if (!P.tamed) { P.eyeState = 'closed'; P.eyeT = 5; } }
     const B = S.base !== 'dock' && byId(S.base);
     if (B && B.tamed) { landOn(B, V(-0.2, -1, 0.12).normalize(), V(1, 0, 0)); } else placeShipAtDock();
-    S.fuel = maxFuel(); Save.changed();
     shipPose(); mode = 'ship'; setHud(); setTimeout(() => { $('fade').style.opacity = 0; setTimeout(() => $('fade').classList.remove('red'), 700); }, 60);
   }
-  $('againBtn').onclick = () => { Sound.play('click', 0.5); respawn(); };
 
   // ---------- seals, the hatch and the brain ----------
   let action = null;
@@ -438,7 +430,7 @@
   }
   function tame(P) {
     P.tamed = true; P.puz = { phase: 'done' }; P.alert = 0; P.lunge = null;
-    S.tamed[P.def.id] = true; S.known[P.def.id] = 'mimic'; S.base = P.def.id; S.fuel = maxFuel(); Save.changed();
+    S.tamed[P.def.id] = true; S.known[P.def.id] = 'mimic'; S.base = P.def.id; Save.changed();
     Planets.furnish(P, P === boss ? ['tank', 'engine', 'scanner', 'garage', 'quiet', 'boots'] : [P.def.reward]);
     beacon(P);
     Sound.play(P === boss ? 'megabase' : 'tamed', 0.9); setTimeout(() => Sound.play('reward', 0.6), 1400);
@@ -528,7 +520,7 @@
       const isT = S.target === it.id;
       if (isT && !vis && !onIt) tgtOff = it.pos;
       if (!vis) { el.style.display = 'none'; continue; }
-      const k = it.P ? kindOf(it.P) : { c: 'tamed', t: 'Fuel and repairs' };
+      const k = it.P ? kindOf(it.P) : { c: 'tamed', t: 'Home dock' };
       el.style.display = ''; el.className = 'mk ' + k.c + (isT ? ' target' : '');
       el.innerHTML = `${it.name}<small>${k.t} · ${fmtD(Math.max(0, d))}</small>`;
       el.style.left = ((tv.x + 1) / 2 * W) + 'px'; el.style.top = ((1 - tv.y) / 2 * H) + 'px';
@@ -541,13 +533,11 @@
     } else ar.classList.add('hidden');
   }
   function paintHud() {
-    const mf = maxFuel(); $('fuelFill').style.width = (S.fuel / mf * 100) + '%'; $('fuelFill').classList.toggle('low', S.fuel < mf * 0.2);
-    if (ups().mega) $('fuelFill').style.width = '100%';
     let place = '';
     if (mode === 'foot') place = me.inside ? 'Inside ' + me.P.def.name : 'On ' + me.P.def.name;
     else if (mode === 'ship') { if (ship.landed === 'dock') place = 'Docked at home'; else if (ship.landed) place = 'Landed on ' + ship.landed.P.def.name; else { const { P, alt } = nearest(ship.p); place = alt < P.R * 2 ? 'Near ' + P.def.name : 'In space'; } }
     $('placeShow').textContent = place;
-    if (mode === 'ship') { $('speedBox').textContent = Math.round(ship.v.length()) + ' m/s' + (S.fuel <= 0 && !ups().mega ? ' · Out of fuel' : ''); $('towBtn').classList.toggle('hidden', !strandedShip()); $('outBtn').classList.toggle('hidden', !(ship.landed && ship.landed !== 'dock')); }
+    if (mode === 'ship') { $('speedBox').textContent = Math.round(ship.v.length()) + ' m/s'; $('outBtn').classList.toggle('hidden', !(ship.landed && ship.landed !== 'dock')); }
     // the mimic watching you
     const focus = mode === 'foot' ? holder.position : ship.p; let w = null, wd = 1e9;
     for (const P of planets) if (P.def.mimic && !P.tamed) { const d = focus.distanceTo(P.group.position) - P.R; if (d < P.R * 2.6 + 120 && d < wd) { wd = d; w = P; } }
@@ -594,11 +584,10 @@
     $('musicVol').oninput = e => Sound.set({ music: +e.target.value }); $('sfxVol').oninput = e => Sound.set({ sfx: +e.target.value });
     $('saveState').textContent = Save.status || 'Saved on this device'; paintPaint();
   }
-  $('homeBtn').onclick = () => { if (mode === 'menu' || !S) return; Sound.play('click', 0.5); closePanels(); goHome('Back at your base.'); };
   let sure = 0;
   $('restartBtn').onclick = () => {
     if (Date.now() - sure > 4000) { sure = Date.now(); $('restartBtn').textContent = 'Tap again to start again (every base is lost)'; return; }
-    localStorage.removeItem('mimic.save.v1'); const u = S.uid; Object.assign(S, { tamed: {}, seals: {}, known: {}, base: 'dock', fuel: 100, target: '', eaten: 0 }); S.uid = u; Save.changed(); location.reload();
+    localStorage.removeItem('mimic.save.v1'); const u = S.uid; Object.assign(S, { tamed: {}, seals: {}, known: {}, base: 'dock', target: '', eaten: 0 }); S.uid = u; Save.changed(); location.reload();
   };
 
   // ---------- music and sounds that follow the game ----------
@@ -632,8 +621,6 @@
       if (mode === 'foot') { toWorld(me.P, me.p, holder.position); }
       if (mode === 'eaten') stepEat(dt);
       stepPuzzle(dt);
-      // fuel crystals on real planets
-      if (mode === 'foot' && me.P.fuel.length) for (const c of me.P.fuel) { c.back = Math.max(0, c.back - dt); c.m.visible = c.back <= 0; c.m.rotation.y += dt; if (c.back <= 0 && me.p.distanceTo(c.p) < 2) { c.back = 90; S.fuel = Math.min(maxFuel(), S.fuel + 35); Save.changed(); Sound.play('reward', 0.5); toast('Fuel crystal: your ship got 35 fuel.', 2.5); } }
       stepCamera(dt);
       // what's drawn: the chamber you're in or looking into, decorations near you, seas when close
       for (const P of planets) {
@@ -655,8 +642,6 @@
       holder.visible = mode === 'foot' || (eat && eat.who === 'foot'); seat.visible = mode !== 'foot';
       hudT += dt; if (hudT > 1 / 30) { hudT = 0; paintHud(); }
       paintMarkers(); stepAudio();
-      if (S.fuel <= 0 && mode === 'ship' && !ship.landed && !ups().mega && !frame.warned) { frame.warned = true; toast('Out of fuel! Tap Tow me home to go back to your base.', 5); }
-      if (S.fuel > 0) frame.warned = false;
     } else { camera.position.set(Math.cos(T * 0.04) * 900 + 300, 260, Math.sin(T * 0.04) * 900 + 1800); camera.up.set(0, 1, 0); camera.lookAt(0, 0, 0); for (const P of planets) Planets.update(P, dt, T); }
     sunSp.position.copy(camera.position).addScaledVector(sunDir, 9000); sunCore.position.copy(camera.position).addScaledVector(sunDir, 8990); sky.position.copy(camera.position);
     renderer.render(scene, camera);

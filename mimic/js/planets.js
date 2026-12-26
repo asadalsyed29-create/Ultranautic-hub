@@ -13,10 +13,10 @@ const Planets = (() => {
   // ---------- the sector ----------
   const LIST = [
     { id: 'verdance', name: 'Verdance', mimic: true, R: 72, pos: [720, 140, 1850], biome: 'meadow', seals: 2, seq: 3, reward: 'tank', tilt: [0.5, 0.2] },
-    { id: 'ruddle', name: 'Ruddle', mimic: false, R: 56, pos: [-680, -90, 1820], biome: 'redrock', fuel: true, tilt: [0.2, 1.2] },
+    { id: 'ruddle', name: 'Ruddle', mimic: false, R: 56, pos: [-680, -90, 1820], biome: 'redrock', tilt: [0.2, 1.2] },
     { id: 'dunebelly', name: 'Dunebelly', mimic: true, R: 86, pos: [-1550, 220, 1060], biome: 'desert', seals: 3, seq: 4, reward: 'engine', tilt: [-0.7, 0.9] },
     { id: 'frostjaw', name: 'Frostjaw', mimic: true, R: 96, pos: [1650, -260, 820], biome: 'ice', seals: 3, seq: 5, reward: 'scanner', tilt: [1.1, -0.4] },
-    { id: 'palemoon', name: 'Pale Moon', mimic: false, R: 44, pos: [1240, 420, -560], biome: 'moon', fuel: true, tilt: [0, 0] },
+    { id: 'palemoon', name: 'Pale Moon', mimic: false, R: 44, pos: [1240, 420, -560], biome: 'moon', tilt: [0, 0] },
     { id: 'coralmaw', name: 'Coralmaw', mimic: true, R: 106, pos: [-1760, -160, -720], biome: 'coral', seals: 4, seq: 5, reward: 'garage', tilt: [-1.3, 0.3] },
     { id: 'emberlid', name: 'Emberlid', mimic: true, R: 114, pos: [320, 320, -1850], biome: 'ember', seals: 4, seq: 6, reward: 'quiet', tilt: [2.2, 0.6] },
     { id: 'gloomcap', name: 'Gloomcap', mimic: true, R: 124, pos: [1950, 160, -1560], biome: 'gloom', seals: 5, seq: 6, reward: 'boots', tilt: [0.9, 2.4] },
@@ -24,13 +24,13 @@ const Planets = (() => {
   ];
   // what each tamed mimic gives you (shown in its brain chamber and in the map)
   const REWARDS = {
-    tank: { name: 'Big fuel tank', line: 'Your ship holds 70% more fuel.' },
+    tank: { name: 'Landing gear', line: 'Your ship can land safely even when it comes in fast.' },
     engine: { name: 'Engine upgrade', line: 'Your ship flies 50% faster.' },
     scanner: { name: 'Mimic scanner', line: 'See which planets are mimics, and if their eyes are open, from far away.' },
     garage: { name: 'Garage', line: 'Paint your ship any colour at any of your bases.' },
     quiet: { name: 'Quiet engine', line: 'Mimics hear and see your ship from half as far.' },
     boots: { name: 'Spring boots', line: 'Jump higher and roll faster.' },
-    megabase: { name: 'Megabase', line: 'The Colossus is yours: endless fuel, and every machine in one place.' },
+    megabase: { name: 'Megabase', line: 'The Colossus is yours: every machine in one place.' },
   };
   const BIOMES = {
     meadow: { c: [[44, 82, 36], [86, 132, 52], [140, 160, 84], [118, 112, 98]], grain: 'grass', amp: 0.034, f: 2.1, rough: 0.95, atm: [0.55, 0.8, 1.0], deco: 'meadow' },
@@ -358,7 +358,7 @@ const Planets = (() => {
       const g = groupsOf[b.gi] || P.body; if (g === P.cap) { const holder = new THREE.Group(); P.body.add(holder); holder.add(im); P.capDeco = P.capDeco || []; P.capDeco.push(holder); } else g.add(im);
     }
     // the little fuel crystals on real planets: roll into one to fill up your ship
-    if (def.fuel) {
+    if (false) {
       const cg = new THREE.OctahedronGeometry(0.7, 0); cg.scale(0.7, 1.6, 0.7);
       const cm = new THREE.MeshStandardMaterial({ color: 0xffa040, emissive: 0xff7a10, emissiveIntensity: 1.6, roughness: 0.2, flatShading: true });
       for (let k = 0; k < 14; k++) { const u = rnd() * 2 - 1, a = rnd() * TAU, s = Math.sqrt(1 - u * u), d = V(s * Math.cos(a), u, s * Math.sin(a)); const m = new THREE.Mesh(cg, cm); m.position.copy(d).multiplyScalar(P.ground(d) + 1.2); m.quaternion.setFromUnitVectors(V(0, 1, 0), d); P.body.add(m); P.fuel.push({ m, d, p: m.position.clone(), back: 0 }); }
