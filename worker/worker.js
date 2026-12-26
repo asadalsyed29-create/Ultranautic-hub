@@ -47,6 +47,8 @@ const json = (o, status = 200) => new Response(JSON.stringify(o), { status, head
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
+    // the old separate UltraNautic Tools app is gone (every tool is in UltraNautic Hub): its download and update links stay blocked
+    if (u.pathname.startsWith('/tools/') || /ultranautic-?tools/i.test(u.pathname)) return new Response('UltraNautic Tools is gone. Every tool is inside UltraNautic Hub, on the Tools tab.', { status: 410, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
     // chat, friends and profiles (worker/social.js); the live connection can't send headers, so its token comes as ?t=
     if (u.pathname.startsWith('/api/social/')) {
       // phone notifications: the push key and the notes a phone fetches with its own push address (no sign-in on a phone's helper)
