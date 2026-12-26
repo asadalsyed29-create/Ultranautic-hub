@@ -43,6 +43,8 @@ vec4 tpl(float L,vec3 p,vec3 w,float sc){vec4 r=vec4(0.0);float ws=0.0;vec3 q=p*
   if(w.z>0.02){vec4 c=textureGrad(uTexA,vec3(q.xy,L),gx.xy,gy.xy);B+=vec3(c.b-0.5,c.a-0.5,0.0)*w.z;r+=c*w.z;ws+=w.z;}
   return r/max(ws,0.001);}
 vec4 tTop(float L,vec3 p,float sc){vec4 b=texture(uTexA,vec3(p.xz*sc,L));B+=vec3(b.b-0.5,0.0,b.a-0.5);return b;}
+// ground layers: a layer that doesn't show here isn't read at all (slopes taken before the ifs, so mip levels stay right)
+vec4 tTopW(float L,vec3 p,float sc,float k,vec2 gx,vec2 gy){if(k<0.01)return vec4(0.0);vec4 b=textureGrad(uTexA,vec3(p.xz*sc,L),gx*sc,gy*sc);B+=vec3(b.b-0.5,0.0,b.a-0.5);return b;}
 vec4 tBark(vec3 p,vec3 w,float sc){vec2 q=vec2(p.x*0.8+p.z*0.6,p.y*0.3);vec4 a=texture(uTexA,vec3(q*sc,4.0));B+=vec3((a.b-0.5)*0.8,(a.a-0.5)*0.3,(a.b-0.5)*0.6)*(1.0-w.y);return a*(1.0-w.y)+texture(uTexA,vec3(p.xz*sc,4.0))*w.y;}
 vec3 perturbN(vec3 sp,vec3 sn,vec2 dh){vec3 sx=dFdx(sp),sy=dFdy(sp);vec3 r1=cross(sy,sn),r2=cross(sn,sx);float det=dot(sx,r1);vec3 g=sign(det)*(dh.x*r1+dh.y*r2);return normalize(abs(det)*sn-g);}
 float gRock=0.0;
@@ -57,8 +59,9 @@ vec3 texDet(vec3 c,inout vec3 n,float dist){
     float wGrass=smoothstep(0.04,0.14,c.g-max(c.r,c.b))*(1.0-wSand);
     float wRock=clamp(1.0-wSnow-wSand-wGrass,0.0,1.0);
     float slope=1.0-n.y;wRock=max(wRock,smoothstep(0.35,0.6,slope)*(1.0-wSnow));float ws=wSnow+wSand+wGrass*(1.0-smoothstep(0.35,0.6,slope))+wRock;
-    t=(tTop(0.0,W,0.42)*wGrass*(1.0-smoothstep(0.35,0.6,slope))+tTop(1.0,W,0.28)*wSand+tTop(2.0,W,0.22)*wSnow+tpl(3.0,W,w,0.16)*wRock)/max(ws,0.001);
-    float dirt=smoothstep(0.62,0.78,n2(W.xz*0.06+11.0))*wGrass*0.55;t=mix(t,tTop(11.0,W,0.35),dirt);
+    vec2 gx=dFdx(W.xz),gy=dFdy(W.xz);float wG=wGrass*(1.0-smoothstep(0.35,0.6,slope));
+    t=(tTopW(0.0,W,0.42,wG,gx,gy)*wG+tTopW(1.0,W,0.28,wSand,gx,gy)*wSand+tTopW(2.0,W,0.22,wSnow,gx,gy)*wSnow+tpl(3.0,W,w,0.16)*wRock)/max(ws,0.001);
+    float dirt=smoothstep(0.62,0.78,n2(W.xz*0.06+11.0))*wGrass*0.55;if(dirt>0.01)t=mix(t,tTopW(11.0,W,0.35,dirt,gx,gy),dirt);
   }else if(uTex<2.5){
     bool brown=c.r>=c.g&&c.g>=c.b&&mx<0.62&&sat>0.2;
     if(mn>0.78)t=tpl(2.0,W,w,0.35);
