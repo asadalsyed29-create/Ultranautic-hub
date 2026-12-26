@@ -207,16 +207,28 @@ button.xc.xsel{background:#81b64c;color:#fff}
 canvas.vdg{width:100%;height:100%;border-radius:4px;display:block}
 canvas.vdgb{width:100%;aspect-ratio:1;border-radius:6px;display:block}
 .vbig canvas.vdgb{width:100%;height:100%}
+
+#side{display:contents}
+#app.land{display:grid;grid-template-rows:auto auto auto;align-content:center;max-width:none;column-gap:10px;padding:0 6px}
+#app.land>.pbar{grid-column:1;min-height:0;height:56px;padding:2px 10px}
+#app.land>.pbar .av{width:40px;height:40px}
+#app.land>.pbar:first-child{grid-row:1}
+#app.land>#mid{grid-column:1;grid-row:2}
+#app.land>#mid+.pbar{grid-row:3}
+#app.land>#side{display:flex;flex-direction:column;justify-content:center;grid-column:2;grid-row:1/4;max-height:100vh;overflow-y:auto;min-width:0;padding:6px 0}
+#app.land #pal .prow{flex-wrap:wrap;max-height:38vh;overflow-y:auto}
 </style></head><body>
 <div id="app">
   <div class="pbar"><div class="av" id="topAv"></div><div class="pinfo"><div style="display:flex;align-items:center"><div class="pname" id="topName"></div><span class="think" id="topThink">thinking…</span></div><div class="caps" id="topCaps"></div></div></div>
   <div id="mid"><div id="wrap"><div id="evalbar"><div id="evalw"></div><div id="evalnum">0.0</div></div><div id="board"></div></div><div id="promo"></div><div id="banner"></div><div id="warn"></div><div id="pinfo"></div></div>
   <div class="pbar"><div class="av" id="botAv"></div><div class="pinfo"><div style="display:flex;align-items:center"><div class="pname" id="botName"></div><span class="think" id="botThink">thinking…</span></div><div class="caps" id="botCaps"></div></div></div>
-  <div id="xstat"></div>
-  <div id="bench"></div>
-  <div id="moves"></div>
-  <div id="pal"></div>
-  <div id="tools"></div>
+  <div id="side">
+    <div id="xstat"></div>
+    <div id="bench"></div>
+    <div id="moves"></div>
+    <div id="pal"></div>
+    <div id="tools"></div>
+  </div>
 </div>
 <div class="ov" id="ovSet"><div class="panel"><div class="ph"><h2 id="setTitle">Settings</h2><button class="x" id="setClose">Done</button></div><div class="tabs" id="setTabs"></div><div class="pb" id="setBody"></div></div></div>
 <div class="ov" id="ovMsg"><div class="card"><h3 id="cardT"></h3><div id="cardBody"></div><div class="bs" id="cardBtns"></div></div></div>
@@ -1088,10 +1100,16 @@ function play(k){if(!S.board.sound||!AC)return;if(k==='move'){k=(alt++%3===2)?'m
 document.addEventListener('pointerdown',function(){initAudio();if(AC&&AC.state==='suspended')AC.resume()},true);
 // ---------- rendering ----------
 var SQ=40,boardEl=$('board');
+// space left for the board. Landscape phones: tools, pieces and moves go in a column on the right so the board stays big
+function freeArea(ew){var app=$('app'),mid=$('mid'),side=$('side'),W=window.innerWidth,H=window.innerHeight,land=W>H*1.15&&W>=560,other=0;
+  app.classList.toggle('land',land);
+  var sw=land?Math.round(Math.max(270,Math.min(420,W*0.4))):0;app.style.gridTemplateColumns=land?'minmax(0,1fr) '+sw+'px':'';
+  Array.prototype.forEach.call(app.children,function(c){if(c!==mid&&c!==side)other+=c.offsetHeight});
+  if(land)return{w:W-sw-ew-28,h:H-other-8};
+  Array.prototype.forEach.call(side.children,function(c){other+=c.offsetHeight});
+  return{w:Math.min(W,820)-ew-12,h:H-other-8}}
 function layout(){
-  var app=$('app'),mid=$('mid'),ew=S.board.evalBar?34:0,other=0;
-  Array.prototype.forEach.call(app.children,function(c){if(c!==mid)other+=c.offsetHeight});
-  var aw=Math.min(window.innerWidth,820)-ew-12,ah=window.innerHeight-other-8;
+  var mid=$('mid'),ew=S.board.evalBar?34:0,fa=freeArea(ew),aw=fa.w,ah=fa.h;
   SQ=Math.floor(Math.min(aw/G.W,ah/G.H));SQ=Math.max(14,SQ);
   mid.style.height=SQ*G.H+'px';
   boardEl.style.width=SQ*G.W+'px';boardEl.style.height=SQ*G.H+'px';
@@ -1106,8 +1124,8 @@ function cloudEl(i){var C=cloudParts(G,i);if(C.parts[0]!==i)return '';var L=CLS[
   if(C.parts.length<L.length){clip='clip-path:path(\''+C.parts.map(function(q){var pp=pos(q);return 'M'+(pp[0]-l)+' '+(pp[1]-t)+'h'+SQ+'v'+SQ+'h-'+SQ+'Z'}).join('')+'\');'}
   return '<div class="pc cl" data-s="'+i+'" data-x="'+l+'" data-y="'+t+'" style="left:0;top:0;width:'+w+'px;height:'+hh+'px;transform:translate('+l+'px,'+t+'px);'+clip+'"><img src="'+img(G.b[i])+'" draggable="false"></div>'}
 function render(full,anim){
-  if(GEO.on()){var app=$('app'),mid=$('mid'),other=0;Array.prototype.forEach.call(app.children,function(c){if(c!==mid)other+=c.offsetHeight});$('evalbar').style.display='none';
-    var wh=GEO.draw(boardEl,Math.min(window.innerWidth,820)-12,window.innerHeight-other-8);mid.style.height=wh[1]+'px';bars();moveList();return}
+  if(GEO.on()){var mid=$('mid'),fa=freeArea(0);$('evalbar').style.display='none';
+    var wh=GEO.draw(boardEl,fa.w,fa.h);mid.style.height=wh[1]+'px';bars();moveList();return}
   layout();var h='',i,p,f=flipped();
   var VD=G.vd,isV=function(q){return VD&&VD[q]===1};
   for(i=0;i<G.W*G.H;i++){var x=i%G.W,y=(i/G.W)|0,light=(x+y)%2===1;if(isV(i))continue;p=pos(i);
