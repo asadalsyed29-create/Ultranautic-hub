@@ -313,6 +313,8 @@
         t('Frame counter'); const fr = document.createElement('div'); fr.className = 'xSeg'; const on = (() => { try { return localStorage.getItem('nautic.fps') === '1'; } catch (e) { return false; } })();
         for (const [v, n] of [[false, 'Off'], [true, 'On']]) { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', on === v); b.onclick = () => { try { localStorage.setItem('nautic.fps', v ? '1' : '0'); } catch (e) {} fpsBox(); renderSet(); }; fr.appendChild(b); }
         body.appendChild(fr);
+        t('Lag test'); const lt = document.createElement('div'); lt.className = 'xSeg'; const lb = document.createElement('button'); lb.textContent = 'Run (25 s, stand still)';
+        lb.onclick = () => { sBox.classList.add('hidden'); lagTest(); }; lt.appendChild(lb); body.appendChild(lt);
       }
       const slider = (label, val, min, max, step, fmt, on) => {
         t(label); const r = document.createElement('div'); r.className = 'xSlide';
@@ -2308,7 +2310,7 @@
     }
   }
 
-  if (new URLSearchParams(location.search).has('debug')) { window.__funz = () => G; window.__play = (s, r) => play(s || { id: 'test', name: 'Test', vis: 'link', pw: '', mods: [], test: true }, r); }
+  if (new URLSearchParams(location.search).has('debug')) { window.__funz = () => G; window.__lagTest = () => lagTest(); window.__play = (s, r) => play(s || { id: 'test', name: 'Test', vis: 'link', pw: '', mods: [], test: true }, r); }
   const NO_RENDER = new URLSearchParams(location.search).has('norender'); // for tests
 
   // testing a mod from the Mod Editor: ?modtest=<id>&at=x,y,z (offline, just you, nothing saved)
@@ -2328,6 +2330,30 @@
     if (on && !FPS.el) { FPS.el = document.createElement('div'); FPS.el.style.cssText = 'position:fixed;left:50%;top:2px;transform:translateX(-50%);z-index:99;font:12px monospace;color:#fff;background:rgba(0,0,0,.55);padding:1px 6px;pointer-events:none;white-space:pre;text-align:center'; document.body.appendChild(FPS.el); }
     if (!on && FPS.el) { FPS.el.remove(); FPS.el = null; } }
   fpsBox();
+  // owner's lag test (Settings > Lag test): frames a second with one thing taken away at a time, to see on a real phone what costs most
+  let LAGT = null;
+  async function lagTest() { if (LAGT || !G) return; const g = G.game, x = g.gfx, D = window.Detail, DM = D && D.mats, MT = typeof DetailProps !== 'undefined' && DetailProps.MT;
+    const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:50%;top:40px;transform:translateX(-50%);z-index:99;font:12px monospace;color:#fff;background:rgba(0,0,0,.75);padding:4px 8px;white-space:pre;pointer-events:auto';
+    document.body.appendChild(box); LAGT = { frozen: true }; const lines = [];
+    const fps = async () => { await new Promise(r => setTimeout(r, 900)); let n = 0; const t0 = performance.now(); while (performance.now() - t0 < 1800) { await new Promise(r => requestAnimationFrame(r)); n++; } return n / ((performance.now() - t0) / 1000); };
+    const vis = (ms, on) => { for (const m of ms) if (m) m.visible = on; };
+    const U = x.U || {}, lp = [];
+    const tests = [
+      ['Everything', () => {}, () => {}],
+      ['No detailed world', () => { if (D && D.group) D.group.visible = false; }, () => { if (D && D.group) D.group.visible = true; }],
+      ['No leaves + flowers', () => DM && vis([DM.leaf, DM.needle, DM.blossom, DM.flower], false), () => DM && vis([DM.leaf, DM.needle, DM.blossom, DM.flower], true)],
+      ['No grass blades', () => DM && vis([DM.blade], false), () => DM && vis([DM.blade], true)],
+      ['No glass dome', () => MT && vis([MT.glass], false), () => MT && vis([MT.glass], true)],
+      ['No lamp lights', () => { LAGT.noLamps = true; }, () => { LAGT.noLamps = false; }],
+      ['No textures', () => { if (U.uTexOn) { lp.t = U.uTexOn.value; U.uTexOn.value = 0; } }, () => { if (U.uTexOn) U.uTexOn.value = lp.t; }],
+      ['No creatures', () => { lp.c = g.crFar; g.crFar = 0.01; }, () => { g.crFar = lp.c; }],
+      ['No clouds', () => { lp.m = g.maxClouds; g.maxClouds = 1; g.cloudFresh = true; }, () => { g.maxClouds = lp.m; g.cloudFresh = true; }],
+      ['Half sharpness', () => { lp.s = g.scale; g.scale = (g.scale || 1) * 0.5; g.resize(); }, () => { g.scale = lp.s; g.resize(); }],
+      ['Nothing drawn', () => { LAGT.noDraw = true; }, () => { LAGT.noDraw = false; }],
+    ];
+    for (const [name, off, on] of tests) { box.textContent = 'Lag test: ' + name + '...\n' + lines.join('\n'); try { off(); } catch (e) {} const f = await fps(); try { on(); } catch (e) {} lines.push(name.padEnd(20) + f.toFixed(1) + ' fps'); }
+    lines.push((x.R ? x.R.getContext().getParameter(x.R.getContext().VIEWPORT).slice(2).join('x') : '') + ' · ' + (Math.round((g.scale || 1) * 100)) + '% sharp · tap to close');
+    box.textContent = 'Lag test (screenshot this)\n' + lines.join('\n'); LAGT = null; box.onclick = () => box.remove(); }
   let last = performance.now();
   function loop(now) {
     if (!G || !G.running) return;
@@ -2336,7 +2362,7 @@
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     // keep it smooth: draw the 3D a bit smaller when frames are slow, sharper again when there's room
     { const P = G.perf || (G.perf = { t: 0, n: 0, sum: 0, good: 0 }); P.sum += (now - (P.last || now)) / 1000; P.last = now; P.n++;
-      if (P.n >= 40 && !NO_RENDER) { const avg = P.sum / P.n, g = G.game; P.n = 0; P.sum = 0;
+      if (P.n >= 40 && !NO_RENDER && !LAGT) { const avg = P.sum / P.n, g = G.game; P.n = 0; P.sum = 0;
         // aim for 60 a second: below ~50 the 3D is drawn less sharp, down to the screen's own size (0.67 of the usual 1.5x);
         // only if it's still under 40 there do shadows go. A sharpness that turned out too slow isn't tried again for a minute.
         const hq = /[?&]hq/.test(location.search), floor = P.lowered ? 0.6 : 0.67, sc = g.scale || 1, ceil = P.ceilT > now ? P.ceil : 1;
@@ -2460,7 +2486,8 @@
     let cursor = null;
     if (mouse && G.myId && !drags.size && G.building) { const k = curTool(); const t = target(mouse.x, mouse.y, k === 0 || k === 'wire' || k === 'cut' ? 'pick' : 'place'); if (t) cursor = t; }
     const items = G.game.nearbyItems(b.p).filter(it => !G.taken.has(it.id) && !(it.type === 'trophy' && G.inv.trophy));
-    if (!NO_RENDER) G.game.render([...G.players.values(), ...G.mgBots.values()], m, { now, dt, dark, cu: window.Cumulus, chase: G.chase, shipPitch: G.ship ? G.ship.pitch : 0, shipFx: G.ship && G.ship.st !== 'fly' ? { p: G.ship.p, hd: G.ship.hd, pitch: G.ship.pitch || 0, open: G.ship.open || 0, id: G.ship.id } : null, sunAngle: ph * Math.PI * 2 + Math.PI / 2, cursor, items, race: G.race, wireFrom: G.wireFrom, budget: Device.type === 'phone' ? 7 : 10 });
+    if (LAGT && LAGT.noLamps) G.game.noLamps = true; else if (G.game.noLamps) G.game.noLamps = false;
+    if (!NO_RENDER && !(LAGT && LAGT.noDraw)) G.game.render([...G.players.values(), ...G.mgBots.values()], m, { now, dt, dark, cu: window.Cumulus, chase: G.chase, shipPitch: G.ship ? G.ship.pitch : 0, shipFx: G.ship && G.ship.st !== 'fly' ? { p: G.ship.p, hd: G.ship.hd, pitch: G.ship.pitch || 0, open: G.ship.open || 0, id: G.ship.id } : null, sunAngle: ph * Math.PI * 2 + Math.PI / 2, cursor, items, race: G.race, wireFrom: G.wireFrom, budget: Device.type === 'phone' ? 7 : 10 });
     if (FPS.el && FPS.w0) { FPS.work += performance.now() - FPS.w0; FPS.w0 = 0; }
     requestAnimationFrame(loop);
   }
