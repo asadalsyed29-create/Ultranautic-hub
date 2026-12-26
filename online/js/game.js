@@ -806,7 +806,7 @@ class Game {
     // creatures (each one is a little animated rig)
     G.mat(1, 0.35, 0.45);
     for (const cr of this.creatures) {
-      if (cr.vis === false || !vis(cr.p[0], cr.p[2], 90, 3)) continue;
+      if (cr.vis === false || !vis(cr.p[0], cr.p[2], this.crFar || 90, 3)) continue; // phones: 55 m (each creature is a dozen draws)
       const C = CREATURES[cr.type]; if (!C) continue; const hopH = C.hop ? Math.abs(Math.sin(cr.hop)) : 0;
       const st = { t: (this.wt ?? t) + cr.seed, walk: cr.walk, mv: cr.mv, blink: cr.nb < 0 ? 0.1 : 1, hop: hopH, hopv: Math.cos(cr.hop) > 0 ? -1 : 1, seed: cr.seed, graze: cr.graze, calm: cr.calm, flap: 16 };
       drawRig(G, this.creatureFor(cr.type), M4.model(cr.p, M4.rotY(-cr.yaw), C.size || 1), st, vis(cr.p[0], cr.p[2], 26));
