@@ -241,7 +241,19 @@ const Bot = (() => {
     const ph = B.phase, sw = Math.sin(ph), cw = Math.cos(ph);
     const [L, R] = B.legs, [AL, AR] = B.arms;
     let lean = 0, bob = 0;
-    if (st.climb) {
+    if (st.dive) {
+      // diving flat out: the whole robot tips forward from the hips, arms out in front, legs straight behind
+      const kd = Math.min(1, dt * 14);
+      for (const a of B.arms) { a.sh.rotation.x = ease(a.sh.rotation.x, -2.95, kd); a.sh.rotation.z = ease(a.sh.rotation.z, a.sx * 0.18, kd); a.el.rotation.x = ease(a.el.rotation.x, -0.1, kd); }
+      B.legs.forEach((g, i) => { g.hip.rotation.x = ease(g.hip.rotation.x, 0.12 + (i ? 0.08 : -0.04), kd); g.knee.rotation.x = ease(g.knee.rotation.x, 0.15, kd); g.ankle.rotation.x = ease(g.ankle.rotation.x, 0.5, kd); });
+      lean = 0;
+    } else if (st.hang) {
+      // hanging by the hands from a ledge, legs dangling
+      const kh = Math.min(1, dt * 16);
+      for (const a of B.arms) { a.sh.rotation.x = ease(a.sh.rotation.x, -2.95, kh); a.sh.rotation.z = ease(a.sh.rotation.z, a.sx * 0.3, kh); a.el.rotation.x = ease(a.el.rotation.x, -0.15, kh); }
+      B.legs.forEach((g, i) => { const w = Math.sin(t * 2.2 + i * 0.8) * 0.12; g.hip.rotation.x = ease(g.hip.rotation.x, -0.15 + w, kh); g.knee.rotation.x = ease(g.knee.rotation.x, 0.35 - w, kh); g.ankle.rotation.x = ease(g.ankle.rotation.x, 0.3, kh); });
+      lean = 0.05;
+    } else if (st.climb) {
       // scrambling up a wall: hands reach up one after the other, knees kick in turn
       const c = t * 11, kc = Math.min(1, dt * 22), sliding = st.climb === 'slide';
       B.arms.forEach((a, i) => { const ph = Math.sin(c + i * Math.PI); a.sh.rotation.x = ease(a.sh.rotation.x, sliding ? -2.75 : -2.55 + ph * 0.6, kc); a.sh.rotation.z = ease(a.sh.rotation.z, a.sx * (sliding ? 0.45 : 0.22), kc); a.el.rotation.x = ease(a.el.rotation.x, sliding ? -0.25 : -0.55 - ph * 0.45, kc); });
@@ -267,6 +279,8 @@ const Bot = (() => {
       lean = sp * 0.12;
     }
     B.body.position.y = B.hipY + bob - (st.sit ? 0.32 : 0);
+    B.body.rotation.x = ease(B.body.rotation.x, st.dive ? 1.4 : 0, Math.min(1, dt * 12));
+    if (st.dive === 'slide') B.body.position.y = 0.3;
     B.torso.rotation.x = ease(B.torso.rotation.x, lean, k);
     B.head.rotation.x = ease(B.head.rotation.x, st.look ? st.look : -lean * 0.6 + (sp < 0.1 && !st.air ? Math.sin(t * 0.7) * 0.05 : 0), k);
     B.head.rotation.y = ease(B.head.rotation.y, st.turn || (sp < 0.1 && !st.air ? Math.sin(t * 0.37) * 0.25 : 0), k * 0.4);

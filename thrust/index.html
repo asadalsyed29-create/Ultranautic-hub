@@ -6,7 +6,7 @@
 <title>Thrustwalker</title>
 <meta name="theme-color" content="#14181d">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -36,7 +36,7 @@
   <div id="raceShow"></div>
   <div id="markers"></div>
   <div id="joy"><div id="joyKnob"></div></div>
-  <div id="footBtns"><button id="actionBtn" class="hidden"></button><button id="hoverBtn">Hover</button><button id="dashBtn">Dash</button><button id="jumpBtn">Jump</button></div>
+  <div id="footBtns"><button id="actionBtn" class="hidden"></button><button id="diveBtn">Dive</button><button id="hoverBtn">Hover</button><button id="dashBtn">Dash</button><button id="jumpBtn">Jump</button></div>
   <div id="toast"></div>
 
   <div id="talk" class="hidden"><b id="talkName"></b><p id="talkText"></p><small>Tap to go on</small></div>
@@ -75,7 +75,9 @@
       <p><b>Move.</b> Stick on the left (or WASD). Drag on the right to look round.</p>
       <p><b>Jump and thrust.</b> Tap Jump (Space) to jump, and tap it again in the air to fire your head thruster for a double jump.</p>
       <p><b>Hover.</b> Hold Hover (F) in the air to float on your thruster until the thruster bar runs out.</p>
-      <p><b>Walls.</b> Jump at a wall and keep pushing into it to climb up a little. Then you slide back down.</p>
+      <p><b>Walls.</b> Jump at a wall and keep pushing into it to climb up it. Near the top you pull yourself up. Then you slide back down.</p>
+      <p><b>Ledges.</b> Jump or fall past the edge of a roof or wall and you grab on. Jump to pull yourself up, or pull away to let go.</p>
+      <p><b>Dive.</b> Dive (C) throws you forward, flat out, and you belly-slide when you land.</p>
       <p><b>Dash.</b> Dash (Shift) shoots you forward, once per jump. Dash into crates to smash them for fuel.</p>
       <p><b>Fuel drops.</b> Walk through them to pick them up. Spend them to open places: the price is shown over each door.</p>
       <p><b>Fuel Cores.</b> Each place has a job. Finish it and a Fuel Core appears. Get every core in the world, then go to the ship and upgrade.</p>
@@ -88,15 +90,16 @@
 
 <script src="js/three.min.js?v=r147"></script>
 <script src="../hub/perf3d.js?v=1"></script>
+<script src="../hub/fps.js?v=1"></script>
 <script src="js/tex.js?v=1"></script>
 <script src="js/paint.js?v=2"></script>
 <script src="js/phys.js?v=2"></script>
-<script src="js/bot.js?v=3"></script>
+<script src="js/bot.js?v=4"></script>
 <script src="js/kit.js?v=1"></script>
 <script src="js/world1.js?v=1"></script>
 <script src="js/world2.js?v=1"></script>
 <script src="js/sound.js?v=1"></script>
-<script src="js/game.js?v=5"></script>
+<script src="js/game.js?v=6"></script>
 <script>if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>
