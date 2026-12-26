@@ -583,7 +583,10 @@
   // ---------- panels ----------
   const panels = ['shipPanel', 'facePanel', 'paintPanel', 'setPanel', 'howPanel'];
   const panelOpen = () => panels.some(id => !$(id).classList.contains('hidden'));
-  function openPanel(id) { panels.forEach(x => $(x).classList.toggle('hidden', x !== id)); if (mode === 'play') mode = 'panel'; Sound.play('click', 0.5); }
+  // a tap that opens a panel must not also press the button that appears under your finger
+  let panelT = 0;
+  document.addEventListener('click', e => { if (performance.now() - panelT < 500 && panels.some(x => e.target.closest && e.target.closest('#' + x))) { e.stopPropagation(); e.preventDefault(); } }, true);
+  function openPanel(id) { if ($(id).classList.contains('hidden')) panelT = performance.now(); panels.forEach(x => $(x).classList.toggle('hidden', x !== id)); if (mode === 'play') mode = 'panel'; Sound.play('click', 0.5); }
   function closePanels() { panels.forEach(x => $(x).classList.add('hidden')); if (mode === 'panel') mode = 'play'; }
   document.querySelectorAll('.closeX').forEach(b => b.onclick = closePanels);
   function openShip() {
