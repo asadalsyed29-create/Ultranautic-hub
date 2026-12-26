@@ -56,6 +56,7 @@
     return { cols, ins, remove() { cols.forEach(Phys.remove); ins.forEach(b => insides.delete(b)); } };
   }
   function isInside(p) {
+    { const S = Models.STATION; if (Math.hypot(p.x, p.z) < S.SHAFT + 0.3 && p.y > S.BOT - 1 && p.y < S.TOP + 1) return true; } // in the elevator shaft
     const L = inLock(p); if (L) return L.doors.outer.f < 0.05;
     for (const b of insides) { const [lx, lz] = Phys.toLocal(b, p.x, p.z); if (Math.abs(lx) <= b.hx && Math.abs(lz) <= b.hz && Math.abs(p.y - b.y) <= b.hy + 0.6) return true; }
     return false;
@@ -317,7 +318,15 @@
   const ST = Models.STATION;
   const lift = { y: 0, deck: ST.BASE, target: ST.BASE, moving: false, car: Models.liftCar(), col: null, gates: [] };
   scene.add(lift.car);
-  function liftCol() { if (lift.col) Phys.remove(lift.col); lift.col = Phys.add({ x: 0, y: lift.y - 0.15, z: 0, hx: 1.7, hy: 0.15, hz: 1.7, r: 0 }); lift.car.position.y = lift.y; }
+  // The car's floor is round (radius 2.45), so it's made of three turned boxes that cover all of it: one
+  // square box left gaps by the walls you could roll into and drop down the shaft. While it moves, a wall
+  // closes the door side so you can't roll out between decks.
+  function liftCol() {
+    if (lift.col) for (const c of lift.col) Phys.remove(c);
+    lift.col = [0, PI / 3, 2 * PI / 3].map(r => Phys.add({ x: 0, y: lift.y - 0.15, z: 0, hx: 2.45, hy: 0.15, hz: 1.42, r }));
+    if (lift.moving) lift.col.push(Phys.add({ x: 0, y: lift.y + 1.6, z: ST.SHAFT - 0.25, hx: 1.5, hy: 1.6, hz: 0.12, r: 0 }));
+    lift.car.position.y = lift.y;
+  }
   for (let d = 0; d < ST.N; d++) {
     const g = new THREE.Group(); g.position.set(0, ST.y0(d), ST.SHAFT + 0.05); scene.add(g);
     const leaves = [-1, 1].map(sx => { const lf = Models.doorLeaf(1.45, 3.0); lf.position.set(sx * 0.72, 0, 0); if (sx < 0) lf.rotation.y = PI; g.add(lf); return { lf, sx }; });
@@ -330,6 +339,7 @@
     else if (!solid && G.col) { Phys.remove(G.col); G.col = null; }
   }
   lift.gates.forEach(gateSet); liftCol();
+  Phys.add({ x: 0, y: ST.BOT - 0.6, z: 0, hx: ST.SHAFT + 0.2, hy: 0.3, hz: ST.SHAFT + 0.2, r: 0 }); // the shaft has a bottom
   const inCar = p => Math.hypot(p.x, p.z) < ST.SHAFT - 0.2 && p.y > lift.y - 0.3 && p.y < lift.y + 3;
   function liftGo(d) {
     if (d === lift.deck && !lift.moving) return;
@@ -350,8 +360,8 @@
   }
   // draw the insides of only the deck you're on (or the few you can see into from outside)
   function deckView() {
-    const v = DBG.cam ? camera.position : me.p, hr = Math.hypot(v.x, v.z), inSt = hr < ST.R && v.y > ST.BOT - 1 && v.y < ST.TOP;
-    for (const D of deckObjs) D.g.visible = hr < ST.R + 90 && Math.abs(v.y - (D.y0 + 3.5)) < (inSt ? 4.6 : 16);
+    const v = DBG.cam ? camera.position : me.p, edge = Math.hypot(Math.max(0, Math.abs(v.x) - ST.W2), Math.max(0, Math.abs(v.z) - ST.D2)), inSt = ST.inside(v.x, v.z) && v.y > ST.BOT - 1 && v.y < ST.TOP;
+    for (const D of deckObjs) D.g.visible = edge < 60 && Math.abs(v.y - (D.y0 + 3.5)) < (inSt ? 4.6 : 9);
     for (const D of deckObjs) { if (D.g.visible && inSt && !tagGroups[D.d]) buildTags(D.d); const G = tagGroups[D.d]; if (G) G.g.visible = D.g.visible; }
     const c = camera.position; for (const L of locks) L.g.visible = Math.hypot(L.wx - c.x, L.wy - c.y, L.wz - c.z) < 150; // far airlock doors aren't worth drawing
   }
@@ -363,7 +373,7 @@
     const step = Math.sign(dy) * Math.min(Math.abs(dy), dt * Math.min(20, 1.5 + Math.abs(dy) * 1.6));
     lift.y += step; liftCol();
     if (riding) { me.p.y = lift.y + 0.5; me.v.y = 0; me.grounded = true; }
-    if (Math.abs(ty - lift.y) < 0.002) { lift.y = ty; liftCol(); lift.moving = false; lift.deck = lift.target; Sound.play('door', 0.6); Sound.play('click', 0.5); }
+    if (Math.abs(ty - lift.y) < 0.002) { lift.y = ty; lift.moving = false; liftCol(); lift.deck = lift.target; Sound.play('door', 0.6); Sound.play('click', 0.5); }
   }
 
   // ---------- salvage crates ----------
@@ -380,7 +390,7 @@
   function findAction() {
     if (placing || !me.alive) return null;
     const clk = World.clock();
-    if (Math.hypot(me.p.x, me.p.z) < 21 && me.p.y > ST.BOT - 1 && me.p.y < ST.TOP) {
+    if (ST.inside(me.p.x, me.p.z, 1) && me.p.y > ST.BOT - 1 && me.p.y < ST.TOP) {
       const la = liftAction(); if (la) return la;
       let best = null, bd = 99;
       for (const s of stands) { if (Math.abs(s.y - me.p.y) > 2) continue; const d = Math.hypot(s.x - me.p.x, s.z - me.p.z); if (d < s.r && d / s.r < bd) { bd = d / s.r; best = s; } }
@@ -553,7 +563,7 @@
       steer(want, 17, dt, 1.0); G.open = Math.max(0, G.open - dt);
     }
     // keep out of the station
-    const sr = Math.hypot(G.p.x, G.p.z); if (sr < 45 && G.p.y > Models.STATION.BOT - 40 && G.p.y < Models.STATION.TOP + 40) { const k = 45 / Math.max(1, sr); G.p.x *= k; G.p.z *= k; }
+    const sr = Math.hypot(G.p.x, G.p.z); if (sr < 60 && G.p.y > Models.STATION.BOT - 40 && G.p.y < Models.STATION.TOP + 40) { const k = 60 / Math.max(1, sr); G.p.x *= k; G.p.z *= k; }
   }
   function steer(want, speed, dt, turn) {
     const to = tmpV.copy(want).sub(G.p); const l = to.length(); if (l < 0.01) return; to.divideScalar(l);
@@ -777,7 +787,7 @@
       if (thrust.lengthSq() > 1) thrust.normalize();
       me.v.addScaledVector(thrust, 11 * dt);
       // the highway's fast lanes carry you along: x > 0 toward the homes, x < 0 toward the station
-      const side = me.p.x > 0 ? 1 : -1, inLane = Math.abs(Math.abs(me.p.x) - HWY.LANE) < 2.6 && me.p.y > HWY.Y - 0.5 && me.p.y < HWY.Y + 5 && me.p.z > ST.R + 6 && me.p.z < P.HZ - HWY.JR - 1;
+      const side = me.p.x > 0 ? 1 : -1, inLane = Math.abs(Math.abs(me.p.x) - HWY.LANE) < 2.6 && me.p.y > HWY.Y - 0.5 && me.p.y < HWY.Y + 5 && me.p.z > ST.D2 + 6 && me.p.z < P.HZ - HWY.JR - 1;
       const sp = me.v.length(), max = inLane ? 30 : 9; if (sp > max) me.v.multiplyScalar(max / sp);
       if (inLane) { me.v.z += (side * 26 - me.v.z) * Math.min(1, dt * 2.2); me.v.x += (side * HWY.LANE - me.p.x) * dt * 2; me.v.y += (HWY.Y + 1.2 - me.p.y) * dt * 2; if (!me.lane) toast(side > 0 ? 'Fast lane to the home decks' : 'Fast lane to the Supply Station'); }
       else if (thrust.lengthSq() < 0.01) me.v.multiplyScalar(Math.max(0, 1 - 1.1 * dt));
@@ -835,7 +845,7 @@
     updatePlace(); updateCamera(dt); if (DBG.cam) { camera.position.set(DBG.cam[0], DBG.cam[1], DBG.cam[2]); camera.lookAt(DBG.cam[3], DBG.cam[4], DBG.cam[5]); }
     const sk = World.updateSky(camera, clk, me.p);
     M.window.emissiveIntensity = 1.4 * (1 - sk.dayAmt);
-    if (me.inside) { const inSt = Math.hypot(me.p.x, me.p.z) < 21; roomLight.color.setHex(0xffe2b8); roomLight.intensity = inSt ? 1.8 : 1.3; roomLight.distance = inSt ? 26 : 16; roomLight.position.set(me.p.x, me.p.y + 3.2, me.p.z); }
+    if (me.inside) { const inSt = Models.STATION.inside(me.p.x, me.p.z, 1); roomLight.color.setHex(0xffe2b8); roomLight.intensity = inSt ? 1.8 : 1.3; roomLight.distance = inSt ? 26 : 16; roomLight.position.set(me.p.x, me.p.y + 3.2, me.p.z); }
     else { roomLight.color.setHex(0xd6e8ff); roomLight.intensity = 0.4 + 1.6 * (1 - sk.dayAmt); roomLight.distance = 28; roomLight.position.set(me.p.x, me.p.y + 1.2, me.p.z); } // suit lamp
     // music and beds
     Sound.track(clk.night ? (me.inside ? 'home' : 'night') : (me.inside ? 'home' : 'day'));

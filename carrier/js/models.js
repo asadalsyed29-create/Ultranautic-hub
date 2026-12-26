@@ -499,7 +499,7 @@ const Models = (() => {
   // (stands, displays, signs), which the game only draws for the deck you are near.
   // Listed bottom to top. The lobby (floor at y = 0) is BASE decks up from the bottom; lower decks go below it.
   // show: room name for a showroom deck (furnished rooms on a marked path); market: small things on shelves
-  const STATION = { R: 20, DH: 7, SHAFT: 2.75, DOOR: 0, SECTIONS: [
+  const STATION = { R: 20, W2: 30, D2: 20, DH: 7, SHAFT: 2.75, DOOR: 0, SECTIONS: [
     { name: 'Lower observation deck', color: 0x9ec6dc, bottom: true },
     { name: 'Hydroponics', color: 0x50b060, show: 'Grow room', items: ['planter', 'hedge', 'flowerbed', 'palm', 'tree', 'cactus', 'bonsai', 'plant', 'fountain', 'tank', 'pump', 'lantern'] },
     { name: 'Engineering', color: 0xe07a30, show: 'Engine room', items: ['reactor', 'battery', 'scrubber', 'pump', 'generator', 'serverrack', 'welder', 'robotarm', 'toolchest', 'console', 'rack', 'barrel'] },
@@ -533,6 +533,7 @@ const Models = (() => {
     { name: 'Outside modules', color: 0xd0d0d0, ext: ['light', 'beacon', 'solar', 'antenna', 'dish', 'tanktower', 'hangar', 'obsdome'] },
     { name: 'Observation deck', color: 0x9ec6dc, top: true },
   ] };
+  STATION.inside = (x, z, m) => Math.abs(x) < STATION.W2 + (m || 0) && Math.abs(z) < STATION.D2 + (m || 0); // inside the block's footprint
   STATION.N = STATION.SECTIONS.length; STATION.BASE = STATION.SECTIONS.findIndex(s => s.lobby);
   STATION.BOT = -STATION.BASE * STATION.DH; STATION.TOP = (STATION.N - STATION.BASE) * STATION.DH;
   STATION.y0 = d => (d - STATION.BASE) * STATION.DH;
@@ -563,58 +564,70 @@ const Models = (() => {
     const t = Tex.tex(c); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, emissive: new THREE.Color(0xffffff), emissiveMap: t, emissiveIntensity: 0.18 });
   }
   function station() {
-    const k = new Kit(), { R, DH, N, SHAFT, TOP, BOT, BASE } = STATION, T = 0.6, SEG = 24, H = TOP - BOT;
-    const segW = 2 * PI * R / SEG + 0.06;
+    const k = new Kit(), { DH, N, SHAFT, TOP, BOT, BASE, W2, D2 } = STATION, T = 0.6, H = TOP - BOT;
     DEPOT.stands = []; DEPOT.tags = []; k.decks = [];
-    const tileRing = (r0, r1, y, mat) => { const g = new THREE.RingGeometry(r0, r1, 64, 1), uv = g.attributes.uv, ps = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, ps.getX(i), ps.getY(i)); k.geo(mat, g, 0, y, 0, -PI / 2); };
+    // the floor: a rectangle with a round hole for the elevator shaft (metre uvs)
+    const shape = new THREE.Shape(); shape.moveTo(-W2, -D2); shape.lineTo(W2, -D2); shape.lineTo(W2, D2); shape.lineTo(-W2, D2); shape.closePath();
+    { const h = new THREE.Path(); h.absarc(0, 0, SHAFT + 0.15, 0, PI * 2, true); shape.holes.push(h); }
+    const floorG = new THREE.ShapeGeometry(shape, 24); { const uv = floorG.attributes.uv, ps = floorG.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, ps.getX(i), ps.getY(i)); }
+    // the four walls, each cut into panels; the long ones 11 panels, the short ones 7, so each has a middle one
+    const SIDES = [{ nx: 0, nz: 1, L: 2 * W2, off: D2, ry: 0, n: 11 }, { nx: 0, nz: -1, L: 2 * W2, off: D2, ry: PI, n: 11 }, { nx: 1, nz: 0, L: 2 * D2, off: W2, ry: PI / 2, n: 7 }, { nx: -1, nz: 0, L: 2 * D2, off: W2, ry: -PI / 2, n: 7 }];
+    for (const S of SIDES) { S.tx = Math.cos(S.ry); S.tz = -Math.sin(S.ry); S.sw = S.L / S.n; }
     for (let d = 0; d < N; d++) {
       const y0 = STATION.y0(d), sec = STATION.SECTIONS[d], lobby = d === BASE, top = !!sec.top, glassy = top || !!sec.bottom, ik = new Kit(); k.decks.push({ kit: ik, y0, d });
       const accent = new THREE.MeshStandardMaterial({ color: sec.color, roughness: 0.6, metalness: 0.1 });
-      // floor: a ring around the elevator shaft, with its underside (the ceiling of the deck below)
-      tileRing(SHAFT + 0.15, R - 0.05, y0 + 0.01, M().floorTile);
-      k.geo(M().wall, new THREE.RingGeometry(SHAFT + 0.15, R, 64, 1), 0, y0 - 0.4, 0, PI / 2);
+      k.geo(M().floorTile, floorG, 0, y0 + 0.01, 0, -PI / 2);
+      k.geo(M().wall, floorG, 0, y0 - 0.4, 0, PI / 2);
       k.geo(M().steelDark, new THREE.CylinderGeometry(SHAFT + 0.15, SHAFT + 0.15, 0.42, 48, 1, true), 0, y0 - 0.2, 0);
-      for (let j = 0; j < SEG; j++) { const a = (j + 0.5) / SEG * PI * 2, rm = (SHAFT + 0.15 + R) / 2; k.col(5.3, d && !lobby ? 0.4 : 1.0, R - SHAFT - 0.15, Math.sin(a) * rm, y0 - (d && !lobby ? 0.2 : 0.5), Math.cos(a) * rm, a); }
-      for (let i = 0; i < 6; i++) k.inside(2 * (R - 0.4), DH - 0.2, 8.2, 0, y0 + DH / 2 - 0.1, 0, i * PI / 6);
-      if (!sec.show && !sec.ext) ik.geo(accent, new THREE.RingGeometry(R - 2.2, R - 1.7, 96), 0, y0 + 0.02, 0, -PI / 2);
+      // floor colliders: a ring round the shaft, then four slabs out to the walls
+      const fh = d && !lobby ? 0.4 : 1.0, fy = y0 - fh / 2;
+      for (let j = 0; j < 24; j++) { const a = (j + 0.5) / 24 * PI * 2, rm = (SHAFT + 0.15 + 8) / 2; k.col(2.4, fh, 8 - SHAFT - 0.15, Math.sin(a) * rm, fy, Math.cos(a) * rm, a); }
+      k.col(2.9, 0.3, 0.6, 0, y0 - 0.15, SHAFT - 0.05); // a sill across the gap between the car and the deck at the door
+      for (const s of [-1, 1]) { k.col(2 * W2, fh, D2 - 5.5, 0, fy, s * (D2 + 5.5) / 2); k.col(W2 - 5.5, fh, 11, s * (W2 + 5.5) / 2, fy, 0); }
+      k.inside(2 * (W2 - 0.4), DH - 0.2, 2 * (D2 - 0.4), 0, y0 + DH / 2 - 0.1, 0);
       ik.geo(accent, new THREE.RingGeometry(SHAFT + 0.6, SHAFT + 1.0, 64), 0, y0 + 0.02, 0, -PI / 2);
-      // walls: window panels (all glass on the observation deck), an airlock on every 4th on the lobby deck
-      for (let j = 0; j < SEG; j++) {
-        const a = j / SEG * PI * 2, x = Math.sin(a) * R, z = Math.cos(a) * R, ry = a, ox = Math.sin(a) * (R + T / 4), oz = Math.cos(a) * (R + T / 4), ix = Math.sin(a) * (R - T / 4), iz = Math.cos(a) * (R - T / 4);
-        const W2 = (ya, yb, wm) => { k.box(M().hull, segW, yb - ya, T / 2, ox, y0 + (ya + yb) / 2, oz, ry); k.box(wm || M().wall, segW, yb - ya, T / 2, ix, y0 + (ya + yb) / 2, iz, ry); k.col(segW, yb - ya, T, x, y0 + (ya + yb) / 2, z, ry); };
-        if (lobby && j % 4 === 0) {
-          const dw = 3.2, dh = 3.4, side = (segW - dw) / 2;
-          for (const sx of [-1, 1]) { const px = x + Math.cos(a) * sx * (dw / 2 + side / 2), pz = z - Math.sin(a) * sx * (dw / 2 + side / 2); k.box(M().hull, side, DH, T, px, DH / 2, pz, ry, true); k.box(M().steelDark, 0.2, dh, T + 0.1, x + Math.cos(a) * sx * (dw / 2 + 0.1), dh / 2, z - Math.sin(a) * sx * (dw / 2 + 0.1), ry); }
+      // walls: window panels (all glass on the glass decks), an airlock in the middle of each side on the lobby
+      for (const S of SIDES) for (let i = 0; i < S.n; i++) {
+        const t = -S.L / 2 + (i + 0.5) * S.sw, x = S.nx * S.off + S.tx * t, z = S.nz * S.off + S.tz * t, ry = S.ry, sw = S.sw + 0.02;
+        const ox = x + S.nx * T / 4, oz = z + S.nz * T / 4, ix = x - S.nx * T / 4, iz = z - S.nz * T / 4;
+        const W2p = (ya, yb, wm) => { k.box(M().hull, sw, yb - ya, T / 2, ox, y0 + (ya + yb) / 2, oz, ry); k.box(wm || M().wall, sw, yb - ya, T / 2, ix, y0 + (ya + yb) / 2, iz, ry); k.col(sw, yb - ya, T, x, y0 + (ya + yb) / 2, z, ry); };
+        if (lobby && i === (S.n - 1) / 2) {
+          const dw = 3.2, dh = 3.4, side = (sw - dw) / 2;
+          for (const sx of [-1, 1]) { const o = sx * (dw / 2 + side / 2); k.box(M().hull, side, DH, T, x + S.tx * o, DH / 2, z + S.tz * o, ry, true); const o2 = sx * (dw / 2 + 0.1); k.box(M().steelDark, 0.2, dh, T + 0.1, x + S.tx * o2, dh / 2, z + S.tz * o2, ry); }
           k.box(M().hull, dw, DH - dh, T, x, dh + (DH - dh) / 2, z, ry, true); k.box(M().paintYellow, dw + 0.4, 0.15, T + 0.1, x, dh + 0.07, z, ry);
-          airlockShell(k, { ox: Math.sin(a) * (R + T / 2), oz: Math.cos(a) * (R + T / 2), ry, F: 0, L: 4.4, W: 3.8, H: 3.9, ow: 2.6, oh: 3.2, iw: 3.2, ih: 3.4 });
+          airlockShell(k, { ox: S.nx * (S.off + T / 2), oz: S.nz * (S.off + T / 2), ry, F: 0, L: 4.4, W: 3.8, H: 3.9, ow: 2.6, oh: 3.2, iw: 3.2, ih: 3.4 });
           continue;
         }
-        if (glassy) { W2(0, 0.6); k.box(M().glass, segW, DH - 0.6, 0.04, x, y0 + 0.6 + (DH - 0.6) / 2, z, ry); k.col(segW, DH - 0.6, T, x, y0 + DH / 2 + 0.3, z, ry); k.box(M().steelDark, segW, 0.12, T + 0.06, x, y0 + 0.6, z, ry); }
-        else if (j % 2) { W2(0, 1.4); W2(4.4, DH); k.box(M().glass, segW, 3.0, 0.04, x, y0 + 2.9, z, ry); k.col(segW, 3.0, T, x, y0 + 2.9, z, ry); k.box(M().steelDark, segW, 0.12, T + 0.06, x, y0 + 1.4, z, ry); k.box(M().steelDark, segW, 0.12, T + 0.06, x, y0 + 4.4, z, ry); }
-        else W2(0, DH);
-        k.box(M().steelDark, 0.3, DH, 0.3, Math.sin(a + PI / SEG) * (R - 0.2), y0 + DH / 2, Math.cos(a + PI / SEG) * (R - 0.2), ry + PI / SEG);
+        if (glassy) { W2p(0, 0.6); k.box(M().glass, sw, DH - 0.6, 0.04, x, y0 + 0.6 + (DH - 0.6) / 2, z, ry); k.col(sw, DH - 0.6, T, x, y0 + DH / 2 + 0.3, z, ry); k.box(M().steelDark, sw, 0.12, T + 0.06, x, y0 + 0.6, z, ry); }
+        else if (i % 2) { W2p(0, 1.4); W2p(4.4, DH); k.box(M().glass, sw, 3.0, 0.04, x, y0 + 2.9, z, ry); k.col(sw, 3.0, T, x, y0 + 2.9, z, ry); k.box(M().steelDark, sw, 0.12, T + 0.06, x, y0 + 1.4, z, ry); k.box(M().steelDark, sw, 0.12, T + 0.06, x, y0 + 4.4, z, ry); }
+        else W2p(0, DH);
+        const pt = t + S.sw / 2; if (i < S.n - 1) k.box(M().steelDark, 0.3, DH, 0.3, S.nx * (S.off - 0.2) + S.tx * pt, y0 + DH / 2, S.nz * (S.off - 0.2) + S.tz * pt, ry);
       }
-      // outside: a rim between decks with running lights; a wider flange every fifth deck
-      k.geo(M().hullDark, new THREE.CylinderGeometry(R + 0.7, R + 0.7, 0.6, 64, 1, true), 0, y0 + 0.1, 0);
-      for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2 + PI / 8; k.box(M().lightAmber, 0.3, 0.2, 0.2, Math.sin(a) * (R + 0.75), y0 + 0.1, Math.cos(a) * (R + 0.75)); }
-      if ((d - BASE) % 5 === 0 && !lobby && d) { k.geo(M().hullDark, new THREE.CylinderGeometry(R + 3, R + 3, 1.2, 64, 1, true), 0, y0 + 0.1, 0); k.geo(M().hullDark, new THREE.RingGeometry(R + 0.7, R + 3, 64), 0, y0 + 0.7, 0, -PI / 2); k.geo(M().hull, new THREE.CylinderGeometry(R + 3, R + 0.7, 1.6, 64, 1, true), 0, y0 - 1.3, 0); for (let i = 0; i < 16; i++) { const a = i / 16 * PI * 2; k.box(M().lightCool, 0.5, 0.2, 0.1, Math.sin(a) * (R + 3.02), y0 + 0.1, Math.cos(a) * (R + 3.02), a); } }
+      // outside: a band round each deck with running lights, a wider ledge every fifth deck; corner posts
+      for (const S of SIDES) {
+        const len = S.L + 1.4, cx = S.nx * (S.off + 0.35), cz = S.nz * (S.off + 0.35);
+        k.box(M().hullDark, len, 0.6, 0.7, cx, y0 + 0.1, cz, S.ry);
+        for (let i = 0; i < S.n; i += 2) { const t = -S.L / 2 + (i + 0.5) * S.sw; k.box(M().lightAmber, 0.3, 0.2, 0.2, cx + S.nx * 0.36 + S.tx * t, y0 + 0.1, cz + S.nz * 0.36 + S.tz * t, S.ry); }
+        if ((d - BASE) % 5 === 0 && !lobby && d) { k.box(M().hullDark, S.L + 6, 1.2, 3, S.nx * (S.off + 1.5), y0 + 0.1, S.nz * (S.off + 1.5), S.ry); for (let i = 0; i < S.n; i++) { const t = -S.L / 2 + (i + 0.5) * S.sw; k.box(M().lightCool, 0.5, 0.2, 0.1, S.nx * (S.off + 3.02) + S.tx * t, y0 + 0.1, S.nz * (S.off + 3.02) + S.tz * t, S.ry); } }
+      }
       // ceiling lights (the underside of the deck above)
-      if (!top) for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2 + PI / 12; k.box(M().lightWarm, 3.2, 0.05, 0.45, Math.sin(a) * 12, y0 + DH - 0.43, Math.cos(a) * 12, a + PI / 2); k.box(M().lightWarm, 2.0, 0.05, 0.35, Math.sin(a) * 6.5, y0 + DH - 0.43, Math.cos(a) * 6.5, a + PI / 2); }
-      // signs: over the elevator door and on four walls
+      if (!top) for (let x = -24; x <= 24; x += 8) for (let z = -14; z <= 14; z += 7) { if (Math.abs(x) < 5 && Math.abs(z) < 5) continue; k.box(M().lightWarm, 3.2, 0.05, 0.45, x, y0 + DH - 0.43, z); }
+      // signs: over the elevator door and on the four walls
       const title = lobby ? 'LOBBY' : `${STATION.label(d).toUpperCase()}  ·  ${sec.name.toUpperCase()}`;
       const label = Mats.label(title, 1024, 128, { bg: '#22272b', edge: hex(sec.color), fg: '#ece6d4' });
       ik.geo(label, new THREE.PlaneGeometry(4.6, 0.58), 0, y0 + 3.55, SHAFT + 0.2, 0, 0, 0);
-      if (!glassy) for (let i = 0; i < 4; i++) { const a = i / 4 * PI * 2 + PI / 4; ik.geo(label, new THREE.PlaneGeometry(6, 0.75), Math.sin(a) * (R - 0.33), y0 + 5.4, Math.cos(a) * (R - 0.33), 0, a + PI, 0); }
+      if (!glassy) for (const S of SIDES) ik.geo(label, new THREE.PlaneGeometry(6, 0.75), S.nx * (S.off - 0.33) + S.tx * (S.L / 2 - 6), y0 + 5.4, S.nz * (S.off - 0.33) + S.tz * (S.L / 2 - 6), 0, S.ry + PI, 0);
       if (top) { observation(k, ik, y0); continue; }
       if (sec.bottom) { benches(k, ik, y0); continue; }
       if (sec.show) showroom(k, ik, d, y0, sec, accent);
       else if (sec.ext) extShowroom(k, ik, d, y0, sec, accent);
       else if (sec.market) supermarket(k, ik, d, y0, sec, accent);
       else if (sec.restaurant) restaurant(k, ik, y0, accent);
-      if (lobby) { // checkouts between the airlock paths, trolleys, the directory board
+      if (lobby) { // the directory board, a row of checkouts by the front door, trolleys, plants
         ik.geo(directoryMat(), new THREE.PlaneGeometry(12, 3), 0, 5.0, SHAFT + 0.25, 0, 0, 0);
-        for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * PI * 2; checkout(k, ik, Math.sin(a) * 10.5, Math.cos(a) * 10.5, a, accent); }
-        for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * PI * 2 + 0.33; for (let j = 0; j < 4; j++) { const r = 15.2 + j * 0.42; trolley(ik, Math.sin(a) * r, Math.cos(a) * r, a); } k.col(0.7, 1.0, 2.2, Math.sin(a) * 15.8, 0.5, Math.cos(a) * 15.8, a); }
+        for (let i = 0; i < 6; i++) { const x = -15 + i * 6; if (Math.abs(x) < 2) continue; checkout(k, ik, x, 11.5, 0, accent); }
+        for (const sx of [-1, 1]) { for (let j = 0; j < 5; j++) trolley(ik, sx * 9, 15.4 + j * 0.42, PI); k.col(0.7, 1.0, 2.4, sx * 9, 0.5, 16.2); }
+        for (const [x, z] of [[-26, 16], [26, 16], [-26, -16], [26, -16], [-6, -12], [6, -12]]) deco(k, ik, 'palm', x, 0.02, z, 0);
       }
     }
     // the elevator shaft: a glass tube with a frame ring at every deck, solid except the door side
@@ -623,24 +636,31 @@ const Models = (() => {
     for (const a of [PI * 0.35, PI * 0.75, PI * 1.25, PI * 1.65]) k.box(M().steel, 0.16, H, 0.16, Math.sin(a) * (SHAFT - 0.05), (TOP + BOT) / 2, Math.cos(a) * (SHAFT - 0.05));
     for (let i = 0; i < 16; i++) { const a = (i + 0.5) / 16 * PI * 2; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < PI / 6) continue; k.col(1.15, H, 0.25, Math.sin(a) * (SHAFT + 0.1), (TOP + BOT) / 2, Math.cos(a) * (SHAFT + 0.1), a); }
     for (const sx of [-1, 1]) k.box(M().paintYellow, 0.14, H, 0.2, Math.sin(sx * PI / 6) * SHAFT, (TOP + BOT) / 2, Math.cos(sx * PI / 6) * SHAFT, sx * PI / 6);
-    // outside the tower: eight spines up the full height, docking arms and two long solar wings half way up
-    for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2 + PI / 16; k.box(M().hullDark, 0.9, TOP + 6 - DH, 0.7, Math.sin(a) * (R + 1.0), (TOP + 6 + DH) / 2, Math.cos(a) * (R + 1.0), a); if (BOT < 0) k.box(M().hullDark, 0.9, -1 - BOT, 0.7, Math.sin(a) * (R + 1.0), (BOT - 1) / 2, Math.cos(a) * (R + 1.0), a); for (let y = BOT + 6; y < TOP; y += 14) if (y < -1 || y > DH) k.box(M().lightRed, 0.2, 0.2, 0.2, Math.sin(a) * (R + 1.4), y, Math.cos(a) * (R + 1.4)); }
+    // outside the block: thick posts up the corners and the middle of each side, solar wings half way up,
+    // docking arms, big signs, and a stepped keel underneath
+    const posts = [[W2, D2], [-W2, D2], [W2, -D2], [-W2, -D2], [0, D2], [0, -D2], [W2, 0], [-W2, 0]];
+    for (const [px, pz] of posts) {
+      const ox = px + Math.sign(px) * 0.9, oz = pz + Math.sign(pz) * 0.9, corner = px && pz;
+      if (!corner && Math.abs(px) < 1) continue; // the middle of the long sides has the airlocks at the lobby; posts only on corners and short sides
+      k.box(M().hullDark, corner ? 1.6 : 1.0, H + 6, corner ? 1.6 : 0.8, ox, (TOP + BOT) / 2 + 3 - DH / 2, oz);
+      for (let y = BOT + 6; y < TOP; y += 14) k.box(M().lightRed, 0.22, 0.22, 0.22, ox + Math.sign(px) * 0.85, y, oz + Math.sign(pz) * 0.85);
+    }
     const sol = M().solar, WY = 11 * DH + 3;
     for (const sx of [-1, 1]) {
-      k.box(M().steelDark, 60, 0.6, 0.6, sx * 50, WY, 0); k.box(M().hullDark, 3.6, 3.6, 3.6, sx * (R + 2.5), WY, 0);
-      for (let i = 0; i < 7; i++) { const cx = sx * (R + 7 + i * 6.4); for (const s of [-1, 1]) { k.box(sol, 6, 0.08, 9, cx, WY, s * 5.2); k.box(M().steelDark, 6.2, 0.1, 0.14, cx, WY, s * 9.7); } }
-      k.box(M().lightRed, 0.4, 0.4, 0.4, sx * 80.5, WY, 0);
+      k.box(M().steelDark, 60, 0.6, 0.6, sx * (W2 + 30), WY, 0); k.box(M().hullDark, 3.6, 3.6, 3.6, sx * (W2 + 2.5), WY, 0);
+      for (let i = 0; i < 7; i++) { const cx = sx * (W2 + 7 + i * 6.4); for (const s of [-1, 1]) { k.box(sol, 6, 0.08, 9, cx, WY, s * 5.2); k.box(M().steelDark, 6.2, 0.1, 0.14, cx, WY, s * 9.7); } }
+      k.box(M().lightRed, 0.4, 0.4, 0.4, sx * (W2 + 60.5), WY, 0);
     }
-    for (const yy of [5 * DH + 3, 15 * DH + 3, -5 * DH + 3].filter(y => y > BOT)) for (let i = 0; i < 3; i++) { const a = i / 3 * PI * 2 + 0.5; k.box(M().steelDark, 0.5, 0.5, 14, Math.sin(a) * (R + 7), yy, Math.cos(a) * (R + 7), a); k.geo(M().steel, new THREE.SphereGeometry(2.4, 20, 8, 0, PI * 2, 0, PI / 2.6), Math.sin(a) * (R + 14), yy + 1.2, Math.cos(a) * (R + 14), -0.9, a, 0); k.cyl(M().steelDark, 0.14, 0.14, 2.6, Math.sin(a) * (R + 14), yy + 0.2, Math.cos(a) * (R + 14), 8); }
-    // big signs on the tower, near the bottom and near the top
+    for (const yy of [5 * DH + 3, 15 * DH + 3, -5 * DH + 3].filter(y => y > BOT)) for (const s of [-1, 1]) {
+      const z0 = s * D2; k.box(M().steelDark, 0.5, 0.5, 14, s * 14, yy, z0 + s * 7); k.geo(M().steel, new THREE.SphereGeometry(2.4, 20, 8, 0, PI * 2, 0, PI / 2.6), s * 14, yy + 1.2, z0 + s * 14, s * -0.9, 0, 0); k.cyl(M().steelDark, 0.14, 0.14, 2.6, s * 14, yy + 0.2, z0 + s * 14, 8);
+    }
     const sign = Mats.label('SUPPLY STATION', 1024, 160, { bg: '#22272b', edge: '#d6a028', fg: '#ece6d4' });
-    for (const sy of [DH * 2 - 2, TOP - DH - 3, BOT + DH * 2 - 2]) for (let i = 0; i < 4; i++) { const a = i / 4 * PI * 2 + PI / 4; k.geo(sign, new THREE.PlaneGeometry(14, 2.2), Math.sin(a) * (R + 0.65), sy, Math.cos(a) * (R + 0.65), 0, a, 0); }
-    // underside: a tapering keel with tanks and a light
-    k.cyl(M().hullDark, R + 0.5, 7, 7, 0, BOT - 4.4, 0, 48); k.cyl(M().hull, 7, 3, 6, 0, BOT - 10.8, 0, 32); k.cyl(M().steelDark, 0.28, 0.28, 18, 0, BOT - 21, 0, 8); k.box(M().lightRed, 0.4, 0.4, 0.4, 0, BOT - 30, 0);
-    for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + PI / 6; k.sphere(M().paintWhite, 2.6, Math.sin(a) * 12, BOT - 5, Math.cos(a) * 12, 1, 1, 1, 20); }
+    for (const sy of [DH * 2 - 2, TOP - DH - 3, BOT + DH * 2 - 2]) for (const S of SIDES) k.geo(sign, new THREE.PlaneGeometry(S.n > 7 ? 18 : 14, S.n > 7 ? 2.8 : 2.2), S.nx * (S.off + 0.65), sy, S.nz * (S.off + 0.65), 0, S.ry, 0);
+    k.box(M().hullDark, 2 * W2 + 1, 7, 2 * D2 + 1, 0, BOT - 3.9, 0); k.box(M().hull, 2 * W2 - 14, 5, 2 * D2 - 12, 0, BOT - 9.9, 0); k.box(M().hullDark, 10, 4, 10, 0, BOT - 14.4, 0);
+    k.cyl(M().steelDark, 0.28, 0.28, 18, 0, BOT - 25, 0, 8); k.box(M().lightRed, 0.4, 0.4, 0.4, 0, BOT - 34, 0);
+    for (const [x, z] of [[-18, -10], [18, -10], [-18, 10], [18, 10]]) k.sphere(M().paintWhite, 2.6, x, BOT - 8.5, z, 1, 1, 1, 20);
     return k;
   }
-
 
   // ---------- the showroom (like a big furniture store) ----------
   // Something you can take: where you stand to take it, and how close you must be.
@@ -649,8 +669,6 @@ const Models = (() => {
   function tag(d, x, y, z, ry, w, h, a, b) { (DEPOT.tags[d] = DEPOT.tags[d] || []).push({ x, y, z, ry, w, h, a, b: b || '' }); }
   // a piece of furniture standing in the deck (drawn with the deck, solid with the shell)
   function deco(k, ik, id, x, y, z, ry) { const n = ik.cols.length; placeKit(ik, furnKit(id), x, y, z, ry); k.cols.push(...ik.cols.splice(n)); }
-  // polar helpers: a point at angle a, radius r, moved u along the tangent (the way a model's x points when turned a)
-  const PX = (a, r, u) => Math.sin(a) * r + Math.cos(a) * (u || 0), PZ = (a, r, u) => Math.cos(a) * r - Math.sin(a) * (u || 0);
   // the walking path: a grey band with yellow arrows painted on it, going one way round
   let pathMat = null;
   function pathMaterial() {
@@ -662,27 +680,8 @@ const Models = (() => {
     x.fillStyle = '#c8920f'; x.beginPath(); x.moveTo(70, 82); x.lineTo(150, 82); x.lineTo(150, 52); x.lineTo(206, 128); x.lineTo(150, 204); x.lineTo(150, 174); x.lineTo(70, 174); x.closePath(); x.fill();
     const t = Tex.tex(c); return pathMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 });
   }
-  function pathRing(ik, r0, r1, y) {
-    const S = 160, g = new THREE.RingGeometry(r0, r1, S, 1), uv = g.attributes.uv, tiles = Math.round(PI * (r0 + r1) / 3.2);
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (i % (S + 1)) / S * tiles, Math.floor(i / (S + 1)));
-    ik.geo(pathMaterial(), g, 0, y, 0, -PI / 2);
-  }
   const wallPaints = () => wallPaints.m || (wallPaints.m = [0xb9b4a6, 0x7f9479, 0x7186a0, 0xa77260, 0xd3cfc4, 0x5b6874, 0xb79f78, 0x8c7a96].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 })));
   const floorMats = () => [M().oak, M().pine, M().walnut, M().marble, M().floorTile, M().walnut, M().fabricGrey, M().oak];
-  function sector(ik, mat, r0, r1, a0, da, y) {
-    const g = new THREE.RingGeometry(r0, r1, Math.max(6, Math.round(da * 16)), 1, a0 - PI / 2, da), uv = g.attributes.uv, ps = g.attributes.position;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, ps.getX(i), ps.getY(i));
-    ik.geo(mat, g, 0, y, 0, -PI / 2);
-  }
-  // a low room divider running out from the middle (angle a, from radius r0 to r1), painted on each face
-  function divider(k, ik, a, r0, r1, y0, mA, mB) {
-    const L = r1 - r0, rm = (r0 + r1) / 2, H = 2.7;
-    ik.box(mA, 0.07, H, L, PX(a, rm, -0.035), y0 + H / 2, PZ(a, rm, -0.035), a);
-    ik.box(mB, 0.07, H, L, PX(a, rm, 0.035), y0 + H / 2, PZ(a, rm, 0.035), a);
-    ik.box(M().oak, 0.2, 0.06, L, PX(a, rm), y0 + H + 0.03, PZ(a, rm), a);
-    ik.box(M().oak, 0.2, 0.12, 0.2, PX(a, r0 + 0.1), y0 + 0.06, PZ(a, r0 + 0.1), a);
-    k.col(0.16, H, L, PX(a, rm), y0 + H / 2, PZ(a, rm), a);
-  }
   // put one thing in a room at (x, z) facing ry (models face -z), with its name tag at its front corner
   function showItem(k, ik, d, id, x, z, ry, y0, sub) {
     const inf = FURN[id], fx = -Math.sin(ry), fz = -Math.cos(ry), rx = Math.cos(ry), rz = -Math.sin(ry);
@@ -693,109 +692,125 @@ const Models = (() => {
     ik.box(M().paintWhite, 0.66, 0.22, 0.012, tx - fx * 0.01, y0 + 0.95, tz - fz * 0.01, ry);
     tag(d, tx + fx * 0.002, y0 + 0.95, tz + fz * 0.002, ry + PI, 0.64, 0.2, inf.name, sub);
   }
-  // put a thing in a room by polar position (angle a, radius r, tangent offset u)
-  const showAt = (k, ik, d, id, a, r, u, ry, y0, sub) => showItem(k, ik, d, id, PX(a, r, u), PZ(a, r, u), ry, y0, sub);
   const fits = (id, w, dd) => FURN[id] && !FURN[id].flat && FURN[id].w <= w && FURN[id].d <= dd;
   // pick the first not-used thing from a list that fits a slot
   function pick(list, used, w, dd) { for (const id of list) if (!used.has(id) && fits(id, w, dd)) { used.add(id); return id; } for (const id of list) if (fits(id, w, dd)) return id; return null; }
   function pendant(ik, x, y, z) { ik.cyl(M().steelDark, 0.015, 0.015, 1.3, x, y - 0.65, z, 4); ik.cyl(M().black, 0.12, 0.42, 0.32, x, y - 1.45, z, 20); ik.cyl(M().lightWarm, 0.38, 0.38, 0.02, x, y - 1.6, z, 20); }
-  // A showroom deck: a marked path goes out from the elevator and round the deck, past fully furnished
-  // rooms on both sides: ten big rooms against the windows and five small ones round the elevator.
-  // Everything you see is free: walk up to it and take it, as many times as you like.
+  // a strip of the walking path from (x0, z0) to (x1, z1), arrows pointing that way
+  function pathStrip(ik, x0, z0, x1, z1, w, y) {
+    const L = Math.hypot(x1 - x0, z1 - z0), dx = (x1 - x0) / L, dz = (z1 - z0) / L, nx = -dz * w / 2, nz = dx * w / 2;
+    const P = [[x0 + nx, z0 + nz, 0, 0], [x1 + nx, z1 + nz, L / 3.2, 0], [x1 - nx, z1 - nz, L / 3.2, 1], [x0 - nx, z0 - nz, 0, 1]];
+    const pos = [], uv = []; const up = (nx * (z1 - z0) - nz * (x1 - x0)) < 0; // keep the face pointing up
+    for (const i of up ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { pos.push(P[i][0], y, P[i][1]); uv.push(P[i][2], P[i][3]); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
+    if (g.attributes.normal.getY(0) < 0) { const p = g.attributes.position.array; for (let i = 0; i < p.length; i += 9) for (let c = 0; c < 3; c++) { const t = p[i + 3 + c]; p[i + 3 + c] = p[i + 6 + c]; p[i + 6 + c] = t; } const u = g.attributes.uv.array; for (let i = 0; i < u.length; i += 6) for (let c = 0; c < 2; c++) { const t = u[i + 2 + c]; u[i + 2 + c] = u[i + 4 + c]; u[i + 4 + c] = t; } g.computeVertexNormals(); }
+    ik.put(pathMaterial(), g);
+  }
+  // The path round a showroom deck: out from the elevator, then one way round a rectangle between the rooms
+  // by the windows and the rooms in the middle.
+  function pathLoop(ik, y0) {
+    const { SHAFT } = STATION, y = y0 + 0.026;
+    pathStrip(ik, 0, SHAFT + 0.5, 0, 8.2, 2.8, y);
+    pathStrip(ik, -19.6, 9.8, 18, 9.8, 3.2, y); pathStrip(ik, 18, 11.4, 18, -9.8, 3.2, y + 0.002); pathStrip(ik, 19.6, -9.8, -18, -9.8, 3.2, y); pathStrip(ik, -18, -11.4, -18, 9.8, 3.2, y + 0.002);
+  }
+  // A room: its back wall's middle at (cx, cz), opening toward f (fx, fz), W wide and D deep
+  const sroom = (cx, cz, fx, fz, W, D) => { const ry = Math.atan2(-fx, -fz); return { cx, cz, fx, fz, W, D, ry, tx: Math.cos(ry), tz: -Math.sin(ry) }; };
+  const RX = (r, v, u) => r.cx + r.fx * v + r.tx * u, RZ = (r, v, u) => r.cz + r.fz * v + r.tz * u;
+  // floor, side walls, a hanging lamp and the name over the way in
+  function roomShell(k, ik, d, r, y0, i, name, sub, floorMat) {
+    const paints = wallPaints(), col = paints[(i + d) % paints.length], H = 2.7;
+    ik.box(floorMat, r.W, 0.02, r.D, RX(r, r.D / 2, 0), y0 + 0.02, RZ(r, r.D / 2, 0), r.ry);
+    for (const s of [-1, 1]) { // a side wall on each side, set in a little so two rooms back to back don't fight
+      const u = s * (r.W / 2 - 0.05), x = RX(r, r.D / 2, u), z = RZ(r, r.D / 2, u);
+      ik.box(col, 0.07, H, r.D, x, y0 + H / 2, z, r.ry); ik.box(M().oak, 0.1, 0.05, r.D, x, y0 + H + 0.025, z, r.ry); k.col(0.12, H, r.D, x, y0 + H / 2, z, r.ry);
+    }
+    ik.box(M().oak, r.W, 0.06, 0.08, RX(r, r.D - 0.04, 0), y0 + 0.06, RZ(r, r.D - 0.04, 0), r.ry);
+    pendant(ik, RX(r, r.D * 0.55, 0), y0 + STATION.DH, RZ(r, r.D * 0.55, 0));
+    const ty = Math.atan2(r.fx, r.fz);
+    tag(d, RX(r, r.D + 0.12, 0), y0 + 3.35, RZ(r, r.D + 0.12, 0), ty, 2.2, 0.69, name, sub);
+    ik.box(M().steelDark, 2.3, 0.75, 0.04, RX(r, r.D + 0.08, 0), y0 + 3.35, RZ(r, r.D + 0.08, 0), r.ry); ik.box(M().steelDark, 0.03, 3.0, 0.03, RX(r, r.D + 0.08, 0), y0 + 5.2, RZ(r, r.D + 0.08, 0));
+  }
+  // fill a room: a back row against the back wall, a piece in the middle (on a rug), things along both sides
+  function fillRoom(k, ik, d, r, list, y0, sub) {
+    const used = new Set(), flat = list.find(id => FURN[id] && FURN[id].flat);
+    let left = 0, right = 0, first = true, n = 0; const HW = r.W / 2 - 0.45, bd = Math.min(2.6, r.D * 0.36);
+    for (let tries = 0; tries < 8 && n < 4; tries++) {
+      const side = first ? 0 : (left <= right ? -1 : 1), roomW = HW - (first ? 0 : side < 0 ? left : right) - 0.25;
+      const id = pick(list, used, first ? Math.min(4.4, 2 * HW) : roomW, bd); if (!id) break; const inf = FURN[id];
+      if (!first && inf.w > roomW) break;
+      const u = first ? 0 : side * ((side < 0 ? left : right) + 0.25 + inf.w / 2), v = 0.12 + inf.d / 2;
+      showItem(k, ik, d, id, RX(r, v, u), RZ(r, v, u), r.ry, y0, sub); n++;
+      if (first) { left = right = inf.w / 2; first = false; } else if (side < 0) left += 0.25 + inf.w; else right += 0.25 + inf.w;
+    }
+    const vc = r.D * 0.56;
+    if (flat) { placeKit(ik, furnKit(flat), RX(r, vc, 0), y0 + 0.032, RZ(r, vc, 0), r.ry); stand(d, 'f', flat, RX(r, vc + 1.2, 0), y0, RZ(r, vc + 1.2, 0), 1.2); }
+    { const id = pick(list, used, Math.min(2.4, r.W * 0.35), Math.min(1.4, r.D * 0.22)); if (id) showItem(k, ik, d, id, RX(r, vc, 0), RZ(r, vc, 0), r.ry, y0, sub); }
+    const rows = r.D > 6.5 ? [0.46, 0.76] : [0.62];
+    for (const fv of rows) for (const s of [-1, 1]) {
+      const id = pick(list, used, Math.min(1.6, r.D * 0.24), 1.0); if (!id) continue; const inf = FURN[id], u = s * (r.W / 2 - 0.2 - inf.d / 2), v = r.D * fv;
+      if (Math.abs(u) < 1.6) continue;
+      showItem(k, ik, d, id, RX(r, v, u), RZ(r, v, u), Math.atan2(s * r.tx, s * r.tz), y0, sub);
+    }
+  }
+  // the rooms of a showroom deck: five along each long wall, two on each short wall, five round the elevator
+  function showRooms() {
+    const { W2, D2 } = STATION, B = D2 - 0.4, E = W2 - 0.4, out = [];
+    for (let i = 0; i < 5; i++) { const x = -24 + i * 12; out.push(sroom(x, B, 0, -1, 12, B - 11.4)); out.push(sroom(-x, -B, 0, 1, 12, B - 11.4)); }
+    for (const z of [5.5, -5.5]) { out.push(sroom(E, -z, -1, 0, 11, E - 19.6)); out.push(sroom(-E, z, 1, 0, 11, E - 19.6)); }
+    out.push(sroom(-9.6, 0.3, 0, 1, 12.8, 7.5)); out.push(sroom(9.6, 0.3, 0, 1, 12.8, 7.5));
+    out.push(sroom(10.7, -0.3, 0, -1, 10.6, 7.5)); out.push(sroom(0, -3.1, 0, -1, 10.8, 4.7)); out.push(sroom(-10.7, -0.3, 0, -1, 10.6, 7.5));
+    return out;
+  }
+  // a wall down the middle behind the inner rooms
+  function innerWall(k, ik, y0) {
+    const H = 2.7, m = wallPaints()[4];
+    for (const s of [-1, 1]) { ik.box(m, 12.8, H, 0.12, s * 9.6, y0 + H / 2, 0, 0); k.col(12.8, H, 0.14, s * 9.6, y0 + H / 2, 0); }
+    ik.box(m, 10.8, H, 0.12, 0, y0 + H / 2, -3.05, 0); k.col(10.8, H, 0.14, 0, y0 + H / 2, -3.05);
+  }
+  // A showroom deck: a marked path goes out from the elevator and round the deck past nineteen fully
+  // furnished rooms. Everything you see is free: walk up to it and take it, as many times as you like.
   function showroom(k, ik, d, y0, sec, accent) {
-    const { R, SHAFT, DH } = STATION, items = sec.items, flat = items.find(id => FURN[id] && FURN[id].flat), paints = wallPaints(), floors = floorMats();
-    const sub = 'Free  ·  take one';
-    pathRing(ik, 9.3, 12.7, y0 + 0.025);
-    { const g = new THREE.PlaneGeometry(2.8, 9.3 - SHAFT - 0.5), uv = g.attributes.uv, ps = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, -ps.getY(i) / 3.2, (ps.getX(i) + 1.4) / 2.8);
-      ik.geo(pathMaterial(), g, 0, y0 + 0.026, (9.3 + SHAFT + 0.5) / 2, -PI / 2, 0, 0); }
-    // big rooms
-    const NO = 10, span = 2 * PI / NO, RO = 13.4, RB = R - 0.32;
-    for (let i = 0; i < NO; i++) {
-      const a = (i + 0.5) * span, aL = a - span / 2, used = new Set(), list = items.slice(i * 5 % items.length).concat(items.slice(0, i * 5 % items.length)), col = paints[(i + d) % paints.length];
-      sector(ik, floors[(i + d) % floors.length], RO, RB, aL, span, y0 + 0.03);
-      divider(k, ik, aL, RO, RB, y0, paints[(i + d - 1 + paints.length) % paints.length], col);
-      ik.box(M().oak, 0.08, 0.06, 2 * RO * Math.sin(span / 2), PX(a, RO * Math.cos(span / 2)), y0 + 0.06, PZ(a, RO * Math.cos(span / 2)), a + PI / 2);
-      // the room's name hangs over its way in
-      tag(d, PX(a, RO + 0.05), y0 + 3.35, PZ(a, RO + 0.05), a + PI, 2.2, 0.69, `${sec.show} ${i + 1}`, sec.name);
-      ik.box(M().steelDark, 2.3, 0.75, 0.04, PX(a, RO + 0.08), y0 + 3.35, PZ(a, RO + 0.08), a); ik.box(M().steelDark, 0.03, 3.0, 0.03, PX(a, RO + 0.1), y0 + 5.2, PZ(a, RO + 0.1));
-      pendant(ik, PX(a, 16.2), y0 + DH, PZ(a, 16.2));
-      if (flat) showItemFlat(ik, d, flat, a, 16.0, y0, sub);
-      // the back row against the windows: the biggest things first, out from the middle both ways
-      let left = 0, right = 0, first = true; const HW = (RB - 2.4) * Math.sin(span / 2) - 0.35;
-      for (let tries = 0; tries < 8; tries++) {
-        const side = first ? 0 : (left <= right ? -1 : 1), room = HW - (first ? 0 : side < 0 ? left : right) - 0.25;
-        const id = pick(list, used, first ? Math.min(4.4, 2 * HW) : room, 2.4); if (!id) break; const inf = FURN[id];
-        if (!first && inf.w > room) break;
-        const u = first ? 0 : side * ((side < 0 ? left : right) + 0.25 + inf.w / 2);
-        showAt(k, ik, d, id, a, RB - 0.12 - inf.d / 2, u, a, y0, sub);
-        if (first) { left = right = inf.w / 2; first = false; } else if (side < 0) left += 0.25 + inf.w; else right += 0.25 + inf.w;
-      }
-      // the middle of the room, and things standing against both side walls, turned to face the room
-      { const id = pick(list, used, 2.4, 1.4); if (id) showAt(k, ik, d, id, a, 15.3, 0, a, y0, sub); }
-      for (const [rr, mw] of [[15.0, 1.6], [16.9, 1.6]]) for (const s2 of [-1, 1]) {
-        const id = pick(list, used, mw, 1.0); if (!id) continue; const inf = FURN[id], u = s2 * (rr * Math.tan(span / 2) - 0.25 - inf.d / 2) * 0.96;
-        showAt(k, ik, d, id, a, rr, u, a + s2 * PI / 2, y0, sub);
-      }
-    }
-    // small rooms round the elevator (the path to the elevator goes between two of them)
-    const NI = 5, si = 2 * PI / 6, RI = 3.5, RF = 8.8;
-    for (let i = 0; i < NI; i++) {
-      const a = (i + 1) * si, used = new Set(), list = items.slice((i * 3 + 7) % items.length).concat(items.slice(0, (i * 3 + 7) % items.length));
-      sector(ik, floors[(i + d + 3) % floors.length], RI, RF, a - si / 2, si, y0 + 0.03);
-      divider(k, ik, a - si / 2, RI, RF, y0, paints[(i + d + 4) % paints.length], paints[(i + d + 5) % paints.length]);
-      if (i === NI - 1) divider(k, ik, a + si / 2, RI, RF, y0, paints[(i + d + 5) % paints.length], paints[(i + d + 6) % paints.length]);
-      tag(d, PX(a, RF - 0.05), y0 + 3.35, PZ(a, RF - 0.05), a, 2.2, 0.69, `${sec.show} ${NO + i + 1}`, sec.name);
-      ik.box(M().steelDark, 2.3, 0.75, 0.04, PX(a, RF - 0.08), y0 + 3.35, PZ(a, RF - 0.08), a); ik.box(M().steelDark, 0.03, 3.0, 0.03, PX(a, RF - 0.1), y0 + 5.2, PZ(a, RF - 0.1));
-      const S = [[0, 2.6, 1.7, 'b'], [-1.9, 1.3, 1.0, 7.4], [1.9, 1.3, 1.0, 7.4]];
-      for (const [u, w, dd, rr] of S) { const id = pick(list, used, w, dd); if (!id) continue; const rc = rr === 'b' ? RI + 0.6 + FURN[id].d / 2 : rr; showAt(k, ik, d, id, a, rc, u, a + PI, y0, sub); }
-    }
-    // a back wall round the elevator shaft for the small rooms
-    for (let j = 0; j < 12; j++) { const a = (j + 0.5) / 12 * PI * 2; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < PI / 6) continue; ik.box(wallPaints()[4], 1.9, 2.7, 0.1, PX(a, RI + 0.1), y0 + 1.35, PZ(a, RI + 0.1), a); }
-  }
-  // a rug (flat): lies under the room's middle, no tag post, still free to take
-  function showItemFlat(ik, d, id, a, rc, y0, sub) {
-    placeKit(ik, furnKit(id), PX(a, rc), y0 + 0.032, PZ(a, rc), a);
-    stand(d, 'f', id, PX(a, rc - 1.2), y0, PZ(a, rc - 1.2), 1.2);
-  }
-  // A building-parts showroom: eight big bays, each with one part built full size (or shrunk to fit).
-  function extShowroom(k, ik, d, y0, sec, accent) {
-    const { R, SHAFT, DH } = STATION, paints = wallPaints(), floors = floorMats(), sub = 'Free  ·  take as many as you like';
-    pathRing(ik, 9.3, 12.7, y0 + 0.025);
-    { const g = new THREE.PlaneGeometry(2.8, 9.3 - SHAFT - 0.5), uv = g.attributes.uv, ps = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, -ps.getY(i) / 3.2, (ps.getX(i) + 1.4) / 2.8);
-      ik.geo(pathMaterial(), g, 0, y0 + 0.026, (9.3 + SHAFT + 0.5) / 2, -PI / 2, 0, 0); }
-    const NO = sec.ext.length, span = 2 * PI / NO, RO = 13.0, RB = R - 0.32;
-    sec.ext.forEach((id, i) => {
-      const a = (i + 0.5) * span, aL = a - span / 2, inf = EXT[id];
-      sector(ik, M().concrete, RO, RB, aL, span, y0 + 0.03);
-      divider(k, ik, aL, RO, RB, y0, paints[(i + 5) % paints.length], paints[(i + 4) % paints.length]);
-      const sc = Math.min(1, 8.4 / inf.w, 5.8 / inf.d, 5.9 / inf.h), rc = RB - 0.3 - inf.d * sc / 2;
-      const n = ik.cols.length; placeKit(ik, Models_ext(id), PX(a, rc), y0 + 0.04, PZ(a, rc), a, sc === 1 ? undefined : sc); ik.cols.length = n;
-      if (sc === 1) { const src = Models_ext(id); const c = Math.cos(a), s2 = Math.sin(a), x = PX(a, rc), z = PZ(a, rc); for (const b of src.cols) k.cols.push({ x: x + b.x * c + b.z * s2, y: y0 + 0.04 + b.y, z: z - b.x * s2 + b.z * c, hx: b.hx, hy: b.hy, hz: b.hz, r: (b.r || 0) + a }); }
-      else if (inf.h * sc > 0.5) k.col(inf.w * sc, inf.h * sc, inf.d * sc, PX(a, rc), y0 + inf.h * sc / 2, PZ(a, rc), a);
-      const fr = RO - 0.2; stand(d, 'e', id, PX(a, fr), y0, PZ(a, fr), 2.6);
-      tag(d, PX(a, RO + 0.05), y0 + 3.35 + 0.6, PZ(a, RO + 0.05), a + PI, 2.6, 0.81, inf.name, sub);
-      ik.box(M().steelDark, 2.7, 0.87, 0.04, PX(a, RO + 0.08), y0 + 3.95, PZ(a, RO + 0.08), a); ik.box(M().steelDark, 0.03, 2.4, 0.03, PX(a, RO + 0.1), y0 + 5.6, PZ(a, RO + 0.1));
+    const items = sec.items, floors = floorMats(), sub = 'Free  ·  take one';
+    pathLoop(ik, y0); innerWall(k, ik, y0);
+    showRooms().forEach((r, i) => {
+      const off = (i * 5) % items.length, list = items.slice(off).concat(items.slice(0, off));
+      roomShell(k, ik, d, r, y0, i, `${sec.show} ${i + 1}`, sec.name, floors[(i + d) % floors.length]);
+      fillRoom(k, ik, d, r, list, y0, sub);
     });
-    // plants and benches round the elevator
-    for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * PI * 2; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.6) continue; deco(k, ik, i % 2 ? 'palm' : 'planter', PX(a, 6.5), y0 + 0.02, PZ(a, 6.5), a + PI); }
+  }
+  // A building-parts showroom: eight big bays along the long walls, each with one part built full size
+  // (or shrunk to fit), and plants in the middle.
+  function extShowroom(k, ik, d, y0, sec, accent) {
+    const { W2, D2 } = STATION, sub = 'Free  ·  take as many as you like', B = D2 - 0.4;
+    pathLoop(ik, y0);
+    const rooms = []; for (let i = 0; i < 4; i++) { const x = -22.5 + i * 15; rooms.push(sroom(x, B, 0, -1, 15, B - 11.4)); rooms.push(sroom(-x, -B, 0, 1, 15, B - 11.4)); }
+    sec.ext.forEach((id, i) => {
+      const r = rooms[i]; if (!r) return; const inf = EXT[id];
+      roomShell(k, ik, d, r, y0, i + 3, inf.name, sub, M().concrete);
+      const sc = Math.min(1, (r.W - 1.6) / inf.w, (r.D - 1.0) / inf.d, 5.9 / inf.h), v = 0.3 + inf.d * sc / 2, x = RX(r, v, 0), z = RZ(r, v, 0), src = Models_ext(id);
+      const n = ik.cols.length; placeKit(ik, src, x, y0 + 0.04, z, r.ry, sc === 1 ? undefined : sc); ik.cols.length = n;
+      if (sc === 1) { const c = Math.cos(r.ry), s2 = Math.sin(r.ry); for (const b of src.cols) k.cols.push({ x: x + b.x * c + b.z * s2, y: y0 + 0.04 + b.y, z: z - b.x * s2 + b.z * c, hx: b.hx, hy: b.hy, hz: b.hz, r: (b.r || 0) + r.ry }); }
+      else if (inf.h * sc > 0.5) k.col(inf.w * sc, inf.h * sc, inf.d * sc, x, y0 + inf.h * sc / 2, z, r.ry);
+      stand(d, 'e', id, RX(r, r.D - 0.3, 0), y0, RZ(r, r.D - 0.3, 0), 2.8);
+    });
+    for (const [x, z] of [[-26, 0], [26, 0], [-12, -4], [12, -4], [-12, 4], [12, 4]]) deco(k, ik, Math.abs(x) > 20 ? 'palm' : 'planter', x, y0 + 0.02, z, x > 0 ? -PI / 2 : PI / 2);
   }
   const extKits = {};
   const Models_ext = id => extKits[id] || (extKits[id] = (() => { const k = new Kit(); EXT[id].b(k); return k; })());
-  // The restaurant: a long food counter, tables and booths, plants
+  // The restaurant: a long food counter by the west wall, tables and chairs, booths by the windows, plants
   function restaurant(k, ik, y0, accent) {
-    const { R } = STATION;
-    for (let i = -3; i <= 3; i++) { const a = PI + i * 0.11; deco(k, ik, 'counter', PX(a, 17.6), y0 + 0.02, PZ(a, 17.6), a); if (i % 3 === 0) deco(k, ik, 'coffee', PX(a, 17.7), y0 + 0.94, PZ(a, 17.7), a); }
-    for (let i = -3; i <= 3; i++) { const a = PI + i * 0.11; ik.box(M().steel, 1.7, 0.04, 0.5, PX(a, 16.75), y0 + 0.92, PZ(a, 16.75), a); for (const u of [-0.45, 0.1, 0.55]) { ik.cyl(M().paintWhite, 0.13, 0.1, 0.04, PX(a, 16.75, u), y0 + 0.96, PZ(a, 16.75, u), 12); ik.cyl(i % 2 ? M().ceramic : M().leaf, 0.08, 0.08, 0.05, PX(a, 16.75, u), y0 + 1.0, PZ(a, 16.75, u), 10); } }
+    const { W2, D2 } = STATION, X = -W2 + 2.2;
+    for (let i = -4; i <= 4; i++) { const z = i * 1.95; deco(k, ik, 'counter', X, y0 + 0.02, z, -PI / 2); if (i % 3 === 0) deco(k, ik, 'coffee', X - 0.1, y0 + 0.94, z, -PI / 2);
+      ik.box(M().steel, 0.5, 0.04, 1.7, X + 0.85, y0 + 0.92, z); for (const u of [-0.45, 0.1, 0.55]) { ik.cyl(M().paintWhite, 0.13, 0.1, 0.04, X + 0.85, y0 + 0.96, z + u, 12); ik.cyl(i % 2 ? M().ceramic : M().leaf, 0.08, 0.08, 0.05, X + 0.85, y0 + 1.0, z + u, 10); } }
     const menu = Mats.label('RESTAURANT', 1024, 160, { bg: '#22272b', edge: '#d6a028', fg: '#ece6d4' });
-    ik.geo(menu, new THREE.PlaneGeometry(8, 1.25), PX(PI, R - 0.4), y0 + 3.6, PZ(PI, R - 0.4), 0, 0, 0);
-    for (const [r, n, off] of [[8.0, 6, 0.5], [12.6, 9, 0.2], [15.4, 8, 0.6]]) for (let i = 0; i < n; i++) {
-      const a = (i + off) / n * PI * 2, w = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(w) < 0.35 || Math.abs(Math.abs(w) - PI) < 0.75 && r > 14) continue;
-      const x = PX(a, r), z = PZ(a, r);
-      deco(k, ik, 'roundtable', x, y0 + 0.02, z, a);
+    ik.geo(menu, new THREE.PlaneGeometry(8, 1.25), -W2 + 0.4, y0 + 3.6, 0, 0, PI / 2, 0);
+    for (let x = -18; x <= 24; x += 5.5) for (let z = -13; z <= 13; z += 5.2) {
+      if (Math.abs(x) < 6 && Math.abs(z) < 6) continue; if (Math.abs(x) < 2.5 && z > 0) continue;
+      deco(k, ik, 'roundtable', x, y0 + 0.02, z, 0);
       for (let c = 0; c < 4; c++) { const b = c / 4 * PI * 2 + 0.4; deco(k, ik, 'chair', x + Math.sin(b) * 0.95, y0 + 0.02, z + Math.cos(b) * 0.95, b); }
     }
-    for (let i = 0; i < 10; i++) { const a = (i + 0.5) / 10 * PI * 2, w = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(Math.abs(w) - PI) < 0.8) continue; deco(k, ik, 'booth', PX(a, R - 1.4), y0 + 0.02, PZ(a, R - 1.4), a); }
-    for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + 0.3; deco(k, ik, 'plant', PX(a, 4.4), y0 + 0.02, PZ(a, 4.4), a); }
+    for (let x = -16; x <= 24; x += 4) for (const s of [-1, 1]) deco(k, ik, 'booth', x, y0 + 0.02, s * (D2 - 1.4), s > 0 ? 0 : PI);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + 0.3; deco(k, ik, 'plant', Math.sin(a) * 4.4, y0 + 0.02, Math.cos(a) * 4.4, a); }
   }
 
   // ---------- supermarket fittings ----------
@@ -833,14 +848,12 @@ const Models = (() => {
     const [x, z] = P(0, 0); k.col(L + 0.1, 2.5, 1.3, x, y0 + 1.25, z, ry);
   }
   // A market hall deck: rows of shelving across the floor, a wide middle aisle to the elevator and tall
-  // racking round the walls. Every bay shows one thing with its name over it; take as many as you like.
+  // racking on the end walls. Every bay shows one thing with its name over it; take as many as you like.
   function supermarket(k, ik, d, y0, sec, accent) {
-    const r = Tex.rng(d * 31 + 7), BW = 2.6, ROWS = [4.6, 8.9, 13.1], REACH = 15.0, GAP = 2.7;
+    const { W2, D2 } = STATION, r = Tex.rng(d * 31 + 7), BW = 2.6, ROWS = [4.6, 8.9, 13.1], GAP = 2.7, n = Math.floor((W2 - 8 - GAP) / BW);
     let aisle = 0;
     for (const sz of [-1, 1]) for (const zr of ROWS) for (const sx of [-1, 1]) {
-      const z = sz * zr, far = Math.sqrt(Math.max(0, REACH * REACH - (zr + 0.65) * (zr + 0.65)));
-      const n = Math.floor((far - GAP) / BW); if (n < 1) continue;
-      const L = n * BW, cx = sx * (GAP + L / 2);
+      const z = sz * zr, L = n * BW, cx = sx * (GAP + L / 2);
       gondola(k, ik, L, cx, y0, z, 0, accent, r);
       for (let i = 0; i < n; i++) for (const f of [-1, 1]) {
         const bx = cx - L / 2 + BW * (i + 0.5), bz = z + f * 0.65, id = sec.market[(aisle * 7 + i * 2 + (f > 0)) % sec.market.length], inf = FURN[id];
@@ -851,18 +864,16 @@ const Models = (() => {
       }
       aisle++;
     }
-    // pallet racking against the solid wall panels
-    const SEG = 24;
-    for (let j = 0; j < SEG; j += 2) {
-      const a = j / SEG * PI * 2, rr = STATION.R - 1.0, L = 4.4, ry = a + PI / 2, c = Math.cos(ry), s = Math.sin(ry), cx = Math.sin(a) * rr, cz = Math.cos(a) * rr;
-      const B = (m, w, h, dd, lx, y, lz) => ik.box(m, w, h, dd, cx + lx * c + lz * s, y, cz - lx * s + lz * c, ry);
+    // pallet racking along the two end walls
+    for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) {
+      const cz = -13.75 + i * 5.5, cx = sx * (W2 - 1.0), ry = PI / 2, L = 4.8;
+      const B = (m, w, h, dd, lx, y, lz) => ik.box(m, w, h, dd, cx + lz * sx, y, cz - lx * sx, ry);
       for (const x of [-L / 2, L / 2]) for (const z of [-0.5, 0.5]) B(M().rackBlue, 0.09, 4.7, 0.09, x, y0 + 2.35, z);
       for (const y of [0.15, 1.75, 3.35]) { for (const z of [-0.5, 0.5]) B(M().rackOrange, L, 0.14, 0.07, 0, y0 + y, z); B(M().pine, L - 0.2, 0.06, 1.0, 0, y0 + y + 0.1, 0);
         let x = -L / 2 + 0.15; while (x < L / 2 - 0.5) { const w = 0.5 + r() * 0.6, h = 0.4 + r() * 0.9; if (x + w > L / 2 - 0.1) break; B(boxMats()[(r() * 4) | 0], w, h, 0.85, x + w / 2, y0 + y + 0.13 + h / 2, 0); x += w + 0.06; } }
-      k.col(L, 4.7, 1.2, cx, y0 + 2.35, cz, ry);
+      k.col(1.2, 4.7, L, cx, y0 + 2.35, cz);
     }
-    // bright strip lights over the aisles
-    for (const zr of [0, 6.75, 11.0]) for (const sz of zr ? [-1, 1] : [1]) for (const sx of [-1, 1]) ik.box(M().lightWarm, 9, 0.05, 0.25, sx * 8.5, y0 + DHs() - 0.45, sz * zr + (zr ? 0 : 0), 0);
+    for (const zr of [0, 6.75, 11.0]) for (const sz of zr ? [-1, 1] : [1]) for (const sx of [-1, 1]) ik.box(M().lightWarm, 12, 0.05, 0.25, sx * 11, y0 + STATION.DH - 0.45, sz * zr, 0);
   }
   const DHs = () => STATION.DH;
   function checkout(k, ik, x, z, a, accent) {
@@ -877,35 +888,31 @@ const Models = (() => {
     for (const lx of [-0.27, 0.27]) { B(M().chrome, 0.02, 0.5, 0.8, lx, 0.7, 0); B(M().black, 0.05, 0.1, 0.1, lx, 0.05, -0.3); B(M().black, 0.05, 0.1, 0.1, lx, 0.05, 0.3); B(M().chrome, 0.02, 0.6, 0.02, lx, 0.3, 0.33); }
     B(M().chrome, 0.56, 0.02, 0.8, 0, 0.46, 0); B(M().chrome, 0.56, 0.5, 0.02, 0, 0.7, -0.4); B(M().chrome, 0.56, 0.5, 0.02, 0, 0.7, 0.4); B(M().hullRed, 0.6, 0.04, 0.04, 0, 1.05, 0.45);
   }
-  // the top deck: glass all round under a glass dome, benches and telescopes; the spire rises from the dome
+  // the top deck: glass all round under a flat glass roof on a frame, benches and telescopes; a spire on top
   function observation(k, ik, y0) {
-    const { R, DH, SHAFT } = STATION, top = y0 + DH;
-    k.geo(M().glass, new THREE.SphereGeometry(R + 0.5, 48, 14, 0, PI * 2, 0, PI / 2), 0, top, 0, 0, 0, 0, 1, 0.42, 1);
-    for (let i = 0; i < 12; i++) k.geo(M().steelDark, new THREE.TorusGeometry(R + 0.52, 0.12, 5, 40, PI / 2), 0, top, 0, 0, i * PI / 6, 0, 1, 0.42, 1);
-    k.geo(M().hullDark, new THREE.CylinderGeometry(R + 0.8, R + 0.8, 0.6, 64, 1, true), 0, top + 0.1, 0);
-    k.col(2 * R, 1, 2 * R, 0, top + 0.5, 0); k.col(2 * R, 1, 2 * R, 0, top + 0.5, 0, PI / 4);
-    // the shaft's cap and the spire on top of the dome
+    const { W2, D2, DH, SHAFT } = STATION, top = y0 + DH;
+    k.box(M().glass, 2 * W2, 0.06, 2 * D2, 0, top, 0);
+    for (let x = -W2; x <= W2 + 0.01; x += 6) k.box(M().steelDark, 0.25, 0.3, 2 * D2, x, top + 0.1, 0);
+    for (let z = -D2; z <= D2 + 0.01; z += 5) k.box(M().steelDark, 2 * W2, 0.3, 0.25, 0, top + 0.1, z);
+    k.box(M().hullDark, 2 * W2 + 1.6, 0.6, 2 * D2 + 1.6, 0, top + 0.1, 0); k.col(2 * W2, 1, 2 * D2, 0, top + 0.5, 0);
     k.cyl(M().hullDark, SHAFT + 0.3, SHAFT + 0.3, 0.5, 0, top - 0.25, 0, 32);
-    k.cyl(M().hullDark, 2.6, 3.6, 2.4, 0, top + R * 0.42 + 0.8, 0, 24); k.cyl(M().steel, 0.2, 0.32, 22, 0, top + R * 0.42 + 12, 0, 10); k.box(M().lightRed, 0.45, 0.45, 0.45, 0, top + R * 0.42 + 23.2, 0);
+    k.cyl(M().hullDark, 2.6, 3.6, 2.4, 0, top + 1.6, 0, 24); k.cyl(M().steel, 0.2, 0.32, 22, 0, top + 13, 0, 10); k.box(M().lightRed, 0.45, 0.45, 0.45, 0, top + 24.2, 0);
     benches(k, ik, y0);
   }
   // benches, telescopes and palms on a glass deck
   function benches(k, ik, y0) {
-    const { R } = STATION;
-    for (let i = 0; i < 8; i++) {
-      const a = (i + 0.5) / 8 * PI * 2; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.3) continue;
-      const bx = Math.sin(a) * 11, bz = Math.cos(a) * 11;
-      ik.box(M().oak, 3.0, 0.1, 0.8, bx, y0 + 0.48, bz, a); for (const s of [-1, 1]) ik.box(M().steelDark, 0.12, 0.46, 0.6, bx + Math.cos(a) * s * 1.3, y0 + 0.23, bz - Math.sin(a) * s * 1.3, a); k.col(3.0, 0.53, 0.8, bx, y0 + 0.27, bz, a);
-      const tx = Math.sin(a + 0.2) * 17, tz = Math.cos(a + 0.2) * 17;
+    const { W2, D2 } = STATION;
+    for (const s of [-1, 1]) for (let x = -20; x <= 20; x += 10) {
+      if (s > 0 && Math.abs(x) < 3) continue;
+      const bz = s * 12, a = s > 0 ? 0 : PI;
+      ik.box(M().oak, 3.0, 0.1, 0.8, x, y0 + 0.48, bz, a); for (const e of [-1, 1]) ik.box(M().steelDark, 0.12, 0.46, 0.6, x + e * 1.3, y0 + 0.23, bz, a); k.col(3.0, 0.53, 0.8, x, y0 + 0.27, bz, a);
+      const tx = x + 2.5, tz = s * (D2 - 2.2);
       for (let j = 0; j < 3; j++) { const b = j / 3 * PI * 2; ik.geo(M().steelDark, new THREE.BoxGeometry(0.05, 1.3, 0.05), tx + Math.sin(b) * 0.25, y0 + 0.6, tz + Math.cos(b) * 0.25, Math.cos(b) * 0.3, 0, -Math.sin(b) * 0.3); }
       ik.geo(M().paintWhite, new THREE.CylinderGeometry(0.12, 0.09, 1.2, 16), tx, y0 + 1.4, tz, 0.9, a, 0); k.col(0.6, 1.6, 0.6, tx, y0 + 0.8, tz);
     }
-    for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + 0.26; placeKit(ik, furnKit('palm'), Math.sin(a) * 6.5, y0 + 0.02, Math.cos(a) * 6.5, a); k.col(0.8, 2, 0.8, Math.sin(a) * 6.5, y0 + 1, Math.cos(a) * 6.5); }
+    for (const [x, z] of [[-6, -5], [6, -5], [-12, 0], [12, 0], [-24, 0], [24, 0]]) { placeKit(ik, furnKit('palm'), x, y0 + 0.02, z, 0); k.col(0.8, 2, 0.8, x, y0 + 1, z); }
     ik.cols.length = 0;
-    for (let i = 0; i < 24; i++) { const a = i / 24 * PI * 2; ik.box(M().lightCool, 0.5, 0.05, 0.1, Math.sin(a) * (R - 0.7), y0 + 0.62, Math.cos(a) * (R - 0.7), a); }
   }
-
-  // a walkway truss from radius r0 to r1 along angle a about (ox, oz), deck top at y = -0.4
   function truss(k, ox, oz, a, r0, r1) {
     const L = r1 - r0, cx = ox + Math.sin(a) * (r0 + L / 2), cz = oz + Math.cos(a) * (r0 + L / 2);
     for (const sx of [-1, 1]) for (const yy of [-0.4, -2.4]) k.box(M().steelDark, 0.25, 0.25, L, cx + Math.cos(a) * sx * 1.4, yy, cz - Math.sin(a) * sx * 1.4, a);
@@ -930,7 +937,7 @@ const Models = (() => {
     return laneMat = new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
   }
   function highway(HZ, R0) {
-    const k = new Kit(), { W, LANE, Y, FAR, JR } = HW, SR = STATION.R + 5.2;
+    const k = new Kit(), { W, LANE, Y, FAR, JR } = HW, SR = STATION.D2 + 5.2;
     const toStation = Mats.label('SUPPLY STATION', 1024, 160, { bg: '#1d4f8c', edge: '#ffffff', fg: '#ffffff' });
     const toHomes = Mats.label('HOME DECKS', 1024, 160, { bg: '#2d6a3a', edge: '#ffffff', fg: '#ffffff' });
     const pieces = [[-FAR, -SR], [SR, HZ - JR], [HZ + JR, FAR]];
@@ -946,6 +953,14 @@ const Models = (() => {
         k.box(M().hull, 0.4, 1.1, L, sx * (W / 2 - 0.2), Y + 0.55, cz, 0, true); k.box(M().lightCool, 0.06, 0.08, L, sx * (W / 2 - 0.42), Y + 0.9, cz);
         k.box(M().hullDark, 0.5, 0.14, L, sx * (W / 2 - 0.2), Y + 1.15, cz);
       }
+      // tall glass walls on both edges and down the middle, so the fast lanes keep you on them
+      for (const sx of [-1, 1]) {
+        const wx = sx * (W / 2 - 0.2); k.box(M().glass, 0.06, 4.2, L, wx, Y + 3.3, cz); k.col(0.5, 4.2, L, wx, Y + 3.3, cz);
+        k.box(M().steelDark, 0.22, 0.16, L, wx, Y + 5.42, cz); k.box(M().lightCool, 0.08, 0.06, L, wx - sx * 0.12, Y + 5.36, cz);
+        for (let z = z0 + 4; z < z1; z += 8) k.box(M().steelDark, 0.16, 4.3, 0.16, wx, Y + 3.3, z);
+      }
+      k.box(M().glass, 0.05, 3.0, L, 0, Y + 1.6, cz); k.col(0.3, 3.0, L, 0, Y + 1.6, cz); k.box(M().steelDark, 0.14, 0.12, L, 0, Y + 3.12, cz); k.box(M().paintYellow, 0.18, 0.3, L, 0, Y + 0.15, cz);
+      for (let z = z0 + 4; z < z1; z += 8) k.box(M().steelDark, 0.12, 3.1, 0.12, 0, Y + 1.6, z);
       for (let z = z0 + 2; z < z1; z += 4) k.box(M().paintYellow, 0.16, 0.025, 2, 0, Y + 0.025, z); // the centre line
       for (let z = z0 + 10; z < z1; z += 20) for (const sx of [-1, 1]) k.box(M().lightAmber, 0.25, 0.25, 0.25, sx * (W / 2 + 0.2), Y - 0.3, z);
       // underside ribs

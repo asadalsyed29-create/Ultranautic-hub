@@ -78,9 +78,9 @@ const Gulper = (() => {
     };
     MAT = {
       time, skin,
-      flesh: new THREE.MeshStandardMaterial({ color: 0x0a0103, roughness: 0.3, metalness: 0, emissive: new THREE.Color(0x1a0306), emissiveIntensity: 0.3 }),
+      flesh: new THREE.MeshStandardMaterial({ color: 0x0a0103, roughness: 0.55, metalness: 0, emissive: new THREE.Color(0x1a0306), emissiveIntensity: 0.3 }),
       pouch: new THREE.MeshStandardMaterial({ map: t.pouch, roughness: 0.4, color: 0x6a6070, emissive: new THREE.Color(0x0a0104), emissiveIntensity: 0.0 }),
-      pouchIn: new THREE.MeshStandardMaterial({ color: 0x0c0203, roughness: 0.25, emissive: new THREE.Color(0x2a0408), emissiveIntensity: 0.35, side: THREE.BackSide }),
+      pouchIn: new THREE.MeshStandardMaterial({ color: 0x0a0203, roughness: 0.6, emissive: new THREE.Color(0x160205), emissiveIntensity: 0.25, side: THREE.BackSide }),
       tooth: new THREE.MeshStandardMaterial({ color: 0x5a6268, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.85 }),
       bone: new THREE.MeshStandardMaterial({ map: t.skin, roughness: 0.4, color: 0x9098a8 }),
       eye: new THREE.MeshStandardMaterial({ color: 0x05070a, roughness: 0.04, metalness: 0.3 }),
@@ -122,8 +122,17 @@ const Gulper = (() => {
       }
       top.push(rt); pal.push(rp);
     }
-    const topM = new THREE.Mesh(loft(top, 1.6, true), Mt.skin); topM.castShadow = true; g.add(topM);
-    const palM = new THREE.Mesh(loft(pal, 1, true), Mt.flesh); g.add(palM);
+    // the skull's skin faces out and the palate faces down into the mouth (both were turned inside out,
+    // which let you see into the head)
+    const topM = new THREE.Mesh(loft(top, 1.6, false), Mt.skin); topM.castShadow = true; g.add(topM);
+    const palM = new THREE.Mesh(loft(pal, 1, false), Mt.flesh); g.add(palM);
+    // close the back of the skull where it meets the body, and the tip of the snout
+    for (const [i, zc] of [[0, 1], [NU, -1]]) {
+      const ring = top[i].concat(pal[i].slice().reverse()), c = V(0, hy(i / NU) + hh(i / NU) * 0.3, zAt(i / NU)), pos = [];
+      for (let j = 0; j < ring.length; j++) { const a2 = ring[j], b2 = ring[(j + 1) % ring.length]; if (zc > 0) pos.push(c.x, c.y, c.z, a2.x, a2.y, a2.z, b2.x, b2.y, b2.z); else pos.push(c.x, c.y, c.z, b2.x, b2.y, b2.z, a2.x, a2.y, a2.z); }
+      const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); cg.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); cg.computeVertexNormals();
+      const cap = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ color: 0x0b1020, roughness: 0.5, side: THREE.DoubleSide })); g.add(cap);
+    }
     // a hood behind the skull where it meets the body
     // eyes, small and pale, close to the snout, with a short trail of light organs behind
     for (const s of [-1, 1]) {
@@ -210,7 +219,7 @@ const Gulper = (() => {
     const jawPivot = new THREE.Group(); jawPivot.position.set(0, -0.15, 0.6); head.add(jawPivot);
     const jaw = jawParts(Mt); jaw.g.position.z = -0.6; jawPivot.add(jaw.g);
     const glow = new THREE.PointLight(0x7fe8ff, 0, 70, 2); glow.position.set(0, 4, -4); head.add(glow);
-    const maw = new THREE.PointLight(0xff3050, 0, 18, 2); maw.position.set(0, -2.5, -6); head.add(maw);
+    const maw = new THREE.PointLight(0xa01828, 0, 16, 2); maw.position.set(0, -2.5, -6); head.add(maw);
 
     // path the body follows
     const trail = []; for (let i = 0; i < N * SUB; i++) trail.push(V(0, 300, i * segLen / SUB));
@@ -231,7 +240,7 @@ const Gulper = (() => {
       head.position.addScaledVector(Y, Math.sin(t * 1.3) * 0.15);
       jawPivot.rotation.x = -openS * 0.62;
       jaw.shape(openS, t);
-      Mt.pouch.emissiveIntensity = openS * 0.6; maw.intensity = openS * 2.5;
+      Mt.pouch.emissiveIntensity = openS * 0.6; maw.intensity = openS * 1.1;
       Mt.time.value = t;
       // body frames, carried down the body so it never twists
       let pS = X, pN = Y;
