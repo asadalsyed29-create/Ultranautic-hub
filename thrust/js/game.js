@@ -614,6 +614,7 @@
     openPanel('paintPanel');
   }
   $('setBtn').onclick = () => { $('saveState').textContent = Save.status; $('musicVol').value = Sound.vol.music; $('sfxVol').value = Sound.vol.sfx; $('qRow').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.q === settings.q)); openPanel('setPanel'); };
+  $('lagBtn').classList.toggle('hidden', !OWNER); $('lagBtn').onclick = () => lagTest();
   $('qRow').querySelectorAll('button').forEach(b => b.onclick = () => { settings.q = b.dataset.q; saveSettings(); $('qNote').textContent = 'Restart the game to use the new graphics setting.'; $('qRow').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
   $('musicVol').oninput = e => Sound.set({ music: +e.target.value }); $('sfxVol').oninput = e => Sound.set({ sfx: +e.target.value });
   $('howBtn').onclick = () => openPanel('howPanel'); $('howBtn2').onclick = () => openPanel('howPanel');
@@ -679,9 +680,48 @@
 
   // ---------- main loop ----------
   let last = performance.now();
+  // ---------- the owner's lag test (Settings): frames a second with one thing taken away at a time ----------
+  let lagSkip = false, lagOn = false;
+  async function lagTest() {
+    if (lagOn || !me) return; lagOn = true; closePanels();
+    const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:50%;top:40px;transform:translateX(-50%);z-index:9998;font:12px/1.4 monospace;color:#fff;background:rgba(0,0,0,.8);padding:6px 10px;white-space:pre;pointer-events:auto;max-height:80vh;overflow:auto';
+    document.body.appendChild(box); const lines = [];
+    const fps = async () => { await new Promise(r => setTimeout(r, 700)); let n = 0; const t0 = performance.now(); while (performance.now() - t0 < 1800) { await new Promise(r => requestAnimationFrame(r)); n++; } return n / ((performance.now() - t0) / 1000); };
+    const Zg = Kit.zones[zone].g, kind = o => o.geometry && o.geometry.attributes.splat ? 'ground' : o.isMesh && o.material && o.material.vertexColors && o.geometry.attributes.color ? 'sea' : o.isSprite || (o.geometry && o.geometry.type === 'SphereGeometry' && o.geometry.parameters.radius >= 800) ? 'sky' : 'stuff';
+    const parts = { ground: [], sea: [], sky: [], stuff: [] };
+    for (const c of Zg.children) { let k = kind(c); if (c.isGroup && c.children.length && c.children.every(x => x.isSprite)) k = 'sky'; parts[k].push(c); }
+    const vis = (L, on) => L.forEach(o => o.visible = on);
+    const dropM = dropMeshes[zone], npcs = npcObjs.filter(n => n.n.zone === zone).map(n => n.B.root);
+    const pr = renderer.getPixelRatio();
+    const tests = [
+      ['Everything', () => { }, () => { }],
+      ['No shadows', () => { sun.castShadow = false; }, () => { sun.castShadow = settings.q !== 'low'; }],
+      ['Half sharpness', () => renderer.setPixelRatio(pr * 0.5), () => renderer.setPixelRatio(pr)],
+      ['No buildings + scenery', () => vis(parts.stuff, false), () => vis(parts.stuff, true)],
+      ['No ground', () => vis(parts.ground, false), () => vis(parts.ground, true)],
+      ['No sea', () => vis(parts.sea, false), () => vis(parts.sea, true)],
+      ['No sky + clouds', () => vis(parts.sky, false), () => vis(parts.sky, true)],
+      ['No fuel drops', () => { if (dropM) dropM.visible = false; }, () => { if (dropM) dropM.visible = true; }],
+      ['No townsfolk', () => vis(npcs, false), () => vis(npcs, true)],
+      ['No game code (draw only)', () => { lagSkip = true; }, () => { lagSkip = false; }],
+      ['Only your robot', () => { Zg.visible = false; }, () => { Zg.visible = true; }]
+    ];
+    const head = `Lag test, stand still (about ${tests.length * 2.5 | 0} s)\n${renderer.domElement.width}x${renderer.domElement.height} at ${pr.toFixed(2)}x, graphics ${settings.q}\n`;
+    let base = 0;
+    for (const [name, off, on] of tests) {
+      box.textContent = head + lines.join('\n') + '\n' + name + ' ...';
+      off(); let f = 0; try { f = await fps(); } finally { on(); }
+      if (!base) base = f;
+      lines.push(name.padEnd(26) + f.toFixed(1).padStart(5) + ' fps' + (base && name !== 'Everything' ? '  (' + (f >= base ? '+' : '') + Math.round((f / base - 1) * 100) + '%)' : ''));
+    }
+    box.textContent = head + lines.join('\n') + '\n\nThe biggest + is what costs the most. Tap to close.';
+    box.onclick = () => box.remove();
+    try { fetch('../api/move/log?c=7a1e0c4b9d2f4e6a8b3c5d7e9f1a2b3c', { method: 'POST', body: JSON.stringify({ kind: 'thrust-lagtest', ua: navigator.userAgent, who: account && account.name, zone, text: head + lines.join('\n') }), keepalive: true }).catch(() => { }); } catch (e) { }
+    lagOn = false;
+  }
   function frame() {
     requestAnimationFrame(frame); const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
-    if (mode === 'menu' || !me) { renderer.render(scene, camera); return; }
+    if (mode === 'menu' || !me || lagSkip) { renderer.render(scene, camera); return; }
     // 2 physics steps per frame keeps fast dashes from passing through thin things
     Phys.moveAll(T, p);
     const sub = 2; for (let i = 0; i < sub; i++) stepPlayer(dt / sub);
@@ -716,5 +756,5 @@
   })();
   frame();
   addEventListener('pointerdown', () => Sound.start(), { once: true });
-  if (TEST) window.__t = { p, get S() { return S; }, get W() { return W; }, get WD() { return WD; }, get zone() { return zone; }, set mode(v) { mode = v; }, get mode() { return mode; }, cam, camera, renderer, scene, keys, joy, goZone, enterArea, area, startWorld, refreshWorldState, get npcObjs() { return npcObjs; }, get itemObjs() { return itemObjs; }, get plantObjs() { return plantObjs; }, get coreObjs() { return coreObjs; }, get race() { return race; }, startRace, frame: () => { }, applyZone, me: () => me, Phys, travel, openShip, openFaces, openPaint, talkTo, doAction, nearAction, addFuel };
+  if (TEST) window.__t = { p, get S() { return S; }, get W() { return W; }, get WD() { return WD; }, get zone() { return zone; }, set mode(v) { mode = v; }, get mode() { return mode; }, cam, camera, renderer, scene, keys, joy, goZone, enterArea, area, startWorld, refreshWorldState, lagTest, get npcObjs() { return npcObjs; }, get itemObjs() { return itemObjs; }, get plantObjs() { return plantObjs; }, get coreObjs() { return coreObjs; }, get race() { return race; }, startRace, frame: () => { }, applyZone, me: () => me, Phys, travel, openShip, openFaces, openPaint, talkTo, doAction, nearAction, addFuel };
 })();

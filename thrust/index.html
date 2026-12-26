@@ -67,6 +67,7 @@
     <label>Sounds <input type="range" id="sfxVol" min="0" max="1" step="0.05"></label>
     <p class="hint">Progress: <span id="saveState"></span></p>
     <p class="hint">Music is played on real recorded instruments; sound effects are real recordings.</p>
+    <button id="lagBtn" class="full hidden">Lag test (about 25 s, stand still)</button>
     <button id="restartBtn" class="full">Start the whole game again</button>
   </div>
   <div id="howPanel" class="panel hidden">
@@ -100,7 +101,7 @@
 <script src="js/world1.js?v=2"></script>
 <script src="js/world2.js?v=2"></script>
 <script src="js/sound.js?v=1"></script>
-<script src="js/game.js?v=8"></script>
+<script src="js/game.js?v=9"></script>
 <script>if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>
