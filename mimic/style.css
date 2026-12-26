@@ -103,3 +103,5 @@ body:not(.phone) #jumpBtn { display: none; }
 .look { display: flex; gap: 12px; align-items: center; }
 .look canvas { width: 64px; height: 64px; flex: none; }
 @media (max-height: 420px) { #menu .box { padding: 10px 12px; gap: 5px; } #menu h1 { font-size: 20px; } #menu .sub { font-size: 13px; } .panel { top: 46px; } #shipBtns #thrustBtn { width: 90px; height: 90px; } #jumpBtn { width: 76px; height: 76px; } }
+#goal { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; color: #ffd9a0; font-size: 12px; font-weight: 600; text-shadow: 0 1px 2px #000, 0 0 3px #000; white-space: nowrap; }
+#goalArrow { width: 0; height: 0; border-left: 10px solid transparent; border-right: 10px solid transparent; border-bottom: 20px solid #ffd9a0; filter: drop-shadow(0 0 2px #000); }

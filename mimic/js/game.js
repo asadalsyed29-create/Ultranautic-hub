@@ -152,7 +152,7 @@
   }
   const fwdOf = (q, out = V()) => out.set(0, 0, -1).applyQuaternion(q), upOf = (q, out = V()) => out.set(0, 1, 0).applyQuaternion(q), rightOf = (q, out = V()) => out.set(1, 0, 0).applyQuaternion(q);
   function stepShip(dt) {
-    const U = ups(), vmax = U.engine ? 165 : 110, acc = U.engine ? 46 : 32;
+    const U = ups(), vmax = U.engine ? 240 : 170, acc = U.engine ? 90 : 62;
     let ix = 0, iy = 0;
     ix += joy.x; iy += joy.y; if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1; if (keys.ArrowUp) iy -= 1; if (keys.ArrowDown) iy += 1;
     const thrust = (thrustHeld || keys.KeyW || keys.ShiftLeft), brake = brakeHeld || keys.KeyS;
@@ -165,6 +165,7 @@
     }
     // steer: the stick turns and tilts the nose; the ship rolls a little into turns
     const inv = settings.inv ? -1 : 1;
+    if (!drag && (Math.abs(ix) > 0.08 || Math.abs(iy) > 0.08)) { const k = Math.min(1, dt * 2.5); shipCam.yaw -= shipCam.yaw * k; shipCam.pitch += (0.18 - shipCam.pitch) * k; }
     tq.setFromAxisAngle(V(0, 1, 0), -ix * 1.25 * dt); ship.q.multiply(tq);
     tq.setFromAxisAngle(V(1, 0, 0), -iy * inv * 1.0 * dt); ship.q.multiply(tq);
     const f = fwdOf(ship.q);
@@ -236,6 +237,7 @@
     // move relative to the camera
     let ix = 0, iz = 0; if (!panelOpen()) { if (keys.KeyW || keys.ArrowUp) iz -= 1; if (keys.KeyS || keys.ArrowDown) iz += 1; if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1; ix += joy.x; iz += joy.y; }
     const il = Math.hypot(ix, iz); if (il > 1) { ix /= il; iz /= il; }
+    if (!drag && Math.abs(ix) > 0.08) cam.yaw -= ix * dt * 1.7 * (iz > 0.3 ? -1 : 1);
     // keep the camera's forward lying on the ground as you walk round the planet
     me.camF.addScaledVector(up, -me.camF.dot(up)); if (me.camF.lengthSq() < 1e-4) me.camF.copy(V(1, 0, 0)).addScaledVector(up, -up.x); me.camF.normalize();
     const fwd = me.camF.clone().applyAxisAngle(up, cam.yaw), right = fwd.clone().cross(up).normalize();
@@ -532,6 +534,24 @@
       ar.classList.remove('hidden'); ar.style.left = (cx - 11) + 'px'; ar.style.top = (cy - 11) + 'px'; ar.style.transform = `rotate(${PI / 2 - a}rad)`;
     } else ar.classList.add('hidden');
   }
+  // on a mimic: point the way round the back, to the next seal and then the hatch
+  function paintGoal() {
+    const el = $('goal'), P = me.P;
+    if (mode !== 'foot' || !P || !P.def.mimic || P.tamed || me.inside || !(S.known[P.def.id] === 'mimic' || ups().scanner)) { el.classList.add('hidden'); return; }
+    const hatchL = V(0, -P.ground(V(0, -1, 0)), 0); let goal = hatchL, name = P.hatchOpen > 0.85 ? 'Hatch (open): drop in' : 'Hatch';
+    const left = P.seals.filter(s => !s.cut);
+    if (left.length && P.hatchOpen < 0.85) { let best = null, bd = 1e9; for (const s of left) { const d = s.pos.distanceTo(me.p); if (d < bd) { bd = d; best = s; } } goal = best.pos; name = 'Seal (' + left.length + ' left)'; }
+    const dist = goal.distanceTo(me.p);
+    if (dist < 4) { el.classList.add('hidden'); return; }
+    el.classList.remove('hidden');
+    const up = me.p.clone().normalize(), t = goal.clone().sub(me.p); t.addScaledVector(up, -t.dot(up)); if (t.lengthSq() < 1e-6) t.set(1, 0, 0); t.normalize();
+    const here = toWorld(P, me.p), ahead = toWorld(P, me.p.clone().addScaledVector(t, 6));
+    const W = innerWidth, H = innerHeight, a = here.clone().project(camera), c = ahead.project(camera);
+    const ang = Math.atan2(-(c.y - a.y) * H, (c.x - a.x) * W), px = (a.x + 1) / 2 * W + Math.cos(ang) * 90, py = (1 - a.y) / 2 * H + Math.sin(ang) * 90;
+    el.style.left = px + 'px'; el.style.top = py + 'px';
+    $('goalArrow').style.transform = `rotate(${ang + PI / 2}rad)`;
+    $('goalText').textContent = name + ' · ' + fmtD(dist);
+  }
   function paintHud() {
     let place = '';
     if (mode === 'foot') place = me.inside ? 'Inside ' + me.P.def.name : 'On ' + me.P.def.name;
@@ -641,7 +661,7 @@
       dock.blink.visible = Math.sin(T * 3) > 0;
       holder.visible = mode === 'foot' || (eat && eat.who === 'foot'); seat.visible = mode !== 'foot';
       hudT += dt; if (hudT > 1 / 30) { hudT = 0; paintHud(); }
-      paintMarkers(); stepAudio();
+      paintMarkers(); paintGoal(); stepAudio();
     } else { camera.position.set(Math.cos(T * 0.04) * 900 + 300, 260, Math.sin(T * 0.04) * 900 + 1800); camera.up.set(0, 1, 0); camera.lookAt(0, 0, 0); for (const P of planets) Planets.update(P, dt, T); }
     sunSp.position.copy(camera.position).addScaledVector(sunDir, 9000); sunCore.position.copy(camera.position).addScaledVector(sunDir, 8990); sky.position.copy(camera.position);
     renderer.render(scene, camera);
