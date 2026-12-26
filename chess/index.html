@@ -1424,11 +1424,11 @@ var ICON={vars:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 var TOOLS=[['play','Play'],['any','Move anywhere'],['spawn','Spawn'],['transform','Transform'],['erase','Erase']];
 function toolbar(){var h='<button class="tb" id="tbSet">'+ICON.gear+'Settings</button><button class="tb" id="tbVar">'+ICON.vars+'Variants</button><button class="tb" id="tbNormal">Normal chess</button>';
   TOOLS.forEach(function(t){h+='<button class="tb'+(tool===t[0]?' on':'')+'" data-tool="'+t[0]+'">'+t[1]+'</button>'});
-  h+='<button class="tb'+(ON.conn?' on':'')+'" id="tbOnline">Online</button><button class="tb" id="tbMates">Checkmates</button><button class="tb" id="tbUndo">'+ICON.undo+'</button><button class="tb" id="tbRedo">'+ICON.redo+'</button><button class="tb" id="tbFlip">'+ICON.flip+'</button><button class="tb" id="tbResign">Resign</button><button class="tb" id="tbNew">'+ICON.plus+'New</button>';
+  h+='<button class="tb'+(ON.conn?' on':'')+'" id="tbOnline">Online</button><button class="tb" id="tbMates">Checkmates</button><button class="tb" id="tbUndo">'+ICON.undo+'</button><button class="tb" id="tbRedo">'+ICON.redo+'</button><button class="tb" id="tbFlip">'+ICON.flip+'</button><button class="tb" id="tbSkip">Skip turn</button><button class="tb" id="tbResign">Resign</button><button class="tb" id="tbNew">'+ICON.plus+'New</button>';
   $('tools').innerHTML=h;palette()}
 $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
   var t=b.getAttribute('data-tool');if(t&&t!=='play'&&ON.conn){toast('Sandbox tools are off in online games');return}if(t){hideInfo();tool=t;sel=-1;targets=[];toolbar();render();return}
-  switch(b.id){case 'tbSet':openSettings();break;case 'tbMates':openSettings('mates');break;case 'tbVar':openSettings('variants');break;case 'tbNormal':goNormal();break;case 'tbResign':resignMe();break;case 'tbUndo':if(GEO.on())GEO.undo();else undo();break;case 'tbRedo':if(GEO.on())GEO.redo();else redo1();break;
+  switch(b.id){case 'tbSet':openSettings();break;case 'tbMates':openSettings('mates');break;case 'tbVar':openSettings('variants');break;case 'tbNormal':goNormal();break;case 'tbResign':resignMe();break;case 'tbSkip':skipTurn();break;case 'tbUndo':if(GEO.on())GEO.undo();else undo();break;case 'tbRedo':if(GEO.on())GEO.redo();else redo1();break;
     case 'tbFlip':S.board.flip=!S.board.flip;save();render();askEval();break;
     case 'tbOnline':if(GEO.on()){toast('These boards can\'t be played online yet');break}openOnline();break;
     case 'tbNew':if(ON.conn&&!ON.host){toast('Only the player who made the game can start a new one');break}card('New game','<p>Start a new game?</p>',[['New game','',function(){if(GEO.on())GEO.restart();else newGame2()}],['Cancel','g',null]]);break}});
@@ -3323,6 +3323,11 @@ function vCard(id){return '<button class="mate'+(S.board.start==='variant'&&S.va
 function vMore(key,left){return left>0?'<button class="btn" data-vmore="'+key+'" style="width:100%;margin:6px 0 14px">Show more ('+left+' left)</button>':''}
 function vChipRow(key,list,cur,all){var c='<div class="vcats"><button data-vf="'+key+':" class="'+(!cur?'on':'')+'">'+all+'</button>';list.forEach(function(x){c+='<button data-vf="'+key+':'+esc(x)+'" class="'+(cur===x?'on':'')+'">'+esc(x)+'</button>'});return c+'</div>'}
 function vMixAt(i){var NS=VSHAPES.length,NR=VRULES.length-1;return VSHAPES[(i*7919+13)%NS].k+'.'+VARMIES[(i*31+5)%VARMIES.length].k+'.'+VRULES[1+(i*104729+7)%NR].k}
+function skipTurn(){if(GEO.on()){toast('Skip turn is not in this board yet');return}if(over){toast('This game is already over');return}
+  if(ON.conn?G.turn!==ON.me:isBotTurn()){toast('Wait for your turn');return}
+  if(G.rules.check&&inCheck(G,G.turn)){toast("You can't skip while you're in check");return}
+  hideInfo();hideWarn();sel=-1;targets=[];redo=[];hist.push(snapshot());var s=G.turn;G.turn=-s;G.ep=-1;sanList.push('--');
+  toast((s>0?'White':'Black')+' skipped a turn');render();saveGame();askEval();maybeBot();askThreat()}
 function resignMe(){if(GEO.on()){toast('Resign is not in this board yet');return}if(over){toast('This game is already over');return}
   var s=ON.conn?ON.me:(youSide()||G.turn),nm=ON.conn?netMe().name:live.you.name;
   card('Resign?','<p>'+(s>0?'Black':'White')+' wins this game.</p>',[['Resign','',function(){if(over)return;clearTimeout(botTimer);gid++;busy=false;sel=-1;targets=[];
