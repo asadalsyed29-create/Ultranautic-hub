@@ -138,7 +138,13 @@ Worlds.cove = (() => {
     // Pip's ball, up on the tall house's roof
     K.item({ id: 'ball', kind: 'ball', quest: 'pip', x: -33, y: ground(-33, -4) - 0.3 + 11.2 + 0.4, z: -4 });
     // the bay rings: a course out over the water from the beach (Coach Zip)
-    K.ringsAt('bay', [[52, 4, 64], [60, 5, 72], [70, 6, 76], [80, 5, 74], [88, 4, 66], [92, 6, 56], [90, 8, 46], [82, 7, 40], [74, 5, 44], [66, 4, 52]], { time: 50, quest: 'zip' });
+    const bay = [[52, 4, 64], [60, 5, 72], [70, 6, 76], [80, 5, 74], [88, 4, 66], [92, 6, 56], [90, 8, 46], [82, 7, 40], [74, 5, 44], [66, 4, 52]];
+    K.ringsAt('bay', bay, { time: 50, quest: 'zip' });
+    // wooden pilings between the rings to land on and jump from (the bay is too wide to cross in one hover)
+    for (let i = 0; i < bay.length; i++) {
+      const A = bay[i], B = bay[i + 1] || [54, 4, 57], mx = (A[0] + B[0]) / 2, mz = (A[2] + B[2]) / 2, g = ground(mx, mz); if (g > 0.3) continue;
+      const top = Math.max(1.2, Math.min(A[1], B[1]) - 1.7); K.cylinder(0.9, top - g, 'woodDark', mx, g, mz, { seg: 14 }); K.cylinder(1.25, 0.25, 'planks', mx, top, mz, { seg: 18 });
+    }
     // the islet off the east beach: a rock and a chip
     K.rockAt(138, 40, 1.6, 1.4); K.chip('blocky', 134, 2.6, 36);
     // a chip on the tall west house's roof terrace, and one on the cliff above the mine
@@ -155,6 +161,8 @@ Worlds.cove = (() => {
     for (const [x, y, z, w, d] of tops) { K.drop(x - w * 0.25, y + 0.9, z); K.drop(x + w * 0.25, y + 0.9, z); K.drop(x, y + 0.9, z - d * 0.25); K.drop(x, y + 0.9, z + d * 0.25); }
     K.trail([[-60, 60], [-30, 92], [0, 98], [30, 92], [60, 60], [86, 30]], 2.2); K.trail([[-86, 30], [-96, 0], [-90, -30]], 2.2);
     K.trail([[100, 30], [110, 32], [120, 34]].map(p => [p[0], 3.0, p[2] ?? p[1]]), 2.2, 0, false);
+    // stepping posts out to the islet
+    for (const x of [106, 114, 122, 130]) { const z = 30 + (x - 100) * 0.2, g = ground(x, z); if (g < 0.3) { K.cylinder(0.9, 1.4 - g, 'woodDark', x, g, z, { seg: 14 }); K.cylinder(1.25, 0.25, 'planks', x, 1.4, z, { seg: 18 }); } }
     K.circle(gx, 0, gz + 9, 4, 10, true); K.circle(0, 0, 126, 6, 12, true);
     // crates round town: dash into them for 5 drops each
     for (const [x, z] of [[-14, 14], [15, -16], [-30, 30], [30, 34], [6, 60], [-6, 76], [3, 104], [-3, 104], [52, -8], [-48, 0], [-20, -48], [24, -60]]) K.crate(x, ground(x, z), z, 5, K.rand());
@@ -328,7 +336,7 @@ Worlds.cove = (() => {
       case 'ore': return A('mine').open ? ['Three of my lads are still down there.'] : ['My mine bots got lost in the old tunnels.', 'Open the mine for 200 fuel. It\'s dark down there, so your face screen will light the way.'];
       case 'oreIn': return A('mine').done ? ['Everyone\'s home. You\'re a hero.'] : ['Find my three lost bots. Walk up to one and it\'ll follow you.', 'Bring them back here to the lift. Dash through any crates in the way.'];
       case 'pip': return G.side('pip') === 'done' ? ['Thanks for my ball!'] : G.holding('ball') ? ['My ball! You found it!'] : ['I kicked my ball way too high. It landed on the roof of the tallest house.', 'Can you get it for me? I\'ll give you something shiny.'];
-      case 'zip': return G.side('zip') === 'done' ? ['Fastest thruster on the island!'] : ['Fancy a flight? Ten rings over the bay in 50 seconds.', 'Run off the beach, jump, hover and dash. Talk to me again to start.'];
+      case 'zip': return G.side('zip') === 'done' ? ['Fastest thruster on the island!'] : ['Fancy a flight? Ten rings over the bay in 50 seconds.', 'Hop along the wooden posts between the rings: jump, hover and dash. Talk to me again to start.'];
       case 'dabble': return ['Fresh paint for your body! Pick a colour, it costs a few fuel drops.'];
       case 'lost1': case 'lost2': case 'lost3': return ['Beep! You found me! I\'ll follow you.'];
     }

@@ -275,7 +275,9 @@ const Kit = (() => {
   function trail(pts, step = 1.6, hover = 0.9, onGround = true) {
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i], b = pts[i + 1], len = Math.hypot(b[0] - a[0], (b[2] ?? b[1]) - (a[2] ?? a[1])), n = Math.max(1, Math.round(len / step));
-      for (let k = (i ? 1 : 0); k <= n; k++) { const t = k / n, x = a[0] + (b[0] - a[0]) * t, z = (a.length > 2 ? a[2] + (b[2] - a[2]) * t : a[1] + (b[1] - a[1]) * t); const y = a.length > 2 && !onGround ? a[1] + (b[1] - a[1]) * t : Phys.heightAt(x + OFF[0], z + OFF[2], Z) - OFF[1]; drop(x, y + hover, z); }
+      for (let k = (i ? 1 : 0); k <= n; k++) { const t = k / n; let x = a[0] + (b[0] - a[0]) * t, z = (a.length > 2 ? a[2] + (b[2] - a[2]) * t : a[1] + (b[1] - a[1]) * t);
+        // a trail along the ground never runs into the sea: pull a wet drop in toward the middle until it's on dry land
+        if (onGround && W.water != null) for (let g = 0; g < 60 && Phys.heightAt(x + OFF[0], z + OFF[2], Z) - OFF[1] < W.water + 0.3; g++) { const r = Math.hypot(x, z) || 1; x -= x / r; z -= z / r; } const y = a.length > 2 && !onGround ? a[1] + (b[1] - a[1]) * t : Phys.heightAt(x + OFF[0], z + OFF[2], Z) - OFF[1]; drop(x, y + hover, z); }
     }
   }
   function circle(cx, cy, cz, r, n, onGround = false) { for (let k = 0; k < n; k++) { const a = k / n * 6.28, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; const y = onGround ? Phys.heightAt(x + OFF[0], z + OFF[2], Z) - OFF[1] + 0.9 : cy; drop(x, y, z); } }
