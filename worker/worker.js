@@ -93,6 +93,13 @@ export class ModStore extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS glikes (gid TEXT, uid TEXT, at INTEGER, PRIMARY KEY (gid, uid)) WITHOUT ROWID`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS gcomments (cid TEXT PRIMARY KEY, gid TEXT, uid TEXT, by TEXT, text TEXT, at INTEGER)`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS gcomments_gid ON gcomments (gid, at)`);
+    // Browse Models: models players publish from BuildX, the mod editor or Studio Prism. Like games, they wait for
+    // Outernautica's review first. A model's data (its parts, names and code) is kept in gdata by key 'mr:<rid>' or 'm:<id>'.
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS mreqs (rid TEXT PRIMARY KEY, uid TEXT, by TEXT, model_id TEXT, name TEXT, about TEXT, thumb TEXT, parts INTEGER, scripts INTEGER, src TEXT, at INTEGER, status TEXT)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS models (id TEXT PRIMARY KEY, uid TEXT, by TEXT, name TEXT, about TEXT, thumb TEXT, parts INTEGER, scripts INTEGER, src TEXT, at INTEGER, uses INTEGER DEFAULT 0)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS mlikes (mid TEXT, uid TEXT, at INTEGER, PRIMARY KEY (mid, uid)) WITHOUT ROWID`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS mcomments (cid TEXT PRIMARY KEY, mid TEXT, uid TEXT, by TEXT, text TEXT, at INTEGER)`);
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS mcomments_mid ON mcomments (mid, at)`);
     // one test request, made once, so Outernautica can try accepting a mod
     // (bump SEED to send the test request again)
     const SEED = 'seeded2';
@@ -188,12 +195,96 @@ export class ModStore extends DurableObject {
     return json({ error: 'Not found' }, 404);
   }
 
+  // everything about Browse Models: /api/mods/models/...
+  async models(req, u, path, b, uid, by, owner) {
+    const [, what, id] = path, G = 'id, uid, by, name, about, thumb, parts, scripts, src, at, uses';
+    const LC = `(SELECT COUNT(*) FROM mlikes WHERE mid = models.id) AS likes, (SELECT COUNT(*) FROM mcomments WHERE mid = models.id) AS comments`;
+    const gone = () => json({ error: 'That model is not in Browse Models any more.' }, 404);
+    if (req.method === 'GET' && !what) return json({ models: this.rows(`SELECT ${G}, ${LC} FROM models ORDER BY at DESC`) });
+    if (req.method === 'GET' && what === 'talk' && id) {
+      if (!this.rows(`SELECT 1 FROM models WHERE id = ?`, id).length) return gone();
+      return json({ likes: this.rows(`SELECT COUNT(*) AS n FROM mlikes WHERE mid = ?`, id)[0].n, liked: !!uid && this.rows(`SELECT 1 FROM mlikes WHERE mid = ? AND uid = ?`, id, uid).length > 0,
+        comments: this.rows(`SELECT cid, uid, by, text, at FROM mcomments WHERE mid = ? ORDER BY at DESC`, id) });
+    }
+    if (req.method === 'GET' && what === 'one' && id) { const r = this.rows(`SELECT ${G} FROM models WHERE id = ?`, id)[0]; return r ? json(Object.assign(r, { data: this.getData('m:' + id) })) : gone(); }
+    if (req.method === 'POST' && what === 'use') { this.sql.exec(`UPDATE models SET uses = uses + 1 WHERE id = ?`, String(b.id || '')); return json({ ok: true }); }
+    if (!uid) return json({ error: 'Sign in first.' }, 401);
+    if (req.method === 'POST' && ['send', 'like', 'comment'].includes(what) && await this.banned(uid)) return json({ error: 'You are banned from UltraNautic Hub.' }, 403);
+    if (req.method === 'POST' && what === 'send') {
+      const modelId = String(b.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40), name = String(b.name || '').trim().slice(0, 60), about = String(b.about || '').trim().slice(0, 500);
+      const data = typeof b.data === 'string' ? b.data : '', thumb = typeof b.thumb === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.thumb) && b.thumb.length <= MAX_THUMB ? b.thumb : '';
+      const src = ['buildx', 'mod', 'studio'].includes(b.src) ? b.src : 'buildx';
+      if (!modelId || !name || !data) return json({ error: 'Give your model a name first.' }, 400);
+      let parts = 0, scripts = 0;
+      try {
+        const d = JSON.parse(data); if (!d || !d.spec || !['Model', 'Part'].includes(d.spec.cls)) throw 0;
+        const walk = (o, depth) => { if (!o || depth > 40) throw 0; if (o.code && String(o.code).trim()) scripts++; if (o.cls === 'Model') (o.parts || []).forEach(k => walk(k, depth + 1)); else parts++; };
+        walk(d.spec, 0);
+      } catch (e) { return json({ error: 'This model could not be read.' }, 400); }
+      if (!parts) return json({ error: 'This model has no parts.' }, 400);
+      const old = this.rows(`SELECT rid FROM mreqs WHERE uid = ? AND model_id = ? AND status = 'wait'`, uid, modelId)[0];
+      const rid = old ? old.rid : 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      this.sql.exec(`INSERT OR REPLACE INTO mreqs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'wait')`, rid, uid, by, modelId, name, about, thumb, parts, scripts, src, Date.now());
+      this.putData('mr:' + rid, data);
+      return json({ ok: true, rid, again: !!old });
+    }
+    if (req.method === 'GET' && what === 'mine') return json({ sent: this.rows(`SELECT model_id, name, status, at FROM mreqs WHERE uid = ? ORDER BY at`, uid) });
+    if (req.method === 'POST' && (what === 'like' || what === 'comment')) {
+      const mid = String(b.id || ''); if (!this.rows(`SELECT 1 FROM models WHERE id = ?`, mid).length) return gone();
+      if (what === 'like') {
+        if (b.on) this.sql.exec(`INSERT OR IGNORE INTO mlikes VALUES (?, ?, ?)`, mid, uid, Date.now()); else this.sql.exec(`DELETE FROM mlikes WHERE mid = ? AND uid = ?`, mid, uid);
+        return json({ ok: true, liked: !!b.on, likes: this.rows(`SELECT COUNT(*) AS n FROM mlikes WHERE mid = ?`, mid)[0].n });
+      }
+      const raw = String(b.text || '').replace(/\r/g, '').trim().slice(0, 1000);
+      if (!raw) return json({ error: 'Write something first.' }, 400);
+      const c = { cid: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), uid, by, text: filterText(raw).text, at: Date.now() };
+      this.sql.exec(`INSERT INTO mcomments VALUES (?, ?, ?, ?, ?, ?)`, c.cid, mid, c.uid, c.by, c.text, c.at);
+      return json({ ok: true, comment: c });
+    }
+    // a comment can be taken down by the one who wrote it, the model's maker, or Outernautica
+    if (req.method === 'POST' && what === 'uncomment') {
+      const c = this.rows(`SELECT mcomments.uid, models.uid AS maker FROM mcomments LEFT JOIN models ON models.id = mcomments.mid WHERE cid = ?`, String(b.cid || ''))[0];
+      if (!c) return json({ ok: true });
+      if (!owner && c.uid !== uid && c.maker !== uid) return json({ error: 'You can only delete your own comments, or comments on your model.' }, 403);
+      this.sql.exec(`DELETE FROM mcomments WHERE cid = ?`, String(b.cid));
+      return json({ ok: true });
+    }
+    // the maker (or Outernautica) can take a model out of Browse Models
+    if (req.method === 'POST' && what === 'remove') {
+      const mid = String(b.id || ''), m = this.rows(`SELECT uid FROM models WHERE id = ?`, mid)[0];
+      if (!m) return json({ ok: true });
+      if (!owner && m.uid !== uid) return json({ error: 'Only the maker or Outernautica can take this model down.' }, 403);
+      this.sql.exec(`DELETE FROM models WHERE id = ?`, mid); this.sql.exec(`DELETE FROM gdata WHERE k = ?`, 'm:' + mid); this.sql.exec(`DELETE FROM mlikes WHERE mid = ?`, mid); this.sql.exec(`DELETE FROM mcomments WHERE mid = ?`, mid);
+      return json({ ok: true });
+    }
+    if (!owner) return json({ error: 'Only Outernautica can do that.' }, 403);
+    if (req.method === 'GET' && what === 'requests' && !id) return json({ requests: this.rows(`SELECT rid, uid, by, model_id, name, about, thumb, parts, scripts, src, at FROM mreqs WHERE status = 'wait' ORDER BY at`) });
+    if (req.method === 'GET' && what === 'requests') { const r = this.rows(`SELECT rid, uid, by, name, about, thumb, parts, scripts, src, at FROM mreqs WHERE rid = ?`, id)[0]; return r ? json(Object.assign(r, { data: this.getData('mr:' + id) })) : json({ error: 'That request is gone.' }, 404); }
+    if (req.method === 'POST' && (what === 'accept' || what === 'decline')) {
+      const r = this.rows(`SELECT * FROM mreqs WHERE rid = ? AND status = 'wait'`, String(b.rid || ''))[0];
+      if (!r) return json({ error: 'That request is gone.' }, 404);
+      if (what === 'accept') {
+        // one entry per model: a newer version replaces it and keeps its uses
+        const mid = 'm_' + r.uid.slice(0, 10) + '_' + r.model_id, had = this.rows(`SELECT uses FROM models WHERE id = ?`, mid)[0];
+        this.sql.exec(`INSERT OR REPLACE INTO models VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, mid, r.uid, r.by, r.name, r.about, r.thumb, r.parts, r.scripts, r.src, Date.now(), had ? had.uses : 0);
+        this.moveData('mr:' + r.rid, 'm:' + mid);
+        this.sql.exec(`UPDATE mreqs SET status = 'yes', thumb = '' WHERE rid = ?`, r.rid);
+        return json({ ok: true, id: mid });
+      }
+      this.sql.exec(`DELETE FROM gdata WHERE k = ?`, 'mr:' + r.rid);
+      this.sql.exec(`UPDATE mreqs SET status = 'no', thumb = '' WHERE rid = ?`, r.rid);
+      return json({ ok: true });
+    }
+    return json({ error: 'Not found' }, 404);
+  }
+
   async fetch(req) {
     const u = new URL(req.url), path = u.pathname.replace(/^\/api\/mods\//, '').split('/');
     const uid = req.headers.get('x-uid'), by = req.headers.get('x-name'), owner = req.headers.get('x-owner') === '1';
     let b = {}; if (req.method === 'POST') { try { b = JSON.parse(await req.text() || '{}'); } catch (e) { return json({ error: 'Bad request' }, 400); } }
     const [what, id] = path;
     if (what === 'games') return this.games(req, u, path, b, uid, by, owner);
+    if (what === 'models') return this.models(req, u, path, b, uid, by, owner);
     const LIST = 'id, by, name, about, parts, bots, thumb, at';
 
     // everyone: the Mod Gallery

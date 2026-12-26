@@ -132,10 +132,11 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
   </header>
   <div id="meShade"></div>
   <div id="dlState"></div>
-  <nav id="tabs"><button data-tab="home" id="homeTab" style="display:none">Home</button><button data-tab="apps" class="on">Apps</button><button data-tab="games">Games</button><button data-tab="chat">Chat</button><button data-tab="friends">Friends</button><button data-tab="mods" id="modsTab" style="display:none">Mods</button><button data-tab="inbox" class="inboxTab" style="display:none">Inbox</button><button data-tab="updates">Updates</button><button data-tab="help">Help</button></nav>
+  <nav id="tabs"><button data-tab="home" id="homeTab" style="display:none">Home</button><button data-tab="apps" class="on">Apps</button><button data-tab="games">Games</button><button data-tab="models">Models</button><button data-tab="chat">Chat</button><button data-tab="friends">Friends</button><button data-tab="mods" id="modsTab" style="display:none">Mods</button><button data-tab="inbox" class="inboxTab" style="display:none">Inbox</button><button data-tab="updates">Updates</button><button data-tab="help">Help</button></nav>
 
   <div class="page" id="p-home"></div>
   <div class="page" id="p-games"></div>
+  <div class="page" id="p-models"></div>
   <div class="page" id="p-inbox"></div>
   <div class="page on" id="p-apps">
   <div class="apps">
@@ -350,7 +351,7 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
   <div class="check bad" id="setMsg"></div>
   <div style="margin-top:26px"><button id="setOut">Sign out</button></div>
 </div></div>
-<nav id="bnav"><button data-tab="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></svg>Home</button><button data-tab="apps"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Apps</button><button data-tab="games"><svg viewBox="0 0 24 24"><path d="M7 8h10a4 4 0 0 1 4 4v3a3 3 0 0 1-5.4 1.8L14.5 15h-5l-1.1 1.8A3 3 0 0 1 3 15v-3a4 4 0 0 1 4-4z"/><path d="M8 10.5v3M6.5 12h3"/><circle cx="15.5" cy="11" r=".6"/><circle cx="17.5" cy="13" r=".6"/></svg>Games</button><button data-tab="chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat</button><button data-tab="friends"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c3 0 5 2 5 5"/></svg>Friends</button><button data-tab="mods" id="bnavMods" style="display:none"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>Mods</button><button data-tab="inbox" class="inboxTab" style="display:none"><svg viewBox="0 0 24 24"><path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 3h6l1-3h5"/></svg>Inbox<i class="dot"></i></button></nav>
+<nav id="bnav"><button data-tab="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></svg>Home</button><button data-tab="apps"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Apps</button><button data-tab="games"><svg viewBox="0 0 24 24"><path d="M7 8h10a4 4 0 0 1 4 4v3a3 3 0 0 1-5.4 1.8L14.5 15h-5l-1.1 1.8A3 3 0 0 1 3 15v-3a4 4 0 0 1 4-4z"/><path d="M8 10.5v3M6.5 12h3"/><circle cx="15.5" cy="11" r=".6"/><circle cx="17.5" cy="13" r=".6"/></svg>Games</button><button data-tab="models"><svg viewBox="0 0 24 24"><path d="M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4z"/><path d="M4 7.4l8 4.6 8-4.6M12 12v9.2"/></svg>Models</button><button data-tab="chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat</button><button data-tab="friends"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c3 0 5 2 5 5"/></svg>Friends</button><button data-tab="mods" id="bnavMods" style="display:none"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>Mods</button><button data-tab="inbox" class="inboxTab" style="display:none"><svg viewBox="0 0 24 24"><path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 3h6l1-3h5"/></svg>Inbox<i class="dot"></i></button></nav>
 <canvas id="sky"></canvas>
 <div id="run"><button id="back">Hub</button></div>
 <div id="dlg"><div class="box"><h3 id="dlgT"></h3><p id="dlgP"></p><pre id="dlgCode"></pre><div class="row" style="gap:8px"><button id="dlgNo" style="display:none">Cancel</button><button id="dlgOk" class="pri">OK</button></div></div></div>
@@ -370,6 +371,8 @@ button,.btn{font:600 15px system-ui,-apple-system,sans-serif;border:1px solid va
 <script src="hub/galaxy.js"></script>
 <script src="hub/chat.js"></script>
 <script src="hub/games.js"></script>
+<script src="hub/models3d.js"></script>
+<script src="hub/models.js"></script>
 <script src="hub/feedback.js"></script>
 <script src="hub/standing.js"></script>
 <script src="hub/apps2.js"></script>
@@ -441,7 +444,7 @@ $('hubInstall').onclick = async () => {
 };
 // tabs: Apps, Updates, Help (the address remembers the tab, like #help)
 try { localStorage.removeItem('ultranautic.mods'); } catch (e) { }
-function tab(t) { if (!document.getElementById('p-' + t) || (t === 'home' && !HubHome.on())) t = HubHome.on() ? 'home' : 'apps'; document.querySelectorAll('#tabs button, #bnav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + t)); HubSocial.shown(t); HubChat.shown(t); HubHome.shown(t); HubApps2.shown(t); if (t === 'games') HubGames.page(); if (t === 'inbox') HubFeedback.page(); if (t === 'mods') HubModReview.shown(); }
+function tab(t) { if (!document.getElementById('p-' + t) || (t === 'home' && !HubHome.on())) t = HubHome.on() ? 'home' : 'apps'; document.querySelectorAll('#tabs button, #bnav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + t)); HubSocial.shown(t); HubChat.shown(t); HubHome.shown(t); HubApps2.shown(t); if (t === 'games') HubGames.page(); if (t === 'models') HubModels.page(); if (t === 'inbox') HubFeedback.page(); if (t === 'mods') HubModReview.shown(); }
 document.querySelectorAll('#tabs button, #bnav button').forEach(b => b.onclick = () => goTab(b.dataset.tab));
 // a Horizons server link (…/Ultranautic-hub/#online=abc123.xyz) opens that server
 function fromHash() { const h = location.hash.slice(1);

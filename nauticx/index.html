@@ -7925,6 +7925,13 @@ const T=[
  '- Kits: a whole game idea at once, like Gem Hunt (gems that appear around the map).',
  '- Items: apple, potions, sword, torch, bomb, key, coin and more, ready to pick up and use.',
  'Some scripts need a spot (like Teleport pad). Open the code and press Pick a spot.']],
+['Browse Models (sharing models)',[
+ 'Browse Models is the hub\'s Models tab: models made by players. Each one keeps its parts, their names and their code.',
+ '- To use one: open it in the hub and tap BuildX, Mod editor, Studio Prism 3D Model or Studio Prism 3D Animate. It is put in right away and picked.',
+ '- Models you used also stay in the Toolbox under Browse Models, ready to add again.',
+ '- To publish your own: group your parts into a model, pick the model in the Explorer, then tap Publish model in Properties (or long-press the model in the Explorer). Give it a name and say what it is.',
+ '- Outernautica looks at every model first. When it is accepted, everyone can like it, comment on it and use it.',
+ 'Publishing works the same in the mod editor.']],
 ['Writing code (Hashline)',[
  'BuildX code is called Hashline.',
  'Select a part, bot, model or script and press Code. Each line is one command that starts with #.',
@@ -8732,14 +8739,98 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
  let sig='';
  async function load(){let L;try{L=await all();}catch(e){return;}L.sort((a,b)=>b.date-a.date);const s=L.map(m=>m.key+m.date).join('|');if(s===sig)return;sig=s;
   for(let i=SCR.length-1;i>=0;i--)if(SCR[i].nxm)SCR.splice(i,1);
-  L.forEach(m=>SCR.push({c:'Studio Prism',n:m.name,nxm:m.key,i:m.thumb?'<img src="'+m.thumb+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">':'▣',d:m.parts>1?m.parts+' parts. Tap to add it':'Tap to add it',code:'',kit:()=>put(m)}));
+  L.forEach(m=>SCR.push({c:m.hub?'Browse Models':'Studio Prism',n:m.name,nxm:m.key,i:m.thumb?'<img src="'+m.thumb+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">':'▣',d:(m.hub&&m.by?'By '+m.by+'. ':'')+(m.parts>1?m.parts+' parts. Tap to add it':'Tap to add it'),code:'',kit:()=>put(m)}));
   try{refreshToolbox();}catch(e){}}
  /* a Remove button on each model */
  const _rt=refreshToolbox;refreshToolbox=function(){_rt.apply(this,arguments);let any=false;document.querySelectorAll('#tblist .scr').forEach(b=>{const s=SCR[+b.dataset.s];if(!s||!s.nxm)return;any=true;const x=document.createElement('span');x.className='nxmdel';x.textContent='Remove';x.onpointerdown=e=>e.stopPropagation();
-   x.onclick=async e=>{e.stopPropagation();e.preventDefault();if(!await bxConfirm('Remove "'+s.n+'" from the Toolbox? Copies already in your games stay.'))return;await del(s.nxm);sig='';load();};b.appendChild(x);});if(any&&$('tbcount'))$('tbcount').textContent='Models you sent from Studio Prism. Tap one to put it in your game';};
+   x.onclick=async e=>{e.stopPropagation();e.preventDefault();if(!await bxConfirm('Remove "'+s.n+'" from the Toolbox? Copies already in your games stay.'))return;await del(s.nxm);sig='';load();};b.appendChild(x);});if(any&&$('tbcount'))$('tbcount').textContent=tbCat==='Browse Models'?'Models you took from Browse Models in the hub. Tap one to put it in your game':'Models you sent from Studio Prism. Tap one to put it in your game';};
  const st=document.createElement('style');st.textContent='.tbi.scr{position:relative}.tbi.scr .nxmdel{display:block;margin-top:4px;font-size:11px;color:var(--mu,#9aa3b2);text-decoration:underline;cursor:pointer}';document.head.appendChild(st);
  load();document.addEventListener('visibilitychange',()=>{if(!document.hidden)load();});window.addEventListener('focus',load);
  try{const bc=new BroadcastChannel(DBN);bc.onmessage=()=>load();}catch(e){}
+})();
+</script>
+<script>
+/* ---------- Browse Models (UltraNautic Hub): publish a model, and add a model picked in the hub ----------
+   Publish model: Properties of a selected Model (and the Explorer's long-press menu). The model keeps its parts,
+   their names, their code and the model's own code. It goes to Outernautica's Inbox first; once accepted it is in
+   the hub's Browse Models. Works the same in the mod editor (?mod=1).
+   Using a model in the hub puts it on this phone's model shelf (Toolbox > Browse Models) and opens BuildX with
+   sessionStorage 'hub-add-model' = its key: it is put in the game right away and picked. */
+(function(){
+  if(window.BX_PLAYONLY||window.BX_LOOKONLY||(window.BX_MOD&&BX_MOD.run))return;
+  const HM=()=>{try{return parent!==window&&parent.HubModels?parent.HubModels:null;}catch(e){return null;}};
+  const kids=id=>S.items.filter(o=>o.parent===id);
+  // the model as Toolbox spec: { cls:'Model', name, code, parts:[...] }, placed round its middle, standing at 0
+  function specOf(m){
+    const walk=o=>{if(o.cls==='Model'||o.cls==='Folder')return {cls:'Model',name:o.name,code:o.code||'',parts:kids(o.id).map(walk)};
+      return {cls:o.cls,name:o.name,props:clone(o.props||{}),code:o.code||''};};
+    const sp=walk(m);
+    let x0=1e9,x1=-1e9,y0=1e9,z0=1e9,z1=-1e9;const ps=[];
+    const each=o=>{if(o.cls==='Model')o.parts.forEach(each);else if(o.props&&o.props.Position&&o.props.Size)ps.push(o);};each(sp);
+    for(const o of ps){const P=o.props.Position,Z=o.props.Size;let h=[Z[0]/2,Z[1]/2,Z[2]/2];
+      try{const R=eulerR(o.props.Orientation||[0,0,0]);h=[0,1,2].map(k=>Math.abs(R[0][k])*Z[0]/2+Math.abs(R[1][k])*Z[1]/2+Math.abs(R[2][k])*Z[2]/2);}catch(e){}
+      x0=Math.min(x0,P[0]-h[0]);x1=Math.max(x1,P[0]+h[0]);y0=Math.min(y0,P[1]-h[1]);z0=Math.min(z0,P[2]-h[2]);z1=Math.max(z1,P[2]+h[2]);}
+    if(ps.length){const cx=(x0+x1)/2,cz=(z0+z1)/2,r=v=>Math.round(v*1000)/1000;for(const o of ps){const P=o.props.Position;o.props.Position=[r(P[0]-cx),r(P[1]-y0),r(P[2]-cz)];}}
+    return {spec:sp,parts:ps.length,box:ps.length?[x1-x0,0,z1-z0]:[0,0,0]};
+  }
+  // a picture of just this model: everything else is left out for one frame
+  function shotOf(m){
+    const keepItems=S.items,keepSel=sel,keepCam=Object.assign({},cam,{tgt:cam.tgt.slice()});
+    try{const ids=new Set([m.id,...descendants(m.id).map(o=>o.id)]);
+      S.items=keepItems.filter(o=>ids.has(o.id)).map(o=>o.id===m.id?Object.assign({},o,{parent:'Workspace'}):o);sel=[];
+      let a=[1e9,1e9,1e9],b=[-1e9,-1e9,-1e9];S.items.forEach(o=>{if(o.cls!=='Part')return;const P=o.props.Position,Z=o.props.Size;let e=[Z[0]/2,Z[1]/2,Z[2]/2];try{const R=eulerR(o.props.Orientation||[0,0,0]);e=[0,1,2].map(k=>Math.abs(R[0][k])*Z[0]/2+Math.abs(R[1][k])*Z[1]/2+Math.abs(R[2][k])*Z[2]/2);}catch(er){}for(let k=0;k<3;k++){a[k]=Math.min(a[k],P[k]-e[k]);b[k]=Math.max(b[k],P[k]+e[k]);}});
+      if(a[0]<1e9){cam.tgt=[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2];const rad=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])/2;cam.dist=Math.max(4,rad/Math.tan((cam.fov||70)*Math.PI/360)*0.9);cam.yaw=0.75;cam.pitch=0.38;cam.fp=false;}
+      render(false);
+      const c=document.createElement('canvas');c.width=c.height=320;const x=c.getContext('2d');x.fillStyle='#0b1a2e';x.fillRect(0,0,320,320);
+      const sw=cv.width,sh=cv.height,k=Math.max(320/sw,320/sh);x.drawImage(cv,(320-sw*k)/2,(320-sh*k)/2,sw*k,sh*k);return c.toDataURL('image/jpeg',0.85);}
+    catch(e){return '';}
+    finally{S.items=keepItems;sel=keepSel;Object.assign(cam,keepCam);try{render(false);}catch(e){}}
+  }
+  function dialog(m,info,thumb){return new Promise(res=>{const d=document.createElement('div');
+    d.style.cssText='position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px';
+    const codeN=(function c(o){return (o.code&&String(o.code).trim()?1:0)+(o.parts||[]).reduce((s,k)=>s+c(k),0);})(info.spec);
+    d.innerHTML='<div style="background:#1e2229;border:1px solid #3a4150;color:#e8ecf2;width:min(460px,100%);max-height:100%;overflow:auto;padding:16px;font:14px system-ui,sans-serif">'
+      +'<div style="font-weight:700;font-size:16px;margin-bottom:4px">Publish model to Browse Models</div>'
+      +'<div style="color:#9aa4b2;margin-bottom:12px">Outernautica looks at it first. If it is accepted, everyone can like it, comment, and use it in BuildX, the mod editor and Studio Prism.</div>'
+      +'<div style="display:flex;gap:12px;margin-bottom:12px"><div id="mpPrev" style="width:110px;height:110px;flex:none;background:#0b1a2e center/cover;border:1px solid #3a4150"></div>'
+      +'<div style="flex:1;min-width:0;color:#9aa4b2;font-size:13px"><div>'+info.parts+' part'+(info.parts===1?'':'s')+', '+codeN+' with code</div><div style="margin-top:4px">Names and code go with it.</div><button class="tb" data-k="up" style="margin-top:8px">Use a picture from the phone</button></div></div>'
+      +'<label style="display:block;margin-bottom:4px">Name</label><input id="mpName" maxlength="60" style="width:100%;box-sizing:border-box;padding:8px;background:#11151b;border:1px solid #3a4150;color:#e8ecf2;font:15px system-ui,sans-serif;margin-bottom:10px">'
+      +'<label style="display:block;margin-bottom:4px">What is it? (you can leave this empty)</label><textarea id="mpAbout" maxlength="500" rows="3" style="width:100%;box-sizing:border-box;padding:8px;background:#11151b;border:1px solid #3a4150;color:#e8ecf2;font:14px system-ui,sans-serif;resize:vertical"></textarea>'
+      +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="tb" data-k="no">Cancel</button><button class="tb" data-k="ok" style="background:#3d8bff;color:#fff;border-color:#3d8bff">Send to review</button></div></div>';
+    document.body.appendChild(d);
+    d.querySelector('#mpName').value=m.name;const prev=()=>{d.querySelector('#mpPrev').style.backgroundImage=thumb?'url("'+thumb+'")':'none';};prev();
+    ['keydown','keyup','keypress'].forEach(t=>d.addEventListener(t,e=>e.stopPropagation()));
+    d.onclick=e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;
+      if(k==='no'){d.remove();res(null);}
+      if(k==='ok'){const name=d.querySelector('#mpName').value.trim();if(!name){bxAlert('Give your model a name first.');return;}d.remove();res({name,about:d.querySelector('#mpAbout').value.trim(),thumb});}
+      if(k==='up'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const file=f.files[0];if(!file)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=320;const k2=Math.max(320/im.width,320/im.height);c.getContext('2d').drawImage(im,(320-im.width*k2)/2,(320-im.height*k2)/2,im.width*k2,im.height*k2);thumb=c.toDataURL('image/jpeg',0.85);prev();};im.onerror=()=>bxAlert('That file is not a picture.');im.src=r.result;};r.readAsDataURL(file);};f.click();}
+    };});}
+  async function publish(m){
+    if(!m||(m.cls!=='Model'&&m.cls!=='Folder')){bxAlert('Pick a model in the Explorer first. To make one, pick your parts and tap Group.');return;}
+    const h=HM();if(!h){bxAlert('Open BuildX from UltraNautic Hub to publish a model.');return;}
+    if(G){bxAlert('Stop playing first.');return;}
+    const info=specOf(m);if(!info.parts){bxAlert('This model has no parts yet.');return;}
+    const got=await dialog(m,info,shotOf(m));if(!got)return;
+    const id=(String(S.gameId||'place')+'_'+m.id).replace(/[^A-Za-z0-9_-]/g,'').slice(0,40);
+    info.spec.name=got.name;
+    try{await bxAlert(await h.send({id,name:got.name,about:got.about,thumb:got.thumb,src:window.BX_MODMODE?'mod':'buildx',data:JSON.stringify({v:1,spec:info.spec})}));}
+    catch(e){bxAlert(e.message||'Could not send it. Try again.');}
+  }
+  window.bxPublishModel=publish;
+  // Properties: a Publish model button on every model
+  const _rp=refreshProps;refreshProps=function(){_rp.apply(this,arguments);const pp=$('props');const o=typeof sel[0]==='number'?byId(sel[0]):null;if(!pp||!o||(o.cls!=='Model'&&o.cls!=='Folder')||!HM())return;
+    const w=document.createElement('div');w.innerHTML='<button class="codebtn" id="ppubmodel">Publish model</button><div class="hint">Sends this model to Browse Models in the hub, with its parts, names and code.</div>';pp.append(...w.childNodes);
+    $('ppubmodel').onclick=()=>publish(o);};
+  // Explorer long-press / right-click menu
+  const _cm=ctxMenu;ctxMenu=function(x,y){_cm.apply(this,arguments);const o=byId(sel[0]);if(!o||(o.cls!=='Model'&&o.cls!=='Folder')||!HM())return;const m=$('ctx');const it=document.createElement('div');it.textContent='Publish model';it.onclick=()=>{m.style.display='none';publish(o);};m.appendChild(it);};
+  // a model picked in the hub: put it in right away
+  let want=null;try{want=sessionStorage.getItem('hub-add-model');sessionStorage.removeItem('hub-add-model');}catch(e){}
+  if(want){const get=()=>new Promise((res,rej)=>{const r=indexedDB.open('nauticx-studio-models',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('models'))r.result.createObjectStore('models',{keyPath:'key'});};r.onsuccess=()=>{const db=r.result;const q=db.transaction('models').objectStore('models').get(want);q.onsuccess=()=>{db.close();res(q.result);};q.onerror=()=>{db.close();rej(q.error);};};r.onerror=()=>rej(r.error);});
+    let tries=0;const go=async()=>{if(G||(window.BX_MODMODE&&window.BX_MOD&&!BX_MOD.map&&tries<60)){tries++;return setTimeout(go,500);}
+      let rec;try{rec=await get();}catch(e){return;}if(!rec||!rec.spec)return;
+      const ins=insertSpec({spec:[JSON.parse(JSON.stringify(rec.spec))]});
+      if(ins&&ins.length){const root=ins.find(o=>o.parent==null||!ins.some(p=>p.id===o.parent))||ins[0];sel=[root.id];if(typeof expanded==='object')expanded[root.id]=true;refreshAll();toastEd('Added '+rec.name+'. It is also in the Toolbox under Browse Models.');}};
+    setTimeout(go,window.BX_MODMODE?2500:1200);}
 })();
 </script>
 </body></html>
