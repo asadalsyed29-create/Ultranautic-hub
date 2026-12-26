@@ -1,47 +1,46 @@
-# Thrustwalker sound effects: real recordings only, cut from the USC "Red Library" sound effects on archive.org
-# (the same free recorded library the hub's other games use). Each one is cut from where its sound starts (found from
-# the recording's loudness), faded, levelled and saved as an mp3. Loops get a crossfade so they repeat smoothly.
+# Thrustwalker sound effects: real recordings only (no synth), all CC0 from freesound.org (modern recordings with
+# full high end; the old film-era library recordings sounded dull). Each one is cut from where its sound starts (found
+# from the recording's loudness), faded, levelled and saved as an mp3. Loops get a crossfade so they repeat smoothly.
 # usage: python3 tools/sfx.py audio   (needs ffmpeg, numpy, curl)
-import subprocess, sys, os, urllib.parse, numpy as np, wave
+import subprocess, sys, os, numpy as np, wave
 OUT = sys.argv[1] if len(sys.argv) > 1 else 'audio'
-RAW = os.environ.get('RAW', '/tmp/thrust-raw'); os.makedirs(RAW, exist_ok=True); os.makedirs(OUT, exist_ok=True)
+RAW = os.environ.get('RAW', '/tmp/thrust-raw2'); os.makedirs(RAW, exist_ok=True); os.makedirs(OUT, exist_ok=True)
+# freesound sound id -> preview path (all Creative Commons 0)
 SRC = {
-  'boots': ('Red_Library_Footsteps_1', 'R10-09-Heavy Boots on Wooden Floor.mp3'),
-  'metalthump': ('Red_Library_Metal', 'R16-35-Metal Thump.mp3'),
-  'air': ('Red_Library_Air_Industry', 'R17-01-Pressurized Air.mp3'),
-  'blast': ('Red_Library_Air_Industry', 'R28-07-Big Blasts of Air.mp3'),
-  'blast2': ('Red_Library_Air_Industry', 'R28-35-Big Blasts of Air.mp3'),
-  'torch': ('Red_Library_Air_Industry', 'R30-15-Gas Torch Lights and Burns.mp3'),
-  'sandbag': ('Red_Library_Impacts', 'R28-56-Sand Bags Dropped onto Wood Floor.mp3'),
-  'smallbell': ('Red_Library_Bells_Horns_Whistles', 'R04-36-Small Bell.mp3'),
-  'brassbell': ('Red_Library_Bells_Horns_Whistles', 'R04-35-Brass Bell.mp3'),
-  'bike': ('Red_Library_Bells_Horns_Whistles', 'R04-61-Bicycle Bell.mp3'),
-  'chimes': ('Red_Library_Bells_Horns_Whistles', 'R04-40-Department Store Chimes.mp3'),
-  'buzzer': ('Red_Library_Bells_Horns_Whistles', 'R04-26-Apartment Buzzer.mp3'),
-  'smash': ('Red_Library_Foley_Props_2', 'R22-32-Chop and Smash Wood Objects.mp3'),
-  'table': ('Red_Library_Foley_Props_2', 'R19-09-Putting Objects onto Wooden Table.mp3'),
-  'treasure': ('Red_Library_Foley_Props_5', 'R27-31-Bag of Treasure Moves or Spills.mp3'),
-  'jumpwater': ('Red_Library_Water_2', 'R23-45-Jumping Into Water.mp3'),
-  'beach': ('Red_Library_Water_2', 'R23-46-Beach Waves.mp3'),
-  'pourb': ('Red_Library_Water_1', 'R23-22-Water Poured from Bottle.mp3'),
-  'pumpw': ('Red_Library_Machines_1', 'R11-43-Pumping Water from Basin.mp3'),
-  'knob': ('Red_Library_Doors', 'R09-23-Door Open and Shut with Knob.mp3'),
-  'key': ('Red_Library_Doors', 'R09-42-Unlocking a Door with Key Jingle.mp3'),
-  'slide': ('Red_Library_Doors', 'R18-37-Sliding Metal Door Closes.mp3'),
-  'handle': ('Red_Library_Doors', 'R09-83-Door Handle.mp3'),
-  'typew': ('Red_Library_Communications', 'R20-02-Manual Typewriter.mp3'),
-  'teletype': ('Red_Library_Communications', 'R19-50-Teletype Machine Printing.mp3'),
-  'ratchet': ('Red_Library_Tools', 'R18-01-Large Ratchet Turn and Spin.mp3'),
-  'steam': ('Red_Library_Air_Industry', 'R17-35-Steam or Compressed Air.mp3'),
-  'jetstart': ('Red_Library_Aircraft_Jets', 'R02-42-Jet Start Up.mp3'),
-  'winter': ('Red_Library_Nature_Wind', 'R27-28-Big Cold Winter Wind.mp3'),
+  'metalstep': '144/144103_16776',      # FootstepsOnMetal-07
+  'bigland': '669/669714_14100561',     # single big impact, large creature jumping down
+  'valve': '185/185515_2127539',        # Air compressor valve
+  'ignite': '587/587173_13123807',      # firework rocket ignition
+  'airrel': '131/131933_1542102',       # air release
+  'torch': '547/547880_10034199',       # small blowtorch
+  'rocket': '840/840511_71257',         # Rocket Launch
+  'clink': '828/828848_16550613',       # Bottle_Clink_1
+  'crystal': '614/614833_1951924',      # crystal bell
+  'crate': '241/241601_4336114',        # Smashing a Wooden Container
+  'splash': '189/189504_1970026',       # water splash
+  'door': '637/637491_612689',          # door wood interior open close
+  'lock': '734/734641_13973196',        # Lock - strong door
+  'buzzer': '164/164090_2975503',       # buzzer
+  'typekey': '380/380137_3249786',      # Typewriter - single key
+  'pickup': '51/51160_179538',          # Picking Something Up From A Table
+  'mug': '495/495645_1380624',          # mug on wood
+  'pour': '455/455394_4439836',         # pouring
+  'pump': '832/832471_71257',           # Handcar Pump
+  'pin': '759/759010_16236894',         # PIN beep
+  'winch': '454/454148_612689',         # ratchet pulley winch
+  'bell': '611/611113_1629501',         # bell ding
+  'socket': '551/551497_1282865',       # ratchet socket wrench
+  'button': '629/629020_12471724',      # Button click
+  'typing': '852/852747_147298',        # Olimpia typewriter typing
+  'aerosol': '267/267709_3666787',      # Aerosol Spray
+  'waves': '177/177699_612689',         # ocean waves crashing on beach
+  'wind': '117/117611_854782',          # wind howl (stereo)
 }
 SR = 44100
 def load(k):
-    p = os.path.join(RAW, k + '.mp3')
+    p = os.path.join(RAW, k + '.ogg')
     if not os.path.exists(p):
-        ident, name = SRC[k]
-        subprocess.run(['curl', '-sL', '--retry', '4', '-o', p, 'https://archive.org/download/%s/%s' % (ident, urllib.parse.quote(name))], check=True)
+        subprocess.run(['curl', '-sL', '--retry', '4', '-o', p, 'https://cdn.freesound.org/previews/%s-hq.ogg' % SRC[k]], check=True)
     pcm = subprocess.run(['ffmpeg', '-v', 'error', '-i', p, '-ac', '2', '-ar', str(SR), '-f', 's16le', '-'], capture_output=True, check=True).stdout
     return np.frombuffer(pcm, np.int16).reshape(-1, 2).astype(np.float32) / 32768
 def onset(a, t0, thr=0.35):
@@ -53,7 +52,7 @@ def onset(a, t0, thr=0.35):
 def save(name, a, gain):
     rms = np.sqrt((a ** 2).mean()) + 1e-9; a = a * min(gain / rms, 0.89 / max(1e-6, np.abs(a).max()))
     wo = os.path.join(OUT, name + '.wav'); w = wave.open(wo, 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((a * 32767).astype(np.int16).tobytes()); w.close()
-    subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-i', wo, '-b:a', '112k', os.path.join(OUT, name + '.mp3')], check=True); os.remove(wo)
+    subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-i', wo, '-b:a', '160k', os.path.join(OUT, name + '.mp3')], check=True); os.remove(wo)
     print(name, round(len(a) / SR, 2), 's')
 def resample(a, rate):
     if rate == 1.0: return a
@@ -71,31 +70,33 @@ def loop(name, k, t0, t1, gain=0.08, x=1.0, rate=1.0):
     out[:X] = out[:X] * np.sqrt(f) + a[L:L + X] * np.sqrt(1 - f)
     save(name, out, gain)
 if __name__ == '__main__':
-    cut('step', 'boots', 1.0, 0.32, 0.12, fo=0.12, rate=0.8)          # heavy boots on wood, slowed: a robot foot
-    cut('jump', 'air', 0.5, 0.45, 0.09, fo=0.25, rate=0.9)            # a puff of pressurised air
-    cut('burst', 'blast', 0.2, 0.7, 0.13, fo=0.35)                     # the head thruster firing
-    cut('dash', 'blast2', 0.2, 0.55, 0.13, fo=0.3, rate=0.85)
-    loop('hover', 'torch', 6.0, 12.0, 0.09, 0.8)                       # a gas torch burning: the hover flame
-    cut('land', 'sandbag', 0.2, 0.6, 0.12, fo=0.3)
-    cut('drop', 'smallbell', 0.0, 0.5, 0.07, fo=0.35, rate=0.7)       # a small bell, sped up: a fuel drop
-    cut('crate', 'smash', 0.5, 1.0, 0.13, fo=0.4)
-    cut('splash', 'jumpwater', 0.2, 1.6, 0.12, fo=0.6)
-    cut('door', 'knob', 0.2, 1.2, 0.1, fo=0.4)
-    cut('unlock', 'key', 0.2, 1.6, 0.1, fo=0.4)
-    cut('nope', 'buzzer', 0.1, 0.35, 0.07, fo=0.1)
-    cut('talk', 'typew', 0.5, 0.12, 0.08, fo=0.06)                     # one typewriter key: a robot speaking
-    cut('pick', 'treasure', 0.2, 0.6, 0.1, fo=0.3)
-    cut('put', 'table', 0.2, 0.5, 0.1, fo=0.25)
-    cut('pour', 'pourb', 0.3, 1.8, 0.1, fi=0.05, fo=0.6)
-    cut('pump', 'pumpw', 0.3, 2.2, 0.1, fi=0.02, fo=0.6)
-    cut('beep', 'bike', 0.0, 0.8, 0.08, fo=0.4)                        # a bicycle bell: the lost mine bots
-    cut('lift', 'slide', 0.2, 1.8, 0.11, fo=0.6)
-    cut('ring', 'brassbell', 0.0, 1.0, 0.08, fo=0.6)
-    cut('gear', 'ratchet', 0.2, 0.7, 0.11, fo=0.3)
-    cut('click', 'handle', 0.0, 0.25, 0.08, fo=0.1)
-    cut('chip', 'chimes', 0.0, 2.2, 0.09, fo=0.8)
-    cut('liftoff', 'jetstart', 19.6, 3.9, 0.12, fi=0.6, fo=0.6, auto=False)
-    cut('print', 'teletype', 1.0, 1.6, 0.1, fo=0.4)
-    cut('spray', 'steam', 0.2, 1.0, 0.08, fo=0.4, rate=1.2)
-    loop('sea', 'beach', 2.0, 22.0, 0.07, 1.5)
-    loop('wind', 'winter', 2.0, 20.0, 0.07, 1.5)
+    only = set(sys.argv[2:])
+    W = lambda n: not only or n in only
+    if W('step'): cut('step', 'metalstep', 0.0, 0.3, 0.12, fo=0.12, rate=0.9)
+    if W('jump'): cut('jump', 'valve', 0.0, 0.4, 0.1, fo=0.2)
+    if W('burst'): cut('burst', 'ignite', 0.0, 0.75, 0.13, fo=0.35)
+    if W('dash'): cut('dash', 'airrel', 0.0, 0.55, 0.13, fo=0.3)
+    if W('hover'): loop('hover', 'torch', 0.4, 2.4, 0.09, 0.5)
+    if W('land'): cut('land', 'bigland', 0.0, 0.6, 0.12, fo=0.3)
+    if W('liftoff'): cut('liftoff', 'rocket', 0.0, 3.6, 0.12, fi=0.3, fo=0.8)
+    if W('drop'): cut('drop', 'clink', 0.0, 0.5, 0.08, fo=0.3)
+    if W('chip'): cut('chip', 'crystal', 0.0, 1.3, 0.09, fo=0.6)
+    if W('crate'): cut('crate', 'crate', 0.0, 1.1, 0.13, fo=0.4)
+    if W('splash'): cut('splash', 'splash', 0.0, 1.6, 0.12, fo=0.6)
+    if W('door'): cut('door', 'door', 0.0, 1.8, 0.1, fo=0.4)
+    if W('unlock'): cut('unlock', 'lock', 0.0, 1.4, 0.1, fo=0.4)
+    if W('nope'): cut('nope', 'buzzer', 0.0, 0.35, 0.07, fo=0.1)
+    if W('talk'): cut('talk', 'typekey', 0.0, 0.12, 0.08, fo=0.06)
+    if W('pick'): cut('pick', 'pickup', 0.0, 0.4, 0.1, fo=0.2)
+    if W('put'): cut('put', 'mug', 0.0, 0.25, 0.1, fo=0.12)
+    if W('pour'): cut('pour', 'pour', 0.4, 1.8, 0.1, fi=0.05, fo=0.6)
+    if W('pump'): cut('pump', 'pump', 0.0, 1.1, 0.1, fi=0.02, fo=0.4)
+    if W('beep'): cut('beep', 'pin', 0.0, 0.45, 0.08, fo=0.15)
+    if W('lift'): cut('lift', 'winch', 0.0, 1.8, 0.11, fo=0.6)
+    if W('ring'): cut('ring', 'bell', 0.0, 1.0, 0.08, fo=0.6)
+    if W('gear'): cut('gear', 'socket', 0.0, 0.7, 0.11, fo=0.3)
+    if W('click'): cut('click', 'button', 0.0, 0.2, 0.08, fo=0.08)
+    if W('print'): cut('print', 'typing', 0.0, 1.6, 0.1, fo=0.4)
+    if W('spray'): cut('spray', 'aerosol', 0.0, 1.0, 0.08, fo=0.4)
+    if W('sea'): loop('sea', 'waves', 2.0, 30.0, 0.07, 2.0)
+    if W('wind'): loop('wind', 'wind', 2.0, 28.0, 0.07, 2.0)
