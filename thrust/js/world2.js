@@ -274,5 +274,5 @@ Worlds.frost = (() => {
     }
     return ['...'];
   }
-  return { id: 'frost', name: 'Frostpeak', build, AREAS, SIDE, talk, beam, next: null, upgrade: { name: 'Thruster Mk III', text: 'You get a third jump in the air.' }, faces: ['visor', 'ember', 'frost', 'lime', 'rose', 'sun'], groundSlip: null };
+  return { id: 'frost', name: 'Frostpeak', build, AREAS, SIDE, talk, beam, next: null, upgrade: { name: 'Thruster Mk III', text: 'New ability: Jet Flight! Hold Hover (F) and steer to fly fast through the air until the thruster bar runs out.' }, faces: ['visor', 'ember', 'frost', 'lime', 'rose', 'sun'], groundSlip: null };
 })();

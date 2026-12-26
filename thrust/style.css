@@ -55,8 +55,10 @@ input[type=range] { width: 100%; padding: 0; }
 #dashBtn { width: 66px; height: 66px; border-radius: 50%; background: rgba(24,28,34,0.7); font-weight: 600; margin-bottom: 40px; }
 #hoverBtn { width: 66px; height: 66px; border-radius: 50%; background: rgba(24,28,34,0.7); font-weight: 600; margin-bottom: 10px; }
 #diveBtn { width: 60px; height: 60px; border-radius: 50%; background: rgba(24,28,34,0.7); font-weight: 600; margin-bottom: 70px; }
+#boostBtn { width: 60px; height: 60px; border-radius: 50%; background: rgba(150,70,20,0.75); font-weight: 600; margin-bottom: 140px; }
+#boostBtn.used { opacity: 0.45; }
 #jumpBtn.held, #hoverBtn.held { filter: brightness(1.5); }
-body:not(.phone) #jumpBtn, body:not(.phone) #dashBtn, body:not(.phone) #hoverBtn, body:not(.phone) #diveBtn { display: none; }
+body:not(.phone) #jumpBtn, body:not(.phone) #dashBtn, body:not(.phone) #hoverBtn, body:not(.phone) #diveBtn, body:not(.phone) #boostBtn { display: none; }
 #actionBtn { padding: 12px 20px; font-size: 16px; background: rgba(224,136,58,0.95); border-color: #f0a860; color: #1a0e04; font-weight: 600; white-space: nowrap; margin-bottom: 14px; }
 
 #talk { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(620px, 80vw); background: rgba(14,16,20,0.95); border: 1px solid #4a525a; padding: 10px 14px; z-index: 25; }
@@ -105,4 +107,4 @@ body:not(.phone) #jumpBtn, body:not(.phone) #dashBtn, body:not(.phone) #hoverBtn
 #menu .sub { margin: 0; color: #cfcbbf; font-size: 14px; }
 .look { display: flex; gap: 12px; align-items: center; }
 .look canvas { width: 96px; height: 60px; flex: none; }
-@media (max-height: 420px) { #menu .box { padding: 10px 12px; gap: 5px; } #menu h1 { font-size: 20px; } #menu .sub { font-size: 13px; } .panel { top: 46px; } #jumpBtn { width: 78px; height: 78px; } #dashBtn { width: 60px; height: 60px; } #hoverBtn { width: 60px; height: 60px; } #diveBtn { width: 56px; height: 56px; margin-bottom: 64px; } #toast { bottom: 96px; } }
+@media (max-height: 420px) { #menu .box { padding: 10px 12px; gap: 5px; } #menu h1 { font-size: 20px; } #menu .sub { font-size: 13px; } .panel { top: 46px; } #jumpBtn { width: 78px; height: 78px; } #dashBtn { width: 60px; height: 60px; } #hoverBtn { width: 60px; height: 60px; } #diveBtn { width: 56px; height: 56px; margin-bottom: 64px; } #boostBtn { width: 56px; height: 56px; margin-bottom: 124px; } #toast { bottom: 96px; } }
