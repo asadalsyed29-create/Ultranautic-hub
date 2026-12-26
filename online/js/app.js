@@ -2318,13 +2318,14 @@
   // the owner's frame counter (Settings > Frame counter): frames a second, the game's own work per frame, how sharp it draws
   const FPS = { n: 0, t0: 0, work: 0, el: null };
   function fpsBox() { let on = false; try { on = !!window.NAUTIC_BETA && localStorage.getItem('nautic.fps') === '1'; } catch (e) {}
-    if (on && !FPS.el) { FPS.el = document.createElement('div'); FPS.el.style.cssText = 'position:fixed;left:50%;top:2px;transform:translateX(-50%);z-index:99;font:12px monospace;color:#fff;background:rgba(0,0,0,.55);padding:1px 6px;pointer-events:none'; document.body.appendChild(FPS.el); }
+    if (on && !FPS.el) { FPS.el = document.createElement('div'); FPS.el.style.cssText = 'position:fixed;left:50%;top:2px;transform:translateX(-50%);z-index:99;font:12px monospace;color:#fff;background:rgba(0,0,0,.55);padding:1px 6px;pointer-events:none;white-space:pre;text-align:center'; document.body.appendChild(FPS.el); }
     if (!on && FPS.el) { FPS.el.remove(); FPS.el = null; } }
   fpsBox();
   let last = performance.now();
   function loop(now) {
     if (!G || !G.running) return;
-    if (FPS.el) { const w0 = performance.now(); FPS.n++; if (!FPS.t0) FPS.t0 = now; if (now - FPS.t0 >= 1000) { const g = G.game, sc = g.scale || 1; FPS.el.textContent = Math.round(FPS.n * 1000 / (now - FPS.t0)) + ' fps · ' + (FPS.work / FPS.n).toFixed(1) + ' ms work · ' + Math.round(sc * 100) + '% sharp' + (g.gfx && g.gfx.R && !g.gfx.R.shadowMap.enabled ? ' · no shadows' : ''); FPS.n = 0; FPS.work = 0; FPS.t0 = now; } FPS.w0 = w0; }
+    if (FPS.el) { const w0 = performance.now(); FPS.n++; if (!FPS.t0) FPS.t0 = now; if (now - FPS.t0 >= 1000) { const g = G.game, sc = g.scale || 1; if (!FPS.gpu) { try { const gl = g.gfx.gl || (g.gfx.R && g.gfx.R.getContext()), x = gl.getExtension('WEBGL_debug_renderer_info'); FPS.gpu = (x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) || '?'; } catch (e) { FPS.gpu = '?'; } }
+          const cv = g.canvas || {}; FPS.el.textContent = Math.round(FPS.n * 1000 / (now - FPS.t0)) + ' fps · ' + (FPS.work / FPS.n).toFixed(1) + ' ms work · ' + Math.round(sc * 100) + '% sharp' + (g.gfx && g.gfx.R && !g.gfx.R.shadowMap.enabled ? ' · no shadows' : '') + '\n' + FPS.gpu + ' · ' + cv.width + 'x' + cv.height + ' · ' + (g.gfx.calls || 0) + ' draws · ' + Math.round((g.gfx.lastTris || 0) / 1000) + 'k tris'; FPS.n = 0; FPS.work = 0; FPS.t0 = now; } FPS.w0 = w0; }
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     // keep it smooth: draw the 3D a bit smaller when frames are slow, sharper again when there's room
     { const P = G.perf || (G.perf = { t: 0, n: 0, sum: 0, good: 0 }); P.sum += (now - (P.last || now)) / 1000; P.last = now; P.n++;
