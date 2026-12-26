@@ -561,6 +561,7 @@ function capFx(G,m,u,s,t,F){var b=G.b,c=u.cap,ok=c&&c!==WALL&&!isCloud(typ(c)),c
   if(ok&&F.turn&&ct!==6&&!b[m.f]){fx(G,u,m.f);b[m.f]=ct*s}
   else if(ok&&F.breed&&!b[m.f]){fx(G,u,m.f);b[m.f]=s}
   else if(ok&&F.ruins&&!b[m.f]){fx(G,u,m.f);b[m.f]=WALL;if(!G.hid)G.hid=[];G.hid.push({q:m.f,v:0,n:3,wl:s})}
+  if(F.copy&&!b[m.f]&&m.k!==3&&t!==6&&!isCloud(typ(u.pv))){fx(G,u,m.f);b[m.f]=u.pv}
   if(F.trail&&!b[m.f]&&m.k!==3){fx(G,u,m.f);b[m.f]=WALL;if(!G.hid)G.hid=[];G.hid.push({q:m.f,v:0,n:1,wl:s})}}
 function hidTick(G,u,s){if(!G.hid||!G.hid.length)return;var keep=[];for(var i=0;i<G.hid.length;i++){var o=G.hid[i];if((o.wl||o.cd||o.cl||side(o.v))!==s){keep.push(o);continue}if(o.fresh){delete o.fresh;keep.push(o);continue}o.n--;
     if(o.cd||o.cl){if(o.n>0)keep.push(o);continue}
@@ -3857,9 +3858,11 @@ $('bench').addEventListener('click',function(e){var b=e.target.closest('[data-bn
   render();bars()});
 // ---------- every game that changes the rules is also a rule ----------
 (function(){var skip={straightpawn:1,noback:1,dlc:1,gravity:1,lavawater:1,water:1,lava:1,holes:1,hole:1,rocks:1,edges:1,darksq:1,cube:1},cats={Pieces:1,Powers:1,Turns:1,Events:1,Squares:1},seen={},n=0;
+  // user's idea (2026-12-26): a moved piece leaves a copy of itself behind
+  VRULES.push({k:'f_copy',g:'Fun rules',n:'Leave a copy',d:'when a piece moves, a copy of it stays on the square it left (kings and clouds don\'t copy)',f:function(S){S.fx.copy=1}});VDRAW['classic.std.f_copy']=['#2e5551','p:4w:13:30:18','m:right:25:30:10','p:4w:36:30:18'];
   IDEAS.forEach(function(I){if(!I.set||!cats[I.g]||skip[I.k]||seen[I.k])return;seen[I.k]=1;var k='g_'+I.k;
-    VRULES.push({k:k,g:'From games',n:I.n,d:I.d,f:function(S,C){I.set(S,C)}});var D=VDRAW['id.'+I.k]||I.ic;if(D)VDRAW['classic.std.'+k]=D;n++});
-  if(n)RGROUPS.push('From games')})();
+    VRULES.push({k:k,g:'Fun rules',n:I.n,d:I.d,f:function(S,C){I.set(S,C)}});var D=VDRAW['id.'+I.k]||I.ic;if(D)VDRAW['classic.std.'+k]=D;n++});
+  RGROUPS.unshift('Fun rules')})();
 
 // Diagram for each rule: a small board showing the rule happening. a1 is bottom-left.
 // Qw@c3 piece, ~Qw@c3 faded piece, >c3e5 arrow, >!c3e5 red arrow, >~c3e5 grey dashed arrow, .c4 move dot, (d4) capture ring,
