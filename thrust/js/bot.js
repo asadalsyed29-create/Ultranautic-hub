@@ -279,7 +279,8 @@ const Bot = (() => {
       lean = sp * 0.12;
     }
     B.body.position.y = B.hipY + bob - (st.sit ? 0.32 : 0);
-    B.body.rotation.x = ease(B.body.rotation.x, st.dive ? 1.4 : 0, Math.min(1, dt * 12));
+    B.body.rotation.x = ease(B.body.rotation.x, st.dive ? 1.4 : st.fly ? 0.8 : 0, Math.min(1, dt * 12));
+    if (st.fly) for (const a of B.arms) { a.sh.rotation.x = ease(a.sh.rotation.x, 0.5, k); a.sh.rotation.z = ease(a.sh.rotation.z, a.sx * 0.25, k); }
     if (st.dive === 'slide') B.body.position.y = 0.3;
     B.torso.rotation.x = ease(B.torso.rotation.x, lean, k);
     B.head.rotation.x = ease(B.head.rotation.x, st.look ? st.look : -lean * 0.6 + (sp < 0.1 && !st.air ? Math.sin(t * 0.7) * 0.05 : 0), k);

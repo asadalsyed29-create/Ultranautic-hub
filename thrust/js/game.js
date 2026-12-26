@@ -38,7 +38,7 @@
   let me = null; // the robot
   const cam = { yaw: PI, pitch: 0.32, dist: 6.6, auto: 0 };
   const mk = () => S ? S.mk : 1;
-  const hoverMax = () => mk() >= 2 ? 5 : 3, maxJumps = () => mk() >= 3 ? 3 : 2;
+  const hoverMax = () => mk() >= 3 ? 8 : mk() >= 2 ? 5 : 3, maxJumps = () => 2;
   const wst = () => S.worlds[w];
   function area(id) { const st = wst(); if (!st.areas[id]) st.areas[id] = { open: false, done: false, core: false, prog: {} }; return st.areas[id]; }
   const side = id => wst().side[id] || '';
@@ -234,7 +234,7 @@
   }
 
   // ---------- input: joystick on the left, drag on the right to look; WASD + mouse on a PC ----------
-  const keys = {}, joy = { x: 0, y: 0, id: null, cx: 0, cy: 0 }; let jumpHeld = false, hoverHeld = false, jumpReq = false, dashReq = false, diveReq = false, drag = null, lastDrag = 0;
+  const keys = {}, joy = { x: 0, y: 0, id: null, cx: 0, cy: 0 }; let jumpHeld = false, hoverHeld = false, jumpReq = false, dashReq = false, diveReq = false, boostReq = false, drag = null, lastDrag = 0;
   const view = $('view');
   view.addEventListener('pointerdown', e => {
     Sound.start(); if (mode !== 'play') return;
@@ -252,6 +252,7 @@
   const jUp = () => { jumpHeld = false; jb.classList.remove('held'); }; jb.addEventListener('pointerup', jUp); jb.addEventListener('pointercancel', jUp); jb.addEventListener('lostpointercapture', jUp);
   const hb = $('hoverBtn'); hb.addEventListener('pointerdown', e => { e.preventDefault(); Sound.start(); hoverHeld = true; hb.classList.add('held'); try { hb.setPointerCapture(e.pointerId); } catch (er) { } });
   const hUp = () => { hoverHeld = false; hb.classList.remove('held'); }; hb.addEventListener('pointerup', hUp); hb.addEventListener('pointercancel', hUp); hb.addEventListener('lostpointercapture', hUp);
+  $('boostBtn').addEventListener('pointerdown', e => { e.preventDefault(); Sound.start(); boostReq = true; });
   $('diveBtn').addEventListener('pointerdown', e => { e.preventDefault(); Sound.start(); diveReq = true; });
   $('dashBtn').addEventListener('pointerdown', e => { e.preventDefault(); Sound.start(); dashReq = true; });
   $('actionBtn').addEventListener('pointerdown', e => { e.preventDefault(); Sound.start(); doAction(); });
@@ -262,6 +263,7 @@
     if (e.code === 'Space' && !e.repeat) { jumpReq = true; jumpHeld = true; e.preventDefault(); }
     if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyQ') && !e.repeat) dashReq = true;
     if ((e.code === 'KeyC' || e.code === 'ControlLeft') && !e.repeat) diveReq = true;
+    if (e.code === 'KeyR' && !e.repeat) boostReq = true;
     if (e.code === 'KeyE' && !e.repeat) doAction();
     if (e.code === 'KeyF') hoverHeld = true;
   });
@@ -281,7 +283,9 @@
     const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
     const dx = ix * cy + iz * sy, dz = -ix * sy + iz * cy; // pushing up walks away from the camera
     const carrying = !!p.carry && p.carry.heavy, slip = p.slip || 0;
-    const maxV = carrying ? 6 : 7.6, acc = p.onGround ? (slip ? 9 : 46) : 20;
+    // Jet Flight (Thruster Mk III): holding Hover in the air flies you fast wherever you steer
+    p.flying = mk() >= 3 && hoverHeld && !p.onGround && p.hover > 0 && !carrying && !p.hang && !p.diving;
+    const maxV = carrying ? 6 : p.flying ? 15 : 7.6, acc = p.onGround ? (slip ? 9 : 46) : p.flying ? 26 : 20;
     const tvx = dx * maxV, tvz = dz * maxV;
     if (p.dashT > 0) { p.dashT -= dt; }
     else if (p.diving || p.hang) { if (p.diving === 'slide') { const f = Math.max(0, 1 - 2.6 * dt); p.vx *= f; p.vz *= f; } }
@@ -292,7 +296,7 @@
     if (il > 0.1 && p.dashT <= 0 && !p.diving && !p.hang) { const want = Math.atan2(dx, dz); let d = want - p.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); p.yaw += d * Math.min(1, dt * 12); }
     // gravity, jumping, the head thruster
     const wasGround = p.onGround; p.coyote = p.onGround ? 0.12 : Math.max(0, p.coyote - dt);
-    if (p.onGround) { p.jumps = 0; p.hover = hoverMax(); p.airDash = false; p.climbT = 0; }
+    if (p.onGround) { p.jumps = 0; p.hover = hoverMax(); p.airDash = false; p.climbT = 0; p.boosted = false; }
     let thrust = 0;
     // hanging from a ledge: Jump (or pushing into the wall) pulls you up, pulling away (or Dash or Dive) lets go
     p.hangCd = Math.max(0, (p.hangCd || 0) - dt);
@@ -309,6 +313,12 @@
     if (diveReq) {
       diveReq = false;
       if (!p.diving && !p.hang && !(p.carry && p.carry.heavy)) { const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw); p.vx = fx * 15.5; p.vz = fz * 15.5; p.vy = p.onGround ? 6.5 : Math.max(p.vy, 4); p.onGround = false; p.diving = 'air'; p.dashT = 0; p.burst = Math.max(p.burst || 0, 0.25); Sound.play('dash', 0.8, 0.9); puff(4); Bot.show(me, 'wow', 0.8); }
+    }
+    // Rocket Boost (Thruster Mk II): one huge blast straight up, once per jump
+    if (boostReq) {
+      boostReq = false;
+      if (mk() >= 2 && !p.boosted && !(p.carry && p.carry.heavy)) { p.hang = null; p.diving = null; p.vy = 21; p.onGround = false; p.boosted = true; p.jumps = Math.max(p.jumps, 1); p.burst = 0.9; Sound.play('liftoff', 0.8); puff(10, true); Bot.show(me, 'wow', 1.2); }
+      else if (mk() >= 2) Sound.play('nope', 0.4);
     }
     if (jumpReq && p.diving === 'slide') { p.diving = null; }
     if (jumpReq) {
@@ -364,7 +374,7 @@
     const last = trail[trail.length - 1]; if (!last || Math.hypot(last[0] - p.x, last[2] - p.z) + Math.abs(last[1] - p.y) > 0.45) { trail.push([p.x, p.y, p.z]); if (trail.length > 400) trail.shift(); }
     // place the robot
     me.root.position.set(p.x, p.y, p.z); me.root.rotation.y = p.yaw;
-    Bot.tick(me, dt, { speed: clamp(hs / 7.6, 0, 1), air: !p.onGround, vy: p.vy, hover: thrust > 0.5 && p.dashT <= 0 && p.burst <= 0, climb: p.wallSlide ? 'slide' : p.climbing ? 'up' : null, hang: !!p.hang, dive: p.diving || null, dash: p.dashT > 0, carry: !!p.carry, thrust: p.thrust, face: mode === 'talk' ? 'talk' : !p.onGround && p.vy < -14 ? 'wow' : null }, T);
+    Bot.tick(me, dt, { speed: clamp(hs / 7.6, 0, 1), air: !p.onGround, vy: p.vy, hover: thrust > 0.5 && p.dashT <= 0 && p.burst <= 0, climb: p.wallSlide ? 'slide' : p.climbing ? 'up' : null, hang: !!p.hang, dive: p.diving || null, fly: p.flying && hs > 3, dash: p.dashT > 0, carry: !!p.carry, thrust: p.thrust, face: mode === 'talk' ? 'talk' : !p.onGround && p.vy < -14 ? 'wow' : null }, T);
     headLight.position.set(p.x + Math.sin(p.yaw) * 0.8, p.y + 1.8, p.z + Math.cos(p.yaw) * 0.8);
     if (p.carry) { const c = p.carry.o; c.position.set(p.x + Math.sin(p.yaw) * 0.5, p.y + 0.62, p.z + Math.cos(p.yaw) * 0.5); c.rotation.y = p.yaw; }
   }
@@ -677,6 +687,7 @@
     const sub = 2; for (let i = 0; i < sub; i++) stepPlayer(dt / sub);
     stepPickups(dt); stepFollowers(dt); stepNpcs(dt); stepRace(dt); stepPuffs(dt); stepDebris(dt); Kit.tick(T, dt, zone); stepCamera(dt);
     const a = nearAction(); const ab = $('actionBtn'); if (a) { ab.textContent = a.label; ab.classList.remove('hidden'); } else ab.classList.add('hidden');
+    $('boostBtn').classList.toggle('hidden', mk() < 2); $('boostBtn').classList.toggle('used', !!p.boosted);
     $('hoverBar').style.width = (clamp(p.hover / hoverMax(), 0, 1) * 100) + '%'; $('hoverBox').classList.toggle('show', !p.onGround && p.hover < hoverMax() - 0.01);
     if (zone === 'out' && W.water != null) Sound.loop('sea', 0.25 * clamp(1 - (Math.hypot(p.x, p.z) < 70 ? 0.6 : 0), 0, 1)); if (zone === 'out' && W.water == null) Sound.loop('wind', 0.25);
     if (W.snowFollow) W.snowFollow.position.set(p.x, p.y - 8, p.z);

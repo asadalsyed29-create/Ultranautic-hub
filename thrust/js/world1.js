@@ -333,5 +333,5 @@ Worlds.cove = (() => {
     }
     return ['...'];
   }
-  return { id: 'cove', name: 'Pebblecove', build, AREAS, SIDE, talk, next: 'frost', upgrade: { name: 'Thruster Mk II', text: 'Your hover lasts twice as long and your dash goes further.' }, faces: ['amber', 'mint', 'pink', 'blocky', 'star', 'cat'] };
+  return { id: 'cove', name: 'Pebblecove', build, AREAS, SIDE, talk, next: 'frost', upgrade: { name: 'Thruster Mk II', text: 'New ability: Rocket Boost! Tap Boost (R) to blast high into the sky, once per jump. Your hover lasts longer too.' }, faces: ['amber', 'mint', 'pink', 'blocky', 'star', 'cat'] };
 })();
