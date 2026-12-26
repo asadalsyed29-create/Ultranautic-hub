@@ -288,7 +288,7 @@ body.playing.ctrl.ctrl-seated.mob #jumpb,body.playing.ctrl.ctrl-jumpoff.mob #jum
 <div id="app">
  <div id="top">
   <button class="tb" id="b_hub" style="display:none" title="Back to the hub">Hub</button>
-  <div id="logo">Nautic<b>X</b></div>
+  <div id="logo">Build<b>X</b></div>
   <button class="tb" id="b_file">📁<span class="lbl"> File</span></button>
   <button class="tb" id="b_games">📚<span class="lbl"> My Games</span></button>
   <button class="tb" id="b_settings">⚙️<span class="lbl"> Settings</span></button>
@@ -7883,13 +7883,15 @@ const T=[
  '4. Press Play (top right). Touch the block and see what happens.',
  '5. Press Stop to go back to building. Press File > Save to My Games to keep it.',
  '## The screen',
- '- Top bar: File, My Games, Settings, Help, the build tools, Undo/Redo, Code, Output and Play.',
+ '- Top bar: File, My Games, Settings, Help, Undo/Redo, Code, Output and Play. On a PC the build tools are in the top bar too. On a phone they sit in a bar at the bottom.',
+ '- Hub (top left, when BuildX is opened from UltraNautic Hub) goes back to the hub.',
  '- Left side: the Toolbox (ready-made scripts, kits and items).',
  '- Right side: the Explorer (everything in your game, in tabs) and Properties (settings of what you selected).',
  '- On a phone, the Toolbox and Explorer open with the tabs on the screen edges.',
  'BuildX works sideways on phones. Turn your phone if it asks.']],
 ['Moving around the editor',[
  '## Phone and tablet',
+ '- The round move stick at the bottom left flies the camera forward, back and sideways. Push it further to go faster. It goes faster when you are zoomed out, and it keeps the same height so you never sink under the ground.',
  '- Drag with one finger on empty space to turn the camera.',
  '- Pinch to zoom. Drag with two fingers to slide the camera.',
  '- Tap a part to select it.',
@@ -7905,7 +7907,6 @@ const T=[
  '- Move: drag the arrows to move along one direction.',
  '- Scale: drag the handles to make it bigger or smaller.',
  '- Rotate: drag the rings to turn it.',
- '- On a phone, the round stick at the bottom left flies the view around (push it further to go faster). Drag empty space with one finger to turn the view, pinch to zoom, and drag with two fingers to slide the view.',
  '- Pick model / Pick parts button: on Pick model, tapping any part of a model picks the whole model. Tap it to switch to Pick parts: tapping picks just that one part, even inside a model, so you can move, size or delete it on its own.',
  '- Stretch / Scale button (next to Scale): on Stretch the size handles stretch it along one side. Tap it to switch to Scale: the handles make it bigger or smaller evenly, keeping its shape. Both work on models and on many picked parts too: the whole group stretches or scales together.',
  '- D / G button (next to Rotate): D means the handles follow the part\'s rotation, so a turned part moves and sizes along its own sides. Tap it to switch to G: the handles stay straight with the world however the part is turned.',
@@ -7913,11 +7914,8 @@ const T=[
  '- Snap: how far Move jumps each step (off, 0.2, 0.5, 1, 2, 4 studs).',
  '- The angle box: how far Rotate jumps (free, 5, 15, 45, 90 degrees).',
  '- Part: adds a new part. Pick its shape from the list: Block, Ball, Cylinder, Wedge, CornerWedge, Cone or Truss.',
- '- Anchor: anchored parts stay in the air. Unanchored parts fall when you play.',
- '- Collide: turn off to let players walk through it.',
- '- Make model / Ungroup: join parts into one model, or split them again.',
- '- Copy and Delete.',
- '- Pick many: tap several parts to select them together.',
+ '- Copy, Delete, Rename and picking many parts are buttons at the top of the Explorer (Duplicate, Delete, Rename, More, Select multiple). Group into a model joins the picked parts into one model. Right-click (or long-press) a part for the same and more: Ungroup, Anchor / Unanchor, Edit code, Move to Storage.',
+ '- Anchored and CanCollide are in Properties. Anchored parts stay in the air, unanchored parts fall when you play. Turn CanCollide off to let players walk through it.',
  '- Teleport: while it is on, tap a teleporter part to jump to where it sends you.',
  '- Undo and Redo.']],
 ['Parts and their properties',[
@@ -7945,8 +7943,10 @@ const T=[
  '- Animations: moves for characters, parts and GUIs.',
  '- GUI: things on the screen (menus, shops, buttons, bars).',
  '- Passes: game passes players can buy.',
+ '- Models: every model kept on this phone (see Browse Models). Tap Spawn to put one in your game.',
  '## Models',
- 'Select multiple > tick the parts > Group (or Make model). Code on a model runs on all its parts, and they move together.']],
+ 'Select multiple > tick the parts > Group (or Group into a model). Code on a model runs on all its parts, and they move together.',
+ 'Tapping a part of a model picks the whole model. Switch the Pick model button to Pick parts to pick one part inside it.']],
 ['Toolbox',[
  'The Toolbox has ready-made code. Drag one onto a part, or select a part and tap it.',
  '- Touch: kill brick, damage, heal, bounce pad, speed boost, freeze trap, checkpoint, win pad, coin, falling step, teleport pad.',
@@ -8041,6 +8041,12 @@ const T=[
  '1. Move the time line to a time, then pose it: drag with the Rotate, Move and Size handles. The pose is saved into the key at the time line, or a new key is made there.',
  '2. Tap a key on the timeline to go to it. Change the pose and the key changes with it. Move to a later time and pose again for the next key.',
  '3. Play to watch it.',
+ '## Animator tools (parts)',
+ '- Look around turns the view. Move, Turn and Size pick which handles show on the part you picked.',
+ '- Free / X / Y / Z: drag in any direction, or only along one axis.',
+ '- Snap makes moves and turns jump in steps.',
+ '- The Place, Turn and Size boxes show the exact numbers of the picked part. Type a number to set it.',
+ 'Animations also play on things you control with `#control` (for example the wheels of a car).',
  'Character animations play by themselves at the right moment: idle, walk, run, jump, fall, land, climb, swim, sit or dead. Set one to "Only when code plays it" and use `#play_animation = Name`.']],
 ['Meshes (your own shapes)',[
  'Set a part\'s Shape to Mesh, then press Edit points in Properties.',
@@ -8125,6 +8131,7 @@ const T=[
 ['Playing your game',[
  'Press Play to test. Press Stop to go back to building.',
  '## Controls',
+ '- The arrow next to Play has Play from here (starts you where the camera is looking) and Run (runs the game with no character, so you can look around freely while it runs).',
  '- Phone: put your thumb on the left side of the screen and a joystick appears to move you. JUMP jumps. Drag the right side to turn the camera, pinch to zoom.',
  '- PC: W A S D move, Space jumps, the arrow keys or right-drag turn the camera, mouse wheel zooms.',
  '- E uses a prompt, F uses the held item, 1-9 pick hotbar slots.',
@@ -8133,7 +8140,9 @@ const T=[
  '- Inventory, graphics (Low, Medium, High, Ultra), Reset and Stop.',
  'Turn the test options off in Settings if you do not want them.']],
 ['Saving and My Games',[
- '- File > Save to My Games keeps the game in BuildX on this device. My Games opens it again.',
+ '- File > Save to My Games keeps the game in BuildX. My Games opens it again.',
+ '- When you open BuildX from UltraNautic Hub and you are signed in, My Games is kept on your hub account, so your games show up on every phone or computer you sign in on.',
+ '- Publish to the hub (under each game in My Games): pick an icon (a picture of the game, one you upload, or one you make) and say what it is about. Outernautica looks at it first. When it is accepted, everyone can play it in the hub.',
  '- Settings > Autosave my place saves while you work.',
  '- File > Save to file asks you to name the file, then downloads the game as a .buildx.json file, for a backup or to send to a friend. File > Open file opens one.',
  '- File > New place starts empty. New obby template starts a ready-made obby.',
