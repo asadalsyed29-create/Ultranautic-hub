@@ -1,5 +1,5 @@
 // Thrustwalker: plays offline from a saved copy; a new CACHE name downloads the new version
-const CACHE = 'thrustwalker-v1';
+const CACHE = 'thrustwalker-v2';
 const clean = r => r && r.redirected ? r.blob().then(b => new Response(b, { status: r.status, statusText: r.statusText, headers: r.headers })) : Promise.resolve(r);
 const FILES = ['./', './index.html', './style.css?v=1', './js/three.min.js?v=r147', ...['tex', 'paint', 'phys', 'bot', 'kit', 'world1', 'world2', 'sound', 'game'].map(f => './js/' + f + '.js?v=1'), './icons/icon-192.png',
   ...['cove', 'mill', 'clock', 'green', 'mine', 'frost', 'rink', 'obs', 'lodge', 'shaft', 'step', 'jump', 'burst', 'hover', 'dash', 'land', 'drop', 'crate', 'splash', 'door', 'unlock', 'nope', 'talk', 'pick', 'put', 'pour', 'pump', 'beep', 'lift', 'ring', 'gear', 'click', 'chip', 'core', 'upgrade', 'liftoff', 'print', 'spray', 'sea', 'wind'].map(f => './audio/' + f + '.mp3')];

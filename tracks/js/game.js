@@ -22,7 +22,7 @@
   const saveSettings = () => localStorage.setItem('tracks.settings', JSON.stringify(settings));
   const canvas = $('game'), renderer = new THREE.WebGLRenderer({ canvas, antialias: settings.q !== 'low', powerPreference: 'high-performance', preserveDrawingBuffer: TEST, logarithmicDepthBuffer: false });
   renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
-  renderer.shadowMap.enabled = settings.q !== 'low'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = settings.q !== 'low'; renderer.shadowMap.type = isPhone && settings.q !== 'high' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; if (window.HubPerf) HubPerf.wrap(renderer); // phones: cheaper shadow edges; nothing under a pixel drawn (hub/perf3d.js)
   const scene = new THREE.Scene(); scene.userData.renderer = renderer; scene.fog = new THREE.FogExp2(0x070814, 0.0011);
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 9000);
   function resize() {

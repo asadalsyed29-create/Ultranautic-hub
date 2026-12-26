@@ -18,7 +18,7 @@
   let settings = { q: 'medium' }; try { Object.assign(settings, JSON.parse(localStorage.getItem('garden.settings') || '{}')); } catch (e) { }
   const canvas = $('game'), renderer = new THREE.WebGLRenderer({ canvas, antialias: settings.q !== 'low', powerPreference: 'high-performance', preserveDrawingBuffer: TEST });
   renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-  renderer.shadowMap.enabled = settings.q !== 'low'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = settings.q !== 'low'; renderer.shadowMap.type = isPhone && settings.q !== 'high' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; if (window.HubPerf) HubPerf.wrap(renderer); // phones: cheaper shadow edges; nothing under a pixel drawn (hub/perf3d.js)
   const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x0a0c1a, 0.004);
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 2000);
   function resize() {
@@ -28,6 +28,8 @@
   // no post effects: the bloom pass drew the scene without tone mapping, which made it nearly black on phones
   resize(); addEventListener('resize', resize);
   World.build(scene, settings.q);
+  // the islands' still pieces merged per material (hub/perf3d.js); what World keeps a hold of or moves stays apart
+  if (window.HubPerf && HubPerf.bakeStill) HubPerf.bakeStill(scene, World, () => World.tick(5.3, 0.4, null));
 
   // ---------- the ball you play as ----------
   function ballMaterial(c1, c2) {

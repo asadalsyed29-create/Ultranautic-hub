@@ -197,7 +197,7 @@ const Planets = (() => {
       const lip = new THREE.Mesh(new THREE.RingGeometry(P.rb, R * 0.92, N * 10, 2), mats.fleshFloor); lip.rotation.x = -PI / 2; P.body.add(lip); P.mouthParts.push(lip);
       const bowlG = new THREE.SphereGeometry(P.rb, N * 8, 16, 0, TAU, PI / 2, PI / 2); const bowl = new THREE.Mesh(bowlG, mats.fleshIn); P.body.add(bowl); P.mouthParts.push(bowl);
       const throat = new THREE.Mesh(new THREE.CircleGeometry(P.rb * 0.28, 24), mats.throat); throat.rotation.x = -PI / 2; throat.position.y = -P.rb * 0.96 + 0.2; P.body.add(throat); P.mouthParts.push(throat);
-      const tg = new THREE.PointLight(0xff4020, 0, R * 1.2, 2); tg.position.set(0, -P.rb * 0.5, 0); P.body.add(tg); P.throatLight = tg;
+      const tg = new THREE.PointLight(0xff4020, 0, R * 1.2, 2); tg.position.set(0, -P.rb * 0.5, 0); tg.visible = false; P.body.add(tg); P.throatLight = tg; // lit through one shared light (game.js throatLight): every light costs on every pixel
       // a tongue lying in the gullet
       { const sh = new THREE.Shape(); sh.moveTo(-0.5, 0); sh.bezierCurveTo(-0.6, 0.6, -0.35, 1.0, 0, 1.05); sh.bezierCurveTo(0.35, 1.0, 0.6, 0.6, 0.5, 0); const tgG = new THREE.ExtrudeGeometry(sh, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 3, curveSegments: 16 });
         const tongue = new THREE.Mesh(tgG, mats.fleshFloor); tongue.scale.setScalar(P.rb * 0.7); tongue.rotation.x = -PI / 2 + 0.35; tongue.position.set(0, -P.rb * 0.86, P.rb * 0.25); P.body.add(tongue); P.mouthParts.push(tongue); }
