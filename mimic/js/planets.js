@@ -12,15 +12,15 @@ const Planets = (() => {
 
   // ---------- the sector ----------
   const LIST = [
-    { id: 'verdance', name: 'Verdance', mimic: true, R: 72, pos: [720, 140, 1850], biome: 'meadow', seals: 2, seq: 3, reward: 'tank', tilt: [0.5, 0.2] },
+    { id: 'verdance', name: 'Verdance', mimic: true, R: 72, pos: [720, 140, 1850], biome: 'meadow', seals: 0, seq: 3, reward: 'tank', tilt: [0.5, 0.2] },
     { id: 'ruddle', name: 'Ruddle', mimic: false, R: 56, pos: [-680, -90, 1820], biome: 'redrock', tilt: [0.2, 1.2] },
-    { id: 'dunebelly', name: 'Dunebelly', mimic: true, R: 86, pos: [-1550, 220, 1060], biome: 'desert', seals: 2, seq: 3, reward: 'engine', tilt: [-0.7, 0.9] },
-    { id: 'frostjaw', name: 'Frostjaw', mimic: true, R: 96, pos: [1650, -260, 820], biome: 'ice', seals: 2, seq: 4, reward: 'scanner', tilt: [1.1, -0.4] },
+    { id: 'dunebelly', name: 'Dunebelly', mimic: true, R: 86, pos: [-1550, 220, 1060], biome: 'desert', seals: 0, seq: 3, reward: 'engine', tilt: [-0.7, 0.9] },
+    { id: 'frostjaw', name: 'Frostjaw', mimic: true, R: 96, pos: [1650, -260, 820], biome: 'ice', seals: 0, seq: 4, reward: 'scanner', tilt: [1.1, -0.4] },
     { id: 'palemoon', name: 'Pale Moon', mimic: false, R: 44, pos: [1240, 420, -560], biome: 'moon', tilt: [0, 0] },
-    { id: 'coralmaw', name: 'Coralmaw', mimic: true, R: 106, pos: [-1760, -160, -720], biome: 'coral', seals: 3, seq: 4, reward: 'garage', tilt: [-1.3, 0.3] },
-    { id: 'emberlid', name: 'Emberlid', mimic: true, R: 114, pos: [320, 320, -1850], biome: 'ember', seals: 3, seq: 5, reward: 'quiet', tilt: [2.2, 0.6] },
-    { id: 'gloomcap', name: 'Gloomcap', mimic: true, R: 124, pos: [1950, 160, -1560], biome: 'gloom', seals: 3, seq: 5, reward: 'boots', tilt: [0.9, 2.4] },
-    { id: 'colossus', name: 'The Colossus', mimic: true, boss: true, R: 300, pos: [0, 0, 0], biome: 'colossus', seals: 4, seq: 6, reward: 'megabase', tilt: [0.6, -2.6] },
+    { id: 'coralmaw', name: 'Coralmaw', mimic: true, R: 106, pos: [-1760, -160, -720], biome: 'coral', seals: 0, seq: 4, reward: 'garage', tilt: [-1.3, 0.3] },
+    { id: 'emberlid', name: 'Emberlid', mimic: true, R: 114, pos: [320, 320, -1850], biome: 'ember', seals: 0, seq: 5, reward: 'quiet', tilt: [2.2, 0.6] },
+    { id: 'gloomcap', name: 'Gloomcap', mimic: true, R: 124, pos: [1950, 160, -1560], biome: 'gloom', seals: 0, seq: 5, reward: 'boots', tilt: [0.9, 2.4] },
+    { id: 'colossus', name: 'The Colossus', mimic: true, boss: true, R: 300, pos: [0, 0, 0], biome: 'colossus', seals: 0, seq: 6, reward: 'megabase', tilt: [0.6, -2.6] },
   ];
   // what each tamed mimic gives you (shown in its brain chamber and in the map)
   const REWARDS = {
