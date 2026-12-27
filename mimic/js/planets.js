@@ -194,7 +194,7 @@ const Planets = (() => {
       }
       // the inside of the mouth: a band of flesh below the petals, a lip, and the gullet down to the throat
       const band = new THREE.Mesh(patch(PI / 2, THETA_H, 0, TAU, Math.round(nT * 0.35), N * 10, { r: R * 0.92, uvScale: 22 }), mats.flesh); P.body.add(band); P.mouthParts.push(band);
-      const lip = new THREE.Mesh(new THREE.RingGeometry(P.rb, R * 0.92, N * 10, 2), mats.fleshFloor); lip.rotation.x = -PI / 2; P.body.add(lip); P.mouthParts.push(lip);
+      const lip = new THREE.Mesh(new THREE.RingGeometry(P.rb, R * 0.92, N * 10, 2), mats.fleshFloor); lip.rotation.x = -PI / 2; P.body.add(lip); P.mouthParts.push(lip); P.bite.push(lip);
       const bowlG = new THREE.SphereGeometry(P.rb, N * 8, 16, 0, TAU, PI / 2, PI / 2); const bowl = new THREE.Mesh(bowlG, mats.fleshIn); P.body.add(bowl); P.mouthParts.push(bowl); P.bite.push(bowl);
       const throat = new THREE.Mesh(new THREE.CircleGeometry(P.rb * 0.28, 24), mats.throat); throat.rotation.x = -PI / 2; throat.position.y = -P.rb * 0.96 + 0.2; P.body.add(throat); P.mouthParts.push(throat); P.bite.push(throat);
       const tg = new THREE.PointLight(0xff4020, 0, R * 1.2, 2); tg.position.set(0, -P.rb * 0.5, 0); tg.visible = false; P.body.add(tg); P.throatLight = tg; // lit through one shared light (game.js throatLight): every light costs on every pixel
@@ -313,20 +313,30 @@ const Planets = (() => {
     const geo = {}, mat = {}, rc = B.c;
     const col = (c, k = 1) => new THREE.Color(c[0] / 255 * k, c[1] / 255 * k, c[2] / 255 * k).convertSRGBToLinear();
     function lump(seed, sx = 1, sy = 1, sz = 1, det = 1) { const g = new THREE.IcosahedronGeometry(1, det), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = 0.75 + Noise3.fbm(x * 1.7 + seed, y * 1.7, z * 1.7, seed, 3) * 0.6; p.setXYZ(i, x * n * sx, y * n * sy, z * n * sz); } g.computeVertexNormals(); return g; }
+    const smoothN = g => { // smooth normals for a non-indexed geometry: average the face normals of corners that share a spot
+      g.computeVertexNormals(); const p = g.attributes.position, n = g.attributes.normal, acc = new Map(), key = i => Math.round(p.getX(i) * 1e3) + ',' + Math.round(p.getY(i) * 1e3) + ',' + Math.round(p.getZ(i) * 1e3);
+      for (let i = 0; i < p.count; i++) { const k = key(i), v = acc.get(k) || [0, 0, 0]; v[0] += n.getX(i); v[1] += n.getY(i); v[2] += n.getZ(i); acc.set(k, v); }
+      for (let i = 0; i < p.count; i++) { const v = acc.get(key(i)), l = Math.hypot(v[0], v[1], v[2]) || 1; n.setXYZ(i, v[0] / l, v[1] / l, v[2] / l); }
+    };
     const merge = parts => { // simple merge of non-indexed geometries with a colour per part
       const pos = [], nor = [], cols = [];
-      for (const [g, c] of parts) { const n = g.index ? g.toNonIndexed() : g; n.computeVertexNormals(); const a = n.attributes.position.array, b = n.attributes.normal.array; for (let i = 0; i < a.length; i++) { pos.push(a[i]); nor.push(b[i]); } for (let i = 0; i < a.length / 3; i++) cols.push(c.r, c.g, c.b); }
+      for (const [g, c] of parts) { const n = g.index ? g.toNonIndexed() : g; smoothN(n); const a = n.attributes.position.array, b = n.attributes.normal.array; for (let i = 0; i < a.length; i++) { pos.push(a[i]); nor.push(b[i]); } for (let i = 0; i < a.length / 3; i++) cols.push(c.r, c.g, c.b); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); return g;
     };
     const vmat = (o = {}) => new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: 0.85 }, o));
     for (const [k] of kinds) {
       if (k === 'rock') { geo[k] = lump(3, 1, 0.7, 1, 2); const rm = mats.rock.clone(); rm.color = col(rc[3].map(v => Math.min(255, v * 1.9))); mat[k] = rm; }
-      if (k === 'tree') { // a trunk and three leafy clumps
-        const tr = new THREE.CylinderGeometry(0.16, 0.3, 3.2, 7); tr.translate(0, 1.6, 0);
-        const parts = [[tr, col([92, 64, 44])]]; for (const [x, y, z, s] of [[0, 3.6, 0, 1.5], [0.8, 3.0, 0.3, 1.0], [-0.6, 3.2, -0.5, 1.1], [0.1, 4.5, 0.2, 0.9]]) { const l = lump(x * 9 + y, s, s * 0.85, s, 1); l.translate(x, y, z); parts.push([l, col([62 + y * 8, 112 + y * 6, 44])]); }
-        geo[k] = merge(parts); mat[k] = vmat({ flatShading: true });
+      if (k === 'tree') { // a tapering trunk with a root flare, branches out to round leafy clumps (each clump sits on its branch)
+        const tr = new THREE.CylinderGeometry(0.14, 0.32, 3.4, 9, 6); { const p = tr.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), f = 1 + Math.max(0, -y - 1.2) * 0.6 + (Noise3.value(p.getX(i) * 3, y * 2, p.getZ(i) * 3, 4) - 0.5) * 0.25; p.setX(i, p.getX(i) * f); p.setZ(i, p.getZ(i) * f); } } tr.translate(0, 1.7, 0);
+        const bark = col([86, 60, 42]), parts = [[tr, bark]];
+        const clumps = [[0, 4.1, 0, 1.45], [1.05, 3.4, 0.35, 0.95], [-0.85, 3.6, -0.55, 1.0], [0.3, 3.3, -0.95, 0.85], [-0.4, 3.2, 0.9, 0.85], [0.15, 5.0, 0.2, 0.95]];
+        for (const [x, y, z, s2] of clumps) {
+          if (Math.hypot(x, z) > 0.3) { const c = new THREE.QuadraticBezierCurve3(V(0, 2.6, 0), V(x * 0.4, y - 0.3, z * 0.4), V(x * 0.85, y - s2 * 0.3, z * 0.85)); parts.push([new THREE.TubeGeometry(c, 6, 0.08, 5, false), bark]); }
+          const l = lump(x * 9 + y, s2, s2 * 0.82, s2, 2); l.translate(x, y, z); const g2 = 0.85 + ((x * 7 + z * 3) % 1 + 1) % 1 * 0.3; parts.push([l, col([58 * g2 + y * 6, 108 * g2 + y * 5, 42 * g2])]);
+        }
+        geo[k] = merge(parts); mat[k] = vmat({ roughness: 0.8 });
       }
-      if (k === 'bush') { geo[k] = merge([[lump(11, 1, 0.6, 1, 1), col([70, 118, 50])]]); mat[k] = vmat({ flatShading: true }); }
+      if (k === 'bush') { const parts = []; for (const [x, z, s2, sd] of [[0, 0, 1, 11], [0.7, 0.3, 0.7, 12], [-0.6, -0.2, 0.75, 13], [0.1, -0.7, 0.6, 14]]) { const l = lump(sd, s2, s2 * 0.62, s2, 2); l.translate(x, s2 * 0.3, z); parts.push([l, col([64 + sd * 2, 112 + sd, 48])]); } geo[k] = merge(parts); mat[k] = vmat({ roughness: 0.85 }); }
       if (k === 'pillar') { const g = new THREE.CylinderGeometry(0.9, 1.3, 7, 8, 6); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), n = 1 + (Noise3.value(p.getX(i), y * 0.8, p.getZ(i), 9) - 0.5) * 0.5; p.setX(i, p.getX(i) * n); p.setZ(i, p.getZ(i) * n); } g.translate(0, 3.2, 0); g.computeVertexNormals(); geo[k] = g; const m = mats.rock.clone(); m.color = col(rc[2].map(v => Math.min(255, v * 1.5))); mat[k] = m; }
       if (k === 'arch') { const g = new THREE.TorusGeometry(3, 0.8, 8, 16, PI); g.computeVertexNormals(); geo[k] = g; const m = mats.rock.clone(); m.color = col(rc[2], 1.05); mat[k] = m; }
       if (k === 'spike') { const g = new THREE.ConeGeometry(0.9, 6, 6, 1); g.translate(0, 2.8, 0); geo[k] = g; mat[k] = new THREE.MeshPhysicalMaterial({ color: 0xcfe9ff, roughness: 0.08, metalness: 0, transmission: 0, clearcoat: 1, transparent: true, opacity: 0.88 }); }
@@ -447,7 +457,7 @@ const Planets = (() => {
     const shut = P.open < 0.003;
     for (const s of P.seals) s.nerve.visible = shut && P.near !== false;
     for (const o of P.mouthParts) o.visible = !o.userData.gone && (P.open > 0.002 || P.near !== false);
-    if (P.garage) P.garage.visible = P.open > 0.2;
+    if (P.garage) P.garage.visible = P.open > 0.02;
     for (const o of P.details) o.visible = P.near !== false;
     if (P.seaMesh) P.seaMesh.visible = shut;
     if (P.capDeco) for (const h of P.capDeco) h.visible = true;
@@ -532,29 +542,20 @@ const Planets = (() => {
     const { cx, floorY, Rc } = P, put = (o, a, d) => { o.position.set(cx + Math.cos(a) * d, floorY, Math.sin(a) * d); o.rotation.x = PI; o.rotation.y = -a; g.add(o); };
     const m = mats;
     // warm lamps round the room
-    for (let k = 0; k < 5; k++) { const L = new THREE.Group(); const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 3, 8), m.dark); pole.position.y = 1.5; L.add(pole); const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10), m.lampW); bulb.position.y = 3.1; L.add(bulb); put(L, k / 5 * TAU + 0.6, Rc * 0.86); }
+    for (let k = 0; k < 5; k++) put(Models.lamp(2.8), k / 5 * TAU + 0.6, Rc * 0.86);
     kinds.forEach((kind, i) => put(machine(kind), PI + (i - (kinds.length - 1) / 2) * 0.42, Rc * 0.78));
     g.visible = true;
   }
   // one machine for a reward, standing on its own floor (y up)
-  function machine(kind) {
-    const m = mats, o = new THREE.Group();
-      if (kind === 'tank') { const t = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 3.4, 20), new THREE.MeshStandardMaterial({ color: 0xd9682a, metalness: 0.4, roughness: 0.4 })); t.position.y = 1.9; o.add(t); for (const y of [0.5, 3.3]) { const r = new THREE.Mesh(new THREE.TorusGeometry(1.42, 0.08, 8, 24), m.metal); r.rotation.x = PI / 2; r.position.y = y; o.add(r); } const pipe = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.12, 8, 16, PI), m.metal); pipe.position.set(0, 3.7, 0); o.add(pipe); }
-      if (kind === 'engine') { const b = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1, 1.6), m.dark); b.position.y = 0.5; o.add(b); const e = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.9, 2.2, 18), m.metal); e.rotation.z = PI / 2; e.position.y = 1.6; o.add(e); const n = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.7, 0.5, 18, 1, true), m.dark); n.rotation.z = PI / 2; n.position.set(1.3, 1.6, 0); o.add(n); }
-      if (kind === 'scanner') { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.25, 2.6, 8), m.metal); p.position.y = 1.3; o.add(p); const dsh = new THREE.Mesh(new THREE.SphereGeometry(1.5, 24, 10, 0, TAU, 0, 1.0), new THREE.MeshStandardMaterial({ color: 0xe8e4dc, metalness: 0.3, roughness: 0.4, side: THREE.DoubleSide })); dsh.position.y = 3.2; dsh.rotation.x = -0.6; o.add(dsh); }
-      if (kind === 'garage') { for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.3, 4, 0.3), m.dark); p.position.set(s * 2, 2, 0); o.add(p); } const top = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.35, 0.5), m.dark); top.position.y = 4; o.add(top); [0xd8452e, 0xf0c63c, 0x3f6fd8, 0x6fae3c].forEach((c, k) => { const can = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.5, 12), new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 })); can.position.set(-1.1 + k * 0.7, 0.25, 0.9); o.add(can); }); }
-      if (kind === 'quiet') { for (let k = 0; k < 4; k++) { const c = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.18, 10, 24), m.metal); c.position.set(0, 1 + k * 0.5, 0); c.rotation.x = PI / 2; o.add(c); } const core = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 2.6, 14), m.dark); core.position.y = 1.7; o.add(core); }
-      if (kind === 'boots') { const st = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 1.2), m.dark); st.position.y = 0.5; o.add(st); for (const s of [-0.45, 0.45]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.9, 1), new THREE.MeshStandardMaterial({ color: 0x6a4ab8, roughness: 0.5 })); b.position.set(s, 1.45, 0); o.add(b); const sp = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.06, 6, 12), m.metal); sp.position.set(s, 0.95, 0); sp.rotation.x = PI / 2; o.add(sp); } }
-    o.traverse(c => { if (c.isMesh) c.castShadow = true; });
-    return o;
-  }
+  function machine(kind) { return Models.machine(kind); }
 
   // ---------- the garage: a tamed mimic opens its petals for good, and its mouth is a huge hangar ----------
   // the floor sits on the lip of the mouth (y = 0 in the body frame, up = +y), over the gullet
   let garageTex = null;
   function buildGarage(P, kinds) {
     if (P.garage) { P.body.remove(P.garage); }
-    const R = P.R, FR = R * 0.9, g = new THREE.Group(); P.garage = g; P.body.add(g); P.garageCol = [];
+    // the hangar is INSIDE the mimic: its floor is deep below the mouth's rim, the flesh of the mouth is its wall, and the open mouth is its roof
+    const R = P.R, GY = -R * 0.45, FR = Math.sqrt(Math.pow(R * 0.92, 2) - GY * GY) - 0.6, g = new THREE.Group(); g.position.y = GY; P.gy = GY; P.garage = g; P.body.add(g); P.garageCol = [];
     const m = mats, big = P.def.boss;
     if (!garageTex) { const pl = Tex.plates(131, [92, 96, 104], 4); garageTex = pl; }
     const fm = new THREE.MeshStandardMaterial({ map: garageTex.map.clone(), bumpMap: garageTex.bump.clone(), bumpScale: 0.25, roughness: 0.7, metalness: 0.35 });
@@ -571,32 +572,29 @@ const Planets = (() => {
     const wallG = new THREE.BoxGeometry(6, 2.4, 0.8), nW = Math.floor(FR * TAU / 9), walls = new THREE.InstancedMesh(wallG, m.chitin, nW), mx = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3(1, 1, 1);
     for (let k = 0; k < nW; k++) { const a = (k + 0.5) / nW * TAU; q.setFromAxisAngle(V(0, 1, 0), -a + PI / 2); mx.compose(V(Math.cos(a) * (FR + 0.2), 1.2, Math.sin(a) * (FR + 0.2)), q, sv); walls.setMatrixAt(k, mx); }
     walls.castShadow = walls.receiveShadow = true; g.add(walls);
+    // ribs of shell up the flesh wall, from the floor to the rim, each with a lamp
+    { const nR = big ? 20 : 12, ribM = mats.chitin;
+      for (let k = 0; k < nR; k++) { const a = (k + 0.5) / nR * TAU, pts = []; for (let j = 0; j <= 10; j++) { const y = j / 10 * -GY, rr = Math.sqrt(Math.max(0, Math.pow(R * 0.92 - 0.4, 2) - Math.pow(GY + y, 2))); pts.push(V(Math.cos(a) * rr, y, Math.sin(a) * rr)); }
+        const rib = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, big ? 1.2 : 0.55, 8, false), ribM); rib.castShadow = rib.receiveShadow = true; g.add(rib);
+        const mid = pts[4], lmp = new THREE.Mesh(new THREE.SphereGeometry(big ? 0.9 : 0.45, 12, 8), m.lampW); lmp.position.copy(mid).multiplyScalar(0.97); lmp.position.y = mid.y; g.add(lmp); } }
     // tall lamp masts round the hangar
     const nM = big ? 12 : 8;
     for (let k = 0; k < nM; k++) {
-      const a = (k + 0.25) / nM * TAU, L = new THREE.Group(), h = big ? 22 : 12;
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.4, h, 10), m.dark); pole.position.y = h / 2; L.add(pole);
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 3), m.dark); arm.position.set(0, h, 1.3); L.add(arm);
-      const head = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.6, 0.5, 14), m.dark); head.position.set(0, h - 0.2, 2.6); L.add(head);
-      const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.7, 14), m.lampW); bulb.rotation.x = PI / 2; bulb.position.set(0, h - 0.46, 2.6); L.add(bulb);
-      L.position.set(Math.cos(a) * (FR - 3), 0, Math.sin(a) * (FR - 3)); L.rotation.y = -a - PI / 2; g.add(L); P.garageCol.push({ x: L.position.x, z: L.position.z, r: 0.7 });
+      const a = (k + 0.25) / nM * TAU, L = Models.lamp(big ? 12 : 6); L.scale.setScalar(big ? 1.8 : 1.6);
+      L.position.set(Math.cos(a) * (FR - 3), 0.06, Math.sin(a) * (FR - 3)); L.rotation.y = -a + PI; g.add(L); P.garageCol.push({ x: L.position.x, z: L.position.z, r: 0.7 });
     }
     // a gantry crane over the pad
-    { const H = big ? 30 : 16, W = padR * 2.6; const cm = new THREE.MeshStandardMaterial({ color: 0xc8962a, metalness: 0.4, roughness: 0.5 });
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.9, H, 0.9), cm); leg.position.set(sx * W / 2, H / 2, sz * padR * 0.6); leg.castShadow = true; g.add(leg); P.garageCol.push({ x: sx * W / 2, z: sz * padR * 0.6, r: 0.9 }); }
-      for (const sz of [-1, 1]) { const beam = new THREE.Mesh(new THREE.BoxGeometry(W + 1, 1.2, 1), cm); beam.position.set(0, H, sz * padR * 0.6); beam.castShadow = true; g.add(beam); }
-      const trolley = new THREE.Mesh(new THREE.BoxGeometry(3, 1.4, padR * 1.3), m.dark); trolley.position.set(W * 0.18, H - 1, 0); g.add(trolley);
-      const hook = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, H * 0.45, 6), m.metal); hook.position.set(W * 0.18, H - 1 - H * 0.225, 0); g.add(hook); }
+    { const H = big ? 30 : 16, W = padR * 2.6, D = padR * 1.2, cr = Models.crane(W, H, D); cr.position.y = 0.06; g.add(cr);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) P.garageCol.push({ x: sx * W / 2, z: sz * D / 2, r: 1.0 }); }
     // crates and barrels in stacks
-    const crateM = new THREE.MeshStandardMaterial({ map: Tex.wood(151, [120, 96, 60], 3).map, roughness: 0.8 }), barrelM = new THREE.MeshStandardMaterial({ color: 0x4a6a8a, metalness: 0.3, roughness: 0.5 });
     const rnd = Tex.rng(P.def.id.length * 977 + 5);
     for (let k = 0; k < (big ? 14 : 6); k++) {
       const a = rnd() * TAU, d = FR * (0.55 + rnd() * 0.3), x = Math.cos(a) * d, z = Math.sin(a) * d;
       if (Math.hypot(x, z) < padR * 1.6) continue;
       const st = new THREE.Group(); st.position.set(x, 0.06, z); st.rotation.y = rnd() * TAU; g.add(st);
       for (let j = 0; j < 3 + Math.floor(rnd() * 4); j++) {
-        const s2 = 1.2 + rnd() * 0.6, c = rnd() < 0.7 ? new THREE.Mesh(new THREE.BoxGeometry(s2, s2, s2), crateM) : new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.3, 14), barrelM);
-        const lvl = j < 3 ? 0 : 1; c.position.set((j % 3 - 1) * 1.6 + (rnd() - 0.5) * 0.3, (c.geometry.type === 'BoxGeometry' ? s2 / 2 : 0.65) + lvl * 1.6, (rnd() - 0.5) * 0.6); c.rotation.y = (rnd() - 0.5) * 0.5; c.castShadow = c.receiveShadow = true; st.add(c);
+        const lvl = j < 3 ? 0 : 1, s2 = 1.2 + rnd() * 0.4, c = rnd() < 0.7 || lvl ? Models.crate(s2) : Models.barrel();
+        c.position.set((j % 3 - 1) * 1.6 + (rnd() - 0.5) * 0.2, lvl * 1.62, (rnd() - 0.5) * 0.4); c.rotation.y = (rnd() - 0.5) * 0.4; st.add(c);
       }
       P.garageCol.push({ x, z, r: 2.8 });
     }
@@ -605,7 +603,7 @@ const Planets = (() => {
     // what's left of the mouth goes: no teeth, tongue or throat in a garage
     for (const o of P.bite) o.visible = false; P.bite.forEach(o => { o.userData.gone = true; });
     // a warm light over the hangar, drawn through the shared mouth light
-    P.throatLight.color.setHex(0xffe6c0); P.throatLight.position.set(0, R * 0.45, 0); P.throatLight.distance = R * 1.8; P.throatLight.decay = 1;
+    P.throatLight.color.setHex(0xffe6c0); P.throatLight.position.set(0, GY + R * 0.3, 0); P.throatLight.distance = R * 1.8; P.throatLight.decay = 1;
     g.traverse(c => { if (c.isMesh && !c.isInstancedMesh) c.castShadow = c.castShadow || false; });
     P.floorR = FR; P.padR = padR;
   }

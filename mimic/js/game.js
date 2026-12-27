@@ -158,7 +158,7 @@
   function landGarage(P, pl, headingLocal) {
     const up = V(0, 1, 0); let f = headingLocal ? headingLocal.clone() : V(0, 0, -1); f.y = 0; if (f.lengthSq() < 1e-4) f.set(0, 0, -1); f.normalize();
     const bk = f.clone().negate(), right = up.clone().cross(bk).normalize(), m = tmpM.makeBasis(right, up, bk);
-    ship.landed = { P, p: V(pl.x, 0.06 + ship.obj.userData.base, pl.z), q: new THREE.Quaternion().setFromRotationMatrix(m), garage: true }; ship.v.set(0, 0, 0);
+    ship.landed = { P, p: V(pl.x, P.gy + 0.06 + ship.obj.userData.base, pl.z), q: new THREE.Quaternion().setFromRotationMatrix(m), garage: true }; ship.v.set(0, 0, 0);
   }
   function shipPose() {
     if (ship.landed && ship.landed !== 'dock') { const L = ship.landed; toWorld(L.P, L.p, ship.p); ship.q.copy(L.P.body.quaternion).multiply(L.q); }
@@ -208,15 +208,18 @@
     // collisions: planets
     const base = ship.obj.userData.base;
     const pl = toLocal(P, ship.p), r = pl.length(), d = pl.clone().divideScalar(r), g = P.ground(d), a2 = r - g - base;
-    if (P.garage && P.open > 0.05) { // an open, tamed mimic: the hangar floor, the shell below it
-      const hzz = Math.hypot(pl.x, pl.z), upW = dirWorld(P, V(0, 1, 0));
-      if (hzz < P.floorR && pl.y > -3 && pl.y < 1.2 + base) {
-        if (pl.y < 0.06 + base) { pl.y = 0.06 + base; toWorld(P, pl, ship.p); }
+    if (P.garage && P.open > 0.05) { // an open, tamed mimic: you fly down through its mouth into the hangar inside it
+      const hzz = Math.hypot(pl.x, pl.z), upW = dirWorld(P, V(0, 1, 0)), WR = P.R * 0.92, th = Math.acos(clamp(d.y, -1, 1));
+      const inside = pl.y < 0.5 && pl.y > P.gy - 3 && r < WR;
+      if (inside && hzz < P.floorR && pl.y < P.gy + 1.2 + base) {
+        if (pl.y < P.gy + 0.06 + base) { pl.y = P.gy + 0.06 + base; toWorld(P, pl, ship.p); }
         const vin = ship.v.dot(upW);
         if (ship.v.length() < (U.tank ? 45 : 30) && !thrust) { landGarage(P, pl, dirLocal(P, f)); Sound.play('land', 0.7, 0.6); }
         else if (vin < 0) ship.v.addScaledVector(upW, -vin * 1.4);
-      } else if (pl.y < 0) {
-        const th = Math.acos(clamp(d.y, -1, 1)), gg = th >= Planets.THETA_H ? g : P.R * 0.92;
+      } else if (inside && r > WR - base - 1) { // the flesh wall, from inside
+        const radialW = dirWorld(P, d), vout = ship.v.dot(radialW); pl.copy(d).multiplyScalar(WR - base - 1); toWorld(P, pl, ship.p); if (vout > 0) ship.v.addScaledVector(radialW, -vout * 1.4);
+      } else if (!inside && pl.y < 0.5) { // outside: the back cap, or the outside of the open mouth
+        const gg = th >= Planets.THETA_H ? g : WR + 0.5;
         if (r < gg + base) { const radialW = dirWorld(P, d), vin = ship.v.dot(radialW); pl.copy(d).multiplyScalar(gg + base); toWorld(P, pl, ship.p); if (vin < 0) ship.v.addScaledVector(radialW, -vin * 1.4); }
       }
     } else if (a2 < 1.2 && P.open < 0.05) {
@@ -240,7 +243,7 @@
     if (mode !== 'ship' || !ship.landed) return;
     if (ship.landed === 'dock') { toast('This is your home dock. Fly to a planet and land there to get out.'); return; }
     const L = ship.landed, up = L.p.clone().normalize(), right = V(1, 0, 0).applyQuaternion(L.q);
-    if (L.garage) { me.P = L.P; me.p.copy(L.p).addScaledVector(right, 4.5); me.p.y = 0.06 + ballR + 0.2; me.v.set(0, 0, 0); me.inside = false; me.camF.copy(V(0, 0, -1).applyQuaternion(L.q)); cam.yaw = 0; cam.pitch = 0.35; mode = 'foot'; Sound.play('open', 0.4); setHud(); return; }
+    if (L.garage) { me.P = L.P; me.p.copy(L.p).addScaledVector(right, 4.5); me.p.y = L.P.gy + 0.06 + ballR + 0.2; me.v.set(0, 0, 0); me.inside = false; me.camF.copy(V(0, 0, -1).applyQuaternion(L.q)); cam.yaw = 0; cam.pitch = 0.35; mode = 'foot'; Sound.play('open', 0.4); setHud(); return; }
     const d = up.clone().multiplyScalar(L.P.R).addScaledVector(right, 4.2).normalize();
     me.P = L.P; me.p.copy(d).multiplyScalar(L.P.ground(d) + ballR + 0.2); me.v.set(0, 0, 0); me.inside = false;
     me.camF.copy(V(0, 0, -1).applyQuaternion(L.q)); cam.yaw = 0; cam.pitch = 0.35;
@@ -254,7 +257,7 @@
   function zoneOf(P, p) {
     if (!P.def.mimic) return 'surface';
     if (me.inside) return 'chamber';
-    if (P.garage && P.open > 0.9 && p.y > -1.5 && Math.hypot(p.x, p.z) < P.floorR + 0.5) return 'garage';
+    if (P.garage && P.open > 0.9 && p.y > P.gy - 1.5 && p.y < 2 && Math.hypot(p.x, p.z) < P.floorR + 0.5) return 'garage';
     const horiz = Math.hypot(p.x, p.z);
     if (P.hatchOpen > 0.85 && horiz < P.hatchR - 0.35 && p.y < 0 && p.y > -P.R - 3) { const g = P.ground(V(0, -1, 0)); if (-p.y < g + 1.2) return 'shaft'; }
     return 'surface';
@@ -281,7 +284,7 @@
     let gnd = false;
     const z2 = zoneOf(P, me.p);
     if (z2 === 'garage') { // the hangar floor in an open, tamed mimic
-      const fy = 0.06 + ballR; if (me.p.y < fy + 0.04) { if (me.p.y < fy) me.p.y = fy; if (me.v.y < 0) { if (me.v.y < -7) Sound.play('land', 0.6, 0.9); me.v.y = 0; } gnd = true; }
+      const fy = P.gy + 0.06 + ballR; if (me.p.y < fy + 0.04) { if (me.p.y < fy) me.p.y = fy; if (me.v.y < 0) { if (me.v.y < -7) Sound.play('land', 0.6, 0.9); me.v.y = 0; } gnd = true; }
       const h = Math.hypot(me.p.x, me.p.z), lim = P.floorR - 1.2; if (h > lim) { me.p.x *= lim / h; me.p.z *= lim / h; }
       for (const c of P.garageCol) { const dx = me.p.x - c.x, dz = me.p.z - c.z, dd = Math.hypot(dx, dz), mm = c.r + ballR; if (dd < mm && dd > 1e-4 && me.p.y < 4) { me.p.x = c.x + dx / dd * mm; me.p.z = c.z + dz / dd * mm; } }
     } else if (z2 === 'surface') {
@@ -399,7 +402,7 @@
     eat = null;
     for (const P of planets) { P.open = 0; P.openTo = 0; P.alert = 0; P.lunge = null; P.look = null; if (!P.tamed) { P.eyeState = 'closed'; P.eyeT = 5; } }
     const B = S.base !== 'dock' && byId(S.base);
-    if (B && B.tamed && B.garage) { B.open = B.openTo = 1; landGarage(B, V(0, 0, 0), V(0, 0, -1)); } else if (B && B.tamed) { landOn(B, V(-0.2, -1, 0.12).normalize(), V(1, 0, 0)); } else placeShipAtDock();
+    if (B && B.tamed && B.garage) { B.open = B.openTo = 1; landGarage(B, V(0, B.gy, 0), V(0, 0, -1)); } else if (B && B.tamed) { landOn(B, V(-0.2, -1, 0.12).normalize(), V(1, 0, 0)); } else placeShipAtDock();
     shipPose(); mode = 'ship'; setHud(); setTimeout(() => { $('fade').style.opacity = 0; setTimeout(() => $('fade').classList.remove('red'), 700); }, 60);
   }
 
@@ -480,9 +483,17 @@
   function beacon(P) {
     if (P.beacon) return;
     const g = new THREE.Group(), y = -P.ground(V(0, -1, 0)), H = P.def.boss ? 40 : 14;
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, H, 8), new THREE.MeshStandardMaterial({ color: 0x30353c, metalness: 0.6, roughness: 0.4 })); pole.position.y = H / 2; g.add(pole);
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8), new THREE.MeshBasicMaterial({ color: 0x70ffd8 })); lamp.position.y = H; g.add(lamp);
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: 0x70ffd8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); glow.scale.setScalar(P.def.boss ? 30 : 10); glow.position.y = H; g.add(glow);
+    // a lattice mast on a bolted footing, three legs tied with rings, a caged lamp on top
+    const mm = Models.mats(), k = H / 14;
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(1.1 * k, 1.3 * k, 0.4, 12), mm.dark); foot.position.y = 0.0; g.add(foot);
+    for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2, p0 = V(Math.cos(a) * 0.9 * k, 0.2, Math.sin(a) * 0.9 * k), p1 = V(Math.cos(a) * 0.15 * k, H - 0.4, Math.sin(a) * 0.15 * k), len = p0.distanceTo(p1);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06 * k, 0.09 * k, len, 6), mm.dark); leg.position.copy(p0).add(p1).multiplyScalar(0.5); leg.quaternion.setFromUnitVectors(V(0, 1, 0), p1.clone().sub(p0).normalize()); leg.castShadow = true; g.add(leg); }
+    for (let j = 1; j < 7; j++) { const t = j / 7, rr = (0.9 - 0.75 * t) * k; const ring = new THREE.Mesh(new THREE.TorusGeometry(rr * 0.5 + rr * 0.5, 0.035 * k, 5, 12), mm.dark); ring.rotation.x = Math.PI / 2; ring.position.y = 0.2 + t * (H - 0.6); g.add(ring); }
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.35 * k, 0.3 * k, 0.25, 10), mm.dark); cap.position.y = H - 0.4; g.add(cap);
+    for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2, bar = new THREE.Mesh(new THREE.CylinderGeometry(0.025 * k, 0.025 * k, 1.1 * k, 5), mm.dark); bar.position.set(Math.cos(a) * 0.45 * k, H + 0.15 * k, Math.sin(a) * 0.45 * k); g.add(bar); }
+    const top = new THREE.Mesh(new THREE.ConeGeometry(0.55 * k, 0.35 * k, 10), mm.dark); top.position.y = H + 0.85 * k; g.add(top);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.38 * k, 12, 8), new THREE.MeshBasicMaterial({ color: 0x70ffd8 })); lamp.position.y = H + 0.15 * k; g.add(lamp);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: 0x70ffd8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); glow.scale.setScalar(P.def.boss ? 30 : 10); glow.position.y = H + 0.15 * k; g.add(glow);
     g.position.set(P.hatchR + 5, y, 0); g.rotation.x = PI; P.body.add(g); P.beacon = { g, glow };
   }
 
@@ -497,7 +508,7 @@
       const target = me.p.clone().addScaledVector(up, 0.9);
       let cp = target.clone().addScaledVector(back, dist);
       if (zone === 'out') { const r = cp.length(), d = cp.clone().divideScalar(r), g = P.ground(d) + 0.7; if (r < g) cp.copy(d).multiplyScalar(g); }
-      else if (zone === 'garage') { cp.y = Math.max(cp.y, 0.7); }
+      else if (zone === 'garage') { cp.y = Math.max(cp.y, P.gy + 0.7); const ch = Math.hypot(cp.x, cp.z), cl = P.floorR - 0.5; if (ch > cl) { cp.x *= cl / ch; cp.z *= cl / ch; } }
       else if (me.inside) { cp.y = clamp(cp.y, P.ceilY + 0.8, P.floorY - 0.8); const hx = cp.x - P.cx, hh = Math.hypot(hx, cp.z), lim = P.Rc * 0.85; if (hh > lim) { cp.x = P.cx + hx * lim / hh; cp.z *= lim / hh; } }
       else { cp = target.clone().addScaledVector(up, 4); }
       toWorld(P, cp, tv); toWorld(P, target, tv2);
