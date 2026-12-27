@@ -1,5 +1,5 @@
 # Mimic Planets music: every note is a real recorded instrument from the MuseScore General sample set
-# (piano, strings, cello, double bass, horn, choir, timpani) played through fluidsynth. No synth sounds.
+# (piano, strings, cello, double bass, horn, timpani) played through fluidsynth. No synth sounds.
 # Three seamless loops (space, stalking, the brain network) and short stings.
 # usage: SF=MuseScore_General.sf2 python3 tools/music.py audio   (needs: pip mido, apt fluidsynth, ffmpeg, numpy)
 import mido, random, subprocess, sys, os, numpy as np, wave
@@ -61,7 +61,7 @@ def render(name, song, loopS, tailS, gain=0.1):
 BAR = 4 * TPB
 rnd = random.Random(2512)
 hum = lambda k=10: int(rnd.gauss(0, k))
-CHOIRV, VOICE = 52, 53
+CHOIRV = 48  # was the choir: the user heard it as voices, so those lines are played on strings now
 
 # ---------- space: slow and wide, a lonely piano over strings, D dorian, 66 BPM ----------
 def space():
@@ -107,7 +107,7 @@ def stalk():
         if bb in (11, 15): hn.append((t0 + hum(10), BAR, n('A#3') if bb == 11 else n('A3'), 58))
     render('stalk', S, BARS * 4 * 60 / 72, TAIL * 4 * 60 / 72, gain=0.08)
 
-# ---------- brain: inside the brain network. far choir and a slow piano, cello underneath, 58 BPM ----------
+# ---------- brain: inside the brain network. far strings and a slow piano, cello underneath, 58 BPM ----------
 def brain():
     S = Song(58)
     pno, ch_, vc, strs, cb = S.part('pno', PIANO, 80, 70, 110), S.part('ch', CHOIRV, 56, 50, 120), S.part('vc', CELLO, 66, 40, 100), S.part('str', SLOWSTR, 54, 80, 110), S.part('cb', CONTRA, 66, 64, 90)

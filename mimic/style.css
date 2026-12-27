@@ -56,7 +56,9 @@ body:not(.phone) #jumpBtn { display: none; }
 #actionBtn { padding: 12px 20px; font-size: 16px; background: rgba(63,181,154,0.95); border-color: #62d4b8; color: #06140f; font-weight: 600; white-space: nowrap; margin-bottom: 14px; }
 #shipBtns { position: absolute; right: 22px; bottom: 26px; display: flex; gap: 10px; align-items: flex-end; }
 #shipBtns button { min-width: 84px; height: 74px; font-weight: 600; background: rgba(24,28,34,0.75); }
-#shipBtns #thrustBtn { width: 104px; height: 104px; border-radius: 50%; background: rgba(63,181,154,0.85); }
+#shipBtns #thrustBtn { width: 112px; height: 112px; border-radius: 50%; background: rgba(24,28,34,0.55); border: 2px solid rgba(63,181,154,0.75); position: relative; padding: 0; touch-action: none; }
+#thrustKnob { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; background: rgba(63,181,154,0.9); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; color: #fff; pointer-events: none; transition: transform 0.12s; }
+#thrustBtn.held #thrustKnob { transition: none; filter: brightness(1.15); }
 #shipBtns #brakeBtn { width: 78px; height: 78px; border-radius: 50%; }
 #shipBtns button.held { filter: brightness(1.4); }
 #outBtn { background: rgba(63,181,154,0.95) !important; color: #06140f; }
