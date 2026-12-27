@@ -64,9 +64,9 @@ if __name__ == '__main__':
     cut('growl2', 'growl', 11.2, 14.5, 0.13, 0.03, 0.4, rate=0.75)
     cut('roar', 'roar', 2.0, 4.2, 0.15, 0.05, 0.5, rate=0.7)            # the Colossus
     cut('cut', 'crunch', 4.15, 5.4, 0.13, 0.005, 0.25)                  # a nerve seal snapped
-    cut('node', 'pluck', 0.2, 2.1, 0.12, 0.003, 0.5)                    # a giant rubber band plucked: a nerve node
+    cut('node', 'pluck', 13.85, 15.75, 0.12, 0.003, 0.5)                # a giant rubber band plucked: a nerve node (0-1.8 s of the file is the spoken slate)
     cut('wrong', 'bones', 1.85, 2.6, 0.12, 0.003, 0.2)
-    cut('hatch', 'drawbridge', 2.1, 7.6, 0.12, 0.05, 0.8)               # the back hatch grinds open
+    cut('hatch', 'drawbridge', 2.6, 7.6, 0.12, 0.05, 0.8)               # the back hatch grinds open
     cut('slam', 'slam', 0.95, 2.4, 0.12, 0.003, 0.5)
     cut('iris', 'hinge', 5.8, 8.3, 0.1, 0.01, 0.4, rate=0.7)
     cut('liftoff', 'jetstart', 19.6, 23.5, 0.12, 0.6, 0.6)
