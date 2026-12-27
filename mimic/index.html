@@ -6,7 +6,7 @@
 <title>Mimic Planets</title>
 <meta name="theme-color" content="#06070f">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -35,7 +35,7 @@
   <div id="goal" class="hidden"><div id="goalArrow"></div><span id="goalText"></span></div>
   <div id="joy"><div id="joyKnob"></div></div>
   <div id="footBtns"><button id="actionBtn" class="hidden"></button><button id="jumpBtn">Jump</button></div>
-  <div id="shipBtns" class="hidden"><button id="outBtn" class="hidden">Get out</button><button id="brakeBtn">Brake</button><button id="thrustBtn" class="pri">Thrust</button></div>
+  <div id="shipBtns" class="hidden"><button id="outBtn" class="hidden">Get out</button><button id="brakeBtn">Brake</button><button id="thrustBtn"><span id="thrustKnob">Thrust</span></button></div>
   <div id="speedBox" class="hidden"></div>
   <div id="toast"></div>
 
@@ -66,7 +66,7 @@
       <p><b>Spot the mimics.</b> A mimic breathes: watch it swell and shrink. You can see the seams of its petals, and it has a ring of eyes round its mouth.</p>
       <p><b>Don't be seen.</b> Its eyes open and shut. When they're open it sees anything that moves on its front side, unless you're behind a rock, a tree or a pillar. Stand still and it loses you. The lids twitch just before they open.</p>
       <p><b>The back is blind.</b> The hatch is on the opposite side from the flower mouth, and it's always open. Land round the back and roll into it to drop straight in. Once you know a planet is a mimic, a yellow arrow by you points to the hatch.</p>
-      <p><b>The brain.</b> Inside, wake the brain. Its nodes light up in an order: roll into them in the same order to calm it. Then it's tamed, and it's your base.</p>
+      <p><b>The brain.</b> Inside, wake the brain. Its nodes light up in an order: roll into them in the same order to calm it. Then it's tamed: it opens up for good, and its mouth is a huge garage you can fly your ship into and land in. That's your base.</p>
       <p><b>The Colossus.</b> The giant in the middle stays locked until you've tamed all six mimics. Tame it and it becomes your megabase.</p>
     </div>
   </div>
@@ -79,8 +79,9 @@
 <script src="../hub/warm.js?v=1"></script>
 <script src="js/tex.js?v=1"></script>
 <script src="js/noise.js?v=1"></script>
-<script src="js/planets.js?v=2"></script>
-<script src="js/ship.js?v=1"></script>
+<script src="js/models.js?v=1"></script>
+<script src="js/planets.js?v=5"></script>
+<script src="js/ship.js?v=2"></script>
 <script src="js/sound.js?v=1"></script>
 <script src="js/save.js?v=1"></script>
 <script src="../online/js/gl.js?v=w1"></script>
@@ -88,7 +89,7 @@
 <script src="../online/js/models.js?v=w1"></script>
 <script src="../online/js/fx.js?v=w1"></script>
 <script src="../hub/wardrobe.js?v=2"></script>
-<script src="js/game.js?v=9"></script>
+<script src="js/game.js?v=10"></script>
 <script>if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>

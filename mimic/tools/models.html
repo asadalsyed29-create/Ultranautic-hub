@@ -1,0 +1,16 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#20242a}canvas{display:block}</style></head><body>
+<script src="../js/three.min.js"></script><script src="../js/noise.js"></script><script src="../js/tex.js"></script><script src="../js/models.js"></script><script src="../js/ship.js"></script>
+<script>
+// a turntable of the hand-built models, for checking them: ?k=scanner&a=0.6
+const q = new URLSearchParams(location.search), W = 900, H = 640;
+const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setSize(W, H); R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.shadowMap.enabled = true; document.body.appendChild(R.domElement);
+const S = new THREE.Scene(); S.background = new THREE.Color(0x2a2e36);
+S.add(new THREE.HemisphereLight(0xdfe8ff, 0x403830, 0.8)); const sun = new THREE.DirectionalLight(0xfff2e0, 2.2); sun.position.set(6, 10, 7); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 }); S.add(sun);
+const fl = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x55585e, roughness: 0.9 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; S.add(fl);
+const k = q.get('k') || 'scanner', o = k === 'ship' ? Ship.build() : k === 'lamp' ? Models.lamp(3) : k === 'crate' ? Models.crate() : k === 'barrel' ? Models.barrel() : k === 'crane' ? Models.crane(20, 14, 8) : Models.machine(k);
+if (k === 'ship') o.position.y = 1.42; S.add(o);
+const box = new THREE.Box3().setFromObject(o), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()).length();
+const cam = new THREE.PerspectiveCamera(40, W / H, 0.05, 200), a = +(q.get('a') || 0.7);
+cam.position.set(c.x + Math.sin(a) * sz * 1.15, c.y + sz * 0.45, c.z + Math.cos(a) * sz * 1.15); cam.lookAt(c);
+R.render(S, cam); document.title = 'done';
+</script></body></html>
