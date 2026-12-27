@@ -34,7 +34,7 @@ Worlds.cove = (() => {
     K.zone('out', [0, 0, 0], { sun: 1.7, sunCol: 0xfff0dc, hemi: [0xbcd8f0, 0x8a7a5a, 0.6], fog: [0xbcd6e4, 120, 620], music: 'cove', bg: 0xbcd6e4, sunDir: [0.5, 0.9, 0.35] });
     K.terrain(360, q === 'low' ? 140 : 220, ground, weights);
     K.sea(1600, 180, ground, 0, { deep: 0x114e6e, shallow: 0x3cc4b8 });
-    K.sky({ top: '84,150,214', mid: '170,208,236', low: '214,230,238', sunCol: '255,238,200', sunU: 0.18, sunV: 0.3, clouds: 22, cloudY: 50, seed: 3 });
+    K.sky({ top: '52,128,222', mid: '138,196,244', low: '204,230,248', sunCol: '255,238,200', sunU: 0.18, sunV: 0.3, clouds: 22, cloudY: 50, seed: 3 });
 
     // ---------- the square: cobbles, fountain, benches, lamps ----------
     const fx = 0, fz = 4;
@@ -51,7 +51,12 @@ Worlds.cove = (() => {
       [-40, 22, 7, 7, 5.6, 2.0], [40, 22, 7, 7, 5.6, -2.0, { stair: true }], [-44, -16, 7, 6, 5.6, 1.0], [44, -14, 7, 6, 8.4, -1.0]
     ];
     const tops = [];
-    for (const [x, z, w, d, h, ry, o] of H) { const g = ground(x, z); const hs = K.house(x, z, w, d, h, ry, Object.assign({ y: g - 0.3 }, o || {})); tops.push([x, hs.top, z, w, d]); }
+    for (const [x, z, w, d, h, ry, o] of H) { const g = ground(x, z); const hs = K.house(x, z, w, d, h, ry, Object.assign({ y: g - 0.3 }, o || {})); tops.push([x, hs.top, z, w, d, hs.drops]); }
+    // flags strung across the lanes between neighbouring houses
+    for (const [i, j] of [[0, 4], [5, 9], [10, 11], [12, 13], [14, 15], [1, 2], [6, 7]]) {
+      const A = tops[i], B = tops[j], dx = B[0] - A[0], dz = B[2] - A[2], l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l, ra = Math.min(A[3], A[4]) / 2, rb = Math.min(B[3], B[4]) / 2;
+      const y = Math.min(A[1], B[1]) - 0.6; K.bunting([A[0] + ux * ra, y, A[2] + uz * ra], [B[0] - ux * rb, y, B[2] - uz * rb], 0.9 + l * 0.04);
+    }
     // palms, bushes, pots
     for (const [x, z, h] of [[-8, 18, 7], [8, -10, 8], [-6, -12, 6.5], [16, 40, 7], [-16, 44, 8], [26, 66, 6], [-26, 60, 7.5], [60, 30, 8], [-60, 34, 7], [70, -6, 6], [-50, -30, 7], [36, 82, 7], [-36, 84, 8], [80, 50, 7.5], [-84, 40, 7], [90, 10, 6.5], [-92, -10, 8], [52, 66, 7], [-58, 70, 7]]) K.palm(x, z, h);
     for (let k = 0; k < 40; k++) { const a = K.rand() * 6.28, r = 30 + K.rand() * 60, x = Math.cos(a) * r, z = Math.sin(a) * r; if (pathD(x, z) > 2 && ground(x, z) > 1.5 && ground(x, z) < 6 && !tops.some(t => Math.abs(t[0] - x) < 6 && Math.abs(t[2] - z) < 6)) K.bush(x, z, 0.8 + K.rand() * 0.6); }
@@ -129,6 +134,8 @@ Worlds.cove = (() => {
     K.npc({ id: 'salt', name: 'Old Salt', x: -1.9, z: 110, y: 1.5, yaw: -Math.PI / 2, sit: true, look: { paint: 0x8a9aa0, trim: 0xd8d0b8, head: 'dome', face: 'white', hat: 'cap' } });
     K.npc({ id: 'pip', name: 'Pip', x: 6, z: 12, yaw: -2.4, look: { paint: 0xe8c040, trim: 0xf0f0f0, head: 'dome', face: 'pink', s: 0.7 } });
     K.npc({ id: 'dabble', name: 'Dabble', x: -12, z: 2, yaw: 1.2, shop: 'paint', look: { paint: 0xc060a0, trim: 0x40c0c0, head: 'box', face: 'rose', hat: 'beanie' } });
+    K.npc({ id: 'rusk', name: 'Rusk', x: -3, z: -9.5, yaw: 0.3, shop: 'scrap', look: { paint: 0x7a6a58, trim: 0xc89040, head: 'box', face: 'amber', hat: 'goggles', wide: 1.1 } });
+    K.box(0.9, 0.9, 0.9, 'crate', -1.3, ground(-1.3, -10.6), -10.6, 0.3); K.box(0.7, 0.7, 0.7, 'crate', -1.2, ground(-1.3, -10.6) + 0.9, -10.5, 0.9); K.cylinder(0.45, 0.12, 'iron', -4.6, ground(-4.6, -10.4), -10.4);
     K.npc({ id: 'zip', name: 'Coach Zip', x: 48, z: 58, yaw: -0.8, look: { paint: 0xe04a3a, trim: 0xffffff, head: 'thruster', face: 'lime', hat: 'goggles' } });
     // the Face Machine: prints a new display face for each face chip you find
     const fmx = 11, fmz = -6; K.box(1.8, 2.6, 1.4, 'red', fmx, 2.5, fmz, -0.6); K.box(2, 0.3, 1.6, 'brass', fmx, 5.1, fmz, -0.6);
@@ -158,7 +165,7 @@ Worlds.cove = (() => {
     K.trail([[-24, -58], [30, -58]], 2.0); K.trail([[2, -58], [2, -64]], 1.5);
     K.circle(mx, 0, mz, 9, 18, true); K.circle(mx, 0, mz, 15, 20, true);
     K.trail([[30, -24], [44, -36]], 1.6);
-    for (const [x, y, z, w, d] of tops) { K.drop(x - w * 0.25, y + 0.9, z); K.drop(x + w * 0.25, y + 0.9, z); K.drop(x, y + 0.9, z - d * 0.25); K.drop(x, y + 0.9, z + d * 0.25); }
+    for (const t of tops) for (const [x, y, z] of t[5]) K.drop(x, y, z);
     K.trail([[-60, 60], [-30, 92], [0, 98], [30, 92], [60, 60], [86, 30]], 2.2); K.trail([[-86, 30], [-96, 0], [-90, -30]], 2.2);
     K.trail([[100, 30], [110, 32], [120, 34]].map(p => [p[0], 3.0, p[2] ?? p[1]]), 2.2, 0, false);
     // stepping posts out to the islet

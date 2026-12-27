@@ -48,7 +48,7 @@ const Phys = (() => {
         const inside = d2 === 0, top = topAt(b, inside ? lx : cx, inside ? lz : cz), bot = b.y - b.hy;
         if (p.y >= top - 0.0001 || p.y + H <= bot) continue;
         // stand on it (also step up small ledges); the top must be under the feet's centre or close to it
-        if (p.vy <= 0.5 && p.y >= top - STEP && (inside || d2 < R * R * 0.5 || prevY >= top - 0.05 || (wasG && top - prevY <= STEP))) { p.y = top; if (p.vy < 0) p.vy = 0; p.onGround = true; p.ground = b; p.slip = b.slip || 0; continue; }
+        if (p.vy <= 0.5 && ((p.y >= top - STEP && (inside || d2 < R * R * 0.5 || prevY >= top - 0.05 || (wasG && top - prevY <= STEP))) || (prevY >= top - 0.05 && (inside || d2 < R * R * 0.5)))) { p.y = top; if (p.vy < 0) p.vy = 0; p.onGround = true; p.ground = b; p.slip = b.slip || 0; continue; }
         if (prevY + H <= bot + 0.05 && p.vy > 0) { p.y = bot - H; p.vy = 0; p.hitHead = true; continue; }
         // push out sideways
         let nx, nz, push;
