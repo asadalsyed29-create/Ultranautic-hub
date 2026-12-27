@@ -8,7 +8,8 @@
   let account = null; try { account = JSON.parse(localStorage.getItem('ultranautic.account') || 'null'); } catch (e) { }
   const OWNER = !!account && ['outernautica', 'giggle_n5u'].includes(String(account.name || '').toLowerCase()); // giggle: sneak peek (Outernautica, 2026-12-25)
   const params = new URLSearchParams(location.search), TEST = params.has('test') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  if (!OWNER && !TEST) { $('loading').classList.add('hidden'); $('gate').classList.remove('hidden'); return; }
+  const RELEASE = Date.UTC(2027, 0, 25, 21, 0, 0); // 26 January 2027, 00:00 in Riyadh: opens to everyone with Gulper Night
+  if (!OWNER && !TEST && Date.now() < RELEASE) { $('loading').classList.add('hidden'); $('gate').classList.remove('hidden'); return; }
   const inHub = window.parent !== window;
   if (inHub) { $('hubBtn').classList.remove('hidden'); $('menuHub').classList.remove('hidden'); }
   const isPhone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 900);
