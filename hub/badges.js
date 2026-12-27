@@ -50,6 +50,7 @@ const HubBadges = (() => {
     ['online.chaser', 'Storm chaser', 'Go on a storm chase'],
     ['online.intercept', 'Intercept!', 'Nail yourself down inside a tornado'],
     ['online.legend', 'Legend of the deep', 'Catch a legendary fish'],
+    ['online.signed', 'Signed by Outernautica', 'Get a signed group photo from Outernautica'],
 
     ['carrier.night1', 'First night', 'Survive a night in Gulper Night'],
     ['carrier.night5', 'Five nights', 'Survive 5 nights'],

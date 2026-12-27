@@ -877,6 +877,7 @@
     let game;
     try { game = new Game($('game'), $('ov'), SEED, B, region); }
     catch (e) { console.error(e); $('serversBtn').disabled = false; menuMsg('Your device can\'t show 3D graphics (WebGL). Try another browser.'); return; }
+    game.owner.onShot = () => { if (G && G.me && G.me.admin) { G.photoWant = true; return true; } return false; };
     game.radius = viewRadius(); game.near = Device.type === 'phone' ? 1.3 : 2.3;
     if (Device.type !== 'computer') { game.maxDpr = 1.5; game.maxClouds = 1400; game.maxLights = 5; game.crFar = 55; } else game.maxDpr = 1.25;
     game.resize();
@@ -1134,8 +1135,11 @@
         if (ok && G && G.players.get(id) === p) {
           p.admin = true; p.proof = pok ? m.proof : null; p.pt = 0; p.name = p.wantName; if (p.wantLook) Object.assign(p, p.wantLook); renderPeople();
           const t = p.name + ' (the owner) joined'; sys(t); Net.toAll({ t: 'sys', text: t });
+          { const at = p.tp.map(v => +v.toFixed(1)), t0 = worldT(); G.game.owner.start('here', at, t0); Net.toAll({ t: 'oev', kind: 'here', at, t0 }); } // everyone sees the owner arrive
         }
       });
+    } else if (m.t === 'gphoto') { // the owner's signed group photo: only the owner can send one
+      if (p.admin && typeof m.img === 'string' && m.img.length < 900000 && m.img.startsWith('data:image/jpeg;base64,')) { gotPhoto(m.img); for (const q of G.players.values()) if (q !== p && q !== G.me) Net.toOne(q.id, { t: 'gphoto', img: m.img }); }
     } else if (m.t === 'chat') {
       const text = cleanText(m.text);
       if (!text || !allow(id, 'c', 4, 4000)) return;
@@ -1220,6 +1224,7 @@
   }
 
   function guestGot(m, self) {
+    if (m.t === 'gphoto') { if (typeof m.img === 'string' && m.img.startsWith('data:image/jpeg;base64,') && m.img.length < 900000) gotPhoto(m.img); return; }
     if (m.t === 'hb') return;
     if (m.t === 'modev') { if (typeof m.p === 'string' && m.p !== G.myId) modRemote(m, m.p); return; }
     if (m.t === 'freeze') { G.frozen = !!m.on; showToast(m.on ? 'The admin froze you' : 'You can move again', 1800); return; }
@@ -1598,10 +1603,16 @@
       case 'wzclear': { if (![o.x, o.z].every(v => typeof v === 'number' && isFinite(v))) break; setSrvOw({ wz: G.ow.wz.filter(z => Math.hypot(z.x - o.x, z.z - o.z) > z.r) }); break; }
       case 'event': { if (!OWNER_EVENTS[o.kind]) break; const at = admin.tp.map(v => +v.toFixed(1)), t0 = worldT();
         if (o.stop) { G.game.owner.stop(o.kind); Net.toAll({ t: 'oev', kind: o.kind, stop: 1 }); break; }
+        if (o.kind === 'photo') { // everyone else lines up in rows in front of the owner's camera, facing it
+          const yaw = isFinite(o.yaw) ? +o.yaw : 0, f = [-Math.sin(yaw), -Math.cos(yaw)], sd = [f[1], -f[0]], L = [...G.players.values()].filter(q => q !== admin);
+          L.forEach((q, i) => { const row = Math.floor(i / 7), inRow = Math.min(7, L.length - row * 7), col = i % 7 - (inRow - 1) / 2, d = 3.5 + row * 2, x = admin.tp[0] + f[0] * d + sd[0] * col * 1.6, z = admin.tp[2] + f[1] * d + sd[1] * col * 1.6;
+            tell(q, { t: 'tp', p: [+x.toFixed(2), +(Math.max(G.game.T.ground(x, z), SEA) + 1.2 + row * 0.4).toFixed(2), +z.toFixed(2)] }); });
+        }
         G.game.owner.start(o.kind, at, t0); Net.toAll({ t: 'oev', kind: o.kind, at, t0 });
         if (o.kind === 'aurora') { G.dayStart = performance.now() - DAY_MS * 0.5; if (G.ow.tf != null) setSrvOw({ tf: 0.5 }); }
         if (o.kind === 'storm') { setWeather('storm'); Net.toAll({ t: 'wx', mode: 'storm' }); }
-        { const nm = OWNER_EVENTS[o.kind][0].toLowerCase(); both('The owner started ' + (/^[aeiou]/.test(nm) ? 'an ' : 'a ') + nm + '!'); } break; }
+        if (o.kind === 'here') both('Outernautica, the owner, is here!'); else if (o.kind === 'photo') both('The owner is taking a group photo! Everyone gets a signed copy');
+        else { const nm = OWNER_EVENTS[o.kind][0].toLowerCase(); both('The owner started ' + (/^[aeiou]/.test(nm) ? 'an ' : 'a ') + nm + '!'); } break; }
       case 'boss': {
         if (o.stop) { if (G.boss) { G.boss = null; setBossView(null); Net.toAll({ t: 'boss', b: null }); reply('The boss is gone'); } break; }
         const type = ownerCreatures().includes(o.type) ? o.type : 'deer', n = G.players.size, a = Math.random() * 6.283, x = admin.tp[0] + Math.cos(a) * 25, z = admin.tp[2] + Math.sin(a) * 25;
@@ -1739,7 +1750,7 @@
     if (p[1] < 0 && where !== 'up') p[1] = Math.max(T.ground(p[0], p[2]), 0) + 2;
     G.body.p = p; G.body.v = [0, 0, 0]; G.game.cave = null; G.body.caveLock = null; Sound.play('tp'); showToast('Teleported!', 900);
   }
-  function runAdmin(o) { if (G.role === 'guest') Net.toKeeper({ t: 'adminCmd', o }); else adminCommand(G.me, o); }
+  function runAdmin(o) { o = Object.assign({ yaw: +G.game.cam.yaw.toFixed(3) }, o); if (G.role === 'guest') Net.toKeeper({ t: 'adminCmd', o }); else adminCommand(G.me, o); }
   function setFly(on) { G.me.fly = on; G.body.v = [0, 0, 0]; showToast(on ? 'Flying! Jump to go up, Shift or the down button to go down' : 'Back on the ground', 1600); $('downBtn').classList.toggle('hidden', !on || !Device.useTouch); renderAdmin(); }
 
   let panelPlayer = null; const spawnPick = { type: 'coin', cloud: 'cumulus', n: 5, r: '' };
@@ -1774,6 +1785,8 @@
     sv.append(tbtn(G.ow.tf != null ? 'Time frozen' : 'Freeze time', () => runAdmin({ cmd: 'freezetime', on: G.ow.tf == null }), G.ow.tf != null),
       tbtn(G.ow.lock ? 'Locked' : 'Lock server', () => runAdmin({ cmd: 'lock', on: !G.ow.lock }), G.ow.lock),
       tbtn('Launch everyone', () => runAdmin({ cmd: 'launchall' })));
+    { const iv = sec('friends', 'Invite players to this server'); const inv = to => { if (parent === window) { sys('Open Horizons from the hub to send invites'); return; } if (to === 'all' && !(G.invArm > performance.now() - 6000)) { G.invArm = performance.now(); sys('Tap Invite everyone again to send it to every player in the hub'); return; } G.invArm = 0; try { parent.postMessage({ t: 'ultranautic', invite: to }, location.origin); } catch (e) {} };
+      iv.append(tbtn('Invite my friends', () => inv('friends')), tbtn('Invite everyone', () => inv('all'))); }
     const ev = sec('sun', 'Events for everyone');
     for (const [k, [n]] of Object.entries(OWNER_EVENTS)) { const on = G.game.owner.active(k); ev.append(tbtn(on ? 'Stop ' + n.toLowerCase() : n, () => { runAdmin({ cmd: 'event', kind: k, stop: on }); setTimeout(renderAdmin, 300); }, on)); }
     { const r = document.createElement('div'); r.className = 'aRow'; const cs = document.createElement('input'); cs.type = 'number'; cs.min = 1; cs.max = 3600; cs.placeholder = 'Seconds'; cs.value = G.cdSec || 30; cs.oninput = () => { G.cdSec = cs.value; };
@@ -2333,6 +2346,43 @@
     if (!on && FPS.el) { FPS.el.remove(); FPS.el = null; } }
   fpsBox();
   // owner's lag test (Settings > Lag test): frames a second with one thing taken away at a time, to see on a real phone what costs most
+  // ---------- the owner's signed group photo ----------
+  // the owner's screen takes it (3D + names), signs it and sends it to everyone in the world
+  function groupPhoto() {
+    if (!G || !G.me.admin) return;
+    const g3 = $('game'), w = Math.min(1280, g3.width), h = Math.round(w * g3.height / g3.width), pad = Math.round(w * 0.025), foot = Math.round(w * 0.08);
+    const c = document.createElement('canvas'); c.width = w + pad * 2; c.height = h + pad + foot; const x = c.getContext('2d');
+    x.fillStyle = '#f4ecd6'; x.fillRect(0, 0, c.width, c.height);
+    // the 3D picture is read straight from the graphics chip: its alpha holds the glow mask, so a plain copy would come out empty
+    const gl = G.game.gfx.gl || G.game.gfx.R.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, px = new Uint8Array(W * H * 4);
+    gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const pc = document.createElement('canvas'); pc.width = W; pc.height = H; const pg = pc.getContext('2d'), id = pg.createImageData(W, H), row = W * 4;
+    for (let y = 0; y < H; y++) { id.data.set(px.subarray((H - 1 - y) * row, (H - y) * row), y * row); } for (let i = 3; i < id.data.length; i += 4) id.data[i] = 255;
+    pg.putImageData(id, 0, 0); x.drawImage(pc, pad, pad, w, h);
+    { const k = w / (g3.clientWidth || w), fsz = Math.max(11, Math.round(13 * k)); x.font = '800 ' + fsz + 'px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; // everyone's name over their ball
+      for (const q of G.players.values()) { if (q.ow && q.ow.inv && q !== G.me) continue; const sp = G.game.project(q.p[0], q.p[1] + (q.r || 0.45) + 0.6, q.p[2]); if (!sp || sp[2] > 70) continue;
+        const tx = pad + sp[0] * k, ty = pad + sp[1] * k; if (tx < pad || tx > pad + w || ty < pad || ty > pad + h) continue; const tw = x.measureText(q.name).width + fsz;
+        x.fillStyle = q.admin ? 'rgba(120,80,0,.8)' : 'rgba(0,0,0,.55)'; x.fillRect(tx - tw / 2, ty - fsz * 0.75, tw, fsz * 1.5); x.fillStyle = q.admin ? '#ffd27a' : '#fff'; x.fillText(q.name, tx, ty); } }
+    x.textAlign = 'left';
+    x.strokeStyle = 'rgba(0,0,0,.25)'; x.strokeRect(pad - 0.5, pad - 0.5, w + 1, h + 1);
+    const fs = Math.round(foot * 0.5); x.fillStyle = '#a8700f'; x.font = 'italic 700 ' + fs + "px 'Segoe Script','Brush Script MT','Snell Roundhand',cursive"; x.textBaseline = 'middle'; x.fillText('Signed by Outernautica', pad, h + pad + foot / 2);
+    x.fillStyle = '#6b5a3a'; x.font = '600 ' + Math.round(fs * 0.55) + 'px system-ui'; x.textAlign = 'right'; x.fillText('Horizons · ' + new Date().toLocaleDateString(), c.width - pad, h + pad + foot / 2);
+    const img = c.toDataURL('image/jpeg', 0.82); gotPhoto(img, true); G.game.flash = 1;
+    if (G.role === 'guest') Net.toKeeper({ t: 'gphoto', img }); else Net.toAll({ t: 'gphoto', img });
+  }
+  // a signed photo arrived (or the owner took it): show it, let them save it, and it's a hub badge
+  function gotPhoto(img, mine) {
+    try { const k = 'ultranautic.badges', b = JSON.parse(localStorage.getItem(k) || '{}'); if (!b['online.signed']) { b['online.signed'] = Date.now(); localStorage.setItem(k, JSON.stringify(b)); } } catch (e) {}
+    const old = $('gphotoBox'); if (old) old.remove();
+    const box = document.createElement('div'); box.id = 'gphotoBox'; box.style.cssText = 'position:fixed;inset:0;z-index:70;background:rgba(5,8,20,.7);display:flex;align-items:center;justify-content:center;padding:12px';
+    const card = document.createElement('div'); card.style.cssText = 'background:#1b2035;color:#fff;border-radius:12px;padding:12px;max-width:min(92vw,720px);max-height:92vh;display:flex;flex-direction:column;gap:8px;font:600 14px system-ui;text-align:center';
+    const t = document.createElement('div'); t.textContent = mine ? 'Your signed group photo was sent to everyone here' : 'Outernautica sent you a signed group photo! It\'s on your hub profile as a badge too';
+    const im = document.createElement('img'); im.src = img; im.style.cssText = 'max-width:100%;max-height:62vh;object-fit:contain;border-radius:6px';
+    const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;justify-content:center';
+    const save = document.createElement('a'); save.textContent = 'Save picture'; save.href = img; save.download = 'horizons-signed-photo.jpg'; save.className = 'pri'; save.style.cssText = 'padding:8px 16px;border-radius:8px;background:#ffd27a;color:#3a2600;text-decoration:none';
+    const close = document.createElement('button'); close.textContent = 'Close'; close.style.cssText = 'padding:8px 16px;border-radius:8px;border:0;background:#3a4260;color:#fff;font:inherit'; close.onclick = () => box.remove();
+    row.append(save, close); card.append(t, im, row); box.appendChild(card); document.body.appendChild(box);
+  }
   let LAGT = null;
   async function lagTest() { if (LAGT || !G) return; const g = G.game, x = g.gfx, D = window.Detail, DM = D && D.mats, MT = typeof DetailProps !== 'undefined' && DetailProps.MT;
     const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:50%;top:40px;transform:translateX(-50%);z-index:99;font:12px monospace;color:#fff;background:rgba(0,0,0,.75);padding:4px 8px;white-space:pre;pointer-events:auto';
@@ -2492,6 +2542,7 @@
     const items = G.game.nearbyItems(b.p).filter(it => !G.taken.has(it.id) && !(it.type === 'trophy' && G.inv.trophy));
     if (LAGT && LAGT.noLamps) G.game.noLamps = true; else if (G.game.noLamps) G.game.noLamps = false;
     if (!NO_RENDER && !(LAGT && LAGT.noDraw)) G.game.render([...G.players.values(), ...G.mgBots.values()], m, { now, dt, dark, cu: window.Cumulus, chase: G.chase, shipPitch: G.ship ? G.ship.pitch : 0, shipFx: G.ship && G.ship.st !== 'fly' ? { p: G.ship.p, hd: G.ship.hd, pitch: G.ship.pitch || 0, open: G.ship.open || 0, id: G.ship.id } : null, sunAngle: ph * Math.PI * 2 + Math.PI / 2, cursor, items, race: G.race, wireFrom: G.wireFrom, budget: Device.type === 'phone' ? 7 : 10 });
+    if (G.photoWant) { G.photoWant = false; try { groupPhoto(); } catch (e) { console.warn(e); } }
     if (FPS.el && FPS.w0) { FPS.work += performance.now() - FPS.w0; FPS.w0 = 0; }
     requestAnimationFrame(loop);
   }

@@ -1,5 +1,5 @@
 // UltraNautic Hub: opens from the saved copy right away (works offline); a new CACHE name downloads the new version in the background
-const CACHE = 'ultranautic-hub-v136';
+const CACHE = 'ultranautic-hub-v137';
 // Cloudflare answers /x/index.html with a redirect to /x/; a saved redirect can't open a page, so keep a plain copy
 const clean = r => r && r.redirected ? r.blob().then(b => new Response(b, { status: r.status, statusText: r.statusText, headers: r.headers })) : Promise.resolve(r);
 const FILES = ['./', './index.html', './manifest.webmanifest', './icons/v2/hub2-192.png', './icons/v2/hub2-512.png', './icons/v2/hub2-touch.png', './icons/v2/hub2-64.png', './icons/v2/studio.jpg', './icons/v2/nauticx.jpg', './icons/v2/music.jpg', './icons/v2/online.jpg', './icons/v2/carrier.jpg', './icons/v2/chess.jpg', './icons/v2/garden.jpg', './icons/v2/tracks.jpg', './icons/v2/mimic.jpg', './icons/v2/thrust.jpg', './hub/accounts.js', './hub/social.js', './hub/social.css', './hub/sky.js', './hub/move.js', './hub/qr.js', './hub/tools.js', './hub/app.js', './hub/gallery.js', './hub/modreview.js', './hub/badges.js', './hub/namegrant.js', './hub/galaxy.js', './hub/chat.js', './hub/standing.js', './hub/chat.css', './hub/home.js', './hub/home.css', './hub/home2.js', './hub/home2.css', './hub/games.js', './hub/models3d.js', './hub/models.js', './hub/feedback.js', './hub/apps2.js', './hub/apps2.css', './hub/ocean.js'];
@@ -26,7 +26,7 @@ self.addEventListener('push', e => e.waitUntil((async () => {
   if (sub) try { const r = await fetch(new URL('api/social/inbox', scope), { method: 'POST', body: JSON.stringify({ ep: sub.endpoint }) }); notes = (await r.json()).notes || []; } catch (er) { }
   const look = { icon: new URL('icons/v2/hub2-192.png', scope).href, badge: new URL('icons/v2/hub2-64.png', scope).href };
   if (!notes.length) return self.registration.showNotification('UltraNautic Hub', Object.assign({ body: 'You have something new.', tag: 'hub', data: { go: 'friends' } }, look));
-  for (const n of notes) await self.registration.showNotification('UltraNautic Hub', Object.assign({ body: n.text, tag: n.kind + ':' + n.who, renotify: true, timestamp: n.at, data: { go: n.kind === 'msg' ? 'chat' : ['bug', 'idea', 'reply', 'report', 'freport', 'appeal'].includes(n.kind) ? 'feedback' : ['appealdone', 'warned'].includes(n.kind) ? 'apps' : n.kind === 'online' ? 'u=' + n.who : 'friends', who: n.who } }, look));
+  for (const n of notes) await self.registration.showNotification('UltraNautic Hub', Object.assign({ body: n.text, tag: n.kind + ':' + n.who, renotify: true, timestamp: n.at, data: { go: n.kind === 'msg' ? 'chat' : ['bug', 'idea', 'reply', 'report', 'freport', 'appeal'].includes(n.kind) ? 'feedback' : ['appealdone', 'warned'].includes(n.kind) ? 'apps' : n.kind === 'online' || n.kind === 'invite' ? 'u=' + n.who : 'friends', who: n.who } }, look));
 })()));
 self.addEventListener('notificationclick', e => {
   e.notification.close();

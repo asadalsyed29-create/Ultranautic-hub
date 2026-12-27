@@ -478,6 +478,7 @@ if (!HubMove.oldSite) HubAccount.init(() => HubChat.gate(() => { HubStanding.sta
 // an app asks the hub to show one of its tabs
 addEventListener('message', e => { if (e.origin !== location.origin || !e.data || e.data.t !== 'ultranautic') return;
   // Horizons says which server you are playing in ('' = left), for your profile's Join button
+  if ('invite' in e.data) { HubChat.invite(e.data.invite).then(r => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = 'Invite sent to ' + r.sent + (r.sent === 1 ? ' player' : ' players'); document.body.append(d); setTimeout(() => d.remove(), 3000); }, er => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = er.message; document.body.append(d); setTimeout(() => d.remove(), 3000); }); return; }
   if ('online' in e.data) { if ($('run').classList.contains('on')) HubChat.here(e.data.online); return; } if ($('run').classList.contains('on')) history.back(); if (e.data.tab) { tab(e.data.tab); } });
 // when a new version of the hub has downloaded, reload once so new apps show right away
 if ('serviceWorker' in navigator && navigator.serviceWorker.controller) { let done = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (!done && !$('run').classList.contains('on')) { done = true; location.reload(); } }); }
