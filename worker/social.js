@@ -61,7 +61,7 @@ async function readChannel(ch) {
 const PUSH_HOSTS = /^(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com|web\.push\.apple\.com|[a-z0-9.-]+\.push\.apple\.com)$/;
 const okEndpoint = e => { try { const u = new URL(e); return typeof e === 'string' && e.length <= 1000 && u.protocol === 'https:' && PUSH_HOSTS.test(u.hostname); } catch (x) { return false; } };
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const NOTE_TEXT = { bug: ' sent you a bug report.', freport: ' reported a player.', idea: ' sent you an app idea.', reply: ' answered your bug report or idea.', ask: ' sent you a friend request.', yes: ' accepted your friend request.', msg: ' sent you a message.', report: ' reported something in chat.', online: ' is in Horizons now.', appeal: ' sent you a ban appeal.', appealdone: ' answered your ban appeal.', warned: ' sent you a warning.' };
+const NOTE_TEXT = { bug: ' sent you a bug report.', freport: ' reported a player.', idea: ' sent you an app idea.', reply: ' answered your bug report or idea.', ask: ' sent you a friend request.', yes: ' accepted your friend request.', msg: ' sent you a message.', report: ' reported something in chat.', online: ' is in Horizons now.', appeal: ' sent you a ban appeal.', appealdone: ' answered your ban appeal.', warned: ' sent you a warning.', invite: ' invited you to play Horizons! Tap to join.' };
 // what a banned player can't do (they still read, and can send a ban appeal)
 const BANNED_NO = ['say', 'ask', 'accept', 'report', 'banner', 'watch', 'here', 'feedback-send', 'key-set'];
 
@@ -359,7 +359,7 @@ export class SocialStore extends DurableObject {
   }
   async fcmSend(ep, kind, who, name) {
     const t = await this.fcmAuth(); if (!t) return;
-    const go = kind === 'msg' ? 'chat' : ['bug', 'idea', 'reply', 'report', 'freport', 'appeal'].includes(kind) ? 'feedback' : ['appealdone', 'warned'].includes(kind) ? 'apps' : kind === 'online' ? 'u=' + who : 'friends';
+    const go = kind === 'msg' ? 'chat' : ['bug', 'idea', 'reply', 'report', 'freport', 'appeal'].includes(kind) ? 'feedback' : ['appealdone', 'warned'].includes(kind) ? 'apps' : kind === 'online' || kind === 'invite' ? 'u=' + who : 'friends';
     const text = String(name) + (NOTE_TEXT[kind] || '');
     // data only: the app shows it itself (black hole sound, the UltraNautic Notifications ball, opens the right place)
     const message = { token: ep.slice(4), data: { title: 'UltraNautic Hub', body: text, go, who: String(who || ''), tag: kind + ':' + who }, android: { priority: 'HIGH', ttl: '86400s' } };
@@ -639,6 +639,17 @@ export class SocialStore extends DurableObject {
         }
         // playing in Horizons now (the hub says so when the game joins or leaves a server)
         case 'here': { await this.setHere(uid, m.link, shown); return re({}); }
+        // Outernautica invites friends or every player to the Horizons server they're on: a banner for anyone in the hub
+        // right now, a phone notification for everyone else
+        case 'invite': {
+          if (!owner) return re({ error: 'Only Outernautica can send invites.' });
+          const link = String(m.link || '').slice(0, 200); if (!link) return re({ error: 'Join a Horizons server first, then invite.' });
+          await this.setHere(uid, link, shown);
+          const to = (m.to === 'all' ? this.rows(`SELECT uid FROM people WHERE nameok IS NOT 0 AND uid != ?`, uid) : this.rows(`SELECT b AS uid FROM friends WHERE a = ? AND state = 'yes'`, uid)).map(r => r.uid);
+          this.push(to, { t: 'invite', who: uid, name: shown, link });
+          for (let i = 0; i < to.length; i += 25) await Promise.all(to.slice(i, i + 25).map(t => this.notify(t, 'invite', uid, shown).catch(() => { })));
+          return re({ sent: to.length });
+        }
         // which hub app is open on this phone ('' = the hub itself)
         case 'app': { const a = String(m.app || ''); me.app = /^(online|studio|nautic|music|nauticx|carrier|garden|tracks|mimic|thrust|modmaker)$/.test(a) ? a : ''; ws.serializeAttachment(me); return re({}); }
         case 'home': return re(this.home(uid));

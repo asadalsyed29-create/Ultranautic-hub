@@ -15,6 +15,17 @@ const HubChat = (() => {
   }
   const tag = p => p && p.admin ? '<span class="tag">Admin</span>' : '';
   const ytUrl = yt => 'https://www.youtube.com/' + (yt[0] === '@' ? yt : yt.replace(/^channel\//, 'channel/'));
+  // Outernautica's invite to Horizons, shown even while another app is open
+  function showInvite(m) {
+    const old = document.getElementById('hubInvite'); if (old) old.remove();
+    const d = document.createElement('div'); d.id = 'hubInvite'; d.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:9999;background:linear-gradient(#ffe7a3,#f2b93b);color:#4a2c00;border:2px solid #a8720f;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;font:700 14px system-ui;box-shadow:0 4px 18px rgba(0,0,0,.4);max-width:92vw';
+    const t = document.createElement('span'); t.textContent = String(m.name || 'Outernautica') + ' invited you to play Horizons!';
+    const j = document.createElement('button'); j.textContent = 'Join'; j.style.cssText = 'border:0;border-radius:8px;padding:7px 14px;background:#4a2c00;color:#ffe7a3;font:inherit';
+    const x = document.createElement('button'); x.textContent = 'Later'; x.style.cssText = 'border:0;background:none;color:#4a2c00;font:inherit;text-decoration:underline';
+    j.onclick = () => { d.remove(); if (typeof openApp === 'function') openApp('online/?app=1&server=' + encodeURIComponent(m.link)); };
+    x.onclick = () => d.remove(); d.append(t, j, x); document.body.append(d); setTimeout(() => d.remove(), 60000);
+  }
+  const invite = to => ask('invite', { to: to === 'all' ? 'all' : 'friends', link: hereNow });
   function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 3000); }
 
   // ---------- the live connection ----------
@@ -65,6 +76,7 @@ const HubChat = (() => {
   const ask = async (t, o) => { await connect(); return call(t, o); };
   function got(data) {
     let m; try { m = JSON.parse(data); } catch (e) { return; }
+    if (m.t === 'invite') { showInvite(m); return; }
     if (m.t === 'feedback' || m.t === 'feedback-reply') { dispatchEvent(new CustomEvent('hubfeedback', { detail: m.t })); return; }
     if (m.t === 're') { const w = waiting.get(m.tag); if (!w) return; waiting.delete(m.tag); m.error ? w.rej(new Error(m.error)) : w.res(m); return; }
     if (m.t === 'msg') {
@@ -730,5 +742,5 @@ const HubChat = (() => {
   const home = () => ask('home');
   const person = uid => ask('profile', { uid }).then(r => r.person);
   const find = q => ask('search', { q }).then(r => r.people);
-  return { go: hubGo, rpc: ask, ban: p => safety('ban', p), warn: p => safety('warn', p), init, shown, profile, profileByName, gate, pushToggle, pushPaint, askPush, here, app, home, person, find, avatar, connect, openChat: (uid, name) => ask('profile', { uid }).then(r => openChat(uid, name, r.person)) };
+  return { invite, go: hubGo, rpc: ask, ban: p => safety('ban', p), warn: p => safety('warn', p), init, shown, profile, profileByName, gate, pushToggle, pushPaint, askPush, here, app, home, person, find, avatar, connect, openChat: (uid, name) => ask('profile', { uid }).then(r => openChat(uid, name, r.person)) };
 })();

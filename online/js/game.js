@@ -845,8 +845,9 @@ class Game {
         G.mat(1, 0.35, 0.45); drawRig(G, this.creatureFor(p.ow.mo), M4.model([bp[0], bp[1] - r, bp[2]], HR, k), st, true); continue;
       }
       const M = M4.model(bp, okRot(p.R), okR(r));
-      if (CLEAR_SKINS.includes(sk)) clear.push([M, sk, A, B]); else G.ball(M, sk, A, B);
-      G.ball(M, sk, A, B, 1, 0.045);
+      const ghost = p === me && me.ow && me.ow.inv; // invisible owner: everyone else sees nothing, you see yourself as a see-through ghost
+      if (ghost) clear.push([M, sk, A, B, 0.35]); else if (CLEAR_SKINS.includes(sk)) clear.push([M, sk, A, B]); else G.ball(M, sk, A, B);
+      if (!ghost) G.ball(M, sk, A, B, 1, 0.045);
       const h = this.hatFor(p.hat), near = p === me && Math.hypot(c.eye[0] - bp[0], c.eye[1] - bp[1], c.eye[2] - bp[2]) < 1.7;
       if (p.gadget && p.gadget !== 'none' && GADGETS[p.gadget]) { G.mat(1, 0.35, 0.6); const gm = this.gadgetFor(p.gadget), bob = p.gadget === 'balloon' ? Math.sin(t * 2) * 0.06 : 0, GM = M4.model([bp[0], bp[1] + bob, bp[2]], HR, r / 0.45); G.draw(gm, GM); G.outline(gm, GM, 0.014); }
       if (h && !near) { G.mat(1, 0.35, 0.7); const HM = M4.model(bp, HR, r / 0.45); G.draw(h, HM); G.outline(h, HM, 0.016); }
@@ -892,7 +893,7 @@ class Game {
     if (RL && RL.clearM) { G.fog(0); for (const m of RL.clearM) G.draw(m); if (RL.stClear) G.draw(RL.stClear); G.fog(); }
     for (const pc of this.partChunks.values()) G.draw(pc.clear);
     if (this.mods) { this.mods.draw(G, t, true); G.mat(0, 0.1, 0.3); G.tex(0); }
-    for (const [M, sk, A, B] of clear) G.ball(M, sk, A, B);
+    for (const [M, sk, A, B, al] of clear) G.ball(M, sk, A, B, al || 1);
     if (this.sky && !this.under) { this.sky.drawClear(G, t, me); G.mat(0, 0.1, 0.3); }
     if (o.cursor) G.draw(this.cursorM, M4.model(o.cursor.cell), 1, o.cursor.ok ? [1, 1, 1] : [1, 0.3, 0.3], 1);
     // particles
@@ -900,6 +901,7 @@ class Game {
     else if (o.dt && this.rain > 0.02 && !this.under && !inSt) { const n = Math.floor(this.rain * 180 * (window.Climate && Climate.on ? 1 + Climate.monsoon() * 0.7 : 1) * o.dt + Math.random()); for (let q = 0; q < n; q++) { const a = Math.random() * 6.283, d = 1 + Math.random() * 18; this.fx.emit([c.target[0] + Math.cos(a) * d, c.target[1] + 9 + Math.random() * 4, c.target[2] + Math.sin(a) * d], { v: [-1.2, -24, -0.4], life: 0.7, size: 0.16, col: [0.78, 0.84, 0.95], a: 0.55, shape: 9, drag: 0 }); } }
     if (o.dt) { this.fx.ambient(c.target, this.cave ? -1 : BIOMES[this.T.info(c.target[0], c.target[2]).b] ? this.T.info(c.target[0], c.target[2]).b : -1, k, o.dt, !!this.under, inSt); this.fx.update(o.dt); }
     G.particles(this.fx.data, this.fx.fill());
+    if (this.owner.sky.list.length) G.particles(this.owner.sky.data, this.owner.sky.fill(), Math.min(fogD, 1 / 1400)); // the owner's events, high up and far away
     G.depthWrite(true); G.blend(false);
     if (this.fpv) { G.clearDepth(); const cp = this.cam.pitch, hdg = Math.atan2(-Math.cos(this.cam.yaw), -Math.sin(this.cam.yaw)); G.mat(1, 0.3, 0.5); const CM = M4.model(c.eye, M4.mul3(M4.rotY(-hdg), M4.rotZ(-cp)), 1), cm = this.rigFor('cockpit', cockpitModel); G.draw(cm, CM); G.outline(cm, CM, 0.01); }
     G.end();
@@ -1056,8 +1058,10 @@ class Game {
     drawDeviceIcon(g, p.devType, w / 2 - 10, 0, p.admin ? '#ffd27a' : 'rgba(255,255,255,.85)');
     if (p.say && now - p.sayAt < 6000) {
       g.font = '13px system-ui'; const lines = this.wrap(g, p.say, 180), lh = 16, bw = Math.min(196, Math.max(...lines.map(l => g.measureText(l).width)) + 18), bh = lines.length * lh + 10, by = -14 - bh;
-      g.fillStyle = 'rgba(255,255,255,.96)'; this.rr(g, -bw / 2, by, bw, bh, 9); g.fill(); g.beginPath(); g.moveTo(-5, by + bh); g.lineTo(5, by + bh); g.lineTo(0, by + bh + 6); g.fill();
-      g.fillStyle = '#1b1b2b'; lines.forEach((l, i) => g.fillText(l, 0, by + 18 + i * lh));
+      const gold = p.admin && p.ow && p.ow.gold; // the owner's gold chat: a gold bubble too
+      if (gold) { const gr = g.createLinearGradient(0, by, 0, by + bh); gr.addColorStop(0, '#ffe7a3'); gr.addColorStop(1, '#f2b93b'); g.fillStyle = gr; } else g.fillStyle = 'rgba(255,255,255,.96)'; this.rr(g, -bw / 2, by, bw, bh, 9); g.fill(); g.beginPath(); g.moveTo(-5, by + bh); g.lineTo(5, by + bh); g.lineTo(0, by + bh + 6); g.fill();
+      if (gold) { g.fillStyle = '#f2b93b'; g.beginPath(); g.moveTo(-5, by + bh); g.lineTo(5, by + bh); g.lineTo(0, by + bh + 6); g.fill(); g.strokeStyle = '#a8720f'; g.lineWidth = 1.5; this.rr(g, -bw / 2, by, bw, bh, 9); g.stroke(); }
+      g.fillStyle = gold ? '#4a2c00' : '#1b1b2b'; lines.forEach((l, i) => g.fillText(l, 0, by + 18 + i * lh));
     }
     if (p.emote && now - p.emoteAt < 2500) { const t = (now - p.emoteAt) / 2500; g.globalAlpha = 1 - t * t; const im = emoteImg(p.emote); if (im.complete && im.naturalWidth) g.drawImage(im, -15, -58 - t * 26 - (p.say && now - p.sayAt < 6000 ? 40 : 0), 30, 30); g.globalAlpha = 1; }
     g.restore();
