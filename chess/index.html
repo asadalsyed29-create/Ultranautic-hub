@@ -2900,7 +2900,7 @@ function vPlace(G,mask,a){var W=G.W,H=G.H,line=vRow(a,W),kx=-1,back=[],pawn=[],t
 function setupVariant(id){var P=vParts(id);if(!P.s||!P.a||!P.r)return false;var sh=P.s,W=sh.W,H=sh.H;G=newGame(W,H);syncRules();
   var m=vMask(sh);if(m.indexOf(0)>=0){G.vd=m.map(function(v){return v?0:1});G.ro=0;for(var q=0;q<m.length;q++)if(!m[q])G.b[q]=WALL}
   vPut(G,m,P);if(P.s.th)G.th=P.s.th;if(P.r&&P.r.p)P.r.p(G,{});return true}
-function applyVariant(id){if(ON.conn&&!ON.host){toast('Only the player who made the game can change it');return}hideInfo();var P=vParts(id);S.variant=id;S.board.start='variant';S.board.w=P.s.W;S.board.h=P.s.H;
+function applyVariant(id){if(ON.conn&&!ON.host){toast('Only the player who made the game can change it');return}hideInfo();var pcOff=!!(S.fx&&S.fx.copy===2);var P=vParts(id);S.variant=id;S.board.start='variant';S.board.w=P.s.W;S.board.h=P.s.H;
   S.rules.check=true;S.rules.castle=true;S.rules.double=true;S.rules.kingCapture=false;S.ruleText='';
   if(S.board.start!=='variant'||!S._pre)S._pre=JSON.parse(JSON.stringify({moves:S.moves,safe:S.safe,nocap:S.nocap,events:S.events,anywhere:S.bot.anywhere,bot:{elo:S.bot.elo,anyChance:S.bot.anyChance,moveYours:S.bot.moveYours,moveYoursChance:S.bot.moveYoursChance,capOwn:S.bot.capOwn,capOwnChance:S.bot.capOwnChance},youCap:S.you.capOwn}));
   else{S.bot.anywhere=S._pre.anywhere;if(S._pre.bot)Object.assign(S.bot,S._pre.bot);S.you.capOwn=!!S._pre.youCap}
@@ -2911,6 +2911,7 @@ function applyVariant(id){if(ON.conn&&!ON.host){toast('Only the player who made 
   var rkeys=vRuleKeys(id);delete S.sideFx;
   if(rkeys.some(function(k){var w=rwOf(k);return w==='you'||w==='bot'})){S.sideFx={};['you','bot'].forEach(function(r){var T=JSON.parse(JSON.stringify(base));T.fx={};T.x={};T.moves={};
     rkeys.forEach(function(k){var w=rwOf(k);if(w!=='both'&&w!==r)return;var R=vRule1(k);if(R&&R.f)try{R.f(T,C0)}catch(err){}});S.sideFx[r]={fx:T.fx,x:T.x,moves:T.moves}})}
+  if(pcOff)setPawnCopies(true);
   if(P.a.k!=='std'&&P.a.row)P.a.row.forEach(function(t){var i=(S.off||[]).indexOf(t);if(i>=0)S.off.splice(i,1)});
   if(P.a.pw!==1){var j=(S.off||[]).indexOf(P.a.pw);if(j>=0)S.off.splice(j,1)}
   S.board.start='variant';save();newGame2();toast(vName(id))}
@@ -3337,7 +3338,10 @@ function vCard(id){return '<button class="mate'+(S.board.start==='variant'&&S.va
 function vMore(key,left){return left>0?'<button class="btn" data-vmore="'+key+'" style="width:100%;margin:6px 0 14px">Show more ('+left+' left)</button>':''}
 function vChipRow(key,list,cur,all){var c='<div class="vcats"><button data-vf="'+key+':" class="'+(!cur?'on':'')+'">'+all+'</button>';list.forEach(function(x){c+='<button data-vf="'+key+':'+esc(x)+'" class="'+(cur===x?'on':'')+'">'+esc(x)+'</button>'});return c+'</div>'}
 function vMixAt(i){var NS=VSHAPES.length,NR=VRULES.length-1;return VSHAPES[(i*7919+13)%NS].k+'.'+VARMIES[(i*31+5)%VARMIES.length].k+'.'+VRULES[1+(i*104729+7)%NR].k}
-function togglePawnCopies(){if(!S.fx||!S.fx.copy)return;S.fx.copy=S.fx.copy===2?1:2;save();syncRules();toolbar();toast(S.fx.copy===2?'Pawns don\'t leave copies now':'Pawns leave copies again')}
+// every rule set that has Leave a copy: the shared one and, when a rule is only for you or only for the bot, each side's own
+function copyFxs(){var a=[];if(S.fx&&S.fx.copy)a.push(S.fx);if(S.sideFx)['you','bot'].forEach(function(r){var f=S.sideFx[r]&&S.sideFx[r].fx;if(f&&f.copy)a.push(f)});return a}
+function setPawnCopies(off){copyFxs().forEach(function(f){f.copy=off?2:1})}
+function togglePawnCopies(){if(!S.fx||!S.fx.copy)return;var off=S.fx.copy!==2;setPawnCopies(off);save();syncRules();toolbar();toast(off?'Pawns don\'t leave copies now':'Pawns leave copies again')}
 function skipTurn(){if(GEO.on()){toast('Skip turn is not in this board yet');return}if(over){toast('This game is already over');return}
   if(ON.conn?G.turn!==ON.me:isBotTurn()){toast('Wait for your turn');return}
   if(G.rules.check&&inCheck(G,G.turn)){toast("You can't skip while you're in check");return}
