@@ -1923,7 +1923,7 @@ function openLibrary(){const q=($('libsearch').value||'').trim().toLowerCase();c
   if(a==='review'){const H=parent!==window&&parent.HubModReview;if(!H){bxAlert('Open BuildX from UltraNautic Hub to send a mod to review.');return;}
    const about=await bxPrompt('Send "'+g.name+'" to review? If Outernautica accepts it, everyone can find it in the Mod Gallery.\n\nSay what your mod does (you can leave this empty):',g.about||'');if(about==null)return;
    g.about=String(about).trim().slice(0,300);libPut(L2);b.disabled=true;b.textContent='Sending…';
-   try{const m=await H.send({id:g.id,name:g.name,about:g.about,data:g.data,thumb:g.thumb,parts:g.parts,bots:g.bots});await bxAlert(m);}catch(e){await bxAlert(e.message||'Could not send it. Try again.');}
+   try{const m=await H.send({id:g.id,name:g.name,about:g.about,data:window.bxWithSounds?await bxWithSounds(g.data):g.data,thumb:g.thumb,parts:g.parts,bots:g.bots});await bxAlert(m);}catch(e){await bxAlert(e.message||'Could not send it. Try again.');}
    openLibrary();return;}
   if(a==='copy'){const n={...g,id:'g'+Date.now().toString(36),name:g.name+' (copy)',date:Date.now()};const d=JSON.parse(g.data);d.S.gameId=n.id;d.S.gameName=n.name;n.data=JSON.stringify(d);L2.unshift(n);libPut(L2);openLibrary();return;}
   const unsaved=!S.gameId&&S.items.length>2;if(S.gameId!==g.id&&unsaved&&!await bxConfirm('Your current place isn\'t saved in My Games and will be replaced. Continue?'))return;
@@ -1998,7 +1998,7 @@ function placePoint(){/* center of the view on the ground/top of parts */const r
 function insertSpec(entry,at){if(G&&!G.inEdit)return;const pt=at||placePoint();const created=[];const snapv=v=>snapMove?Math.round(v/snapMove)*snapMove:v;const base=[snapv(pt[0]),pt[1],snapv(pt[2])];let order=[];
  const mkItem=(spec,parent,off)=>{if(spec.cls==='Model'){const m=mk('Model',uniqueName(spec.name),{},parent,spec.code||'');S.items.push(m);created.push(m);spec.parts.forEach(ps=>mkItem(ps,m.id,off));return m;}
   const o=mk(spec.cls,uniqueName(spec.name),clone(spec.props),parent,spec.code);if(o.props.Position)o.props.Position=add(o.props.Position,off);S.items.push(o);created.push(o);order.push(o.id);return o;};
- let tops=[];entry.spec.forEach(sp=>{order=[];const top=mkItem(sp,'Workspace',base);tops.push(top);if(sp.anims&&sp.anims.length)addSpecAnims(sp.anims,order,base,created);});sel=tops.map(o=>o.id);commit();refreshAll();sfx('pop');return tops;}
+ let tops=[];entry.spec.forEach(sp=>{order=[];const top=mkItem(sp,'Workspace',base);tops.push(top);if(sp.anims&&sp.anims.length)addSpecAnims(sp.anims,order,base,created);if(sp.sounds&&window.bxAddSpecSounds)bxAddSpecSounds(sp.sounds);});sel=tops.map(o=>o.id);commit();refreshAll();sfx('pop');return tops;}
 /* an animated model's animations, made again on the parts that were just put in (see specOf). A name already used in
    the game gets a number, and the model's code that plays it is changed to the new name */
 function addSpecAnims(list,order,off,created){S.animations=S.animations||[];const ren={};
@@ -2123,7 +2123,7 @@ function bind(){$('playbtn').onclick=togglePlay;{const pm=$('playmenu');$('playm
  $('f_lib').onclick=()=>{$('filemenu').style.display='none';openLibrary();};$('f_save').onclick=()=>{$('filemenu').style.display='none';saveToLibrary();};$('libclose').onclick=()=>{$('library').style.display='none';};$('b_games').onclick=openLibrary;$('libsearch').oninput=openLibrary;$('lib_save').onclick=()=>{$('library').style.display='none';saveToLibrary().then(openLibrary);};$('lib_new').onclick=async()=>{if(!S.gameId&&S.items.length>2&&!await bxConfirm('Your current place isn\'t saved in My Games and will be replaced. Continue?'))return;defaultPlace();sel=[];hist=[];fut=[];commit();refreshAll();$('library').style.display='none';toastEd('🆕 New game — have fun building!');};
  $('f_new').onclick=async()=>{if(await bxConfirm('Start a new place? (your current place is replaced)')){defaultPlace();sel=[];hist=[];commit();refreshAll();}$('filemenu').style.display='none';};
  $('f_obby').onclick=()=>{S.items=S.items.filter(o=>o.name==='Baseplate');insertSpec(CATALOG.find(c=>c.name==='Obby Course'),[0,0,0]);insertSpec(CATALOG.find(c=>c.name==='Spawn Point'),[0,0,10]);$('filemenu').style.display='none';};
- $('f_export').onclick=async()=>{$('filemenu').style.display='none';const data=snapState();let nm=await bxPrompt('Name the file:',S.gameName||'my-place');if(nm==null)return;nm=String(nm).replace(/\.buildx\.json$/i,'').replace(/[\\/:*?"<>|]+/g,'').trim()||'my-place';const b=new Blob([data],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nm+'.buildx.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),20000);};
+ $('f_export').onclick=async()=>{$('filemenu').style.display='none';const data=window.bxWithSounds?await bxWithSounds(snapState()):snapState();let nm=await bxPrompt('Name the file:',S.gameName||'my-place');if(nm==null)return;nm=String(nm).replace(/\.buildx\.json$/i,'').replace(/[\\/:*?"<>|]+/g,'').trim()||'my-place';const b=new Blob([data],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nm+'.buildx.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),20000);};
  $('f_import').onclick=()=>{$('fileinp').click();$('filemenu').style.display='none';};$('fileinp').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{restore(t);commit();}catch(err){bxAlert('Could not open that file');}});};
  $('jumpb').addEventListener('pointerdown',e=>{e.stopPropagation();if(G&&G.ctrl&&G.ctrl.mode!=='roll'&&(G.player&&G.player.seat||G.ctrl.opt.jumpOff)&&window.bxStopControl){bxStopControl();return;}jumpHeld=true;});['pointerup','pointercancel','pointerleave'].forEach(ev=>$('jumpb').addEventListener(ev,()=>jumpHeld=false));
  $('prompt').addEventListener('pointerdown',e=>{e.stopPropagation();if(G&&G.promptP){fire(G.promptP,'on_prompt',null,G.player);sfx('click');}});
@@ -7989,14 +7989,16 @@ const T=[
 ['Assets in the hub (sharing)',[
  'Assets is a tab in UltraNautic Hub with things made by players, in sections: Images and textures, Models, Animated models, GUI and Code. Models keep their parts, their names and their code.',
  '- To use one: open it in the hub and tap BuildX or Mod editor (models also go to Studio Prism 3D Model or 3D Animate). It is put in right away.',
- '- A picture becomes a new part with the picture on it (a texture wraps a new block). A GUI is added to your game (GUI tab). Code becomes a new Script in Scripts.',
+ '- A picture becomes a new part with the picture on it (a texture wraps a new block). A sound goes in the Sounds tab. A GUI is added to your game (GUI tab). Code becomes a new Script in Scripts.',
  '- Browse Assets: the first group in the Toolbox lists everything in the hub\'s Assets. Tap one to put it in your game right away, without leaving BuildX.',
  '- To publish a model: group your parts into a model, pick the model in the Explorer, then tap Publish model in Properties (or long-press the model in the Explorer). A model whose parts have part animations keeps them and goes in Animated models.',
  '- To publish a picture: pick a part that has a picture or texture, then tap Publish picture in Properties.',
  '- To publish a GUI: open the GUI tab in the Explorer and tap Publish next to the GUI.',
  '- To publish code: pick a part, model or script that has code, then tap Publish code in Properties.',
+ '- To publish a sound: open the Sounds tab in the Explorer and tap Publish under the sound.',
  '- Outernautica looks at everything first. When it is accepted, everyone can like it, comment on it and use it.',
  'Publishing works the same in the mod editor.',
+ 'Sounds: the Sounds tab in the Explorer has the sound files in your game. Tap Add a sound from this device to bring in an MP3, WAV or other sound file (up to 6 MB), or take one from Browse Assets. Listen, Rename and Delete are under each sound. Play one from code with #play_sound = Name (add = 0.5 to play it at half volume), play it over and over with #loop_sound = Name, stop it with #stop_sound = Name (#stop_sound on its own stops every sound file), and #play_sound_here = Name plays it from that part, so it is loud close by and quiet far away. #sound = Name plays your sound file when you have one with that name. Sounds are saved inside the game file, a published game and a published model whose code plays them. Sounds are not taken to Roblox.',
  'Model storage: the Models tab in the Explorer has every model on this phone: ones you saved (pick a model, then Save picked model to storage), ones from Assets in the hub and ones sent from Studio Prism. Tap Spawn to put one in your game. A model whose parts have part animations (like a door that opens) keeps them: spawn it anywhere and its code still plays them.']],
 ['Writing code (Hashline)',[
  'BuildX code is called Hashline.',
@@ -8792,7 +8794,7 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
     const icon=await pickIcon(g);if(!icon)return;g.icon=icon;
     const about=await bxPrompt('Publish "'+g.name+'" to the hub? Outernautica looks at it first. If it is accepted, everyone can play it.\n\nSay what your game is about (you can leave this empty):',g.about||'');if(about==null){libPut(L);return;}
     g.about=String(about).trim().slice(0,500);libPut(L);btn.disabled=true;btn.textContent='Sending…';
-    try{await bxAlert(await h.send({id:g.id,name:g.name,about:g.about,data:g.data,icon:g.icon,parts:g.parts,bots:g.bots}));}catch(e){await bxAlert(e.message||'Could not send it. Try again.');}
+    try{await bxAlert(await h.send({id:g.id,name:g.name,about:g.about,data:window.bxWithSounds?await bxWithSounds(g.data):g.data,icon:g.icon,parts:g.parts,bots:g.bots}));}catch(e){await bxAlert(e.message||'Could not send it. Try again.');}
     openLibrary();}
   const _open=openLibrary;openLibrary=function(){const r=_open.apply(this,arguments);
     const h=H();if(!h)return r;
@@ -8856,6 +8858,8 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
         a.keys=(A.keys||[]).map(k=>{const k2=clone(k);k2.v={};Object.keys(k.v||{}).forEach(id=>{if(!idx.has(+id)&&!idx.has(id))return;const v=clone(k.v[id]);if(v&&v.P)v.P=[r(v.P[0]-cx),r(v.P[1]-y0),r(v.P[2]-cz)];k2.v[idx.has(+id)?idx.get(+id):idx.get(id)]=v;});return k2;});
         an.push(a);});
       if(an.length)sp.anims=an;}
+    // sound files the model's code plays go with it
+    const snd=window.bxSoundsIn?bxSoundsIn(sp):[];if(snd.length)sp.sounds=snd;
     return {spec:sp,parts:ps.length,anims:(sp.anims||[]).length,box:ps.length?[x1-x0,0,z1-z0]:[0,0,0]};
   }
   // a picture of just this model: everything else is left out for one frame
@@ -8923,6 +8927,8 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
     catch(e){bxAlert(e.message||'Could not send it. Try again.');}}
   async function publishPic(o){const p=picOf(o);if(!p){bxAlert('Pick a part that has a picture or texture first. Give it one in Properties.');return;}
     sendAsset('image',o.id,o.name+(p.tex==='template'?' texture':' picture'),p,await square(p.image),{title:'Publish picture to Assets',line:p.tex==='template'?'A texture: it wraps the whole part.':'A picture: it goes on every side of a part.',line2:'It goes in Images and textures.'});}
+  async function publishSound(snd){const data=window.bxSoundData?await bxSoundData(snd.id):null;if(!data){bxAlert('This sound is not on this device.');return;}
+    sendAsset('sound',snd.id,snd.name,{sound:data,dur:snd.dur||0},'',{title:'Publish sound to Assets',line:'A sound file. Anyone can play it with #play_sound = its name.',line2:'It goes in Sounds.'});}
   function publishCode(o){if(!hasCode(o)){bxAlert('Pick a part, model or script that has code first.');return;}
     const code=String(o.code);const n=code.split('\n').filter(l=>l.trim()).length;
     sendAsset('code',o.id,o.name+' code',{code},'',{title:'Publish code to Assets',line:n+' line'+(n===1?'':'s')+' of Hashline code',line2:'It goes in Code.'});}
@@ -8941,6 +8947,7 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
     commit();refreshAll();return n;}
   // what an asset from the hub becomes in the game
   function addAsset(rec){
+    if(rec.asset==='sound'){if(!window.bxAddSound||typeof rec.data!=='string'){bxAlert('This sound could not be added.');return;}const sn=bxAddSound(String(rec.name||'Sound'),rec.data,rec.dur);exTab='Sounds';refreshAll();toastEd('Added the sound '+sn.name+'. Play it with #play_sound = '+sn.name);return;}
     if(rec.asset==='image'){const tpl=rec.tex==='template';const props=tpl?{Size:[4,4,4],Position:[0,2,0],Texture:rec.data,Color:'#ffffff',Anchored:true}:{Size:[6,6,0.4],Position:[0,3,0],SideTex:{All:rec.data},Color:'#ffffff',Anchored:true};
       const ins=insertSpec({spec:[{cls:'Part',name:String(rec.name||'Picture').slice(0,40),props,code:''}]});if(ins&&ins.length)toastEd('Added '+rec.name+' as a new part. Copy its picture to other parts in Properties.');return;}
     if(rec.asset==='gui'){const n=addGui(rec);exTab='GUI';refreshAll();toastEd('Added the GUI '+n+'. It is in the GUI tab.');return;}
@@ -8957,7 +8964,7 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
     const w=document.createElement('div');w.className='bxpubgui';w.style.cssText='padding:8px 10px;border-top:1px solid var(--ln,#2a303a);margin-top:6px';
     w.innerHTML='<div class="hint" style="padding:0 0 6px">Publish a GUI to Assets in the hub:</div><div style="display:flex;flex-wrap:wrap;gap:4px">'+gl.map(g=>'<button class="tb" data-pubgui="'+String(g.id).replace(/[^\w-]/g,'')+'">Publish '+String(g.name).replace(/[&<>"]/g,'')+'</button>').join('')+'</div>';
     ex.appendChild(w);w.querySelectorAll('[data-pubgui]').forEach(b=>b.onclick=()=>publishGui(gl.find(g=>String(g.id).replace(/[^\w-]/g,'')===b.dataset.pubgui)));};
-  window.bxPublishModel=publish;window.bxModelSpec=specOf;window.bxModelShot=shotOf;window.bxPublishAsset={pic:publishPic,code:publishCode,gui:publishGui,add:addAsset};
+  window.bxPublishModel=publish;window.bxModelSpec=specOf;window.bxModelShot=shotOf;window.bxPublishAsset={pic:publishPic,code:publishCode,gui:publishGui,sound:publishSound,add:addAsset,canPublish:()=>!!HM()};
   // Properties: a Publish model button on every model
   const _rp=refreshProps;refreshProps=function(){_rp.apply(this,arguments);const pp=$('props');const o=typeof sel[0]==='number'?byId(sel[0]):null;if(!pp||!o||(o.cls!=='Model'&&o.cls!=='Folder')||!HM())return;
     const w=document.createElement('div');w.innerHTML='<button class="codebtn" id="ppubmodel">Publish model</button><div class="hint">Sends this model to Assets in the hub, with its parts, names and code.</div>';pp.append(...w.childNodes);
@@ -9031,16 +9038,16 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
    animated models, GUIs, code), live from the hub's server. Tap one to put it in the game without leaving BuildX. ---------- */
 (function(){const SCR=window.bxScripts;if(!SCR||window.BX_PLAYONLY||(window.BX_MOD&&BX_MOD.run))return;
  const CAT='Browse Assets',API=new URL('../api/mods/models/',location.href).href;
- const KL={image:'Picture',model:'Model',anim:'Animated model',gui:'GUI',code:'Code'};
+ const KL={image:'Picture',sound:'Sound',model:'Model',anim:'Animated model',gui:'GUI',code:'Code'};
  const okPic=t=>typeof t==='string'&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(t);
- const kindOf=m=>['image','gui','code','anim'].includes(m.kind)?m.kind:'model';
+ const kindOf=m=>['image','sound','gui','code','anim'].includes(m.kind)?m.kind:'model';
  const esc3=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
  let busy=false,loaded=false;
  async function add(m){if(busy)return;if(G&&!G.inEdit){bxAlert('Stop playing first.');return;}busy=true;toastEd('Getting '+m.name+'…');
   try{const r=await fetch(API+'one/'+encodeURIComponent(m.id),{cache:'no-store'});const j=await r.json();if(!r.ok)throw new Error(j.error||'');const d=JSON.parse(j.data);const k=kindOf(m);
    fetch(API+'use',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:m.id})}).catch(()=>{});
    if(k==='model'||k==='anim'){const ins=insertSpec({spec:[JSON.parse(JSON.stringify(d.spec))]});if(ins&&ins.length){toastEd('Added '+m.name);if(DEVICE==='mob')$('left').classList.remove('open');}}
-   else{const rec=k==='image'?{asset:'image',name:m.name,data:d.image,tex:d.tex}:k==='gui'?{asset:'gui',name:m.name,gui:d.gui,anims:d.anims||[]}:{asset:'code',name:m.name,code:d.code};
+   else{const rec=k==='image'?{asset:'image',name:m.name,data:d.image,tex:d.tex}:k==='sound'?{asset:'sound',name:m.name,data:d.sound,dur:d.dur}:k==='gui'?{asset:'gui',name:m.name,gui:d.gui,anims:d.anims||[]}:{asset:'code',name:m.name,code:d.code};
     if(window.bxPublishAsset)bxPublishAsset.add(rec);if(DEVICE==='mob')$('left').classList.remove('open');}}
   catch(e){bxAlert(e.message||'Could not get it. Check your internet and try again.');}
   busy=false;}
@@ -9049,10 +9056,95 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
   SCR.unshift(...items);try{refreshToolbox();}catch(e){}}
  async function load(){let L;try{const r=await fetch(API,{cache:'no-store'});L=(await r.json()).models||[];}catch(e){if(!loaded)put([{c:CAT,n:'No internet',hubAsset:1,i:'!',d:'Browse Assets needs the internet. Tap to try again',code:'',kit:load}]);return;}
   loaded=true;L.sort((a,b)=>b.at-a.at);
-  const order=['image','model','anim','gui','code'];L.sort((a,b)=>order.indexOf(kindOf(a))-order.indexOf(kindOf(b))||b.at-a.at);
-  put(L.length?L.map(m=>({c:CAT,n:m.name,hubAsset:1,i:okPic(m.thumb)?'<img src="'+esc3(m.thumb)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">':kindOf(m)==='code'?'#':'▣',d:KL[kindOf(m)]+' · by '+(m.by||'?')+'. Tap to add it',code:'',kit:()=>add(m)})):[{c:CAT,n:'Nothing yet',hubAsset:1,i:'▣',d:'Nothing has been published to Assets yet',code:'',kit:()=>{}}]);}
- const _rt=refreshToolbox;refreshToolbox=function(){_rt.apply(this,arguments);if(((document.querySelector('#tbcats button.on')||{}).dataset||{}).c===CAT&&$('tbcount'))$('tbcount').textContent='Everything in Assets in the hub: pictures, models, animated models, GUIs and code. Tap one to put it in your game';};
+  const order=['image','sound','model','anim','gui','code'];L.sort((a,b)=>order.indexOf(kindOf(a))-order.indexOf(kindOf(b))||b.at-a.at);
+  put(L.length?L.map(m=>({c:CAT,n:m.name,hubAsset:1,i:okPic(m.thumb)?'<img src="'+esc3(m.thumb)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">':kindOf(m)==='code'?'#':kindOf(m)==='sound'?'♪':'▣',d:KL[kindOf(m)]+' · by '+(m.by||'?')+'. Tap to add it',code:'',kit:()=>add(m)})):[{c:CAT,n:'Nothing yet',hubAsset:1,i:'▣',d:'Nothing has been published to Assets yet',code:'',kit:()=>{}}]);}
+ const _rt=refreshToolbox;refreshToolbox=function(){_rt.apply(this,arguments);if(((document.querySelector('#tbcats button.on')||{}).dataset||{}).c===CAT&&$('tbcount'))$('tbcount').textContent='Everything in Assets in the hub: pictures, sounds, models, animated models, GUIs and code. Tap one to put it in your game';};
  load();document.addEventListener('visibilitychange',()=>{if(!document.hidden)load();});
+})();
+</script>
+<script>
+/* ---------- Sounds: sound files in a game (Explorer tab "Sounds") ----------
+   S.sounds = [{id, name, dur}]. The sound itself lives on this phone in IndexedDB 'nauticx-sounds' (store 'sounds',
+   {id, data}), so big sounds never fill My Games or the autosave. A game file, a published game or mod, and a model
+   carry the sound inside them (window.bxWithSounds / bxSoundOf); when one is opened, the sound moves back into the
+   phone's store (ingest, on every refreshAll and on Play).
+   Hashline: #play_sound = Name (= how loud, 0 to 1), #loop_sound = Name, #stop_sound = Name (no name stops all),
+   #play_sound_here = Name (louder near this part). "#sound = Name" plays a sound file of that name first, else the built-in sound. */
+(function(){
+  const DBN='nauticx-sounds',MEM=new Map(),BUF=new Map();
+  const open=()=>new Promise((res,rej)=>{const r=indexedDB.open(DBN,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('sounds'))r.result.createObjectStore('sounds',{keyPath:'id'});};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
+  const idb=async(mode,fn)=>{const db=await open();return new Promise((res,rej)=>{const t=db.transaction('sounds',mode),st=t.objectStore('sounds');let out;const q=fn(st);if(q)q.onsuccess=()=>{out=q.result;};t.oncomplete=()=>{db.close();res(out);};t.onerror=()=>{db.close();rej(t.error);};});};
+  const list=()=>(S.sounds=S.sounds||[]);
+  const keep=(id,data)=>{MEM.set(id,data);idb('readwrite',st=>{st.put({id,data});}).catch(()=>{});};
+  async function dataOf(id){if(MEM.has(id))return MEM.get(id);try{const r=await idb('readonly',st=>st.get(id));if(r&&r.data){MEM.set(id,r.data);return r.data;}}catch(e){}return null;}
+  // sounds that came inside an opened file or game go into the phone's store; the rest are read ahead so they play at once
+  function ingest(){(S.sounds||[]).forEach(s=>{if(s.data){keep(s.id,s.data);delete s.data;}else if(!MEM.has(s.id))dataOf(s.id);});}
+  const _ra=refreshAll;refreshAll=function(){try{ingest();}catch(e){}return _ra.apply(this,arguments);};
+  // a saved game (JSON text) with its sounds inside, for files, publishing and sending
+  async function withSounds(str){try{const D=JSON.parse(str);const L=D&&D.S&&D.S.sounds;if(!L||!L.length)return str;let any=false;for(const s of L){if(!s.data){const d=await dataOf(s.id);if(d){s.data=d;any=true;}}}return any?JSON.stringify(D):str;}catch(e){return str;}}
+  const find=n=>list().find(s=>nrmName(s.name)===nrmName(n));
+  function uniqueSound(n){const base=String(n||'Sound').replace(/[=:#\n]/g,' ').replace(/\s+/g,' ').trim().slice(0,40)||'Sound';if(!find(base))return base;let i=2;while(find(base+' '+i))i++;return base+' '+i;}
+  function addSound(name,data,dur,sameName){if(sameName){const had=find(name);if(had)return had;}const s={id:'snd_'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),name:uniqueSound(name),dur:+dur||0};keep(s.id,data);list().push(s);return s;}
+  // sounds named in a model's code go with the model (specOf) and are added back with it (insertSpec)
+  const SOUND_RE=/(?:play_sound_here|play_sound|loop_sound|stop_sound|sound)\s*[=:]\s*([^=:\n]+)/gi;
+  function soundsIn(spec){const names=new Set();const walk=o=>{if(!o)return;String(o.code||'').replace(SOUND_RE,(m,n)=>{names.add(nrmName(n));return m;});(o.parts||[]).forEach(walk);};walk(spec);
+    return list().filter(s=>names.has(nrmName(s.name))&&MEM.has(s.id)).map(s=>({name:s.name,dur:s.dur,data:MEM.get(s.id)}));}
+  function addSpecSounds(L){(L||[]).forEach(x=>{if(x&&x.name&&typeof x.data==='string'&&/^data:audio\//.test(x.data))addSound(x.name,x.data,x.dur,true);});}
+  // ---- playing ----
+  const PLAYING=[];
+  async function bufOf(s){if(BUF.has(s.id))return BUF.get(s.id);const d=await dataOf(s.id);if(!d)return null;const a=ac();if(!a)return null;
+    const bin=atob(d.slice(d.indexOf(',')+1));const u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+    const b=await new Promise((res,rej)=>a.decodeAudioData(u8.buffer,res,rej));BUF.set(s.id,b);return b;}
+  const vol=()=>(G&&G.volume!=null?G.volume:1);
+  async function play(n,o){const s=find(n);if(!s){showMsg('No sound called '+n+'. Add it in the Sounds tab');return;}let b;try{b=await bufOf(s);}catch(e){showMsg('The sound '+s.name+' could not be played');return;}if(!b||!G)return;
+    const a=ac();if(a.state==='suspended')a.resume();const src=a.createBufferSource();src.buffer=b;src.loop=!!o.loop;const g=a.createGain();const base=o.vol==null?1:o.vol;g.gain.value=base*vol();src.connect(g);g.connect(a.destination);src.start();
+    const r={key:nrmName(s.name),src,g,base,at:o.at||null};PLAYING.push(r);src.onended=()=>{const i=PLAYING.indexOf(r);if(i>=0)PLAYING.splice(i,1);};if(r.at)near(r);}
+  function stop(n){for(let i=PLAYING.length-1;i>=0;i--){const r=PLAYING[i];if(!n||r.key===nrmName(n)){try{r.src.stop();}catch(e){}PLAYING.splice(i,1);}}}
+  // a sound played from a part is loud close up and quiet far away
+  function near(r){if(!G||!G.player||!r.at||!r.at.st){r.g.gain.value=r.base*vol();return;}const p=r.at.st.Position,q=G.player.pos;const d=Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2]);r.g.gain.value=r.base*vol()*Math.max(0,Math.min(1,1-(d-8)/72));}
+  setInterval(()=>{if(!PLAYING.length)return;if(!G){stop();return;}PLAYING.forEach(r=>{if(r.at)near(r);else r.g.gain.value=r.base*vol();});},120);
+  const args=a=>{const p=String(a==null?'':a).split(/\s*[=:,]\s*/).map(x=>x.trim()).filter(Boolean);let v=null;if(p.length>1&&!isNaN(parseFloat(p[p.length-1])))v=Math.max(0,Math.min(1,parseFloat(p.pop())));return {n:p.join(' '),v};};
+  reg('Sounds','play_sound','play a sound file from the Sounds tab. Add how loud, 0 to 1','#play_sound = Name',(c,a)=>{const x=args(a);play(x.n,{vol:x.v});});
+  reg('Sounds','loop_sound','play a sound file over and over (stop it with #stop_sound)','#loop_sound = Name',(c,a)=>{const x=args(a);stop(x.n);play(x.n,{vol:x.v,loop:true});});
+  reg('Sounds','stop_sound','stop a sound file. With no name, stops every sound file','#stop_sound = Name',(c,a)=>stop(args(a).n));
+  reg('Sounds','play_sound_here','play a sound file from this part: loud close by, quiet far away','#play_sound_here = Name',(c,a)=>{const x=args(a);play(x.n,{vol:x.v,at:!c.P?null:c.P.kind==='model'?(c.P.root||(c.P.parts||[])[0]||null):(c.P.st&&c.P.st.Position?c.P:null)});});
+  try{OPTIONAL.add('stop_sound');}catch(e){}
+  if(CMDS.sound){const f0=CMDS.sound.fn;CMDS.sound.fn=(c,a)=>{const n=String(a||'').trim();if(n&&find(n))play(n,{});else f0(c,a);};}
+  const _sp=stopPlay;stopPlay=function(){stop();return _sp.apply(this,arguments);};
+  const _st=startPlay;startPlay=function(){try{ingest();}catch(e){}return _st.apply(this,arguments);};
+  window.bxWithSounds=withSounds;window.bxSoundsIn=soundsIn;window.bxAddSpecSounds=addSpecSounds;window.bxSoundData=dataOf;
+  window.bxAddSound=(name,data,dur)=>{const s=addSound(name,data,dur,false);commit();refreshAll();return s;};
+  if(window.BX_PLAYONLY||window.BX_LOOKONLY||(window.BX_MOD&&BX_MOD.run))return;
+
+  // ---- the Sounds tab ----
+  EXTABS.push(['Sounds','🔊','Sounds']);
+  const esc4=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+  const mmss=n=>Math.floor((+n||0)/60)+':'+String(Math.round(+n||0)%60).padStart(2,'0');
+  let preview=null;
+  function stopPreview(){if(preview){try{preview.src.stop();}catch(e){}preview=null;}}
+  async function listen(s){const was=preview&&preview.id===s.id;stopPreview();if(was){refreshExplorer();return;}let b;try{b=await bufOf(s);}catch(e){bxAlert('This sound could not be played.');return;}if(!b)return;
+    const a=ac();if(a.state==='suspended')a.resume();const src=a.createBufferSource();src.buffer=b;src.connect(a.destination);src.start();preview={id:s.id,src};src.onended=()=>{if(preview&&preview.src===src){preview=null;if(exTab==='Sounds')refreshExplorer();}};refreshExplorer();}
+  function importFile(){const f=document.createElement('input');f.type='file';f.accept='audio/*';f.onchange=()=>{const file=f.files[0];if(!file)return;
+      if(file.size>6*1024*1024){bxAlert('That sound is too big. Up to 6 MB works; MP3 keeps it small.');return;}
+      const r=new FileReader();r.onload=async()=>{let url=String(r.result);if(!/^data:audio\//.test(url))url=url.replace(/^data:[^;,]*/,'data:audio/mpeg');
+        let dur=0;try{const a=ac();const bin=atob(url.slice(url.indexOf(',')+1));const u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);const b=await new Promise((res,rej)=>a.decodeAudioData(u8.buffer,res,rej));dur=b.duration;}
+        catch(e){bxAlert('That file is not a sound BuildX can play.');return;}
+        const s=addSound(file.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' '),url,Math.round(dur*10)/10,false);commit();refreshAll();toastEd('Added the sound '+s.name+'. Play it with #play_sound = '+s.name);};r.readAsDataURL(file);};f.click();}
+  const _ref=refreshExplorer;refreshExplorer=function(){_ref.apply(this,arguments);if(exTab!=='Sounds'){stopPreview();return;}try{$('right').classList.add('msopen');}catch(e){}const ex=$('explorer');const L=list();const pub=!!(window.bxPublishAsset&&bxPublishAsset.sound&&bxPublishAsset.canPublish&&bxPublishAsset.canPublish());
+    ex.innerHTML='<div style="padding:6px 8px 4px"><div class="hint" style="padding:0 0 6px">Sound files in this game. Play one from code with <b>#play_sound = Name</b>, <b>#loop_sound = Name</b> or <b>#play_sound_here = Name</b>, and stop it with <b>#stop_sound = Name</b>. More sounds are in Browse Assets in the Toolbox.</div>'
+      +'<button class="exact" data-sd="add">Add a sound from this device</button></div>'
+      +(L.length?L.map(s=>'<div style="display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line,#2a303a)"><div style="flex:1;min-width:0"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc4(s.name)+'</div><div class="hint" style="padding:0;font-size:11.5px">'+mmss(s.dur)+(MEM.has(s.id)?'':' · not on this device')+'</div>'
+        +'<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px"><button class="tb" data-sp="'+esc4(s.id)+'">'+(preview&&preview.id===s.id?'Stop':'Listen')+'</button><button class="tb" data-sn="'+esc4(s.id)+'">Rename</button>'+(pub?'<button class="tb" data-su="'+esc4(s.id)+'">Publish</button>':'')+'<button class="tb" data-sx="'+esc4(s.id)+'">Delete</button></div></div></div>').join('')
+        :'<div class="hint" style="padding:14px 10px">No sounds yet. Add one from this device, or take one from Browse Assets in the Toolbox.</div>');
+    const by=id=>L.find(s=>s.id===id);
+    ex.querySelector('[data-sd="add"]').onclick=()=>{if(G&&!G.inEdit){bxAlert('Stop playing first.');return;}importFile();};
+    ex.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{const s=by(b.dataset.sp);if(s)listen(s);});
+    ex.querySelectorAll('[data-sn]').forEach(b=>b.onclick=async()=>{const s=by(b.dataset.sn);if(!s)return;const n=await bxPrompt('New name for this sound (code that plays it changes too)',s.name);if(n==null)return;const old=s.name;s.name='';const nn=uniqueSound(n);s.name=nn;
+      if(nrmName(old)!==nrmName(nn)){const re=new RegExp('((?:play_sound_here|play_sound|loop_sound|stop_sound|sound)\\s*[=:]\\s*)'+old.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=\\s*$|\\s*[=:])','gim');S.items.forEach(o=>{if(o.code)o.code=o.code.replace(re,(m,a)=>a+nn);});}
+      commit();refreshAll();});
+    ex.querySelectorAll('[data-su]').forEach(b=>b.onclick=()=>{const s=by(b.dataset.su);if(s)bxPublishAsset.sound(s);});
+    ex.querySelectorAll('[data-sx]').forEach(b=>b.onclick=async()=>{const s=by(b.dataset.sx);if(!s)return;if(!await bxConfirm('Delete the sound "'+s.name+'" from this game?'))return;stopPreview();S.sounds=L.filter(x=>x!==s);commit();refreshAll();});
+  };
 })();
 </script>
 </body></html>

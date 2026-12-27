@@ -3071,7 +3071,7 @@ function audioEditor(pb, c) {
 function iconEl(n) { const d = document.createElement('span'); d.innerHTML = icon(n); return d.firstChild; }
 
 /* ================= export (WAV), song files ================= */
-const Exp = { range: 'song', fmt: 'wav', bits: 16, sr: 48000, kbps: 256, tail: 2.5, stems: false };
+const Exp = { range: 'song', fmt: 'wav', bits: 16, sr: 48000, kbps: 256, tail: 2.5, stems: false }; window.Exp = Exp; window.songEnd = songEnd; // Studio Prism reads these to make a song
 const FORMATS = { wav: ['WAV', 'Best quality, works everywhere'], flac: ['FLAC', 'Same quality as WAV, about half the size'], mp3: ['MP3', 'Small file, plays everywhere'], mp4: ['MP4', 'Small file (AAC sound), plays on phones and video sites'], m4a: ['M4A', 'Small file (AAC sound), for music players'], ogg: ['OGG', 'Small file (Opus sound)'], aiff: ['AIFF', 'Best quality, for Apple apps'] };
 function exportDialog() {
   const end = songEnd();
