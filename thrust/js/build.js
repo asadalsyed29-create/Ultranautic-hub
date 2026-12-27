@@ -146,7 +146,7 @@ const Build = (() => {
       box(segW, h, t, o.wall, px, y, pz, a, { tile: 3 });
       if (o.windows && i % 3 === 1) for (let f = 1; f * 3.2 + 1 < h; f += 1) { for (const face of [1, -1]) { const rr = r + (t / 2 + 0.012) * face; put(new THREE.PlaneGeometry(0.8, 1.2), 'winArch', x + Math.sin(a) * rr, y + f * 3.2, z + Math.cos(a) * rr, a + (face < 0 ? Math.PI : 0)); } }
     }
-    for (const q of o.doors || []) { const a = a0 + q.a; rec.doors.push(Object.assign({ x: x + Math.sin(a) * (r + t / 2), z: z + Math.cos(a) * (r + t / 2), y, ry: a, w: q.w || 1.6, h: q.h || 2.6, b: rec }, q)); }
+    for (const q of o.doors || []) { const a = a0 + q.a; rec.doors.push(Object.assign({}, q, { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r, y, ry: a, w: segW * (q.segs || 1) - 0.1, h: q.h || 2.6, b: rec })); } // the door fills the whole opening, set in the middle of the wall
     if (o.floor !== false) { put(new THREE.CylinderGeometry(r, r, 0.12, n), o.floorMat || 'deck', x, y + 0.06, z); Col.add({ x, y: y + 0.06, z, hx: r * 0.92, hy: 0.06, hz: r * 0.92, ry: Math.PI / 4, cam: false }); Col.add({ x, y: y + 0.06, z, hx: r * 0.92, hy: 0.06, hz: r * 0.92, cam: false }); }
     put(new THREE.TorusGeometry(r + t / 2, 0.14, 6, n), o.trim || 'woodDark', x, y + h - 0.05, z, 0, Math.PI / 2);
     if (o.roof) pointRoof(x, z, 0, (r + t / 2) * 2, y + h, o.rise || r * 1.2, o.roofMat, { round: true, into: rec.roofMap, ov: 0.5 });
