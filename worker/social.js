@@ -359,7 +359,7 @@ export class SocialStore extends DurableObject {
   }
   async fcmSend(ep, kind, who, name) {
     const t = await this.fcmAuth(); if (!t) return;
-    const go = kind === 'msg' ? 'chat' : ['bug', 'idea', 'reply', 'report', 'freport', 'appeal'].includes(kind) ? 'feedback' : ['appealdone', 'warned'].includes(kind) ? 'apps' : kind === 'online' || kind === 'invite' ? 'u=' + who : 'friends';
+    const go = kind === 'msg' ? 'chat=' + who : ['bug', 'idea', 'reply', 'report', 'freport', 'appeal'].includes(kind) ? 'feedback' : ['appealdone', 'warned'].includes(kind) ? 'apps' : kind === 'invite' ? 'join=' + who : kind === 'online' ? 'u=' + who : 'friends';
     const text = String(name) + (NOTE_TEXT[kind] || '');
     // data only: the app shows it itself (black hole sound, the UltraNautic Notifications ball, opens the right place)
     const message = { token: ep.slice(4), data: { title: 'UltraNautic Hub', body: text, go, who: String(who || ''), tag: kind + ':' + who }, android: { priority: 'HIGH', ttl: '86400s' } };
