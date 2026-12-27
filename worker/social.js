@@ -639,10 +639,11 @@ export class SocialStore extends DurableObject {
         }
         // playing in Horizons now (the hub says so when the game joins or leaves a server)
         case 'here': { await this.setHere(uid, m.link, shown); return re({}); }
-        // Outernautica invites friends or every player to the Horizons server they're on: a banner for anyone in the hub
+        // a player invites their friends (Outernautica can invite every player) to the Horizons server they're on: a banner for anyone in the hub
         // right now, a phone notification for everyone else
         case 'invite': {
-          if (!owner) return re({ error: 'Only Outernautica can send invites.' });
+          if (m.to === 'all' && !owner) return re({ error: 'Only Outernautica can invite everyone.' });
+          if (!owner) { this.invAt = this.invAt || new Map(); if (Date.now() - (this.invAt.get(uid) || 0) < 60000) return re({ error: 'You just sent an invite. Wait a minute.' }); this.invAt.set(uid, Date.now()); }
           const link = String(m.link || '').slice(0, 200); if (!link) return re({ error: 'Join a Horizons server first, then invite.' });
           await this.setHere(uid, link, shown);
           const to = (m.to === 'all' ? this.rows(`SELECT uid FROM people WHERE nameok IS NOT 0 AND uid != ?`, uid) : this.rows(`SELECT b AS uid FROM friends WHERE a = ? AND state = 'yes'`, uid)).map(r => r.uid);

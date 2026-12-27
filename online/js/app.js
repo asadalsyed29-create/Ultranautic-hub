@@ -274,6 +274,14 @@
     // friends: everyone in this server, with a button to go to them
     const renderFriends = () => {
       const body = fBox.querySelector('.xBody'); body.textContent = ''; if (!G) return;
+      { // invite your hub friends to this server: they get a banner in the hub, or a phone notification
+        const r = document.createElement('div'); r.className = 'xSeg';
+        const inv = to => { if (parent === window) { showToast('Open Horizons from the hub to invite friends', 2500); return; }
+          if (to === 'all' && !(G.invArm > performance.now() - 6000)) { G.invArm = performance.now(); showToast('Tap Invite everyone again to invite every player in the hub', 3000); return; } G.invArm = 0;
+          try { parent.postMessage({ t: 'ultranautic', invite: to }, location.origin); } catch (e) {} };
+        const b1 = document.createElement('button'); b1.textContent = 'Invite my friends'; b1.onclick = () => inv('friends'); r.appendChild(b1);
+        if (G.me.admin) { const b2 = document.createElement('button'); b2.textContent = 'Invite everyone'; b2.onclick = () => inv('all'); r.appendChild(b2); } // owner only
+        body.appendChild(r); }
       const list = [...G.players.values()].filter(p => p !== G.me);
       if (!list.length) { const e = document.createElement('p'); e.className = 'aEmpty'; e.textContent = 'Nobody else is in this server right now.'; body.appendChild(e); return; }
       const busy = G.chase || G.mg || G.race;
@@ -1785,8 +1793,6 @@
     sv.append(tbtn(G.ow.tf != null ? 'Time frozen' : 'Freeze time', () => runAdmin({ cmd: 'freezetime', on: G.ow.tf == null }), G.ow.tf != null),
       tbtn(G.ow.lock ? 'Locked' : 'Lock server', () => runAdmin({ cmd: 'lock', on: !G.ow.lock }), G.ow.lock),
       tbtn('Launch everyone', () => runAdmin({ cmd: 'launchall' })));
-    { const iv = sec('friends', 'Invite players to this server'); const inv = to => { if (parent === window) { sys('Open Horizons from the hub to send invites'); return; } if (to === 'all' && !(G.invArm > performance.now() - 6000)) { G.invArm = performance.now(); sys('Tap Invite everyone again to send it to every player in the hub'); return; } G.invArm = 0; try { parent.postMessage({ t: 'ultranautic', invite: to }, location.origin); } catch (e) {} };
-      iv.append(tbtn('Invite my friends', () => inv('friends')), tbtn('Invite everyone', () => inv('all'))); }
     const ev = sec('sun', 'Events for everyone');
     for (const [k, [n]] of Object.entries(OWNER_EVENTS)) { const on = G.game.owner.active(k); ev.append(tbtn(on ? 'Stop ' + n.toLowerCase() : n, () => { runAdmin({ cmd: 'event', kind: k, stop: on }); setTimeout(renderAdmin, 300); }, on)); }
     { const r = document.createElement('div'); r.className = 'aRow'; const cs = document.createElement('input'); cs.type = 'number'; cs.min = 1; cs.max = 3600; cs.placeholder = 'Seconds'; cs.value = G.cdSec || 30; cs.oninput = () => { G.cdSec = cs.value; };
