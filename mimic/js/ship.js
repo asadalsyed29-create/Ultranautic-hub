@@ -9,6 +9,7 @@ const Ship = (() => {
     const paintM = new THREE.MeshStandardMaterial({ color: paint, metalness: 0.35, roughness: 0.38 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x2c3036, metalness: 0.6, roughness: 0.45 });
     const glass = new THREE.MeshPhysicalMaterial({ color: 0x9fd6ff, metalness: 0, roughness: 0.04, transparent: true, opacity: 0.32, clearcoat: 1, depthWrite: false });
+    for (const mm of [hull, paintM, dark, glass]) mm.color.convertSRGBToLinear();
     const add = (geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
     // body: a lathe turned along z
     // profile from the tail (bottom) to the nose (top), then laid down so the nose points to -z
@@ -45,9 +46,32 @@ const Ship = (() => {
       fl.rotation.x = PI / 2; fl.position.set(s * 1.25, -0.15, 4.4); g.add(fl); flames.push(fl);
     }
     // landing legs
-    for (const [x, z] of [[0.9, -1.8], [-0.9, -1.8], [1.25, 1.8], [-1.25, 1.8]]) { add(new THREE.CylinderGeometry(0.07, 0.07, 0.9, 6), dark, x, -0.95, z, 0, 0, x * 0.12); add(new THREE.CylinderGeometry(0.22, 0.26, 0.08, 10), dark, x * 1.06, -1.38, z); }
+    for (const [x, z] of [[0.7, -1.8], [-0.7, -1.8], [1.25, 1.8], [-1.25, 1.8]]) {
+      const top = z > 0 ? -0.55 : -0.62, s = Math.sign(x);
+      add(new THREE.CylinderGeometry(0.16, 0.16, 0.22, 10), dark, x, top, z, 0, 0, PI / 2);                   // hinge on the hull
+      add(new THREE.CylinderGeometry(0.09, 0.09, -top + -1.0 + 1.34 - 0.3, 8), dark, x + s * 0.1, (top - 1.3) / 2, z, 0, 0, s * 0.14); // strut
+      add(new THREE.CylinderGeometry(0.055, 0.055, 0.7, 8), hull, x + s * 0.16, -1.05, z, 0, 0, s * 0.14);    // shiny piston
+      const br = add(new THREE.CylinderGeometry(0.04, 0.04, 0.8, 6), dark, x - s * 0.15, -0.85, z + (z > 0 ? -0.28 : 0.28), z > 0 ? 0.6 : -0.6, 0, s * -0.2); // knee brace
+      add(new THREE.CylinderGeometry(0.24, 0.3, 0.1, 12), dark, x + s * 0.2, -1.37, z);
+      add(new THREE.SphereGeometry(0.08, 8, 6), dark, x + s * 0.2, -1.3, z);
+    }
     const seat = new THREE.Group(); seat.position.set(0, 0.42, -1.0); g.add(seat);
-    g.userData = { flames, seat, setPaint(c) { paintM.color.set(c); }, base: 1.42 }; // base: how far the feet are below the middle
+    // engine pylons: each engine is held to the body by a swept strut
+    for (const s of [1, -1]) {
+      const py = new THREE.Shape(); py.moveTo(0, 0); py.lineTo(1.9, 0); py.lineTo(1.6, 0.34); py.lineTo(0.3, 0.34); py.lineTo(0, 0);
+      const pg = new THREE.ExtrudeGeometry(py, { depth: 0.5, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2 }); pg.rotateY(PI / 2); pg.translate(-0.25, 0, 0);
+      const p = add(pg, dark, s * 0.95, -0.3, 2.5); p.rotation.y = 0; p.scale.set(s, 1, 1);
+      // air intake in front of each engine
+      add(new THREE.TorusGeometry(0.4, 0.07, 8, 20), dark, s * 1.25, -0.15, 0.38);
+      const iv = new THREE.Mesh(new THREE.CircleGeometry(0.36, 18), new THREE.MeshBasicMaterial({ color: 0x0c0d10 })); iv.position.set(s * 1.25, -0.15, 0.37); iv.rotation.y = PI; g.add(iv);
+    }
+    // a whip antenna and a small dish on the spine behind the canopy
+    add(new THREE.CylinderGeometry(0.1, 0.14, 0.12, 10), dark, 0, 0.78, 0.4);
+    add(new THREE.CylinderGeometry(0.018, 0.03, 1.1, 6), dark, 0, 1.33, 0.4, -0.25);
+    add(new THREE.SphereGeometry(0.04, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff4030 }), 0, 1.86, 0.54);
+    const dsh = new THREE.SphereGeometry(0.22, 14, 6, 0, PI * 2, 0, 1.0); add(dsh, hull, 0.35, 0.82, 0.8, -1.2).material = new THREE.MeshStandardMaterial({ color: 0xd8dce0, metalness: 0.4, roughness: 0.4, side: THREE.DoubleSide });
+    add(new THREE.CylinderGeometry(0.03, 0.03, 0.25, 6), dark, 0.35, 0.7, 0.75);
+    g.userData = { flames, seat, setPaint(c) { paintM.color.set(c).convertSRGBToLinear(); }, base: 1.42 }; // base: how far the feet are below the middle
     return g;
   }
   return { build };
