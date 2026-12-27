@@ -79,7 +79,7 @@ const HubModels = (() => {
     el.innerHTML = `<div class="hmHead"><h3>Assets</h3></div>
       <p class="note" style="margin:0 0 10px">Pictures, models, animated models, GUIs and code made by players. Tap one to see it, like it, comment, or use it in BuildX, the mod editor or Studio Prism.</p>
       <div class="seg mdSecs" id="mdSec">${KINDS.map(([k, t]) => `<button data-sec="${k}" class="${sec === k ? 'on' : ''}">${t}</button>`).join('')}</div>
-      <details class="mdHow"><summary>How to publish your own</summary>
+      <details class="mdHow"><summary>How to add your own pictures, models, GUIs and code</summary>
         <p><b>Models and animated models:</b> in BuildX or the mod editor, pick your model in the Explorer (group parts into a model first), then tap <b>Publish model</b> in Properties. A model whose parts have part animations (like a door that opens) keeps them and goes in Animated models. In Studio Prism, tap <b>Send</b> in 3D Model, then <b>Assets</b>.</p>
         <p><b>Images and textures:</b> pick a part that has a picture or texture, then tap <b>Publish picture</b> in Properties.</p>
         <p><b>GUI:</b> in the Explorer's GUI tab, tap <b>Publish</b> next to the GUI.</p>
