@@ -1,281 +1,305 @@
-// World 2: Frostpeak, a snowy mountain valley at dusk, with a frozen lake, a log village, an ice rink hall, an
-// observatory up on the west hill, a soup lodge, and the Windshaft: a cave with warm updrafts up to the top of the
-// mountain. Your ship lands on the stone pad in the south. Four Fuel Cores = the Mk III upgrade (a third jump).
+// Frostpeak: a snowy village by the sea, under a mountain. Four places, each a real building you walk into:
+// the Ice Rink (east), the Observatory (west hill), the Soup Lodge (north west) and the Wind Shaft (north,
+// at the foot of the mountain). The ship lands at the end of the pier in the south.
 window.Worlds = window.Worlds || {};
-Worlds.frost = (() => {
-  const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const nz = Tex.makeNoise(29, 64), fb = (x, z) => nz(x, z) * 0.6 + nz(x * 2.1, z * 2.1) * 0.3 + nz(x * 4.3, z * 4.3) * 0.1;
-  const LAKE = [0, -6, 26];
-  function ground(x, z) {
-    const r = Math.hypot(x, z), a = Math.atan2(z, x);
-    let h = 3 + (fb(x * 0.025 + 3, z * 0.025 + 3) - 0.5) * 3;
-    const rim = 92 + 12 * Math.sin(a * 4 + 1) + 6 * Math.sin(a * 9); h += sm(rim - 20, rim + 30, r) * (40 + 25 * fb(x * 0.01, z * 0.01));
-    h += 70 * Math.exp(-((x - 6) ** 2 + (z + 135) ** 2) / (2 * 30 ** 2));
-    h += 9 * Math.exp(-((x + 62) ** 2 + (z + 20) ** 2) / (2 * 14 ** 2)); // observatory hill
-    const lk = Math.hypot(x - LAKE[0], z - LAKE[1]); h = h + (1.6 - h) * sm(LAKE[2] + 6, LAKE[2] - 2, lk);
-    const vf = sm(44, 30, Math.hypot(x - 8, z - 30)); h = h + (3 - h) * vf * 0.85; // the village flat
-    return h;
-  }
-  function weights(x, z, y) {
-    const e = 0.02, sl = Math.hypot(ground(x + e, z) - ground(x - e, z), ground(x, z + e) - ground(x, z - e)) / (2 * e);
-    const rock = sm(0.7, 1.2, sl), path = sm(1.6, 0, pathD(x, z)) * (1 - rock); return [Math.max(0, 1 - rock - path), 0, rock, path];
-  }
-  const PATHS = [[[0, 70], [0, 40], [10, 26], [44, 8], [58, 2]], [[0, 40], [-30, 40]], [[10, 26], [-20, 14], [-48, -14]], [[0, 22], [8, -40], [10, -72]]];
-  function pathD(x, z) { let d = 1e9; for (const p of PATHS) for (let i = 0; i < p.length - 1; i++) { const [ax, az] = p[i], [bx, bz] = p[i + 1], vx = bx - ax, vz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz))); d = Math.min(d, Math.hypot(x - ax - vx * t, z - az - vz * t) - 2); } return d; }
-
-  // a log chalet with a steep snowy roof you can walk on (ridge along local z)
-  function chalet(K, x, z, w, d, h, ry, o = {}) {
-    const y0 = ground(x, z) - 0.3, c = Math.cos(ry), s = Math.sin(ry), L = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
-    K.box(w, h, d, 'logs', x, y0, z, ry, { tile: 2 });
-    const rh = w * 0.42, g = new THREE.BufferGeometry(), hw = w / 2 + 0.5, hd = d / 2 + 0.5;
-    const P = [[-hw, 0, -hd], [hw, 0, -hd], [0, rh, -hd], [-hw, 0, hd], [hw, 0, hd], [0, rh, hd]];
-    const tri = [[0, 2, 5], [0, 5, 3], [1, 4, 5], [1, 5, 2], [0, 1, 2], [3, 5, 4]], pos = [], uv = [];
-    for (const t of tri) for (const i of t) { pos.push(...P[i]); uv.push((P[i][2] + hd) / 2, (P[i][1] + Math.abs(P[i][0])) / 2); }
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
-    K.mesh(g, K.mat('snow'), x, y0 + h, z, ry);
-    const eave = K.mesh(K.boxGeo(w + 1.2, 0.25, d + 1.2, 2), K.mat('woodDark'), x, y0 + h - 0.05, z, ry); eave.castShadow = true;
-    const [X, Y, Zz] = K.P(x, y0 + h, z); Phys.add({ x: X, y: Y - 0.05, z: Zz, hx: hw, hy: 0.05, hz: hd, r: ry, zone: K.zoneId, top: (lx) => rh * (1 - Math.abs(lx) / hw), slip: 0 });
-    const [dx, dz] = L(0, d / 2 + 0.03); K.mesh(K.boxGeo(1.2, 2.2, 0.1, 1), K.mat(o.door || 'red'), dx, y0 + 1.1 + 0.3, dz, ry).castShadow = false;
-    for (const sx of [-1, 1]) { const [wx, wz] = L(sx * w * 0.3, d / 2 + 0.04); const wm = K.mesh(new THREE.PlaneGeometry(0.9, 1), new THREE.MeshStandardMaterial({ color: 0xffc070, emissive: 0xffa040, emissiveIntensity: 0.9 }), wx, y0 + 1.9, wz, ry); wm.castShadow = false; const [fx, fz] = L(sx * w * 0.3, d / 2 + 0.06); K.mesh(K.boxGeo(1.1, 0.12, 0.1, 1), K.mat('woodDark'), fx, y0 + 1.9, fz, ry).castShadow = false; }
-    const [cx, cz] = L(w * 0.22, -d * 0.2); K.box(0.8, rh + 1.6, 0.8, 'bricksGrey', cx, y0 + h, cz, ry);
-    return y0 + h;
-  }
-
-  function build(K, q) {
-    const W = K.W; W.ground = ground; W.water = null; Phys.setGround(ground);
-    K.zone('out', [0, 0, 0], { sun: 1.25, sunCol: 0xffc8a0, hemi: [0xa8b8e0, 0x6a6a80, 0.65], fog: [0xc8cce0, 90, 520], music: 'frost', bg: 0xc8cce0, sunDir: [-0.7, 0.45, -0.4] });
-    K.terrain(420, q === 'low' ? 140 : 220, ground, weights, { tex: ['snow', 'snow', 'cliff', 'cobbles'] });
-    K.sky({ top: '70,90,150', mid: '196,170,190', low: '236,200,180', sunCol: '255,190,140', sunU: 0.62, sunV: 0.44, clouds: 16, cloudY: 70, seed: 9, cloudTint: [255, 226, 214], cloudShade: [150, 150, 186] });
-    // the frozen lake: slippery ice
-    const ice = K.cylinder(LAKE[2], 0.4, 'ice', LAKE[0], 1.2, LAKE[1], { seg: 48 }); ice.userData.phys.slip = 1; Phys.remove(ice.userData.phys);
-    const [lx, , lz] = K.P(LAKE[0], 0, LAKE[1]); W.iceAt = (x, z) => Math.hypot(x - lx, z - lz) < LAKE[2]; Phys.addCyl({ x: lx, z: lz, r: LAKE[2], y0: 0, y1: 1.6, zone: 'out', slip: 1 });
-    // snowfall: soft flakes drifting round you
-    const N = 1400, pos = new Float32Array(N * 3), r = Tex.rng(5); for (let i = 0; i < N; i++) { pos[i * 3] = (r() - 0.5) * 80; pos[i * 3 + 1] = r() * 40; pos[i * 3 + 2] = (r() - 0.5) * 80; }
-    const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const flake = Tex.glow('255,255,255'), snowP = new THREE.Points(fg, new THREE.PointsMaterial({ size: 0.22, map: flake, transparent: true, opacity: 0.9, depthWrite: false })); snowP.frustumCulled = false; K.grp().add(snowP);
-    W.snowFollow = snowP; K.anim((t, dt) => { const a = fg.attributes.position; for (let i = 0; i < N; i++) { let y = a.getY(i) - dt * (1.2 + (i % 7) * 0.15); if (y < 0) y += 40; a.setY(i, y); a.setX(i, a.getX(i) + Math.sin(t * 0.7 + i) * dt * 0.3); } a.needsUpdate = true; });
-    // the landing pad
-    K.cylinder(9, 0.6, 'bricksGrey', 0, ground(0, 76) - 0.4, 76, { seg: 40 }); K.spot('ship', 0, ground(0, 76) + 0.2, 73);
-    // the village
-    const CH = [[16, 36, 7, 8, 4, 0.2], [26, 22, 6, 7, 3.6, -0.6], [-14, 30, 6, 7, 4, 0.5], [-24, 48, 7, 6, 3.6, 0.9], [30, 44, 6, 6, 3.6, -0.3], [36, 10, 6, 7, 4, -1.2], [-2, 52, 6, 6, 3.6, 0], [20, 58, 6, 6, 4, -0.4]];
-    const roofs = CH.map(([x, z, w, d, h, ry]) => [x, chalet(K, x, z, w, d, h, ry) + w * 0.42, z]);
-    for (let k = 0; k < 110; k++) { const a = K.rand() * 6.28, rr = 30 + K.rand() * 75, x = Math.cos(a) * rr, z = Math.sin(a) * rr; if (pathD(x, z) > 3 && Math.hypot(x - LAKE[0], z - LAKE[1]) > LAKE[2] + 4 && !CH.some(c => Math.hypot(c[0] - x, c[1] - z) < 8) && Math.hypot(x, z - 76) > 14 && ground(x, z) < 16) K.pine(x, z, 6 + K.rand() * 6); }
-    for (let k = 0; k < 18; k++) { const a = K.rand() * 6.28, rr = 40 + K.rand() * 50; K.rockAt(Math.cos(a) * rr, Math.sin(a) * rr, 1 + K.rand() * 2); }
-    for (const [x, z] of [[6, 30], [-6, 40], [14, 14], [32, 30]]) K.lamp(x, z);
-
-    // ---------- the places ----------
-    // ice rink hall (east)
-    const rx = 62, rz = 0, ry0 = ground(rx, rz) - 0.3;
-    K.box(18, 7, 14, 'logs', rx, ry0, rz, -Math.PI / 2, { tile: 2 }); const rr0 = K.mesh(new THREE.CylinderGeometry(8, 8, 18.6, 24, 1, false, 0, Math.PI), K.mat('snow'), rx, ry0 + 7, rz); rr0.rotation.set(0, 0, Math.PI / 2); rr0.scale.set(1, 1, 0.45);
-    K.sign('Ice Rink', rx - 7.2, ry0 + 5.6, rz, -Math.PI / 2, 3);
-    K.door({ id: 'rinkDoor', to: 'rink', area: 'rink', x: rx - 7.1, y: ry0 + 0.3, z: rz, ry: -Math.PI / 2, label: 'Ice Rink', cost: 50 });
-    K.npc({ id: 'glide', name: 'Glide', x: rx - 10, z: rz + 4, yaw: -Math.PI / 2, look: { paint: 0x4a8ad0, trim: 0xf0f0ff, head: 'dome', face: 'sky', hat: 'beanie' } });
-    // observatory (west hill)
-    const ox = -62, oz = -20, oy = ground(ox, oz) - 0.3;
-    K.cylinder(7, 6, 'bricksGrey', ox, oy, oz, { seg: 32 });
-    const dome = K.mesh(new THREE.SphereGeometry(7.2, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), K.mat('steel'), ox, oy + 6, oz); dome.castShadow = true;
-    const slot = K.mesh(new THREE.BoxGeometry(1.4, 0.4, 7.4), K.mat('dark'), ox, oy + 12.2, oz - 2.5); slot.rotation.x = -0.5;
-    const tube = K.mesh(new THREE.CylinderGeometry(0.5, 0.7, 6, 16), K.mat('brass'), ox, oy + 12.5, oz - 4.5); tube.rotation.x = -0.9;
-    K.door({ id: 'obsDoor', to: 'obs', area: 'obs', x: ox + 6.4, y: oy + 0.3, z: oz + 2.4, ry: 1.2, label: 'Observatory', cost: 100 });
-    K.npc({ id: 'vega', name: 'Vega', x: ox + 9, z: oz + 5, yaw: 1.2, look: { paint: 0x3a3a6a, trim: 0xd8c890, head: 'tall', face: 'violet', legs: 1.1 } });
-    for (let i = 0; i < 26; i++) { const t = i / 25, x = -20 + (ox + 8 + 20) * t, z = 14 + (oz + 6 - 14) * t; K.drop(x, ground(x, z) + 1, z); }
-    // soup lodge (south-west)
-    const sx = -36, sz = 22; chalet(K, sx, sz, 12, 10, 5.5, 0.6, { door: 'green' });
-    K.sign('Soup Lodge', sx + Math.sin(0.6) * 5.6, ground(sx, sz) + 4.5, sz + Math.cos(0.6) * 5.6, 0.6, 3);
-    K.door({ id: 'lodgeDoor', to: 'lodge', area: 'lodge', x: sx + Math.sin(0.6) * 5.3, y: ground(sx, sz) - 0.3, z: sz + Math.cos(0.6) * 5.3, ry: 0.6, label: 'Soup Lodge', cost: 170 });
-    K.npc({ id: 'ladle', name: 'Chef Ladle', x: sx + 5, z: sz + 7, yaw: 0.6, look: { paint: 0xe8e0d0, trim: 0xc04030, head: 'box', face: 'amber', hat: 'chef', wide: 1.2 } });
-    // the Windshaft cave (north, at the foot of the big mountain)
-    const wx = 10, wz = -76, wy = ground(wx, wz);
-    K.box(8, 7, 2, 'cliff', wx, wy - 1, wz - 2, 0, { tile: 4 }); const mouth = K.mesh(new THREE.CircleGeometry(2.6, 24, 0, Math.PI), K.mat('dark'), wx, wy - 0.2, wz - 0.95); mouth.castShadow = false;
-    for (const s of [-1, 1]) K.rockAt(wx + s * 4, wz, 2.4, wy - 0.5);
-    K.sign('Windshaft', wx, wy + 3.6, wz - 0.9, 0, 2.6, { bg: '#2a3a4a' });
-    K.door({ id: 'shaftDoor', to: 'shaft', area: 'shaft', x: wx, y: wy, z: wz - 0.6, ry: 0, label: 'Windshaft', cost: 250 });
-    K.npc({ id: 'gust', name: 'Gust', x: wx + 4.5, z: wz + 4, yaw: Math.PI * 0.9, look: { paint: 0x8ab0c8, trim: 0xf0f0f0, head: 'thruster', face: 'ice', hat: 'goggles' } });
-
-    // ---------- townsfolk, fun stuff, chips ----------
-    K.npc({ id: 'rusk2', name: 'Rusk', x: -6, z: 63, yaw: 0.8, shop: 'scrap', look: { paint: 0x7a6a58, trim: 0xc89040, head: 'box', face: 'amber', hat: 'beanie', wide: 1.1 } });
-    K.box(0.9, 0.9, 0.9, 'crate', -7.6, ground(-7.6, 62), 62, 0.3);
-    K.npc({ id: 'rivet', name: 'Captain Rivet', x: 5, z: 70, yaw: Math.PI, look: { paint: 0x2e4a6e, trim: 0xe8e0c8, head: 'thruster', face: 'sky', hat: 'cap' } });
-    K.npc({ id: 'tumble', name: 'Tumble', x: -4, z: 28, yaw: 0.4, look: { paint: 0xd85a8a, trim: 0xffffff, head: 'dome', face: 'rose', hat: 'beanie', s: 0.7 } });
-    K.npc({ id: 'sleet', name: 'Coach Sleet', x: 12, z: 16, yaw: -2.6, look: { paint: 0xf0f4f8, trim: 0x3a7ad8, head: 'thruster', face: 'lime', hat: 'scarf' } });
-    K.npc({ id: 'dabble', name: 'Dabble', x: 4, z: 46, yaw: 2.6, shop: 'paint', look: { paint: 0xc060a0, trim: 0x40c0c0, head: 'box', face: 'rose', hat: 'beanie' } });
-    // the Face Machine by the pad
-    const fmx = -9, fmz = 64; K.box(1.8, 2.6, 1.4, 'red', fmx, ground(fmx, fmz), fmz, 0.6); K.box(2, 0.3, 1.6, 'brass', fmx, ground(fmx, fmz) + 2.6, fmz, 0.6);
-    K.sign('Face Machine', fmx + Math.sin(0.6) * 0.75, ground(fmx, fmz) + 3.1, fmz + Math.cos(0.6) * 0.75, 0.6, 2, { bg: '#5a1e1a' });
-    K.spot('faceMachine', fmx + Math.sin(0.6) * 1.6, ground(fmx, fmz), fmz + Math.cos(0.6) * 1.6);
-    // Tumble's mitten, on top of the tall ice pillar by the lake
-    const px = -30, pz = -12; for (let k = 0; k < 4; k++) K.cylinder(1.6 - k * 0.25, 2.4, 'ice', px + k * 0.2, ground(px, pz) + k * 2.4, pz);
-    K.item({ id: 'mitten', kind: 'mitten', quest: 'tumble', x: px + 0.6, y: ground(px, pz) + 9.6, z: pz });
-    for (const [x, z, y] of [[px + 4, pz + 3, 1.4], [px + 3, pz - 1, 3.6], [px + 2, pz - 3.5, 6]]) K.box(1.8, 0.4, 1.8, 'ice', x, ground(x, z) + y, z, 0.3);
-    // lake rings (Coach Sleet)
-    const LR = []; for (let k = 0; k < 10; k++) { const a = k / 10 * 6.28 + 1.4; LR.push([LAKE[0] + Math.cos(a) * 18, 3.2 + (k % 3) * 1.4, LAKE[1] + Math.sin(a) * 18]); }
-    K.ringsAt('lake', LR, { time: 45, quest: 'sleet' });
-    // hidden chips
-    K.chip('visor', roofs[3][0], roofs[3][1] + 1.2, roofs[3][2]);
-    K.chip('ember', 54, ground(54, -30) + 1.2, -30);
-    K.chip('rose', -62, ground(-62, -20) + 13.6, -20);
-    K.box(3, 11.6, 3, 'cliff', -62, ground(-62, -20) - 0.5, -20); // a rock spire to climb up to it
-    K.chip('sun', 0, 2.8, -6);
-    // ---------- fuel drops ----------
-    K.trail([[0, 66], [0, 40], [10, 26], [44, 8], [54, 2]], 1.8); K.trail([[0, 40], [-28, 38]], 1.8); K.trail([[10, 26], [-20, 14], [-44, -12]], 1.8); K.trail([[2, 22], [8, -40], [10, -70]], 2);
-    K.circle(LAKE[0], 2.6, LAKE[1], LAKE[2] - 4, 30); K.circle(LAKE[0], 2.6, LAKE[1], 8, 12);
-    for (const [x, y, z] of roofs) { K.drop(x, y + 0.9, z - 1); K.drop(x, y + 0.9, z + 1); }
-    K.circle(0, 0, 76, 6, 14, true); K.circle(rx - 12, 0, rz, 5, 10, true); K.circle(wx, 0, wz + 8, 5, 10, true);
-    K.trail([[60, 40], [40, 64], [10, 84], [-30, 76], [-56, 46], [-70, 10]], 2.2); K.trail([[-60, -48], [-30, -66], [40, -60], [70, -30]], 2.4);
-    for (const [x, z] of [[20, 48], [-10, 22], [34, 2], [-46, 34], [6, -30], [-8, 58], [44, 30], [-20, -30], [26, -50], [-52, 0]]) K.crate(x, ground(x, z), z, 5, K.rand());
-    return { spawn: [0, ground(0, 68) + 0.3, 68, Math.PI], ...interiors(K, q) };
-  }
-
-  // ---------- inside ----------
-  function interiors(K, q) {
-    const W = K.W;
-    // ===== the ice rink: race the skater round the rings =====
-    K.zone('rink', [3000, 0, 0], { sun: 0.9, sunCol: 0xe8f0ff, hemi: [0xd8e4f8, 0x6a7a90, 0.9], fog: [0x9aaac0, 40, 140], music: 'rink', bg: 0x9aaac0, bounds: 40 });
-    K.box(62, 0.4, 36, 'ice', 0, -0.4, 0, 0, { slip: 1, tile: 4 });
-    for (const [x, z, w, d] of [[0, -18, 62, 1], [0, 18, 62, 1], [-31, 0, 1, 36], [31, 0, 1, 36]]) K.box(w, 12, d, 'logs', x, 0, z, 0, { tile: 2 });
-    for (const [x, z, w, d] of [[0, -14, 50, 0.4], [0, 14, 50, 0.4], [-25, 0, 0.4, 28], [25, 0, 0.4, 28]]) K.box(w, 1, d, 'woodPale', x, 0, z, 0, { solid: false });
-    for (let k = -5; k <= 5; k++) K.box(1, 0.3, 36, 'woodDark', k * 6, 11.5, 0, 0, { solid: false });
-    K.box(4, 1.2, 10, 'woodPale', -28, 0, 0); // benches by the door
-    const RR = []; for (let k = 0; k < 12; k++) { const a = k / 12 * 6.28 + Math.PI * 0.5, x = Math.cos(a) * 20, z = Math.sin(a) * 9.5; RR.push([x, 1.4 + (k % 4 === 2 ? 1.6 : 0), z]); }
-    K.ringsAt('rinkRings', RR, {});
-    K.npc({ id: 'skate', name: 'Skate', x: RR[11][0] + 1, z: RR[11][2] + 3, yaw: Math.PI / 2, look: { paint: 0x4a8ad0, trim: 0xf0f0ff, head: 'dome', face: 'sky', hat: 'beanie' } });
-    K.spot('rinkCore', 0, 1.6, 0); K.circle(0, 1.4, 0, 6, 12); K.circle(0, 1.4, 0, 14, 20);
-    K.door({ id: 'rinkOut', to: 'out', x: -30, y: 0, z: 6, ry: Math.PI / 2, label: 'Outside', exit: [48, null, 3, -Math.PI / 2] });
-    for (const x of [-18, 0, 18]) K.light(0xf0f4ff, 1.4, 40, x, 9, 0);
-
-    // ===== the observatory: turn the mirrors so the starlight reaches the telescope =====
-    K.zone('obs', [3400, 0, 0], { sun: 0, hemi: [0x6a6aa0, 0x2a2030, 0.55], fog: [0x0c0c18, 30, 80], music: 'obs', bg: 0x0c0c18, bounds: 14 });
-    K.cylinder(13, 0.4, 'planks', 0, -0.4, 0, { seg: 40 });
-    for (let k = 0; k < 28; k++) { const a = k / 28 * 6.28; K.box(3.1, 7, 0.8, 'bricksGrey', Math.cos(a) * 13.2, 0, Math.sin(a) * 13.2, -a + Math.PI / 2); }
-    const dm = K.mesh(new THREE.SphereGeometry(13.4, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ map: starTex(), side: THREE.BackSide, emissive: 0xffffff, emissiveIntensity: 0.25, emissiveMap: null, roughness: 1 }), 0, 7, 0); dm.material.emissiveMap = dm.material.map; dm.castShadow = false;
-    const u = 1.2, src = [0, 10.4], target = [-7.2, -7.2];
-    // the star window (source) on the south wall and the telescope (target)
-    K.box(1.6, 1.6, 0.4, 'brass', src[0], 0.6, src[1] + 0.6); const sw = K.mesh(new THREE.CircleGeometry(0.5, 20), new THREE.MeshBasicMaterial({ color: 0xcfe8ff }), src[0], 1.4, src[1] + 0.38, Math.PI); sw.castShadow = false;
-    const tel = new THREE.Group(); const [tX, , tZ] = K.P(target[0], 0, target[1]); tel.position.set(tX, 0, tZ); K.grp().add(tel);
-    const tb = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.75, 5, 20), K.mat('brass')); tb.position.set(0, 3.2, 0); tb.rotation.z = 0.7; tb.rotation.y = 0.6; tb.castShadow = true; tel.add(tb);
-    const lens = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 10), new THREE.MeshStandardMaterial({ color: 0x223040, emissive: 0x000000, roughness: 0.05 })); lens.position.set(0, 1.4, 0); tel.add(lens); W.lens = lens;
-    K.cylinder(0.9, 1, 'iron', target[0], 0, target[1]);
-    const mirrorsAt = [[0, 3.6, 2], [7.2, 3.6, 1], [7.2, -7.2, 0], [0, -7.2, 0], [-7.2, 3.6, 2]];
-    for (const [x, z, turn] of mirrorsAt) {
-      K.cylinder(0.5, 0.8, 'iron', x, 0, z); const g = new THREE.Group(); const [X, , Zz] = K.P(x, 0, z); g.position.set(X, 1.4, Zz); K.grp().add(g);
-      const fr = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.3, 0.14), K.mat('brass')); g.add(fr); const gl = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.1), new THREE.MeshStandardMaterial({ color: 0xdfeaf0, metalness: 1, roughness: 0.04 })); gl.position.z = 0.08; g.add(gl); const gl2 = gl.clone(); gl2.rotation.y = Math.PI; gl2.position.z = -0.08; g.add(gl2);
-      W.mirrors.push({ x: X, z: Zz, gx: x, gz: z, zone: 'obs', turn, g });
+Worlds.frost = {
+  name: 'Frostpeak', music: 'frost', fog: 0xdfe8f2, hemi: [0xe8f0ff, 0x8e9aae],
+  intro: ['Brr! Welcome to Frostpeak, little thruster.', 'Same as before: grab the fuel, open the places, do their jobs and bring me the four Fuel Cores.', 'Mind the ice. It\'s slippery!'],
+  build(K, WD) {
+    const B = K.B, C = K.C, PI = Math.PI;
+    const sm = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+    const dot = Worlds.frost.dot();
+    const TOWN = 2, OB = [-62, 0], LAKE = [52, 50];
+    // ---------- the island ----------
+    function ground(x, z) {
+      const r = Math.hypot(x * 0.95, (z - 8) * 1.05) + Math.sin(Math.atan2(z, x) * 5) * 5;
+      let h = TOWN - 4.5 * sm((r - 96) / 26) - 1.0 * sm((r - 86) / 10);
+      h += 7 * sm(1 - (Math.hypot(x - OB[0], z - OB[1]) - 10) / 22);                       // the observatory hill
+      h += 30 * sm((-z - 68) / 36) * (1 - 0.4 * sm((Math.abs(x) - 50) / 40)) + Math.sin(x * 0.13) * 2.2 * sm((-z - 72) / 20); // the mountain
+      const dl = Math.hypot(x - LAKE[0], z - LAKE[1]); h += (TOWN - 1.2 - h) * sm(1 - (dl - 12) / 6);  // the frozen lake
+      return h;
     }
-    W.beamInfo = { src, target, u, off: K.off };
-    K.spot('obsCore', 0, 1.6, 0); K.circle(0, 1.4, 0, 10, 16);
-    K.door({ id: 'obsOut', to: 'out', x: 11, y: 0, z: 5, ry: -1.2, label: 'Outside', exit: [-52, null, -14, 1.2] });
-    K.npc({ id: 'vegaIn', name: 'Vega', x: 4, z: 8, yaw: Math.PI, look: { paint: 0x3a3a6a, trim: 0xd8c890, head: 'tall', face: 'violet', legs: 1.1 } });
-    K.light(0xb0b8ff, 1.6, 30, 0, 6, 0);
+    K.ground(ground); WD.water = 0;
+    const pathPts = [[[0, 0], [0, -52]], [[0, 0], [-48, 0]], [[0, 0], [33, -4]], [[0, 0], [0, 92]], [[0, 0], [-20, -17]], [[0, 0], [40, 38]]];
+    const segD = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
+    const pathD = (x, z) => Math.min(...pathPts.map(([a, b]) => segD(x, z, a, b)));
+    B.terrain(340, 170, ground, (x, z, y) => {
+      if (y < 0.9) return [0.66, 0.68, 0.7];                                   // pebbly shore
+      if (Math.hypot(x - LAKE[0], z - LAKE[1]) < 13) return [0.7, 0.78, 0.84];
+      const pd = pathD(x, z); if (pd < 2.2) return [0.74, 0.72, 0.7];          // trodden paths
+      if (y > 14) return [0.62, 0.64, 0.7].map((v, i) => v + (Math.sin(x * 0.3 + z * 0.2) > 0.3 ? 0.3 : 0));  // rocky mountain with snow patches
+      const k = 0.96 + Math.sin(x * 0.05) * Math.cos(z * 0.07) * 0.04; return [0.9 * k, 0.93 * k, 0.98 * k];
+    });
+    B.sea(0, 1800, 0x2a7aa6); B.sky(0x5a86c4, 0xaec6e4, 0xe6edf6, 18, 7, true);
 
-    // ===== the soup lodge: find four ingredients round the lodge and drop them in the pot =====
-    K.zone('lodge', [3800, 0, 0], { sun: 0, hemi: [0xffd8b0, 0x4a3020, 0.6], fog: [0x2a1a12, 30, 80], music: 'lodge', bg: 0x2a1a12, bounds: 16 });
-    K.box(28, 0.4, 20, 'planks', 0, -0.4, 0);
-    for (const [x, z, w, d] of [[0, -10, 28, 0.8], [0, 10, 28, 0.8], [-14, 0, 0.8, 20], [14, 0, 0.8, 20]]) K.box(w, 12, d, 'logs', x, 0, z, 0, { tile: 2 });
-    K.box(14, 0.4, 20, 'planks', 7, 5.2, 0); // upstairs (east half)
-    for (let i = 0; i < 14; i++) K.box(2.2, 0.4 + i * 0.37, 0.7, 'woodPale', -1.4, 0, -8.6 + i * 0.7);
-    K.box(0.8, 5.6, 8, 'logs', 0, 0, 5); // a wall between the kitchen and the hall downstairs
-    // kitchen: the big pot on a stove
-    K.box(3, 1, 2, 'bricksGrey', -9, 0, 6); const pot = K.mesh(Bot.lathe([[0, 0], [1.0, 0], [1.1, 0.2], [1.1, 1.0], [1.18, 1.05], [1.0, 1.05], [0, 0.9]], 24), K.mat('iron'), -9, 1, 6); pot.castShadow = true;
-    const soup = K.mesh(new THREE.CircleGeometry(0.98, 24), new THREE.MeshStandardMaterial({ color: 0xd88a40, roughness: 0.3, emissive: 0x401800 }), -9, 1.9, 6); soup.rotation.x = -Math.PI / 2;
-    K.light(0xff8a40, 2.2, 14, -9, 1.6, 6.5);
-    K.spot('pot', -9, 0, 6, { r: 2.8, label: 'pot' });
-    for (const [x, z] of [[-12, -4], [-12, -2.8]]) K.box(1.6, 3.4, 1, 'woodDark', x, 0, z);
-    K.box(4, 0.25, 1, 'woodPale', -11.5, 3.6, -8.8); // high shelf
-    // ingredient spots: behind crates, on the high shelf, upstairs, in the hall corner
-    for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) K.crate(9 + j * 1.1, k * 1.1, -7.6, 3);
-    const ING = [['mushroom', 'Fire mushroom', 10.1, 0, -8.9], ['carrot', 'Snow carrot', -11.5, 3.85, -8.8], ['pepper', 'Hot pepper', 11, 5.4, 7.5], ['berries', 'Frost berries', -12.4, 0, -9]];
-    K.box(2, 0.4, 2, 'woodDark', 10.1, -0.4, -8.9, 0, { solid: false });
-    for (const [kind, label, x, y, z] of ING) K.item({ kind, label, bag: true, quest: 'lodge', x, y, z });
-    K.box(3.2, 3, 0.3, 'woodDark', -12.4, 0, -6.6); // the berries hide behind a cupboard in the corner
-    K.spot('lodgeCore', 3, 1.6, -2);
-    K.trail([[-1.4, 1, -8], [-1.4, 6, 0.5]], 1.2, 0, false); K.circle(7, 6.4, 0, 4, 10); K.circle(-6, 1.3, -2, 3, 8);
-    K.door({ id: 'lodgeOut', to: 'out', x: 3.5, y: 0, z: 9.2, ry: Math.PI, label: 'Outside', exit: [-30, null, 30, 0.6] });
-    K.npc({ id: 'ladleIn', name: 'Chef Ladle', x: -6, z: 7.5, yaw: Math.PI, look: { paint: 0xe8e0d0, trim: 0xc04030, head: 'box', face: 'amber', hat: 'chef', wide: 1.2 } });
-    K.light(0xffc890, 1.8, 30, 4, 4, 0); K.light(0xffc890, 1.6, 20, 7, 9.5, 0);
+    // ---------- the square ----------
+    B.disc(13, 0.12, 'cobbles', 0, TOWN - 0.1, 0, { seg: 40, tile: 3 });
+    // a stone fire pit in the middle with a real-looking flame
+    B.disc(1.6, 0.45, 'stone', 0, TOWN, 0, { seg: 16, tile: 1.5 });
+    for (let k = 0; k < 3; k++) B.rod([Math.cos(k * 2.1) * 0.7, TOWN + 0.5, Math.sin(k * 2.1) * 0.7], [-Math.cos(k * 2.1) * 0.5, TOWN + 0.6, -Math.sin(k * 2.1) * 0.5], 0.12, 0.12, 'woodDark');
+    const flame = new THREE.Group(); flame.position.set(0, TOWN + 0.55, 0); K.scene.add(flame);
+    for (const [r, h, col, y] of [[0.55, 1.3, 0xff7a1a, 0], [0.35, 0.95, 0xffc040, 0.05], [0.18, 0.55, 0xfff0a0, 0.08]]) { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9), new THREE.MeshBasicMaterial({ color: col })); m.position.y = y + h / 2; flame.add(m); }
+    K.anim(t => { flame.scale.set(1 + Math.sin(t * 13) * 0.06, 1 + Math.sin(t * 9.3) * 0.12 + Math.sin(t * 23) * 0.05, 1 + Math.cos(t * 11) * 0.06); flame.rotation.y = t * 0.7; });
+    for (let k = 0; k < 8; k++) { const a = k / 8 * PI * 2 + 0.2, x = Math.cos(a) * 9.5, z = Math.sin(a) * 9.5; if (k % 2) B.lamp(x, TOWN, z); else B.bench(x, TOWN, z, -a + PI / 2); }
 
-    // ===== the Windshaft: warm updrafts carry you up; icy ledges are slippery; reach the top =====
-    K.zone('shaft', [4200, 0, 0], { sun: 0, hemi: [0x9ab8d8, 0x302838, 0.5], fog: [0x101820, 30, 100], music: 'shaft', bg: 0x101820, bounds: 12, floor: -10 });
-    for (let k = 0; k < 20; k++) { const a = k / 20 * 6.28; K.box(4.2, 64, 1.2, 'cliff', Math.cos(a) * 12, -2, Math.sin(a) * 12, -a + Math.PI / 2, { tile: 4 }); }
-    K.cylinder(12, 0.4, 'cliff', 0, -0.4, 0, { seg: 32 });
-    const ledges = [[6, 2, 6, 0], [9, 4.5, 0, 1], [6, 7, -6, 0], [0, 9, -9, 1], [-6, 12, -6, 0], [-9, 15, 0, 1], [-6, 18, 6, 0], [0, 20, 9, 1], [6, 24, 6, 0], [9, 27, -1, 1], [4, 30, -8, 0], [-4, 33, -8, 1], [-9, 36, -2, 0], [-6, 39, 6, 1], [2, 42, 8, 0], [8, 45, 2, 1], [5, 48, -5, 0]];
-    for (const [x, y, z, slip] of ledges) K.box(2.8, 0.5, 2.8, slip ? 'ice' : 'cliff', x, y, z, Math.atan2(x, z), { slip });
-    const vents = [[0, 0, 0, 0, 14], [-2, 20.5, 2, 20, 34], [1, 42.5, -1, 42, 52]];
-    for (const [x, y, z, y0, y1] of vents) {
-      K.cylinder(2.2, 0.5, 'iron', x, y, z); const grate = K.mesh(new THREE.CircleGeometry(1.9, 24), new THREE.MeshStandardMaterial({ color: 0x2a2018, emissive: 0xff6a20, emissiveIntensity: 0.7 }), x, y + 0.52, z); grate.rotation.x = -Math.PI / 2; grate.castShadow = false;
-      const col = K.mesh(new THREE.CylinderGeometry(2, 2, y1 - y0, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd0a0, transparent: true, opacity: 0.06, side: THREE.DoubleSide, depthWrite: false }), x, (y0 + y1) / 2, z); col.castShadow = false;
-      const [X, Y, Zz] = K.P(x, y0, z); W.fans.push({ x: X, z: Zz, y0: Y, y1: Y + (y1 - y0), r: 2, zone: 'shaft' });
+    // ---------- the four places' spots (houses keep clear of these) ----------
+    const RX = 46, RZ = -4, RW = 26, RD = 18;                 // rink (long side along z)
+    const LX0 = -28, LZ0 = -24, LRY = 0.86;                   // lodge
+    const SX = 0, SZ = -58;                                   // shaft
+    const busy = [[RX, RZ, 17], [OB[0], OB[1], 14], [LX0, LZ0, 11], [SX, SZ, 9], [LAKE[0], LAKE[1], 18], [0, 0, 15]];
+
+    // ---------- snow houses: closed homes with real shut doors; roofs fit their walls ----------
+    const walls = ['plasterSalmon', 'plasterTeal', 'plasterCream', 'plasterLilac', 'plasterSky', 'plasterButter', 'plasterWhite'];
+    const rnd = Art.rng(29), tops = [];
+    const cand = [];
+    for (const [R, n, a0] of [[22, 14, 0.1], [35, 18, 0.3], [48, 20, 0.05]]) for (let i = 0; i < n; i++) { const a = a0 + i / n * PI * 2; cand.push([Math.sin(a) * R, Math.cos(a) * R]); }
+    for (const [x, z] of cand) {
+      if (tops.length >= 16) break;
+      if (pathD(x, z) < 6.5 || busy.some(([bx, bz, br]) => Math.hypot(x - bx, z - bz) < br + 4) || tops.some(t => Math.hypot(t.x - x, t.z - z) < 11) || ground(x, z) < 1.6 || Math.abs(ground(x, z) - TOWN) > 0.6) continue;
+      const i = tops.length, w = 6 + (i % 3 === 0 ? 1 : 0), d = 6, h = i % 4 === 1 ? 8.4 : 5.6, ry = Math.atan2(-x, -z), y = ground(x, z) - 0.05;
+      B.house({ x, z, w, d, h, ry, y, wall: walls[i % walls.length], roof: 'gable', roofMat: 'roofSnow', rise: Math.min(d * 0.42, 2.6), windows: true });
+      const c = Math.cos(ry), s = Math.sin(ry), fx = x + (d / 2 + 0.06) * s, fz = z + (d / 2 + 0.06) * c;
+      B.put(B.boxGeo(1.3, 2.35, 0.08, 1.2), 'door', fx, y + 1.17, fz, ry); B.put(B.boxGeo(1.6, 2.6, 0.06, 1), 'woodDark', fx - s * 0.02, y + 1.3, fz - c * 0.02, ry);
+      B.put(new THREE.SphereGeometry(0.06, 8, 6), 'brass', fx + c * 0.45 + s * 0.06, y + 1.1, fz - s * 0.45 + c * 0.06);
+      B.box(1.8, 0.16, 0.7, 'stone', x + (d / 2 + 0.35) * s, y, z + (d / 2 + 0.35) * c, ry, { solid: false });
+      if (h < 6) B.crate(x + w * 0.25 * c - (d / 2 + 0.62) * s, y, z - w * 0.25 * s - (d / 2 + 0.62) * c, 1.1, ry); // the way up onto the roof
+      tops.push({ x, z, w, d, h, ry, y, rise: Math.min(d * 0.42, 2.6) });
     }
-    // moving icicle platforms near the top
-    const mp = K.box(2.4, 0.4, 2.4, 'ice', -2, 50, -2); const mb = mp.userData.phys; mb.slip = 1; mb.move = (t, b) => { b.x = 4200 - 2 + Math.sin(t * 0.8) * 4; mp.position.x = b.x; };
-    K.box(6, 0.5, 6, 'cliff', -4, 53, 4); K.spot('shaftCore', -4, 54.6, 4);
-    K.trail(ledges.map(([x, y, z]) => [x, y + 1.4, z]), 2.2, 0, false);
-    K.door({ id: 'shaftOut', to: 'out', x: 0, y: 0, z: 10.6, ry: Math.PI, label: 'Outside', exit: [10, null, -70, 0] });
-    K.npc({ id: 'gustIn', name: 'Gust', x: 4, z: 8, yaw: Math.PI, look: { paint: 0x8ab0c8, trim: 0xf0f0f0, head: 'thruster', face: 'ice', hat: 'goggles' } });
-    for (const y of [6, 22, 40, 52]) K.light(0xffb070, 2, 24, 0, y, 0);
-    K.zone('out');
-    return {};
-  }
-  function starTex() {
-    const W = 1024, H = 512, c = Tex.canvas(W, H), x = c.getContext('2d'), r = Tex.rng(3); x.fillStyle = '#05060e'; x.fillRect(0, 0, W, H);
-    for (let k = 0; k < 1600; k++) { const s = r() < 0.04 ? 2 : 1; x.fillStyle = `rgba(${200 + r() * 55},${210 + r() * 45},255,${0.4 + r() * 0.6})`; x.fillRect(r() * W, r() * H * 0.9, s, s); }
-    const g = x.createRadialGradient(W * 0.6, H * 0.4, 0, W * 0.6, H * 0.4, 260); g.addColorStop(0, 'rgba(120,90,180,0.35)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
-  }
-  // the beam of starlight: from the window, reflected by the mirrors on a grid ('/' turn 0, '\' turn 2, edge-on 1 and 3 let it pass)
-  const beam = {
-    segs: [],
-    trace(W) {
-      const B = W.beamInfo; let [x, z] = B.src, dx = 0, dz = -1; const pts = [[x, z]]; let hit = false;
-      for (let step = 0; step < 200; step++) {
-        x += dx * 0.6; z += dz * 0.6;
-        if (Math.hypot(x, z) > 12.4) { pts.push([x, z]); break; }
-        if (Math.hypot(x - B.target[0], z - B.target[1]) < 0.45) { pts.push([B.target[0], B.target[1]]); hit = true; break; }
-        const mi = W.mirrors.find(m => Math.hypot(m.gx - x, m.gz - z) < 0.3);
-        if (mi && (mi.turn === 0 || mi.turn === 2)) { x = mi.gx; z = mi.gz; pts.push([x, z]); const ndx = mi.turn === 0 ? -dz : dz, ndz = mi.turn === 0 ? -dx : dx; dx = ndx; dz = ndz; x += dx * 0.31; z += dz * 0.31; }
-      }
-      return { pts, hit };
-    },
-    update(W) {
-      const B = W.beamInfo, zg = Kit.zones.obs.g; for (const s of beam.segs) zg.remove(s); beam.segs = [];
-      for (const m of W.mirrors) m.g.rotation.y = Math.PI / 4 + m.turn * Math.PI / 4 + Math.PI / 2;
-      const { pts, hit } = beam.trace(W);
-      for (let i = 0; i < pts.length - 1; i++) {
-        const [ax, az] = pts[i], [bx, bz] = pts[i + 1], L = Math.hypot(bx - ax, bz - az); if (L < 0.01) continue;
-        const m = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, L), new THREE.MeshBasicMaterial({ color: 0xbfe0ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
-        m.position.set(B.off[0] + (ax + bx) / 2, 1.4, B.off[2] + (az + bz) / 2); m.rotation.y = Math.atan2(bx - ax, bz - az); zg.add(m); beam.segs.push(m);
-      }
-      W.lens.material.emissive.setHex(hit ? 0x9fd0ff : 0); W.lens.material.emissiveIntensity = hit ? 2 : 0;
-      return hit;
-    },
-    solved(W) { return beam.trace(W).hit; }
+    for (const t of tops) { const c = Math.cos(t.ry), s = Math.sin(t.ry), y = t.y + t.h + t.rise + 0.75; for (const u of [-0.3, 0, 0.3]) K.fuel(t.x + u * t.w * c, y, t.z - u * t.w * s); }
+    // snowy pines and rocks
+    for (let k = 0; k < 70; k++) { const a = rnd() * 6.28, r = 24 + rnd() * 70, x = Math.cos(a) * r, z = Math.sin(a) * r; if (pathD(x, z) > 3 && ground(x, z) > 1.5 && !tops.some(t => Math.hypot(t.x - x, t.z - z) < 6.5) && !busy.some(([bx, bz, br]) => Math.hypot(x - bx, z - bz) < br + 1)) B.pine(x, ground(x, z) - 0.1, z, 0.9 + rnd() * 0.7, true); }
+    for (let k = 0; k < 26; k++) { const a = rnd() * 6.28, r = 100 + rnd() * 18, x = Math.cos(a) * r, z = Math.sin(a) * r + 8; if (Math.abs(x) > 6 || z < 80) B.rockAt(x, ground(x, z) - 0.3, z, 0.8 + rnd() * 1.6, 'rock', k + 61); }
+
+    // ---------- the pier and the ship ----------
+    const PZ0 = 88, PZ1 = 128, PY = 1.6;
+    B.box(4, 0.3, PZ1 - PZ0, 'deck', 0, PY - 0.3, (PZ0 + PZ1) / 2, 0, { tile: 2 });
+    for (let z = PZ0 + 2; z < PZ1; z += 4) for (const sx of [-1.8, 1.8]) B.cyl(0.18, 4.5, 'wood', sx, PY - 4.8, z, { seg: 8, solid: false });
+    B.fence([[-2, PZ0 + 2], [-2, PZ1 - 8]], PY, 'woodPale'); B.fence([[2, PZ0 + 2], [2, PZ1 - 8]], PY, 'woodPale');
+    B.box(12, 0.3, 10, 'deck', 0, PY - 0.3, PZ1 + 4, 0, { tile: 2 });
+    for (let x = -5; x <= 5; x += 2.5) for (const z of [PZ1, PZ1 + 8]) B.cyl(0.2, 4.6, 'wood', x, PY - 4.9, z, { seg: 8, solid: false });
+    const sx0 = 0, sz0 = PZ1 + 5, sy0 = PY + 1.6;
+    B.put(new THREE.CapsuleGeometry(1.5, 3.6, 8, 20), 'paint:#d8dce2', sx0, sy0 + 1.0, sz0, 0, PI / 2);
+    B.put(new THREE.CylinderGeometry(1.53, 1.53, 0.5, 20), 'paint:#d0562e', sx0, sy0 + 1.0, sz0 + 0.6, 0, PI / 2);
+    B.put(new THREE.SphereGeometry(0.85, 16, 10, 0, PI * 2, 0, PI / 2), 'glass', sx0, sy0 + 2.25, sz0 - 1.2);
+    for (const [fx, fy, rz] of [[1.5, 0.3, -0.5], [-1.5, 0.3, 0.5], [0, 2.4, 0]]) B.put(B.boxGeo(0.12, 1.4, 1.6, 1), 'paint:#d0562e', sx0 + fx, sy0 + 1 + fy, sz0 + 2.4, 0, 0, rz);
+    B.put(new THREE.CylinderGeometry(0.55, 0.8, 0.8, 16, 1, true), 'iron', sx0, sy0 + 1.0, sz0 + 3.6, 0, PI / 2);
+    for (const [lx, lz] of [[1.2, -1.4], [-1.2, -1.4], [1.2, 1.6], [-1.2, 1.6]]) B.rod([sx0 + lx * 0.7, sy0 + 0.5, sz0 + lz], [sx0 + lx * 1.15, PY, sz0 + lz * 1.1], 0.08, 0.08, 'steel');
+    C.add({ x: sx0, y: sy0 + 1, z: sz0, hx: 1.5, hy: 1.6, hz: 3.2, cam: true });
+    K.ship({ x: sx0, y: PY, z: sz0 - 3.6 });
+    B.sign('Your ship', 2.6, PY + 2.2, PZ1 - 0.5, 0, 2);
+    K.npc({ id: 'rivet', name: 'Captain Rivet', x: 2.4, z: PZ1 + 0.5, y: PY, yaw: PI, look: { paint: 0x2e4a6e, trim: 0xe8e0c8, head: 'thruster', face: 'sky', hat: 'beanie', hatCol: 0xc8423a }, talk: G => { const n = Object.keys(G.ws().cores).length; return n >= 4 ? ['All four cores! Climb aboard for your last upgrade.'] : [`${n} of 4 Fuel Cores so far.`, 'The Ice Rink, the Observatory, the Soup Lodge and the Wind Shaft. Each one needs a hand.']; } });
+    K.spawn(0, PY, PZ1 - 6, PI);
+    K.trail([[0, PY, PZ1 - 9], [0, PY, PZ0 + 1]], 1.6, 0.9); K.trail([[0, null, PZ0 - 2], [0, null, 16]], 1.8, 0.9);
+
+    // ---------- the Ice Rink (east) ----------
+    const RY = -PI / 2, rc = Math.cos(RY), rs = Math.sin(RY), RL = (lx, lz) => [RX + lx * rc + lz * rs, RZ - lx * rs + lz * rc];
+    const rink = B.house({ x: RX, z: RZ, y: TOWN - 0.05, w: RW, d: RD, h: 6.5, ry: RY, wall: 'plasterSky', trim: 'woodDark', roof: 'gable', roofMat: 'roofSnow', rise: 3.4, windows: true, doors: [{ side: 's', at: 0, w: 2.2, h: 2.8 }], floorMat: 'deck', name: 'Ice Rink' });
+    const IYr = TOWN + 0.07;
+    { const [x, z] = RL(0, -1.5); B.box(24, 0.1, 13, 'ice', x, IYr, z, RY, { slip: true, tile: 4 }); }
+    // boards round the ice, a gap to step on in the middle of the near side
+    const board = (x0, z0, x1, z1) => { const [ax, az] = RL(x0, z0), [bx, bz] = RL(x1, z1), L = Math.hypot(bx - ax, bz - az); B.box(L, 1.0, 0.16, 'paint:#e8e4dc', (ax + bx) / 2, IYr, (az + bz) / 2, Math.atan2(-(bz - az), bx - ax), { tile: 1 }); };
+    board(-12.1, -8.1, 12.1, -8.1); board(-12.1, 5.1, -1.3, 5.1); board(1.3, 5.1, 12.1, 5.1); board(-12.1, -8.1, -12.1, 5.1); board(12.1, -8.1, 12.1, 5.1);
+    // the race: eight flag gates in a loop
+    const GL = [[-8.5, -5.5], [0, -6.2], [8.5, -5.5], [10.2, -1.5], [8.5, 2.6], [0, 3.2], [-8.5, 2.6], [-10.2, -1.5]];
+    const GATES = GL.map(([lx, lz], i) => { const [x, z] = RL(lx, lz), [px, pz] = RL(...GL[(i + 7) % 8]), [nx, nz] = RL(...GL[(i + 1) % 8]), dx = nx - px, dz = nz - pz, l = Math.hypot(dx, dz), ux = -dz / l, uz = dx / l;
+      for (const sd of [-1, 1]) { B.cyl(0.06, 1.7, 'iron', x + ux * sd * 1.3, IYr + 0.1, z + uz * sd * 1.3, { solid: false, seg: 6 }); B.put(B.boxGeo(0.02, 0.4, 0.55, 1), sd > 0 ? 'paint:#d0402e' : 'paint:#2e6ad0', x + ux * sd * 1.3 + dx / l * 0.28, IYr + 1.55, z + uz * sd * 1.3 + dz / l * 0.28, Math.atan2(dx, dz)); }
+      return { x, z, a: Math.atan2(dx, dz) }; });
+    const hoop = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.06, 6, 28), new THREE.MeshBasicMaterial({ color: 0xffd040 })); hoop.visible = false; K.scene.add(hoop);
+    let race = null;
+    { const [x, z] = RL(0, 6.9); K.action({ x, y: TOWN, z, r: 1.7, label: () => 'Start the race', when: G => G.area('rink').open && !race, run: G => { race = { i: 0, t: 55 }; G.Sound.play('beep', 0.8); G.toast('Go! Skate through all 8 flags in 55 seconds.'); } }); }
+    K.anim((t, dt, G) => {
+      hoop.visible = !!race; if (!race) return; const g = GATES[race.i]; hoop.position.set(g.x, IYr + 1.0, g.z); hoop.rotation.y = g.a; hoop.scale.setScalar(1 + Math.sin(t * 6) * 0.04);
+      race.t -= dt; const p = G.p;
+      if (Math.hypot(p.x - g.x, p.z - g.z) < 1.6 && p.y < IYr + 3) { race.i++; G.Sound.play('chip', 0.6); if (race.i >= GATES.length) { const left = race.t; race = null; if (!G.area('rink').done) G.done('rink', `Finished with ${Math.ceil(left)} seconds to spare! A Fuel Core appeared.`); else G.toast(`Finished with ${Math.ceil(left)} seconds to spare!`); return; } }
+      if (race.t <= 0) { race = null; G.toast('Out of time! Talk to the start post to try again.'); G.Sound.play('nope', 0.6); }
+    });
+    { const [x, z] = RL(0, -1.5); K.core('rink', x, IYr + 1.2, z); }
+    { const [x, z] = RL(3.2, 7.2); K.npc({ id: 'glide', name: 'Coach Glide', x, z, y: TOWN + 0.07, yaw: RY + PI, look: { paint: 0x3a7ac8, trim: 0xf0f0f0, head: 'dome', face: 'ice', hat: 'beanie', hatCol: 0xf0f0f0 }, talk: G => G.area('rink').done ? ['What a skater! Race again any time.'] : G.area('rink').open ? ['Press the start post by the door, then skate through the glowing hoop at each flag.', 'Ice is slippery: start turning early!'] : ['The rink is all frozen and ready, but nobody has raced in ages.', 'Open it for 30 fuel?'] }); }
+    K.place({ id: 'rink', name: 'Ice Rink', cost: 30, door: rink.doors[0], building: rink, music: 'rink', quest: G => race ? `Flag ${race.i + 1} of 8 · ${Math.ceil(race.t)} s` : 'Win the race on the ice' });
+    { const pts = []; for (let k = 0; k < 18; k++) { const a = k / 18 * PI * 2, [x, z] = RL(Math.cos(a) * 9.4, -1.5 + Math.sin(a) * 4.6); K.fuel(x, IYr + 0.9, z); } }
+    K.trail([[14, null, -1], [RX - RD / 2 - 2, null, RZ]], 2, 0.9);
+
+    // ---------- the Observatory (west hill) ----------
+    const OX = OB[0], OZ = OB[1], OY = ground(OX, OZ), OR = 6, a0 = PI / 2, oc = Math.cos(a0), os = Math.sin(a0);
+    const OL = (lx, lz) => [OX + lx * oc + lz * os, OZ - lx * os + lz * oc];
+    const obs = B.tower({ x: OX, z: OZ, y: OY, r: OR, h: 12, seg: 24, ry: a0, wall: 'stone', trim: 'woodDark', roof: false, windows: true, doors: [{ a: 0, w: 1.8, h: 2.7 }], floorMat: 'deck', name: 'Observatory' });
+    // the dome, with the open slit facing the landing side
+    obs.roofMap = new Map();
+    B.put(new THREE.SphereGeometry(OR + 0.4, 28, 12, 0, PI * 2, 0, PI / 2), 'paint:#c8ccd6', OX, OY + 12, OZ, 0, 0, 0, null, obs.roofMap);
+    B.put(new THREE.SphereGeometry(OR + 0.43, 4, 10, -0.2, 0.4, 0.05, PI / 2 - 0.25), 'dark', OX, OY + 12, OZ, a0 - PI / 2, 0, 0, null, obs.roofMap);
+    // stairs round the wall: 17 steps of 0.36 m (walk up, no jumping), from beside the door round to the landing
+    const NS = 17, SR = 0.36, LANDY = OY + NS * SR;
+    for (let k = 0; k < NS; k++) { const al = -0.75 - k * (2.95 / (NS - 1)), A = al + a0, rr = 5.0; B.box(0.98, (k + 1) * SR, 1.6, 'deck', OX + Math.sin(A) * rr, OY + 0.06, OZ + Math.cos(A) * rr, A, { tile: 1 }); K.fuel(OX + Math.sin(A) * rr, OY + (k + 1) * SR + 0.9, OZ + Math.cos(A) * rr); }
+    B.discFloor(OX, OZ, OR - 0.2, LANDY, 0.25, 'deck', 2.6, OR - 0.2, a0);
+    { const [ax, az] = OL(2.6, -2.0), [bx, bz] = OL(2.6, 3.6); B.rod([ax, LANDY + 0.95, az], [bx, LANDY + 0.95, bz], 0.04, 0.04, 'brass'); for (const u of [-2, 0.8, 3.6]) { const [x, z] = OL(2.6, u); B.rod([x, LANDY, z], [x, LANDY + 0.95, z], 0.03, 0.03, 'brass'); } }
+    // the telescope on the landing, pointing up through the slit
+    const EYE = [...OL(2.95, 0.8)], EYEY = LANDY + 1.15;
+    { const [px, pz] = OL(3.9, 0.8); B.cyl(0.22, 1.0, 'iron', px, LANDY, pz, { seg: 10 }); const g = new THREE.Group(); g.position.set(px, LANDY + 1.1, pz); g.rotation.y = a0 + PI / 2; const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.22, 2.8, 14), Art.mat('paint:#34466e')); tube.rotation.z = -0.8; tube.position.set(0.25, 0.7, 0); g.add(tube); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.05, 6, 14), Art.mat('brass')); ring.rotation.set(0, PI / 2, -0.8 + PI / 2); ring.position.set(0.95, 1.6, 0); g.add(ring); K.scene.add(g); const sq = B.squash(g); g.clear(); sq.children.slice().forEach(c => g.add(c)); }
+    // three mirrors bounce the starlight from the slit to the telescope
+    const MIR = [OL(-2.5, -2.0), OL(-2.5, 2.2), OL(0.3, 0.8)].map(([x, z]) => ({ x, z, y: OY + 1.3 }));
+    const SKY = { x: OX, y: OY + 17.5, z: OZ }, EYEP = { x: EYE[0], y: EYEY, z: EYE[1] };
+    const chain = [SKY, ...MIR, EYEP];
+    const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff2b0, transparent: true, opacity: 0.8, depthWrite: false });
+    const beams = []; for (let i = 0; i < 4; i++) { const a = chain[i], b = chain[i + 1], L = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z); const m = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, L, 6), beamMat); m.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(b.x - a.x, b.y - a.y, b.z - a.z).normalize()); m.visible = false; K.scene.add(m); beams.push(m); }
+    const START = [1, 3, 2], mir = MIR.map((m, i) => {
+      const a = chain[i], b = chain[i + 2], din = new THREE.Vector3(a.x - m.x, a.y - m.y, a.z - m.z).normalize(), dout = new THREE.Vector3(b.x - m.x, b.y - m.y, b.z - m.z).normalize(), nrm = din.add(dout).normalize();
+      const g = new THREE.Group(); g.position.set(m.x, OY + 0.06, m.z); K.scene.add(g);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 1.25, 8), Art.mat('iron')); post.position.y = 0.62; g.add(post);
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 0.08, 12), Art.mat('iron')); foot.position.y = 0.04; g.add(foot);
+      const head = new THREE.Group(); head.position.y = 1.24; g.add(head);
+      const glassM = new THREE.Mesh(new THREE.CircleGeometry(0.34, 20), new THREE.MeshStandardMaterial({ color: 0xdfe8f0, metalness: 0.9, roughness: 0.15, side: THREE.DoubleSide })); head.add(glassM);
+      const frame = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.04, 6, 20), Art.mat('brass')); head.add(frame);
+      head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), nrm);
+      C.add({ x: m.x, y: OY + 0.7, z: m.z, hx: 0.2, hy: 0.6, hz: 0.2, cam: false });
+      return { g, k: START[i] };
+    });
+    const mirrorsRight = G => (G.area('obs').prog.m || START).every(k => k === 0);
+    mir.forEach((m, i) => K.action({ x: MIR[i].x, y: OY, z: MIR[i].z, r: 1.5, label: 'Turn the mirror', when: G => G.area('obs').open && !G.area('obs').done, run: G => {
+      const pr = G.area('obs').prog; pr.m = (pr.m || START).slice(); pr.m[i] = (pr.m[i] + 1) % 4; G.Sound.play('click', 0.7); G.changed();
+      if (mirrorsRight(G)) { G.Sound.play('unlock', 0.7); G.toast('The starlight reaches the telescope! Climb up and look through it.'); }
+    } }));
+    K.anim((t, dt, G) => {
+      const ar = G.area('obs'), ks = ar.done ? [0, 0, 0] : (ar.prog.m || START);
+      mir.forEach((m, i) => { const want = ks[i] * PI / 2; m.g.rotation.y += (want - m.g.rotation.y) * Math.min(1, dt * 8); });
+      beams[0].visible = ar.open; beams[1].visible = ar.open && ks[0] === 0; beams[2].visible = beams[1].visible && ks[1] === 0; beams[3].visible = beams[2].visible && ks[2] === 0;
+    });
+    K.action({ x: EYE[0], y: LANDY, z: EYE[1], r: 1.8, label: G => mirrorsRight(G) ? 'Look through the telescope' : 'The telescope is dark', when: G => G.area('obs').open && !G.area('obs').done, run: G => {
+      if (!mirrorsRight(G)) { G.toast('No light yet. Turn the three mirrors downstairs so the starlight bounces up here.'); G.Sound.play('nope', 0.4); return; }
+      G.done('obs', 'You can see the whole sky! A Fuel Core appeared.');
+    } });
+    { const [x, z] = OL(4.4, -1.4); K.core('obs', x, LANDY + 1.0, z); }
+    { const [x, z] = OL(-3.8, 9.6); K.npc({ id: 'lens', name: 'Professor Lens', x, z, yaw: a0, look: { paint: 0x6a4a8a, trim: 0xe0d8f0, head: 'tall', face: 'violet', hat: 'goggles' }, talk: G => G.area('obs').done ? ['The stars are so clear tonight. Thank you!'] : G.area('obs').open ? ['Starlight falls through the slit onto the first mirror.', 'Turn each mirror until the light bounces to the next one, then go up and look through the telescope.'] : ['Someone knocked my mirrors about and now my telescope sees nothing.', 'Open the Observatory for 60 fuel and help me line them up?'] }); }
+    K.place({ id: 'obs', name: 'Observatory', cost: 60, door: obs.doors[0], building: obs, music: 'obs', quest: G => { const ks = G.area('obs').prog.m || START; return mirrorsRight(G) ? 'Look through the telescope' : `Mirrors lined up: ${ks.findIndex(k => k !== 0) < 0 ? 3 : ks.findIndex(k => k !== 0)} of 3`; } });
+    K.trail([[-14, null, 0], [-48, null, 0]], 2, 0.9); K.trail([[OX + OR + 4, null, OZ + 6], [OX + OR + 4, null, OZ - 6]], 1.6, 0.9);
+    for (let k = 0; k < 20; k++) { const a = k / 20 * PI * 2, x = OX + Math.cos(a) * (OR + 5), z = OZ + Math.sin(a) * (OR + 5); K.fuel(x, ground(x, z) + 0.9, z); }
+
+    // ---------- the Soup Lodge (north west) ----------
+    const lc = Math.cos(LRY), ls = Math.sin(LRY), LL = (lx, lz) => [LX0 + lx * lc + lz * ls, LZ0 - lx * ls + lz * lc], LY = ground(LX0, LZ0) - 0.05;
+    const lodge = B.house({ x: LX0, z: LZ0, y: LY, w: 12, d: 9, h: 4.2, ry: LRY, wall: 'logs', trim: 'woodDark', roof: 'gable', roofMat: 'roofSnow', rise: 3.0, windows: true, arch: false, plinthMat: 'stone', doors: [{ side: 's', at: 0, w: 1.8, h: 2.4 }], floorMat: 'deck', name: 'Soup Lodge' });
+    // a big soup pot on a stone ring in the middle, a fire under it, tables either side
+    const POT = LL(0, -1.4);
+    B.disc(0.95, 0.4, 'stone', POT[0], LY + 0.1, POT[1], { seg: 14, tile: 1 });
+    B.put(new THREE.CylinderGeometry(0.62, 0.5, 0.7, 18, 1, true), 'iron', POT[0], LY + 0.86, POT[1]); B.put(new THREE.CircleGeometry(0.58, 18), 'paint:#c8823a', POT[0], LY + 1.1, POT[1], 0, -PI / 2);
+    B.put(new THREE.TorusGeometry(0.62, 0.05, 6, 18), 'iron', POT[0], LY + 1.21, POT[1], 0, PI / 2);
+    const fire2 = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.5, 8), new THREE.MeshBasicMaterial({ color: 0xff8a2a })); fire2.position.set(POT[0], LY + 0.62, POT[1]); K.scene.add(fire2); K.anim(t => fire2.scale.set(1, 0.8 + Math.sin(t * 14) * 0.2, 1));
+    for (const sd of [-1, 1]) { const [tx, tz] = LL(sd * 3.6, 1.6); B.box(1.0, 0.08, 2.0, 'woodPale', tx, LY + 0.76, tz, LRY, { tile: 1 }); for (const [u, v] of [[0.4, 0.85], [-0.4, 0.85], [0.4, -0.85], [-0.4, -0.85]]) { const [qx, qz] = LL(sd * 3.6 + u, 1.6 + v); B.cyl(0.04, 0.76, 'woodDark', qx, LY, qz, { solid: false, seg: 6 }); } C.add({ x: tx, y: LY + 0.4, z: tz, hx: 0.5, hy: 0.4, hz: 1.0, ry: LRY, cam: false }); for (const v of [-0.85, 0.85]) { const [bx, bz] = LL(sd * 3.6 + v, 1.6); B.box(0.35, 0.45, 1.8, 'woodPale', bx, LY, bz, LRY, { tile: 1 }); } }
+    // shelves of jars on the back wall
+    { const [x, z] = LL(0, -4.05); B.box(5, 0.08, 0.4, 'woodDark', x, LY + 1.9, z, LRY, { solid: false }); for (let k = 0; k < 8; k++) { const [jx, jz] = LL(-2.2 + k * 0.62, -4.05); B.put(new THREE.CylinderGeometry(0.12, 0.12, 0.3, 10), ['paint:#c8423a', 'paint:#e8b830', 'paint:#3a9a6a'][k % 3], jx, LY + 2.1, jz); } }
+    // the three ingredients, out in the village
+    const ING = { carrot: 'carrot', mushroom: 'mushroom', fish: 'fish' };
+    const usedIng = (G, id) => (G.area('lodge').prog.ing || []).includes(id);
+    const GARD = LL(0, -12.5);
+    B.fence([LL(-3, -10), LL(3, -10), LL(3, -15), LL(-3, -15), LL(-3, -10)], null, 'woodPale');
+    for (let k = 0; k < 3; k++) { const [x, z] = LL(-1.8 + k * 1.8, -12.5); B.box(1.0, 0.3, 3.8, 'snow', x, ground(x, z) - 0.05, z, LRY, { solid: false, tile: 1 }); }
+    K.item({ id: 'carrot', kind: 'ing', label: 'carrot', x: GARD[0], y: ground(GARD[0], GARD[1]) + 0.3, z: GARD[1], lift: 0, model: () => { const g = new THREE.Group(); const c = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42, 9), Art.mat('paint:#e8782a')); c.rotation.x = PI; c.position.y = 0.21; g.add(c); for (let i = 0; i < 3; i++) { const l = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.26, 5), Art.mat('#4a9a3a')); l.position.set(Math.cos(i * 2.1) * 0.03, 0.52, Math.sin(i * 2.1) * 0.03); l.rotation.set(Math.cos(i * 2.1) * 0.4, 0, Math.sin(i * 2.1) * 0.4); g.add(l); } return g; }, when: G => G.area('lodge').open && !usedIng(G, 'carrot') });
+    // mushroom on top of a rocky outcrop near the mountain
+    const RK = [-52, -46]; const rkY = ground(RK[0], RK[1]);
+    for (const [dx, dz, h] of [[4, 2.4, 1.5], [1.6, 0.6, 3.0], [-1.0, -1.4, 4.5]]) B.box(2.4, h + 0.6, 2.4, 'cliff', RK[0] + dx, rkY - 0.6, RK[1] + dz, 0.3, { tile: 2 });
+    const MUSH = [RK[0] - 1.0, rkY + 4.5, RK[1] - 1.4];
+    K.item({ id: 'mushroom', kind: 'ing', label: 'mushroom', x: MUSH[0], y: MUSH[1], z: MUSH[2], lift: 0, model: () => { const g = new THREE.Group(); const st = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.25, 8), Art.mat('#efe6d4')); st.position.y = 0.12; g.add(st); const cap = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 6, 0, PI * 2, 0, PI / 2), Art.mat('paint:#8a5a3a')); cap.position.y = 0.22; cap.scale.y = 0.7; g.add(cap); return g; }, when: G => G.area('lodge').open && !usedIng(G, 'mushroom') });
+    // fish: catch it through a hole in the frozen lake
+    { const [x, z] = LAKE; B.disc(12.6, 0.12, 'ice', x, TOWN - 1.2, z, { seg: 36, tile: 4, slip: true }); }
+    const HOLE = [LAKE[0] - 3, LAKE[1] + 2], ICEY = TOWN - 1.08;
+    B.put(new THREE.CircleGeometry(0.6, 18), 'water', HOLE[0], ICEY + 0.012, HOLE[1], 0, -PI / 2); B.put(new THREE.TorusGeometry(0.62, 0.08, 6, 18), 'snow', HOLE[0], ICEY + 0.02, HOLE[1], 0, PI / 2);
+    B.cyl(0.18, 0.4, 'woodPale', HOLE[0] + 1.1, ICEY, HOLE[1], { seg: 8 }); B.rod([HOLE[0] + 1.1, ICEY + 0.4, HOLE[1]], [HOLE[0] + 0.2, ICEY + 1.3, HOLE[1]], 0.02, 0.015, 'woodDark');
+    K.action({ x: HOLE[0], y: ICEY, z: HOLE[1], r: 1.6, label: 'Fish through the hole', when: G => G.area('lodge').open && !G.area('lodge').prog.fished && !usedIng(G, 'fish'), run: G => { G.area('lodge').prog.fished = true; G.changed(); G.Sound.play('splash', 0.7); G.toast('You caught a fish! Pick it up and take it to the pot.'); } });
+    K.item({ id: 'fish', kind: 'ing', label: 'fish', x: HOLE[0] + 0.9, y: ICEY + 0.05, z: HOLE[1] + 0.9, lift: 0, model: () => { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), Art.mat('paint:#7a96b0')); b.scale.set(1.6, 0.6, 0.5); b.position.y = 0.12; g.add(b); const tl = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.2, 4), Art.mat('paint:#5a7690')); tl.rotation.z = PI / 2; tl.position.set(-0.38, 0.12, 0); g.add(tl); return g; }, when: G => G.area('lodge').open && G.area('lodge').prog.fished && !usedIng(G, 'fish') });
+    K.anim((t, dt, G) => { for (const it of G.item('ing')) { if (it.held) { it.g.visible = true; continue; } it.g.visible = !usedIng(G, it.id) && (it.id !== 'fish' || !!G.area('lodge').prog.fished); } });
+    K.action({ x: POT[0], y: LY, z: POT[1], r: 2.0, label: G => 'Put the ' + G.carry().label + ' in the pot', when: G => G.carry() && G.carry().kind === 'ing', run: G => {
+      const it = G.carry(), pr = G.area('lodge').prog; pr.ing = pr.ing || []; G.drop(); if (!pr.ing.includes(it.id)) pr.ing.push(it.id); G.Sound.play('pour', 0.8); G.changed();
+      if (pr.ing.length >= 3) G.done('lodge', 'The soup is ready and it smells amazing! A Fuel Core appeared.'); else G.toast(`${pr.ing.length} of 3 in the pot.`);
+    } });
+    { const [x, z] = LL(2.6, -2.6); K.core('lodge', x, LY + 1.2, z); }
+    { const [x, z] = LL(-2.0, -2.8); K.npc({ id: 'ladle', name: 'Chef Ladle', x, z, y: LY + 0.12, yaw: LRY, look: { paint: 0xe8e4dc, trim: 0xc8423a, head: 'box', face: 'ember', hat: 'chef', wide: 1.2 }, talk: G => G.area('lodge').done ? ['Best soup in Frostpeak, thanks to you!'] : G.area('lodge').open ? ['I need a carrot from my garden out back, a mushroom from the rocks by the mountain, and a fish from the frozen lake.', 'Carry each one here and drop it in the pot.'] : ['My soup pot is empty and everyone is cold.', 'Open the lodge for 100 fuel and help me cook?'] }); }
+    K.place({ id: 'lodge', name: 'Soup Lodge', cost: 100, door: lodge.doors[0], building: lodge, music: 'lodge', quest: G => `Soup: ${(G.area('lodge').prog.ing || []).length} of 3 in the pot` + (G.carry() && G.carry().kind === 'ing' ? ` · carrying a ${G.carry().label}` : '') });
+    K.trail([[-8, null, -7], [LL(0, 7)[0], null, LL(0, 7)[1]]], 2, 0.9);
+
+    // ---------- the Wind Shaft (north, at the foot of the mountain) ----------
+    const SY = TOWN, SH = 30;
+    const shaft = B.house({ x: SX, z: SZ, y: SY - 0.05, w: 8, d: 8, h: SH, wall: 'stone', trim: 'woodDark', roof: 'none', windows: true, plinthMat: 'stone', doors: [{ side: 's', at: 0, w: 1.8, h: 2.6 }], floorMat: 'stone', name: 'Wind Shaft' });
+    // the roof, with a hole the top updraft blows you out of
+    const RT = SY + SH - 0.05;
+    for (const [x0, x1, z0, z1] of [[-4.1, 0.7, -4.1, 4.1], [3.3, 4.1, -4.1, 4.1], [0.7, 3.3, -4.1, 0.7], [0.7, 3.3, 3.3, 4.1]]) B.box(x1 - x0, 0.3, z1 - z0, 'stone', SX + (x0 + x1) / 2, RT, SZ + (z0 + z1) / 2, 0, { tile: 2 });
+    for (const [x, z, w, d] of [[0, -4.0, 8.2, 0.3], [0, 4.0, 8.2, 0.3], [-4.0, 0, 0.3, 8.2], [4.0, 0, 0.3, 8.2]]) B.box(w, 0.8, d, 'stone', SX + x, RT + 0.3, SZ + z, 0, { tile: 2 });
+    // two ledges inside
+    B.box(7.7, 0.4, 2.55, 'deck', SX, SY + 9.6, SZ - 2.575, 0, { tile: 2 });
+    B.box(3.05, 0.4, 7.7, 'deck', SX + 2.325, SY + 19.6, SZ, 0, { tile: 2 });
+    // updrafts: fans in the floor and on the ledges
+    const VENTS = [{ x: SX, z: SZ, y: SY + 0.07, top: SY + 12.6 }, { x: SX - 2.0, z: SZ - 2.4, y: SY + 10, top: SY + 22.6 }, { x: SX + 2.0, z: SZ + 2.0, y: SY + 20, top: SY + 33 }];
+    const fans = [], puffs = [];
+    for (const v of VENTS) {
+      B.put(new THREE.TorusGeometry(1.2, 0.1, 6, 24), 'iron', v.x, v.y + 0.06, v.z, 0, PI / 2); B.put(new THREE.CircleGeometry(1.15, 24), 'dark', v.x, v.y + 0.02, v.z, 0, -PI / 2);
+      const f = new THREE.Group(); f.position.set(v.x, v.y + 0.08, v.z); K.scene.add(f); for (let k = 0; k < 4; k++) { const bl = new THREE.Mesh(B.boxGeo(1.0, 0.03, 0.26, 1), Art.mat('steel')); bl.position.x = 0.55; bl.rotation.x = 0.4; const arm = new THREE.Group(); arm.rotation.y = k * PI / 2; arm.add(bl); f.add(arm); } { const sq = B.squash(f); f.clear(); sq.children.slice().forEach(c => f.add(c)); } fans.push(f);
+      const n = 40, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = Math.random() * 1.15; pos[i * 3] = v.x + Math.cos(a) * r; pos[i * 3 + 1] = v.y + Math.random() * (v.top - v.y); pos[i * 3 + 2] = v.z + Math.sin(a) * r; }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.07, map: dot, alphaTest: 0.3, transparent: true, opacity: 0.8, depthWrite: false })); pts.frustumCulled = false; K.scene.add(pts); puffs.push({ pts, v });
+    }
+    K.anim((t, dt, G) => {
+      const on = G.area('shaft').open; fans.forEach(f => f.rotation.y += dt * (on ? 14 : 0.3));
+      for (const { pts, v } of puffs) { pts.visible = on; if (!on) continue; const a = pts.geometry.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i) + dt * 6; if (y > v.top) y = v.y; a.setY(i, y); } a.needsUpdate = true; }
+      if (!on) return; const p = G.p;
+      for (const v of VENTS) if (Math.hypot(p.x - v.x, p.z - v.z) < 1.3 && p.y > v.y - 0.3 && p.y < v.top) { p.vy = Math.min(Math.max(p.vy, 0) + 48 * dt, 7.5); p.onGround = false; const k = Math.max(0, 1 - 3 * dt); p.vx *= k; p.vz *= k; } // the wind holds you in the column unless you steer out
+    });
+    // the wind turbine on the roof, and its switch
+    const tb = new THREE.Group(); tb.position.set(SX - 2.0, RT + 6.3, SZ - 2.0); K.scene.add(tb);
+    B.cyl(0.22, 6.3, 'paint:#e8e8e4', SX - 2.0, RT + 0.3, SZ - 2.0, { seg: 10 }); B.put(B.boxGeo(0.5, 0.5, 1.0, 1), 'paint:#e8e8e4', SX - 2.0, RT + 6.3, SZ - 2.0 - 0.2);
+    for (let k = 0; k < 3; k++) { const arm = new THREE.Group(); arm.rotation.z = k * PI * 2 / 3; const bl = new THREE.Mesh(B.boxGeo(0.28, 2.6, 0.06, 1), Art.mat('paint:#f4f4f0')); bl.position.y = 1.4; arm.add(bl); tb.add(arm); }
+    { const sq = B.squash(tb); tb.clear(); sq.children.slice().forEach(c => tb.add(c)); } tb.position.z += 0.36;
+    K.anim((t, dt, G) => { tb.rotation.z += dt * (G.area('shaft').done ? 2.2 : 0.05); });
+    const SW = [SX - 1.6, SZ + 1.8]; B.box(0.6, 1.0, 0.4, 'iron', SW[0], RT + 0.3, SW[1]);
+    const lev = new THREE.Mesh(B.boxGeo(0.08, 0.6, 0.08, 1), Art.mat('paint:#d0402e')); lev.geometry.translate(0, 0.3, 0); lev.position.set(SW[0], RT + 1.3, SW[1]); K.scene.add(lev);
+    K.anim((t, dt, G) => { lev.rotation.x += ((G.area('shaft').done ? -0.7 : 0.7) - lev.rotation.x) * Math.min(1, dt * 5); });
+    K.action({ x: SW[0], y: RT + 0.3, z: SW[1], r: 1.7, label: 'Start the turbine', when: G => G.area('shaft').open && !G.area('shaft').done, run: G => { G.Sound.play('gear', 0.9); G.done('shaft', 'The turbine is spinning! A Fuel Core appeared.'); } });
+    K.core('shaft', SX + 1.0, RT + 1.3, SZ - 2.6);
+    K.npc({ id: 'gusty', name: 'Gusty', x: SX + 3.5, z: SZ + 7, yaw: PI, look: { paint: 0x8aa0b8, trim: 0xe8eef4, head: 'thruster', face: 'sky', hat: 'goggles' }, talk: G => G.area('shaft').done ? ['Hear that hum? The whole village has power again!'] : G.area('shaft').open ? ['Stand on a fan and the wind lifts you. Drift off sideways onto the ledge.', 'The last fan blows you right out through the roof. The turbine switch is up there.'] : ['The wind turbine on top of the shaft has stopped.', 'Open the shaft for 150 fuel and I\'ll switch the fans on for you.'] });
+    K.place({ id: 'shaft', name: 'Wind Shaft', cost: 150, door: shaft.doors[0], building: shaft, music: 'shaft', quest: () => 'Ride the wind up and start the turbine' });
+    K.trail([[0, null, -14], [0, null, -50]], 2, 0.9);
+    K.trail([[SX - 3, SY + 10.9, SZ - 2.6], [SX + 3, SY + 10.9, SZ - 2.6]], 1.2, 0); K.trail([[SX + 2.3, SY + 20.9, SZ - 3], [SX + 2.3, SY + 20.9, SZ + 0.5]], 1.2, 0);
+    K.trail([[SX - 3, RT + 1.2, SZ + 3.2], [SX - 3, RT + 1.2, SZ - 1]], 1.4, 0);
+
+    // ---------- shops by the square ----------
+    const stall = (x, z, ry, col) => { const c = Math.cos(ry), s = Math.sin(ry); B.box(2.6, 1.0, 1.0, 'woodPale', x, TOWN, z, ry, { tile: 1 }); for (const sx of [-1.2, 1.2]) B.cyl(0.06, 2.6, 'woodDark', x + c * sx - s * 0.4, TOWN, z - s * sx - c * 0.4, { solid: false, seg: 6 }); B.put(new THREE.BoxGeometry(3.0, 0.06, 1.8), 'awn:' + col, x - s * 0.2, TOWN + 2.65, z - c * 0.2, ry, 0.12); };
+    stall(-7.5, 8.0, 2.4, '#c060a0'); K.npc({ id: 'dabble', name: 'Dabble', x: -8.4, z: 9.2, yaw: 2.4, shop: 'paint', look: { paint: 0xc060a0, trim: 0x40c0c0, head: 'box', face: 'rose', hat: 'beanie', hatCol: 0x40a0c0 } });
+    stall(7.5, -8.0, -0.74, '#7a6a58'); K.npc({ id: 'rusk', name: 'Rusk', x: 8.4, z: -9.2, yaw: -0.74, shop: 'scrap', look: { paint: 0x7a6a58, trim: 0xc89040, head: 'box', face: 'amber', hat: 'goggles', wide: 1.1 } });
+
+    // ---------- fuel round the village ----------
+    K.ring(0, TOWN + 0.9, 0, 6, 14);
+    K.ring(LAKE[0], TOWN - 1.2 + 0.9, LAKE[1], 9, 18);
+    K.trail([[8, null, 8], [40, null, 38]], 2, 0.9);
+    K.trail([[-12, null, 40], [-30, null, 66], [-52, null, 70]], 2.2, 0.9); K.trail([[12, null, 30], [26, null, 70], [44, null, 80]], 2.2, 0.9);
+    K.trail([[70, null, 30], [84, null, 6], [80, null, -26]], 2.4, 0.9); K.trail([[-70, null, -26], [-84, null, 10], [-76, null, 44]], 2.4, 0.9);
+    K.trail([[-40, null, -48], [-14, null, -56]], 2.2, 0.9); K.trail([[14, null, -56], [40, null, -46], [62, null, -30]], 2.2, 0.9);
+
+    // ---------- scrap and face chips ----------
+    { const [x, z] = RL(11.4, -7.4); K.scrap(x, IYr + 0.5, z); }
+    { const [x, z] = OL(5.2, 2.6); K.scrap(x, LANDY + 0.5, z); }
+    { const [x, z] = LL(3.6, 2.2); K.scrap(x, LY + 1.25, z); }
+    K.scrap(SX + 3.2, RT + 0.8, SZ - 3.2);
+    K.scrap(RK[0] + 1.6, rkY + 3.6, RK[1] + 0.6);
+    { const [x, z] = LL(2.4, -14.2); K.scrap(x, ground(x, z) + 0.5, z); }
+    K.scrap(LAKE[0] + 6, ICEY + 0.5, LAKE[1] - 4);
+    K.scrap(-36, ground(-36, 60) + 0.5, 60);
+    K.scrap(64, ground(64, -24) + 0.5, -24);
+    K.scrap(0, TOWN + 0.6, 30);
+    { const [x, z] = RL(-11.2, 3.8); K.chip('ice', x, IYr + 0.6, z); }
+    K.chip('ember', MUSH[0] + 0.7, MUSH[1] + 0.5, MUSH[2] + 0.3);
+    { const [x, z] = OL(3.4, -3.6); K.chip('violet', x, LANDY + 0.6, z); }
+    K.chip('sky', SX + 3.0, SY + 20.6, SZ + 3.0);
+  },
+  refresh(G) { },
+  // a soft round dot for snowflakes and wind specks
+  dot() { if (this._dot) return this._dot; const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 2, 16, 16, 15); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.5, 'rgba(255,255,255,0.8)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.beginPath(); x.arc(16, 16, 15, 0, 7); x.fill(); return this._dot = new THREE.CanvasTexture(c); }
+};
+
+// falling snow round the player (one small draw)
+(function () {
+  const old = Worlds.frost.build;
+  Worlds.frost.build = function (K, WD) {
+    old.call(this, K, WD);
+    const N = 700, pos = new Float32Array(N * 3), BX = 50, BY = 26;
+    for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - 0.5) * BX; pos[i * 3 + 1] = Math.random() * BY; pos[i * 3 + 2] = (Math.random() - 0.5) * BX; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.08, map: Worlds.frost.dot(), alphaTest: 0.3, transparent: true, opacity: 0.9, depthWrite: false })); pts.frustumCulled = false; K.scene.add(pts);
+    const wrap = (v, c, s) => c + ((((v - c + s / 2) % s) + s) % s) - s / 2;
+    K.anim((t, dt, G) => { const p = G.p, a = g.attributes.position; for (let i = 0; i < N; i++) { let x = a.getX(i) + Math.sin(t * 0.7 + i) * dt * 0.3, y = a.getY(i) - dt * (1.2 + (i % 5) * 0.15), z = a.getZ(i); a.setXYZ(i, wrap(x, p.x, BX), wrap(y, p.y + 8, BY), wrap(z, p.z, BX)); } a.needsUpdate = true; });
   };
-  const AREAS = [
-    { id: 'rink', name: 'Ice Rink', cost: 50, zone: 'rink', quest: { type: 'race', rings: 'rinkRings', rival: 'skate', speed: 5.4 }, core: 'rinkCore', start: [-27, 0.2, 6, Math.PI / 2] },
-    { id: 'obs', name: 'Observatory', cost: 100, zone: 'obs', quest: { type: 'beam' }, core: 'obsCore', start: [9, 0.2, 4, -1.9] },
-    { id: 'lodge', name: 'Soup Lodge', cost: 170, zone: 'lodge', quest: { type: 'deliver', bag: true, item: 'ingredient', count: 4, target: 'pot' }, core: 'lodgeCore', start: [3.5, 0.2, 7.2, Math.PI] },
-    { id: 'shaft', name: 'Windshaft', cost: 250, zone: 'shaft', quest: { type: 'reach' }, core: 'shaftCore', start: [0, 0.2, 9, Math.PI] }
-  ];
-  const SIDE = [
-    { id: 'tumble', type: 'fetch', item: 'mitten', giver: 'tumble', reward: { chip: 'frost' } },
-    { id: 'sleet', type: 'race', rings: 'lake', giver: 'sleet', reward: { chip: 'lime', drops: 30 } }
-  ];
-  function talk(id, G) {
-    const A = G.area, n = G.coresHere();
-    switch (id) {
-      case 'rivet': return n >= 4 ? ['All four cores! Climb aboard and upgrade.'] : [`Brr! Fuel Cores loaded: ${n} of 4.`, 'Same as before: fuel drops open the places, each place has a core.', 'The Windshaft up north is tall. Your new longer hover will help.'];
-      case 'glide': return A('rink').open ? ['Skate is waiting inside!'] : ['My friend Skate is the fastest on the ice. Beat them in a race and win a Fuel Core.', 'The rink door costs 50 fuel.'];
-      case 'skate': return A('rink').done ? ['You\'re faster than me. Wow.'] : ['Race me! Through every ring, in order. Ice is slippery, so steer early!', 'Ready? Go!'];
-      case 'vega': return A('obs').open ? ['The telescope is waiting for starlight.'] : ['My telescope can\'t see a thing. The starlight needs bouncing to it.', 'Open the Observatory for 100 fuel.'];
-      case 'vegaIn': return A('obs').done ? ['Look at all those stars! Thank you.'] : ['Starlight comes in through the little window by the door.', 'Turn the mirrors so it bounces all the way to the telescope.'];
-      case 'ladle': return A('lodge').open ? ['The pot\'s bubbling inside.'] : ['I\'m making my famous warm-up soup, but I lost four ingredients.', 'The lodge door is 170 fuel.'];
-      case 'ladleIn': return A('lodge').done ? ['Mmm. Soup for the whole valley!'] : ['A fire mushroom, a snow carrot, a hot pepper and frost berries.', 'They\'re hidden round the lodge. Dash through crates, look up high and upstairs. Bring them to the pot.'];
-      case 'gust': return A('shaft').open ? ['Ride the warm air up!'] : ['The Windshaft goes all the way up inside the mountain.', 'Warm air blows up from the vents. It\'s 250 fuel to open.'];
-      case 'gustIn': return A('shaft').done ? ['You made it to the top!'] : ['Stand over a glowing vent and the warm air lifts you. Hover to ride it higher.', 'Blue ledges are ice. Don\'t run off them!'];
-      case 'tumble': return G.side('tumble') === 'done' ? ['My hand is warm again!'] : G.holding('mitten') ? ['My mitten!'] : ['I lost my mitten. It\'s on top of the tall ice pillar by the lake.', 'Can you get it? I\'ll give you a face chip!'];
-      case 'sleet': return G.side('sleet') === 'done' ? ['Smooth flying, champ.'] : ['Ten rings round the frozen lake in 45 seconds. Jump, hover and dash!', 'Talk to me again when you\'re ready.'];
-      case 'dabble': return ['Fresh paint, even up here in the snow!'];
-    }
-    return ['...'];
-  }
-  return { id: 'frost', name: 'Frostpeak', build, AREAS, SIDE, talk, beam, next: null, upgrade: { name: 'Thruster Mk III', text: 'New ability: Jet Flight! Hold Hover (F) and steer to fly fast through the air until the thruster bar runs out.' }, faces: ['visor', 'ember', 'frost', 'lime', 'rose', 'sun'], groundSlip: null };
 })();
