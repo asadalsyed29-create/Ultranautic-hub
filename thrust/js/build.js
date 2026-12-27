@@ -136,17 +136,19 @@ const Build = (() => {
   }
   // a round hollow tower made of wall pieces, doorways where asked, a cone roof
   function tower(o) {
-    const { x, z, r, h } = o, y = o.y || 0, n = o.seg || 20, t = o.t || 0.4, a0 = o.ry || 0;
+    const { x, z, r, h } = o, y = o.y || 0, n = o.seg || 20, t = o.t || 0.4, step = Math.PI * 2 / n;
+    // turn the ring of wall pieces so the first doorway is exactly whole pieces, centred where it was asked for
+    const d0 = (o.doors || [])[0], a0 = (o.ry || 0) + (d0 ? d0.a - (((d0.segs || 1) % 2 ? 0.5 : 0) + Math.round(d0.a / step - ((d0.segs || 1) % 2 ? 0.5 : 0))) * step : 0);
     const rec = { x, z, r, y, h, round: true, top: y + h + (o.rise || 0), roofMap: o.roof ? new Map() : null, doors: [], name: o.name };
     const segW = 2 * (r + t / 2) * Math.tan(Math.PI / n) + 0.04;
     for (let i = 0; i < n; i++) {
       const a = a0 + (i + 0.5) / n * Math.PI * 2, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r;
-      const dq = (o.doors || []).find(q => { let dd = Math.atan2(Math.sin(a - (a0 + q.a)), Math.cos(a - (a0 + q.a))); return Math.abs(dd) < Math.PI / n * (q.segs || 1) + 1e-6; });
+      const dq = (o.doors || []).find(q => { const ca = (o.ry || 0) + q.a, dd = Math.atan2(Math.sin(a - ca), Math.cos(a - ca)); return Math.abs(dd) < step / 2 * (q.segs || 1) - 1e-4; });
       if (dq) { const dh = dq.h || 2.6; box(segW, h - dh, t, o.wall, px, y + dh, pz, a, { tile: 3 }); continue; }
       box(segW, h, t, o.wall, px, y, pz, a, { tile: 3 });
       if (o.windows && i % 3 === 1) for (let f = 1; f * 3.2 + 1 < h; f += 1) { for (const face of [1, -1]) { const rr = r + (t / 2 + 0.012) * face; put(new THREE.PlaneGeometry(0.8, 1.2), 'winArch', x + Math.sin(a) * rr, y + f * 3.2, z + Math.cos(a) * rr, a + (face < 0 ? Math.PI : 0)); } }
     }
-    for (const q of o.doors || []) { const a = a0 + q.a; rec.doors.push(Object.assign({}, q, { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r, y, ry: a, w: segW * (q.segs || 1) - 0.1, h: q.h || 2.6, b: rec })); } // the door fills the whole opening, set in the middle of the wall
+    for (const q of o.doors || []) { const a = (o.ry || 0) + q.a, k = q.segs || 1, R2 = (r + t / 2) / Math.cos(step / 2), rr = k % 2 ? r : R2 * Math.cos(k * step / 2) - t / 2; rec.doors.push(Object.assign({}, q, { x: x + Math.sin(a) * rr, z: z + Math.cos(a) * rr, y, ry: a, w: k % 2 ? segW - 0.04 : 2 * R2 * Math.sin(k * step / 2), h: q.h || 2.6, b: rec })); } // the door fills the whole opening, set in the middle of the wall
     if (o.floor !== false) { put(new THREE.CylinderGeometry(r, r, 0.12, n), o.floorMat || 'deck', x, y + 0.06, z); Col.add({ x, y: y + 0.06, z, hx: r * 0.92, hy: 0.06, hz: r * 0.92, ry: Math.PI / 4, cam: false }); Col.add({ x, y: y + 0.06, z, hx: r * 0.92, hy: 0.06, hz: r * 0.92, cam: false }); }
     put(new THREE.TorusGeometry(r + t / 2, 0.14, 6, n), o.trim || 'woodDark', x, y + h - 0.05, z, 0, Math.PI / 2);
     if (o.roof) pointRoof(x, z, 0, (r + t / 2) * 2, y + h, o.rise || r * 1.2, o.roofMat, { round: true, into: rec.roofMap, ov: 0.5 });

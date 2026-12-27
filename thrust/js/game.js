@@ -298,8 +298,9 @@
     const ice = p.onGround && p.floor && p.floor.slip; // ice: slow to speed up, slow to stop, a bit faster
     const acc = p.rolling ? (p.onGround ? (has('wheel') ? 20 : 15) : 6) : ice ? 7 : p.onGround ? 45 : p.flying ? 25 : 18;
     if (p.diving) { /* keep the throw */ }
-    else if (il > 0.05) { const tvx = wx * maxV, tvz = wz * maxV; const k = Math.min(1, acc * dt / maxV); p.vx += (tvx - p.vx) * k; p.vz += (tvz - p.vz) * k; }
-    else if (p.rolling) { const f = Math.max(0, 1 - (p.onGround ? 1.6 : 0.2) * dt); p.vx *= f; p.vz *= f; }
+    else if (il > 0.05) { p.rollStop = false; const tvx = wx * maxV, tvz = wz * maxV; const k = Math.min(1, acc * dt / maxV); p.vx += (tvx - p.vx) * k; p.vz += (tvz - p.vz) * k; }
+    else if (p.rolling && !p.rollStop) { const k = Math.min(1, acc * dt / maxV); p.vx += (Math.sin(p.yaw) * maxV - p.vx) * k; p.vz += (Math.cos(p.yaw) * maxV - p.vz) * k; } // the thruster keeps the ball going on its own
+    else if (p.rolling) { const f = Math.max(0, 1 - 6 * dt); p.vx *= f; p.vz *= f; }
     else if (p.onGround) { const f = Math.max(0, 1 - (ice ? 0.6 : 14) * dt); p.vx *= f; p.vz *= f; }
     else { const f = Math.max(0, 1 - 1.5 * dt); p.vx *= f; p.vz *= f; }
     if (il > 0.1 && !p.diving) { const want = Math.atan2(wx, wz); let d = want - p.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); p.yaw += d * Math.min(1, dt * (p.rolling ? 6 : 13)); }
@@ -311,7 +312,7 @@
         if (p.rolling) standUp();
         if (p.diving) p.diving = false;
         if (p.onGround || p.coyote > 0) { p.vy = 9.8; p.onGround = false; p.coyote = 0; p.jumps = 1; Sound.play('jump', 0.6, 0.95 + Math.random() * 0.1); }
-        else if (p.jumps < 2 && !heavy) { p.vy = 14; p.vx *= 0.45; p.vz *= 0.45; p.jumps = 2; p.burst = 0.45; Sound.play('burst', 0.85); Robot.show(me, 'focus', 0.6); }
+        else if (p.jumps < 2 && !heavy) { p.vy = 14; p.vx *= 0.45; p.vz *= 0.45; p.jumps = 2; p.burst = 0.45; me.flipT = 0.5; Sound.play('burst', 0.85); Robot.show(me, 'focus', 0.6); }
       }
     }
     // ---- Rocket Boost (Mk II) ----
@@ -322,6 +323,7 @@
     p.hovering = !p.onGround && hoverHeld && p.hover > 0 && !heavy && !p.rolling && !p.diving && p.vy < 1;
     if (p.hovering) { p.vy = Math.max(p.vy, 0); p.hover -= dt; thrust = 0.75; }
     p.gliding = has('sail') && jumpHeld && !p.onGround && p.vy < -1 && !p.hovering && !p.rolling && !p.diving && !heavy;
+    if (p.rolling) thrust = 0.55; // rolling rides on the thruster
     if (p.burst > 0) { p.burst -= dt; thrust = 1; }
     p.thrust += (thrust - p.thrust) * Math.min(1, dt * 14);
     // ---- gravity ----
@@ -335,15 +337,15 @@
     }
     // ---- move through the world ----
     const prevVy = p.vy, wasG = p.onGround;
-    p.bounce = p.rolling ? 0.35 : 0;
+    p.bounce = 0;
     p.R = p.rolling ? 0.42 : 0.36; p.H = p.rolling ? 0.84 : 1.5;
     const sp0 = Math.hypot(p.vx, p.vz);
     Col.move(p, dt);
     p.lastWall = null;
     for (const h of p.hits) {
       p.lastWall = h.n;
-      // rolling into something stops you: a thump, a little bounce back, most of your speed gone
-      if (p.rolling && h.speed > 2.5) { const k = 0.35; p.vx *= k; p.vz *= k; if (p.bonkT <= 0) { Sound.play('land', clamp(h.speed / 12, 0.3, 0.9), 0.8); p.bonkT = 0.25; if (h.speed > 7) Robot.show(me, 'dizzy', 1); } }
+      // rolling into something stops you dead with a thump, and you stand up if there's room
+      if (p.rolling && h.speed > 2.5) { p.vx = 0; p.vz = 0; p.rollStop = true; if (Col.room(p.x, p.y, p.z, 0.36, 1.5)) standUp(); if (p.bonkT <= 0) { Sound.play('land', clamp(h.speed / 12, 0.3, 0.9), 0.8); p.bonkT = 0.25; if (h.speed > 7) Robot.show(me, 'dizzy', 1); } }
       if (p.diving && h.speed > 2) { p.diving = false; p.vx *= 0.2; p.vz *= 0.2; Sound.play('land', 0.5); Robot.show(me, 'dizzy', 1); }
     }
     if (p.headHit && p.climbT > 0) p.climbT = 2;
@@ -369,7 +371,7 @@
     const floor = WD.water != null ? WD.water - 1.4 : (WD.floorY != null ? WD.floorY : -40);
     if (p.y < floor) { Sound.play(WD.water != null ? 'splash' : 'land', 0.8); toast(WD.water != null ? 'Splash! Back to dry land.' : 'Back you go.'); Object.assign(p, { x: p.safe[0], y: p.safe[1] + 0.1, z: p.safe[2], vx: 0, vy: 0, vz: 0, diving: false }); if (p.rolling) standUp(); Robot.show(me, 'dizzy', 1.2); }
   }
-  function curl(sp) { p.rolling = true; const a = p.yaw; const cur = Math.hypot(p.vx, p.vz); if (cur < sp) { p.vx = Math.sin(a) * sp; p.vz = Math.cos(a) * sp; } Sound.play('dash', 0.4, 1.2); }
+  function curl(sp) { p.rolling = true; p.rollStop = false; const a = p.yaw; const cur = Math.hypot(p.vx, p.vz); if (cur < sp) { p.vx = Math.sin(a) * sp; p.vz = Math.cos(a) * sp; } Sound.play('dash', 0.4, 1.2); }
   function standUp() { p.rolling = false; p.R = 0.36; p.H = 1.5; }
 
   // ---------- camera ----------
@@ -565,7 +567,7 @@
     d.querySelectorAll('#qrow button').forEach(b => b.onclick = () => { settings.q = b.dataset.q; saveSettings(); d.querySelectorAll('#qrow button').forEach(x => x.className = x === b ? 'pri' : ''); d.querySelector('#qnote').textContent = 'Close and open the game again to use it.'; });
     const rb = d.querySelector('#restart'); rb.onclick = () => { if (rb.dataset.sure) { Save.S = Save.fresh(); S = Save.S; Save.changed(); closePanel(); startWorld(); mode = 'play'; return; } rb.dataset.sure = '1'; rb.textContent = 'Tap again to start over'; };
   };
-  const HOW = `<div class="how"><p><b>Move.</b> Stick on the left (or WASD). Drag on the right to look round.</p><p><b>Jump.</b> Jump (Space). Press it again in the air to fire your thruster for a double jump.</p><p><b>Hover.</b> Hold Hover (F) in the air to float until the thruster bar runs out.</p><p><b>Roll.</b> On the ground, Roll (C) curls you into a fast ball that fits under low gaps. Press it again, or Jump, to stand up. Roll into a wall and you stop with a thump.</p><p><b>Dive.</b> In the air, Roll (C) dives you forward. You roll when you land.</p><p><b>Climb.</b> Jump at a wall and keep pushing into it to scramble up. Reach an edge and you grab it; press Jump to pull yourself up.</p><p><b>Fuel.</b> Get close and it flies to you. Spend it to open places: walk up to a locked door and press the Action button.</p><p><b>Places.</b> Walk in through the door. Each place has a job; do it and a Fuel Core appears. Bring every core to the ship.</p><p><b>Scrap and face chips.</b> Hidden round each world. Rusk trades scrap for upgrades. Print chips at the Face Machine.</p><p><b>Action (E).</b> Talk, open, pick up, put down, use.</p></div>`;
+  const HOW = `<div class="how"><p><b>Move.</b> Stick on the left (or WASD). Drag on the right to look round.</p><p><b>Jump.</b> Jump (Space). Press it again in the air to fire your thruster for a double jump.</p><p><b>Hover.</b> Hold Hover (F) in the air to float until the thruster bar runs out.</p><p><b>Roll.</b> On the ground, Roll (C) curls you into a ball that rides along on your thruster by itself and fits under low gaps. Steer with the stick. Hit something and you stop. Press Roll again, or Jump, to stand up.</p><p><b>Dive.</b> In the air, Roll (C) dives you forward. You roll when you land.</p><p><b>Climb.</b> Jump at a wall and keep pushing into it to scramble up. Reach an edge and you grab it; press Jump to pull yourself up.</p><p><b>Fuel.</b> Get close and it flies to you. Spend it to open places: walk up to a locked door and press the Action button.</p><p><b>Places.</b> Walk in through the door. Each place has a job; do it and a Fuel Core appears. Bring every core to the ship.</p><p><b>Scrap and face chips.</b> Hidden round each world. Rusk trades scrap for upgrades. Print chips at the Face Machine.</p><p><b>Action (E).</b> Talk, open, pick up, put down, use.</p></div>`;
   $('howBtn').onclick = $('howBtn2').onclick = () => openPanel('How to play', HOW);
   const toHub = () => { try { parent.postMessage({ t: 'ultranautic', close: true }, location.origin); } catch (e) { } history.back(); };
   $('hubBtn').onclick = toHub; $('menuHub').onclick = toHub;
