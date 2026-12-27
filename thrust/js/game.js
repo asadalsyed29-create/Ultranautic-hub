@@ -38,6 +38,13 @@
   let me = null; // the robot
   const cam = { yaw: PI, pitch: 0.32, dist: 6.6, auto: 0 };
   const mk = () => S ? S.mk : 1;
+  // movement upgrades Rusk trades you for scrap
+  const UPS = [
+    { id: 'wheel', name: 'Spin Wheel', cost: 6, text: 'Roll a lot faster, and roll right across water without sinking (keep up your speed).' },
+    { id: 'sail', name: 'Glide Sail', cost: 10, text: 'Hold Jump while you fall to open a sail and glide down slowly.' },
+    { id: 'coil', name: 'Pull Coil', cost: 14, text: 'Fuel flies to you from more than twice as far away.' }
+  ];
+  const has = id => !!(S && S.ups.includes(id));
   const hoverMax = () => mk() >= 3 ? 8 : mk() >= 2 ? 5 : 3, maxJumps = () => 2;
   const wst = () => S.worlds[w];
   function area(id) { const st = wst(); if (!st.areas[id]) st.areas[id] = { open: false, done: false, core: false, prog: {} }; return st.areas[id]; }
@@ -47,7 +54,7 @@
   // ---------- save ----------
   const Save = (() => {
     const KEY = 'thrust.save.v1';
-    const fresh = () => ({ v: 1, t: 0, uid: '', world: 'cove', mk: 1, worlds: {}, faces: ['classic'], face: 'classic', chips: {}, paints: ['#e07a3a'], paint: '#e07a3a', intro: false, unlocked: ['cove'] });
+    const fresh = () => ({ v: 1, t: 0, uid: '', world: 'cove', mk: 1, worlds: {}, faces: ['classic'], face: 'classic', chips: {}, paints: ['#e07a3a'], paint: '#e07a3a', intro: false, unlocked: ['cove'], scrap: 0, scrapGot: {}, ups: [] });
     function clean(o) {
       const s = fresh(); if (!o || typeof o !== 'object') return s;
       s.t = +o.t || 0; s.uid = typeof o.uid === 'string' ? o.uid : ''; if (WORLDS.includes(o.world)) s.world = o.world; s.mk = clamp(o.mk | 0, 1, 3);
@@ -58,6 +65,9 @@
       if (Array.isArray(o.paints)) s.paints = [...new Set(['#e07a3a', ...o.paints.filter(c => /^#[0-9a-f]{6}$/i.test(c))])];
       if (s.paints.includes(o.paint)) s.paint = o.paint;
       if (Array.isArray(o.unlocked)) s.unlocked = [...new Set(['cove', ...o.unlocked.filter(x => WORLDS.includes(x))])];
+      s.scrap = Math.max(0, o.scrap | 0);
+      if (o.scrapGot && typeof o.scrapGot === 'object') for (const k in o.scrapGot) if (/^[a-z]+:\d+$/.test(k)) s.scrapGot[k] = true;
+      if (Array.isArray(o.ups)) s.ups = [...new Set(o.ups.filter(u => UPS.some(x => x.id === u)))];
       s.intro = !!o.intro; return s;
     }
     let st = fresh(), timer = 0, status = '';
@@ -92,10 +102,10 @@
   const hasBit = (arr, i) => (i >> 3) < arr.length && !!(arr[i >> 3] & (1 << (i & 7)));
 
   // ---------- building a world ----------
-  let dropMeshes = {}, dropLive = [], chipObjs = [], itemObjs = [], coreObjs = {}, npcObjs = [], crateObjs = [], ringObjs = null, doorMarks = [], plantObjs = [], debris = [], puffs = [];
+  let dropMeshes = {}, dropLive = [], scrapObjs = [], chipObjs = [], itemObjs = [], coreObjs = {}, npcObjs = [], crateObjs = [], ringObjs = null, doorMarks = [], plantObjs = [], debris = [], puffs = [];
   function clearScene() {
     for (const c of [...scene.children]) if (c !== sun && c !== sun.target && c !== hemi && c !== headLight && c !== camera) { scene.remove(c); c.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
-    dropMeshes = {}; dropLive = []; chipObjs = []; itemObjs = []; coreObjs = {}; npcObjs = []; crateObjs = []; ringObjs = null; doorMarks = []; plantObjs = []; debris = []; puffs = []; $('markers').innerHTML = '';
+    dropMeshes = {}; dropLive = []; scrapObjs = []; chipObjs = []; itemObjs = []; coreObjs = {}; npcObjs = []; crateObjs = []; ringObjs = null; doorMarks = []; plantObjs = []; debris = []; puffs = []; $('markers').innerHTML = '';
   }
   function buildWorld(id) {
     clearScene(); w = id; WD = Worlds[id];
@@ -108,14 +118,39 @@
     // thousands of still boxes, posts and stones: merged per material and per patch of ground into a few dozen meshes
     // (hub/perf3d.js). Pieces the game moves or changes (everything listed in W) and what the world's animations move stay apart.
     if (window.HubPerf && HubPerf.bakeStill) Object.values(Kit.zones).forEach(z => HubPerf.bakeStill(z.g, W, () => Kit.tick(7.3, 0.4, z.id)));
+    buildDoors();
     // the player's robot
     me = Bot.make({ paint: S.paint, trim: 0xf1ede2, face: S.face, head: 'thruster', legs: 0.5 }); scene.add(me.root); me.face = S.face;
+    // the Glide Sail: two cloth wings on wooden spars folded flat on your back, spread out while you glide
+    { const sail = new THREE.Group(); sail.position.set(0, 0.42, -0.3); me.torso.add(sail); sail.userData.w = [];
+      for (const sd of [-1, 1]) { const w = new THREE.Group(); sail.add(w); const cloth = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.025, 0.55), Kit.mat('red')); cloth.position.x = sd * 0.52; w.add(cloth);
+        const spar = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.06, 6), Kit.mat('woodDark')); spar.rotation.z = PI / 2; spar.position.set(sd * 0.52, 0.02, 0.27); w.add(spar); sail.userData.w.push([w, sd]); }
+      me.sail = sail; sail.visible = false; me.sailOpen = 0; }
     // fuel drops: one instanced mesh per zone
     const dg = Bot.lathe([[0, -0.26], [0.1, -0.22], [0.17, -0.12], [0.19, 0], [0.15, 0.1], [0.08, 0.2], [0.02, 0.3], [0, 0.32]], 14);
     const dm = new THREE.MeshStandardMaterial({ color: 0xff8410, emissive: 0xff4a00, emissiveIntensity: 0.45, roughness: 0.12, metalness: 0.0 });
     const byZone = {}; W.drops.forEach(d => (byZone[d.zone] = byZone[d.zone] || []).push(d));
     for (const z in byZone) { const list = byZone[z], im = new THREE.InstancedMesh(dg, dm, list.length); im.castShadow = false; im.frustumCulled = false; Kit.zones[z].g.add(im); dropMeshes[z] = { im, list }; }
     dropLive = W.drops.map(d => !hasBit(gotB, d.i));
+    // scrap: a bent gear and a bolt, hidden at spots spread right round the world (picked from the fuel spots,
+    // so every one can be reached), a dozen per world
+    {
+      const pool = W.drops.filter((d, i) => i % 3 === 0), picks = [], N = 12;
+      if (pool.length) {
+        picks.push(pool[Math.floor(pool.length * 0.37)]);
+        const dist = d => Math.min(...picks.map(q => (q.zone === d.zone ? 0 : 400) + Math.hypot(q.x - d.x, q.y - d.y, q.z - d.z)));
+        while (picks.length < Math.min(N, pool.length)) { let best = null, bd = -1; for (const d of pool) { if (picks.includes(d)) continue; const v = dist(d); if (v > bd) { bd = v; best = d; } } picks.push(best); }
+      }
+      const gearG = new THREE.CylinderGeometry(0.2, 0.2, 0.07, 14), toothG = new THREE.BoxGeometry(0.08, 0.07, 0.08), boltG = new THREE.CylinderGeometry(0.07, 0.07, 0.09, 6), shankG = new THREE.CylinderGeometry(0.035, 0.035, 0.28, 8);
+      picks.forEach((d, k) => {
+        const id = S.world + ':' + k, g = new THREE.Group(); g.position.set(d.x, d.y + 0.15, d.z); Kit.zones[d.zone].g.add(g);
+        const gear = new THREE.Mesh(gearG, Kit.mat('steel')); gear.rotation.x = 1.2; g.add(gear);
+        for (let t = 0; t < 10; t++) { const a = t / 10 * PI * 2, tt = new THREE.Mesh(toothG, Kit.mat('steel')); tt.position.set(Math.cos(a) * 0.22, 0, Math.sin(a) * 0.22); tt.rotation.y = -a; gear.add(tt); }
+        const bolt = new THREE.Mesh(boltG, Kit.mat('brass')); bolt.position.set(0.12, 0.2, 0.06); bolt.rotation.z = 0.5; g.add(bolt); const sh = new THREE.Mesh(shankG, Kit.mat('iron')); sh.position.y = -0.17; bolt.add(sh);
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: 0xffe0a0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.6 })); sp.scale.setScalar(1.1); g.add(sp);
+        scrapObjs.push({ id, d, g, y: d.y + 0.15 }); g.visible = !S.scrapGot[id];
+      });
+    }
     // face chips: a small glowing card with a face on it
     for (const c of W.chips) {
       const g = new THREE.Group(); g.position.set(c.x, c.y, c.z); Kit.zones[c.zone].g.add(g);
@@ -275,6 +310,13 @@
   // ---------- the robot moving ----------
   const trail = []; // where you've walked, for followers
   let tAct = null, stepPhase = 0;
+  // rolled up you are a ball 0.9 m tall, so you fit under low things; standing up needs room for the whole robot
+  function startRoll(sp) { p.rolling = true; p.H = 0.9; p.rollA = p.rollA || 0; const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), now = Math.hypot(p.vx, p.vz); if (now < sp) { p.vx = fx * sp; p.vz = fz * sp; } Sound.play('dash', 0.35, 1.2); }
+  function standUp(force) {
+    if (!p.rolling) return true;
+    if (!force) for (const y of [1.0, 1.25, 1.45]) for (const [ox, oz] of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) if (Phys.solidAt(p.x + ox, p.y + y, p.z + oz, zone)) return false;
+    p.rolling = false; p.H = 1.5; return true;
+  }
   // does the robot's whole body fit standing at (x, top, z), and is the way straight up from y0 to y1 free of ceilings
   const room = (x, z, top) => { for (const h of [0.15, 0.75, 1.4]) if (Phys.solidAt(x, top + h, z, zone)) return false; return true; };
   const clearUp = (x, z, y0, y1) => { for (let y = y0; y <= y1 + 0.01; y += 0.25) for (const [ox, oz] of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) if (Phys.solidAt(x + ox, y, z + oz, zone)) return false; return true; };
@@ -285,19 +327,21 @@
     // camera-relative
     const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
     const dx = ix * cy + iz * sy, dz = -ix * sy + iz * cy; // pushing up walks away from the camera
+    wishX = dx; wishZ = dz;
     const carrying = !!p.carry && p.carry.heavy, slip = p.slip || 0;
     // Jet Flight (Thruster Mk III): holding Hover in the air flies you fast wherever you steer
     p.flying = mk() >= 3 && hoverHeld && !p.onGround && p.hover > 0 && !carrying && !p.hang && !p.diving;
-    const maxV = carrying ? 6 : p.flying ? 15 : 7.6, acc = p.onGround ? (slip ? 9 : 46) : p.flying ? 26 : 20;
+    const maxV = carrying ? 6 : p.flying ? 15 : p.rolling ? (has('wheel') ? 15.5 : 11.5) : p.gliding ? 9 : 7.6, acc = p.rolling ? (p.onGround ? (has('wheel') ? 22 : 16) : 10) : p.onGround ? (slip ? 9 : 46) : p.flying ? 26 : 20;
     const tvx = dx * maxV, tvz = dz * maxV;
     if (p.dashT > 0) { p.dashT -= dt; }
     else if (p.diving || p.hang) { if (p.diving === 'slide') { const f = Math.max(0, 1 - 2.6 * dt); p.vx *= f; p.vz *= f; } }
     else {
       const k = Math.min(1, acc * dt / Math.max(0.001, maxV));
-      if (il > 0.05 || p.onGround) { p.vx += (tvx - p.vx) * (il > 0.05 ? k : (slip ? 0.6 : 8) * dt); p.vz += (tvz - p.vz) * (il > 0.05 ? k : (slip ? 0.6 : 8) * dt); }
+      if (p.rolling && il <= 0.05) { const f = Math.max(0, 1 - (p.onGround ? 1.1 : 0.4) * dt); p.vx *= f; p.vz *= f; } // a rolling ball keeps going when you let go
+      else if (il > 0.05 || p.onGround) { p.vx += (tvx - p.vx) * (il > 0.05 ? k : (slip ? 0.6 : 8) * dt); p.vz += (tvz - p.vz) * (il > 0.05 ? k : (slip ? 0.6 : 8) * dt); }
       else { const f = Math.max(0, 1 - 3 * dt); p.vx *= f; p.vz *= f; } // let go of the stick in the air and you stop drifting
     }
-    if (il > 0.1 && p.dashT <= 0 && !p.diving && !p.hang) { const want = Math.atan2(dx, dz); let d = want - p.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); p.yaw += d * Math.min(1, dt * 12); }
+    if (il > 0.1 && p.dashT <= 0 && !p.diving && !p.hang) { const want = Math.atan2(dx, dz); let d = want - p.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); p.yaw += d * Math.min(1, dt * (p.rolling ? 5 : 12)); }
     // gravity, jumping, the head thruster
     const wasGround = p.onGround; p.coyote = p.onGround ? 0.12 : Math.max(0, p.coyote - dt);
     if (p.onGround) { p.jumps = 0; p.hover = hoverMax(); p.airDash = false; p.climbT = 0; p.boosted = false; }
@@ -316,13 +360,19 @@
       const push = il > 0.3 ? (dx * h.wx + dz * h.wz) / Math.max(il, 1e-3) : 0;
       if (jumpReq) { jumpReq = false; p.pull = { t: 0, x0: p.x, z0: p.z, y0: p.y, top: h.top, tx: h.x - h.wx * 0.75, tz: h.z - h.wz * 0.75 }; p.hang = null; p.hangCd = 0.6; Sound.play('step', 0.6, 0.9); }
       else if (push > 0.5 || dashReq || diveReq) { p.hang = null; p.hangCd = 0.45; dashReq = diveReq = false; p.vx = h.wx * 2; p.vz = h.wz * 2; }
-    } else if (!p.onGround && p.wall && p.vy < 1.5 && !p.diving && p.hangCd <= 0 && !(p.carry && p.carry.heavy)) {
+    } else if (!p.onGround && p.wall && p.vy < 1.5 && !p.diving && !p.rolling && p.hangCd <= 0 && !(p.carry && p.carry.heavy)) {
       const mx = p.x - p.wall[0] * 0.7, mz = p.z - p.wall[1] * 0.7, top = Phys.heightAt(mx, mz, zone, p.y + 1.9);
       if (top > p.y + 1.15 && room(p.x - p.wall[0] * 0.75, p.z - p.wall[1] * 0.75, top) && clearUp(p.x, p.z, p.y + p.H, top + p.H)) { p.hang = { x: p.x, z: p.z, top, wx: p.wall[0], wz: p.wall[1] }; p.climbT = 0; Sound.play('step', 0.6, 0.8); }
     }
-    // Dive: throw yourself forward, flat out like a superhero; you belly-slide when you land
-    if (diveReq) {
+    // Roll: on the ground the Dive button curls you into a ball that rolls fast (press it again, or Jump, to stand up)
+    if (diveReq && p.onGround && !p.diving && !p.hang && !(p.carry && p.carry.heavy)) {
       diveReq = false;
+      if (!p.rolling) { startRoll(Math.max(9, Math.hypot(p.vx, p.vz))); }
+      else standUp();
+    }
+    // Dive: in the air, throw yourself forward, flat out like a superhero; you roll when you land
+    if (diveReq) {
+      diveReq = false; if (p.rolling) standUp(true);
       if (!p.diving && !p.hang && !(p.carry && p.carry.heavy)) { const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw); p.vx = fx * 15.5; p.vz = fz * 15.5; p.vy = p.onGround ? 6.5 : Math.max(p.vy, 4); p.onGround = false; p.diving = 'air'; p.dashT = 0; p.burst = Math.max(p.burst || 0, 0.25); Sound.play('dash', 0.8, 0.9); puff(4); Bot.show(me, 'wow', 0.8); }
     }
     // Rocket Boost (Thruster Mk II): one huge blast straight up, once per jump
@@ -332,6 +382,7 @@
       else if (mk() >= 2) Sound.play('nope', 0.4);
     }
     if (jumpReq && p.diving) { p.diving = null; } // Jump cancels a dive (and still jumps if you have one left)
+    if (jumpReq && p.rolling && !standUp()) jumpReq = false; // no room to stand up: you stay rolled up
     if (jumpReq) {
       jumpReq = false;
       if (p.onGround || p.coyote > 0) { p.vy = 9.6; p.onGround = false; p.coyote = 0; p.jumps = 1; Sound.play('jump', 0.6, 0.95 + Math.random() * 0.1); Bot.show(me, 'happy', 0.5); }
@@ -339,8 +390,10 @@
     }
     // the Hover button: hold it in the air to float on the head thruster until the thruster bar runs out
     if (!p.onGround && hoverHeld && p.vy < 0.5 && p.hover > 0 && !(p.carry && p.carry.heavy)) { p.vy = Math.max(p.vy, 0); p.hover -= dt; thrust = 0.75; p.hovering = true; } else p.hovering = false;
+    // Glide Sail: hold Jump while falling and the sail opens
+    p.gliding = has('sail') && jumpHeld && !p.onGround && p.vy < -1 && !p.hovering && !p.flying && !p.diving && !p.hang && !p.pull && !p.rolling && !p.wall && !(p.carry && p.carry.heavy);
     // walls: push into one in the air to scramble up it for a moment, then you slide back down it
-    const intoWall = !p.hang && !p.pull && !p.diving && !p.onGround && p.wall && il > 0.3 && (dx * p.wall[0] + dz * p.wall[1]) / Math.max(il, 1e-3) < -0.5 && !(p.carry && p.carry.heavy);
+    const intoWall = !p.hang && !p.pull && !p.diving && !p.rolling && !p.onGround && p.wall && il > 0.3 && (dx * p.wall[0] + dz * p.wall[1]) / Math.max(il, 1e-3) < -0.5 && !(p.carry && p.carry.heavy);
     if (intoWall && !p.hovering && !p.hang && !p.pull) {
       p.climbT = (p.climbT || 0) + dt;
       p.yaw = Math.atan2(-p.wall[0], -p.wall[1]);
@@ -361,7 +414,7 @@
     if (p.dashT > 0) thrust = Math.max(thrust, 0.9);
     p.thrust += (thrust - p.thrust) * Math.min(1, dt * 14);
     if (p.hang || p.pull || p.hovering) { if (p.hang || p.pull) p.vy = 0; else p.vy = Math.max(0, p.vy - 25 * dt); } else if (!p.onGround || p.vy > 0) p.vy -= (p.dashT > 0 ? 8 : p.wallSlide ? 6 : 25) * dt; else p.vy = -2;
-    p.vy = Math.max(p.vy, -30);
+    p.vy = Math.max(p.vy, p.gliding ? -2.4 : -30);
     // warm updrafts (the Windshaft's vents)
     for (const f of W.fans) if (f.zone === zone && (p.x - f.x) ** 2 + (p.z - f.z) ** 2 < f.r * f.r && p.y > f.y0 - 0.5 && p.y < f.y1) { p.vy = Math.min(p.vy + 46 * dt, 8.5); p.hover = Math.max(p.hover, hoverMax() * 0.5); thrust = Math.max(thrust, 0.2); }
     const prevVy = p.vy;
@@ -369,13 +422,16 @@
     if (!pulling) Phys.step(p, dt, zone);
     // steep ground: slide back down
     if (zone === 'out' && p.ground === 'terrain') { const e = 0.3, gx = (W.ground(p.x + e, p.z) - W.ground(p.x - e, p.z)) / (2 * e), gz = (W.ground(p.x, p.z + e) - W.ground(p.x, p.z - e)) / (2 * e), sl = Math.hypot(gx, gz); if (sl > 1.05) { p.vx -= gx / sl * 30 * dt; p.vz -= gz / sl * 30 * dt; p.coyote = 0; if (sl > 1.3) p.onGround = false; } }
+    // Spin Wheel: roll fast enough and you skim across the sea
+    p.skim = false;
+    if (has('wheel') && p.rolling && zone === 'out' && W.water != null && W.ground(p.x, p.z) < W.water && p.y < W.water + 0.05 && p.y > W.water - 1 && Math.hypot(p.vx, p.vz) > 6) { p.y = W.water; if (p.vy < 0) p.vy = 0; p.onGround = true; p.skim = true; if (Math.random() < dt * 8) puff(1, true); }
     if (p.diving === 'air' && p.wall) { p.diving = null; p.vx *= 0.2; p.vz *= 0.2; Sound.play('land', 0.5); Bot.show(me, 'dizzy', 1); }
-    if (p.diving === 'air' && p.onGround) { p.diving = 'slide'; p.slideT = 0.5; Sound.play('land', 0.6); puff(5, true); }
+    if (p.diving === 'air' && p.onGround) { p.diving = null; Sound.play('land', 0.6); puff(5, true); if (!(p.carry && p.carry.heavy)) startRoll(Math.max(10, Math.hypot(p.vx, p.vz))); }
     else if (p.diving === 'slide') { p.slideT -= dt; if (p.slideT <= 0 || !p.onGround) p.diving = null; }
     if (p.onGround && !wasGround) { if (prevVy < -6) { Sound.play('land', clamp(-prevVy / 18, 0.25, 0.9)); puff(3, true); } }
     // footsteps
     const hs = Math.hypot(p.vx, p.vz);
-    if (p.onGround && hs > 1) { stepPhase += dt * hs * 0.55; if (stepPhase > 1) { stepPhase = 0; Sound.play('step', 0.35, 0.9 + Math.random() * 0.2); } }
+    if (p.onGround && hs > 1 && !p.rolling) { stepPhase += dt * hs * 0.55; if (stepPhase > 1) { stepPhase = 0; Sound.play('step', 0.35, 0.9 + Math.random() * 0.2); } }
     // hover sound + flame
     Sound.loop('hover', p.thrust > 0.05 ? 0.3 + p.thrust * 0.5 : 0, 0.9 + p.thrust * 0.3);
     // safe spot for respawns
@@ -389,7 +445,7 @@
     const last = trail[trail.length - 1]; if (!last || Math.hypot(last[0] - p.x, last[2] - p.z) + Math.abs(last[1] - p.y) > 0.45) { trail.push([p.x, p.y, p.z]); if (trail.length > 400) trail.shift(); }
     // place the robot
     me.root.position.set(p.x, p.y, p.z); me.root.rotation.y = p.yaw;
-    Bot.tick(me, dt, { speed: clamp(hs / 7.6, 0, 1), air: !p.onGround, vy: p.vy, hover: thrust > 0.5 && p.dashT <= 0 && p.burst <= 0, climb: p.wallSlide ? 'slide' : p.climbing || p.pull ? 'up' : null, hang: !!p.hang && !p.pull, cheer: !!cut && cut.t < 2.3, dive: p.diving || null, fly: p.flying && hs > 3, dash: p.dashT > 0, carry: !!p.carry, thrust: p.thrust, face: mode === 'talk' ? 'talk' : !p.onGround && p.vy < -14 ? 'wow' : null }, T);
+    Bot.tick(me, dt, { speed: clamp(hs / 7.6, 0, 1), air: !p.onGround, vy: p.vy, hover: thrust > 0.5 && p.dashT <= 0 && p.burst <= 0, climb: p.wallSlide ? 'slide' : p.climbing || p.pull ? 'up' : null, hang: !!p.hang && !p.pull, roll: p.rolling ? Math.hypot(p.vx, p.vz) : 0, rolled: !!p.rolling, cheer: !!cut && cut.t < 2.3, dive: p.diving || null, fly: p.flying && hs > 3, dash: p.dashT > 0, carry: !!p.carry, thrust: p.thrust, face: mode === 'talk' ? 'talk' : !p.onGround && p.vy < -14 ? 'wow' : null }, T);
     headLight.position.set(p.x + Math.sin(p.yaw) * 0.8, p.y + 1.8, p.z + Math.cos(p.yaw) * 0.8);
     if (p.carry) { const c = p.carry.o; c.position.set(p.x + Math.sin(p.yaw) * 0.5, p.y + 0.62, p.z + Math.cos(p.yaw) * 0.5); c.rotation.y = p.yaw; }
   }
@@ -419,13 +475,15 @@
     if (dmz) {
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = V(1, 1, 1), pos = V(), e = new THREE.Euler();
       dmz.list.forEach((d, k) => {
+        if (dropLive[d.i]) { const dd = (d.x - cx) ** 2 + (d.y - cy) ** 2 + (d.z - cz) ** 2; if (dd < (has('coil') ? 50 : 10)) d.pull = true; if (d.pull) { const l = Math.sqrt(dd) || 1, st = Math.min(l, dt * (10 + 30 / (l + 0.5))); d.x += (cx - d.x) / l * st; d.y += (cy - d.y) / l * st; d.z += (cz - d.z) / l * st; } }
         if (dropLive[d.i] && (d.x - cx) ** 2 + (d.y - cy) ** 2 + (d.z - cz) ** 2 < 1.45) { dropLive[d.i] = false; gotB = setBit(gotB, d.i); addFuel(1); Sound.play('drop', 0.42, 0.95 + Math.random() * 0.15); pickT = 0.6; }
-        const live = dropLive[d.i]; e.set(0, T * 2.2 + d.i, 0); q.setFromEuler(e); pos.set(d.x, d.y + Math.sin(T * 2.6 + d.i * 0.7) * 0.12, d.z); sc.setScalar(live ? 1 : 0); m4.compose(pos, q, sc); dmz.im.setMatrixAt(k, m4);
+        const live = dropLive[d.i]; e.set(0, T * 2.2 + d.i, 0); q.setFromEuler(e); pos.set(d.x, d.y + (d.pull ? 0 : Math.sin(T * 2.6 + d.i * 0.7) * 0.12), d.z); sc.setScalar(live ? 1 : 0); m4.compose(pos, q, sc); dmz.im.setMatrixAt(k, m4);
       });
       dmz.im.instanceMatrix.needsUpdate = true;
     }
     if (pickT > 0) { pickT -= dt; if (pickT <= 0) { wst().got = bits.enc(gotB); Bot.setFuel(me, W.drops.filter((d, i) => !dropLive[i]).length / W.drops.length); Save.changed(); } }
     // chips
+    for (const o of scrapObjs) { if (o.d.zone !== zone || S.scrapGot[o.id]) continue; o.g.rotation.y = T * 1.3; o.g.position.y = o.y + Math.sin(T * 2.2 + o.d.x) * 0.1; if ((o.d.x - cx) ** 2 + (o.y - cy) ** 2 + (o.d.z - cz) ** 2 < 1.6) gotScrap(o); }
     for (const o of chipObjs) { if (o.c.zone !== zone || S.chips[o.c.id]) continue; o.g.rotation.y = T * 1.6; o.g.position.y = o.c.y + Math.sin(T * 2) * 0.12; if ((o.c.x - cx) ** 2 + (o.c.y - cy) ** 2 + (o.c.z - cz) ** 2 < 2) gotChip(o.c.id); }
     // cores
     for (const a of WD.AREAS) { const co = coreObjs[a.id]; if (!co || cut || !co.o.visible || co.sp.zone !== zone) continue; co.o.rotation.y = T; co.o.userData.ring.rotation.z = T * 2; co.o.position.y = co.sp.y + Math.sin(T * 2) * 0.15; if ((co.sp.x - cx) ** 2 + (co.sp.y - cy) ** 2 + (co.sp.z - cz) ** 2 < 2.4) gotCore(a); }
@@ -433,6 +491,11 @@
     for (const io of itemObjs) { if (io.gone || io.it.zone !== zone) continue; io.o.userData.glow.material.opacity = 0.3 + Math.sin(T * 3) * 0.15; if (io.it.bag && (io.it.x - cx) ** 2 + (io.it.y + 0.3 - cy) ** 2 + (io.it.z - cz) ** 2 < 2.2) { io.gone = true; io.o.visible = false; const a = WD.AREAS.find(x => x.id === io.it.quest); if (a) { const pr = area(a.id).prog; pr.bag = (pr.bag || 0) + 1; pr.items = pr.items || []; pr.items.push(itemObjs.filter(x => x.it.quest === io.it.quest).indexOf(io)); } Sound.play('pick', 0.8); toast(`${io.it.label || 'Got it'}! (${area(a.id).prog.bag} of ${a.quest.count})`); Save.changed(); hud(); } }
   }
   let pickT = 0;
+  function gotScrap(o) {
+    S.scrapGot[o.id] = true; S.scrap++; o.g.visible = false; Sound.play('gear', 0.8, 1.3); Bot.show(me, 'happy', 1);
+    const left = scrapObjs.filter(x => !S.scrapGot[x.id]).length;
+    toast(`Scrap: ${S.scrap}. ${left ? left + ' more hidden in this world.' : 'That was the last one here!'} Rusk in town trades it for upgrades.`); Save.changed();
+  }
   function gotChip(id) { S.chips[id] = true; Sound.play('chip', 0.9); Bot.show(me, 'love', 2); popup('Face chip found!', `${Bot.FACES[id][0]}. Print it at the Face Machine to wear it.`, Bot.facePic(id, 'happy', 1)); refreshWorldState(); Save.changed(); }
   // grabbing a Fuel Core: it lifts over your head spinning, you cheer, then it drops into your chest with a burst of smoke
   let cut = null;
@@ -462,7 +525,7 @@
   // ---------- doing things: talk, open, go in, pick up, put down, water, follow ----------
   function nearAction() {
     if (mode !== 'play') return null; const cx = p.x, cz = p.z, best = []; const add = (d, label, f) => best.push({ d, label, f });
-    for (const no of npcObjs) { if (no.n.zone !== zone || no.saved || no.follow) continue; const d = Math.hypot(no.B.root.position.x - cx, no.B.root.position.z - cz); if (d < 2.6 && Math.abs(no.B.root.position.y - p.y) < 2) add(d, no.n.lost ? 'Come with me' : no.n.shop ? 'Paint shop' : 'Talk', () => no.n.lost ? follow(no) : no.n.shop ? openPaint() : talkTo(no)); }
+    for (const no of npcObjs) { if (no.n.zone !== zone || no.saved || no.follow) continue; const d = Math.hypot(no.B.root.position.x - cx, no.B.root.position.z - cz); if (d < 2.6 && Math.abs(no.B.root.position.y - p.y) < 2) add(d, no.n.lost ? 'Come with me' : no.n.shop === 'scrap' ? 'Scrap shop' : no.n.shop ? 'Paint shop' : 'Talk', () => no.n.lost ? follow(no) : no.n.shop === 'scrap' ? openScrap() : no.n.shop ? openPaint() : talkTo(no)); }
     for (const dr of W.doors) { if (dr.zone !== zone) continue; const d = Math.hypot(dr.x - cx, dr.z - cz); if (d > 2.8 || Math.abs(dr.y - p.y) > 2.5) continue; if (dr.to === 'out') add(d, 'Go outside', () => { const e = dr.exit; goZone('out', e[0], e[1], e[2], e[3] + PI); }); else { const st = area(dr.area); if (st.open) add(d, 'Go in', () => enterArea(dr.area)); else add(d, `Open: ${dr.cost} fuel`, () => openArea(dr)); } }
     for (const io of itemObjs) { if (io.gone || io.it.bag || io.it.zone !== zone || p.carry) continue; const d = Math.hypot(io.it.x - cx, io.it.z - cz); if (d < 1.8 && Math.abs(io.it.y - p.y) < 1.6) add(d, 'Pick up', () => pickUp(io)); }
     if (p.carry) { add(9, 'Put down', () => dropCarry(false)); }
@@ -487,6 +550,60 @@
     const st = wst(), a = area(dr.area);
     if (st.fuel < dr.cost) { Sound.play('nope', 0.6); toast(`You need ${dr.cost} fuel to open the ${dr.label}. You have ${Math.floor(st.fuel)}.`); Bot.show(me, 'sad', 1.2); return; }
     st.fuel -= dr.cost; a.open = true; Sound.play('unlock', 0.9); Bot.show(me, 'happy', 1.5); toast(`The ${dr.label} is open!`); hudFuel(true); refreshWorldState(); Save.changed();
+  }
+  // ---------- real doors: a frame and two wooden doors on the wall at every way in and out; they swing open as you
+  // come up to one (if the place is open) and you walk straight through ----------
+  let doorObjs = [];
+  function buildDoors() {
+    doorObjs = [];
+    const wood = Kit.mat('woodDark'), leafM = Kit.mat('planks'), brass = Kit.mat('brass'), dark = new THREE.MeshBasicMaterial({ color: 0x080706 });
+    const bx = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    for (const dr of W.doors) {
+      const zg = Kit.zones[dr.zone] && Kit.zones[dr.zone].g; if (!zg) continue;
+      const fx = Math.sin(dr.ry || 0), fz = Math.cos(dr.ry || 0);
+      // find the wall face behind the door spot (step back until we hit something solid at waist height)
+      let back = 0.1; for (let b = 0; b <= 3; b += 0.05) { if (Phys.solidAt(dr.x - fx * b, dr.y + 1, dr.z - fz * b, dr.zone)) { back = b; break; } }
+      const g = new THREE.Group(); g.position.set(dr.x - fx * (back - 0.04), dr.y, dr.z - fz * (back - 0.04)); g.rotation.y = dr.ry || 0; zg.add(g);
+      const W2 = 1.7, H = 2.5;
+      const hole = new THREE.Mesh(new THREE.PlaneGeometry(W2 - 0.1, H - 0.08), dark); hole.position.set(0, (H - 0.08) / 2, 0.005); g.add(hole);
+      for (const sx of [-1, 1]) { const post = bx(0.16, H + 0.1, 0.16, wood); post.position.set(sx * (W2 / 2 + 0.03), (H + 0.1) / 2, 0.06); post.castShadow = true; g.add(post); }
+      const top = bx(W2 + 0.4, 0.2, 0.2, wood); top.position.set(0, H + 0.12, 0.07); top.castShadow = true; g.add(top);
+      const step = bx(W2 + 0.3, 0.08, 0.4, wood); step.position.set(0, 0.04, 0.2); g.add(step);
+      const leaves = [];
+      for (const sx of [-1, 1]) {
+        const hinge = new THREE.Group(); hinge.position.set(sx * (W2 / 2 - 0.05), 0, 0.05); g.add(hinge);
+        const lw = W2 / 2 - 0.06, leaf = bx(lw, H - 0.1, 0.07, leafM); leaf.position.set(-sx * lw / 2, (H - 0.1) / 2, 0); leaf.castShadow = true; hinge.add(leaf);
+        for (const yy of [0.5, 1.6]) { const band = bx(lw - 0.06, 0.08, 0.02, wood); band.position.set(-sx * lw / 2, yy, 0.045); hinge.add(band); }
+        const win = new THREE.Mesh(new THREE.PlaneGeometry(lw * 0.5, 0.42), dark); win.position.set(-sx * lw / 2, 1.95, 0.037); hinge.add(win);
+        const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), brass); knob.position.set(-sx * (lw - 0.1), 1.1, 0.07); hinge.add(knob);
+        leaves.push({ hinge, sx });
+      }
+      doorObjs.push({ dr, g, leaves, open: 0, fx, fz, x: g.position.x, z: g.position.z });
+    }
+  }
+  function stepSail(dt) {
+    if (!me || !me.sail) return; me.sail.visible = has('sail');
+    me.sailOpen += ((p.gliding ? 1 : 0) - me.sailOpen) * Math.min(1, dt * 10);
+    for (const [w, sd] of me.sail.userData.w) { w.rotation.z = sd * ((1 - me.sailOpen) * 1.35 + me.sailOpen * 0.18); w.rotation.y = sd * (1 - me.sailOpen) * 0.3; }
+  }
+  let doorCd = 0, wishX = 0, wishZ = 0;
+  function stepDoors(dt) {
+    doorCd = Math.max(0, doorCd - dt);
+    for (const d of doorObjs) {
+      if (d.dr.zone !== zone) continue;
+      const rx = p.x - d.x, rz = p.z - d.z, along = rx * d.fx + rz * d.fz, side = Math.abs(rx * d.fz - rz * d.fx);
+      const can = d.dr.to === 'out' || area(d.dr.area).open, near = along > -0.5 && along < 3.2 && side < 2.2 && Math.abs(p.y - d.dr.y) < 2;
+      const want = can && near && mode === 'play' ? 1 : 0, was = d.open;
+      d.open += (want - d.open) * Math.min(1, dt * 6);
+      if (was < 0.05 && d.open >= 0.05) Sound.play('door', 0.5);
+      for (const l of d.leaves) l.hinge.rotation.y = l.sx * d.open * 1.75;
+      // walk into an open doorway and you go through
+      const toward = Math.max(-(p.vx * d.fx + p.vz * d.fz), -(wishX * d.fx + wishZ * d.fz) * 3);
+      if (can && d.open > 0.7 && along < 0.85 && side < 0.75 && toward > 1 && doorCd <= 0 && mode === 'play') {
+        doorCd = 1.5;
+        if (d.dr.to === 'out') { const e = d.dr.exit; goZone('out', e[0], e[1], e[2], e[3] + PI); } else enterArea(d.dr.area);
+      }
+    }
   }
   function enterArea(id) {
     const a = WD.AREAS.find(x => x.id === id), zo = Kit.zones[a.zone], s = a.start;
@@ -600,7 +717,7 @@
   $('talk').addEventListener('pointerdown', e => { e.preventDefault(); nextLine(); });
 
   // ---------- panels ----------
-  const panels = ['shipPanel', 'facePanel', 'paintPanel', 'setPanel', 'howPanel'];
+  const panels = ['scrapPanel', 'shipPanel', 'facePanel', 'paintPanel', 'setPanel', 'howPanel'];
   const panelOpen = () => panels.some(id => !$(id).classList.contains('hidden'));
   // a tap that opens a panel must not also press the button that appears under your finger
   let panelT = 0;
@@ -640,6 +757,16 @@
   }
   $('printBtn').onclick = () => { for (const k of Object.keys(S.chips)) if (!S.faces.includes(k)) S.faces.push(k); Sound.play('print', 0.9); Save.changed(); openFaces(); };
   const PAINTS = [['Ember', '#e07a3a'], ['Sea Blue', '#2f74b8'], ['Mint', '#4fb08a'], ['Lemon', '#e8c440'], ['Cherry', '#c8343a'], ['Lilac', '#9a74d0'], ['Snow', '#e8ecef'], ['Graphite', '#3a3e44'], ['Bubblegum', '#e87ab0'], ['Moss', '#6a8a3a'], ['Copper', '#b8703a'], ['Teal', '#2a9aa8']];
+  function openScrap() {
+    const list = $('scrapList'); list.innerHTML = ''; $('scrapHave').textContent = `You have ${S.scrap} scrap.`;
+    for (const u of UPS) {
+      const own = has(u.id), b = document.createElement('button'); b.className = 'paint';
+      b.innerHTML = `<span><b>${u.name}</b><br>${u.text}</span><small>${own ? 'Fitted' : u.cost + ' scrap'}</small>`;
+      b.onclick = () => { if (own) return; if (S.scrap < u.cost) { toast(`That needs ${u.cost} scrap. Find more hidden round the world.`); Sound.play('nope', 0.5); return; } S.scrap -= u.cost; S.ups.push(u.id); Sound.play('upgrade', 0.8); Bot.show(me, 'wow', 1.5); Save.changed(); openScrap(); };
+      list.appendChild(b);
+    }
+    openPanel('scrapPanel');
+  }
   function openPaint() {
     const list = $('paintList'); list.innerHTML = '';
     for (const [name, col] of PAINTS) {
@@ -762,8 +889,9 @@
     // 2 physics steps per frame keeps fast dashes from passing through thin things
     Phys.moveAll(T, p);
     const sub = 2; for (let i = 0; i < sub; i++) stepPlayer(dt / sub);
-    stepCut(dt); stepPickups(dt); stepFollowers(dt); stepNpcs(dt); stepRace(dt); stepPuffs(dt); stepDebris(dt); Kit.tick(T, dt, zone); stepCamera(dt);
+    stepCut(dt); stepDoors(dt); stepSail(dt); stepPickups(dt); stepFollowers(dt); stepNpcs(dt); stepRace(dt); stepPuffs(dt); stepDebris(dt); Kit.tick(T, dt, zone); stepCamera(dt);
     const a = nearAction(); const ab = $('actionBtn'); if (a) { ab.textContent = a.label; ab.classList.remove('hidden'); } else ab.classList.add('hidden');
+    { const lb = p.onGround ? (p.rolling ? 'Stand' : 'Roll') : 'Dive'; const db = $('diveBtn'); if (db.textContent !== lb) db.textContent = lb; }
     $('boostBtn').classList.toggle('hidden', mk() < 2); $('boostBtn').classList.toggle('used', !!p.boosted);
     $('hoverBar').style.width = (clamp(p.hover / hoverMax(), 0, 1) * 100) + '%'; $('hoverBox').classList.toggle('show', !p.onGround && p.hover < hoverMax() - 0.01);
     if (zone === 'out' && W.water != null) Sound.loop('sea', 0.25 * clamp(1 - (Math.hypot(p.x, p.z) < 70 ? 0.6 : 0), 0, 1)); if (zone === 'out' && W.water == null) Sound.loop('wind', 0.25);
@@ -780,7 +908,7 @@
     camera.position.set(p.x - Math.sin(p.yaw) * 7, p.y + 3.5, p.z - Math.cos(p.yaw) * 7);
     mode = 'play'; $('hud').classList.remove('hidden'); $('menu').classList.add('hidden'); hud();
     if (!S.intro) setTimeout(() => toast('Talk to Captain Rivet by the ship.'), 1200);
-    p.hang = p.pull = null; if (cut) { cut.o.scale.setScalar(1); cut = null; }
+    p.hang = p.pull = null; p.rolling = false; p.H = 1.5; if (cut) { cut.o.scale.setScalar(1); cut = null; }
     if (window.HubWarm) HubWarm.run({ renderer, scene, camera });
   }
   $('playBtn').onclick = () => { Sound.start(); startWorld(); };
@@ -795,5 +923,5 @@
   })();
   frame();
   addEventListener('pointerdown', () => Sound.start(), { once: true });
-  if (TEST) window.__t = { p, get S() { return S; }, get W() { return W; }, get WD() { return WD; }, get zone() { return zone; }, set mode(v) { mode = v; }, get mode() { return mode; }, cam, camera, renderer, scene, keys, joy, goZone, enterArea, area, startWorld, refreshWorldState, lagTest, get npcObjs() { return npcObjs; }, get itemObjs() { return itemObjs; }, get plantObjs() { return plantObjs; }, get coreObjs() { return coreObjs; }, get race() { return race; }, startRace, frame: () => { }, applyZone, me: () => me, Phys, travel, openShip, openFaces, openPaint, talkTo, doAction, nearAction, addFuel };
+  if (TEST) window.__t = { p, get S() { return S; }, get W() { return W; }, get WD() { return WD; }, get zone() { return zone; }, set mode(v) { mode = v; }, get mode() { return mode; }, cam, camera, renderer, scene, keys, joy, goZone, enterArea, area, startWorld, refreshWorldState, lagTest, get npcObjs() { return npcObjs; }, get itemObjs() { return itemObjs; }, get plantObjs() { return plantObjs; }, get coreObjs() { return coreObjs; }, get race() { return race; }, startRace, frame: () => { }, applyZone, me: () => me, Phys, travel, openShip, openFaces, openPaint, openScrap, talkTo, doAction, nearAction, addFuel, get scrapObjs() { return scrapObjs; } };
 })();

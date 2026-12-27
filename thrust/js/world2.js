@@ -93,6 +93,8 @@ Worlds.frost = (() => {
     K.npc({ id: 'gust', name: 'Gust', x: wx + 4.5, z: wz + 4, yaw: Math.PI * 0.9, look: { paint: 0x8ab0c8, trim: 0xf0f0f0, head: 'thruster', face: 'ice', hat: 'goggles' } });
 
     // ---------- townsfolk, fun stuff, chips ----------
+    K.npc({ id: 'rusk2', name: 'Rusk', x: -6, z: 63, yaw: 0.8, shop: 'scrap', look: { paint: 0x7a6a58, trim: 0xc89040, head: 'box', face: 'amber', hat: 'beanie', wide: 1.1 } });
+    K.box(0.9, 0.9, 0.9, 'crate', -7.6, ground(-7.6, 62), 62, 0.3);
     K.npc({ id: 'rivet', name: 'Captain Rivet', x: 5, z: 70, yaw: Math.PI, look: { paint: 0x2e4a6e, trim: 0xe8e0c8, head: 'thruster', face: 'sky', hat: 'cap' } });
     K.npc({ id: 'tumble', name: 'Tumble', x: -4, z: 28, yaw: 0.4, look: { paint: 0xd85a8a, trim: 0xffffff, head: 'dome', face: 'rose', hat: 'beanie', s: 0.7 } });
     K.npc({ id: 'sleet', name: 'Coach Sleet', x: 12, z: 16, yaw: -2.6, look: { paint: 0xf0f4f8, trim: 0x3a7ad8, head: 'thruster', face: 'lime', hat: 'scarf' } });
@@ -187,7 +189,7 @@ Worlds.frost = (() => {
     K.box(3.2, 3, 0.3, 'woodDark', -12.4, 0, -6.6); // the berries hide behind a cupboard in the corner
     K.spot('lodgeCore', 3, 1.6, -2);
     K.trail([[-1.4, 1, -8], [-1.4, 6, 0.5]], 1.2, 0, false); K.circle(7, 6.4, 0, 4, 10); K.circle(-6, 1.3, -2, 3, 8);
-    K.door({ id: 'lodgeOut', to: 'out', x: 0, y: 0, z: 9.2, ry: Math.PI, label: 'Outside', exit: [-30, null, 30, 0.6] });
+    K.door({ id: 'lodgeOut', to: 'out', x: 3.5, y: 0, z: 9.2, ry: Math.PI, label: 'Outside', exit: [-30, null, 30, 0.6] });
     K.npc({ id: 'ladleIn', name: 'Chef Ladle', x: -6, z: 7.5, yaw: Math.PI, look: { paint: 0xe8e0d0, trim: 0xc04030, head: 'box', face: 'amber', hat: 'chef', wide: 1.2 } });
     K.light(0xffc890, 1.8, 30, 4, 4, 0); K.light(0xffc890, 1.6, 20, 7, 9.5, 0);
 
@@ -250,7 +252,7 @@ Worlds.frost = (() => {
   const AREAS = [
     { id: 'rink', name: 'Ice Rink', cost: 50, zone: 'rink', quest: { type: 'race', rings: 'rinkRings', rival: 'skate', speed: 5.4 }, core: 'rinkCore', start: [-27, 0.2, 6, Math.PI / 2] },
     { id: 'obs', name: 'Observatory', cost: 100, zone: 'obs', quest: { type: 'beam' }, core: 'obsCore', start: [9, 0.2, 4, -1.9] },
-    { id: 'lodge', name: 'Soup Lodge', cost: 170, zone: 'lodge', quest: { type: 'deliver', bag: true, item: 'ingredient', count: 4, target: 'pot' }, core: 'lodgeCore', start: [0, 0.2, 7.6, Math.PI] },
+    { id: 'lodge', name: 'Soup Lodge', cost: 170, zone: 'lodge', quest: { type: 'deliver', bag: true, item: 'ingredient', count: 4, target: 'pot' }, core: 'lodgeCore', start: [3.5, 0.2, 7.2, Math.PI] },
     { id: 'shaft', name: 'Windshaft', cost: 250, zone: 'shaft', quest: { type: 'reach' }, core: 'shaftCore', start: [0, 0.2, 9, Math.PI] }
   ];
   const SIDE = [
