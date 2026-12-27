@@ -720,7 +720,7 @@ function rayOBB(o,d,B,maxT){
   let a=(-B.h[i]-e)/f,b=(B.h[i]-e)/f;if(a>b){const t=a;a=b;b=t;}t0=Math.max(t0,a);t1=Math.min(t1,b);if(t0>t1)return null;}
  if(B.lp)for(const n of B.lp){const no=dot(n,lo),nd=dot(n,ld);if(Math.abs(nd)<1e-9){if(no>0)return null;continue;}const t=-no/nd;if(nd>0)t1=Math.min(t1,t);else t0=Math.max(t0,t);if(t0>t1)return null;}
  return t0;}
-function boxCorners(B){if(B.sph)return [];if(B.el)return EL_DIRS.map(u=>toWld([u[0]*B.h[0],u[1]*B.h[1],u[2]*B.h[2]],B));const V=B.vtx||[0,1,2,3,4,5,6,7].map(i=>[i&1?1:-1,i&2?1:-1,i&4?1:-1]);return V.map(s=>toWld([s[0]*B.h[0],s[1]*B.h[1],s[2]*B.h[2]],B));}
+function boxCorners(B){if(B.sph)return EL_DIRS.map(u=>add(B.c,mul(u,B.sph)));if(B.el)return EL_DIRS.map(u=>toWld([u[0]*B.h[0],u[1]*B.h[1],u[2]*B.h[2]],B));const V=B.vtx||[0,1,2,3,4,5,6,7].map(i=>[i&1?1:-1,i&2?1:-1,i&4?1:-1]);return V.map(s=>toWld([s[0]*B.h[0],s[1]*B.h[1],s[2]*B.h[2]],B));}
 /* penetration of point p inside shape B: returns {n,depth} (n points out of B) */
 function penOBB(p,B){if(B.el){const l=toLoc(p,B),h=B.h;const u=Math.hypot(l[0]/h[0],l[1]/h[1],l[2]/h[2]);if(u>1)return null;if(u<1e-6)return {n:B.ax[1].slice(),depth:h[1]};
   const nl=norm([l[0]/(h[0]*h[0]),l[1]/(h[1]*h[1]),l[2]/(h[2]*h[2])]);const sp=mul(l,1/u);const depth=Math.max(0,dot(sub(sp,l),nl));return {n:norm(add(add(mul(B.ax[0],nl[0]),mul(B.ax[1],nl[1])),mul(B.ax[2],nl[2]))),depth};}
@@ -733,7 +733,7 @@ function penOBB(p,B){if(B.el){const l=toLoc(p,B),h=B.h;const u=Math.hypot(l[0]/h
 function makeBody(o){/* o: runtime part */const st=o.st;const V=st.Size[0]*st.Size[1]*st.Size[2]*(st.Shape==='Ball'?0.52:1);o.mass=o.massSet||Math.max(0.05,V*(st.Density||0.7)*(o.f.heavy?8:o.f.light?0.15:1));
  const s2=st.Size.map(v=>v*v);o.invI=1/(o.mass*(s2[0]+s2[1]+s2[2])/12);o.R=eulerR(st.Orientation);o.vel=o.vel||[0,0,0];o.w=o.w||[0,0,0];o.sleep=0;}
 function makeDynamic(P){if(!P||P.kind!=='part'||!P.alive)return false;if(!P.dyn||!P.mass){P.dyn=true;makeBody(P);}P.kv=null;P.sleep=0;P.wake=1;if(G&&!G.bodies.includes(P))G.bodies.push(P);P.brad=len(P.st.Size)/2;return true;}
-function bodyShape(o){const st=o.st;if(st.Shape==='Ball'){const h=st.Size.map(v=>Math.max(Math.abs(v)/2,1e-3)),mn=Math.min(...h),mx=Math.max(...h);if(mx-mn>mx*1e-3)return {el:1,c:st.Position,ax:o.R||eulerR(st.Orientation),h};}return st.Shape==='Ball'?{sphere:true,c:st.Position,r:Math.min(...st.Size)/2}:{c:st.Position,ax:o.R||eulerR(st.Orientation),h:st.Size.map(v=>Math.abs(v)/2)};}
+function bodyShape(o){const st=o.st;if(st.Shape==='Ball'){const h=st.Size.map(v=>Math.max(Math.abs(v)/2,1e-3)),mn=Math.min(...h),mx=Math.max(...h);if(mx-mn>mx*1e-3)return {el:1,c:st.Position,ax:o.R||eulerR(st.Orientation),h};}if(st.Shape==='Ball')return {sphere:true,c:st.Position,r:Math.min(...st.Size)/2};const B=obbOfSt(st);B.c=st.Position;B.ax=o.R||B.ax;return B;}
 function applyImpulse(o,J,r){if(!o||!o.dyn)return;o.vel=add(o.vel,mul(J,1/o.mass));o.w=add(o.w,mul(cross(r,J),o.invI));o.sleep=0;}
 function velAt(o,r){if(!o||!o.dyn)return o&&o.kv?o.kv:[0,0,0];return add(o.vel,cross(o.w,r));}
 function resolveContact(a,b,p,n,depth){/* a dynamic, b static or dynamic; n points from b to a */const ra=sub(p,a.st.Position),rb=b&&b.dyn?sub(p,b.st.Position):[0,0,0];
@@ -748,7 +748,7 @@ function resolveContact(a,b,p,n,depth){/* a dynamic, b static or dynamic; n poin
 function modelBody(M,vel){if(!G||!M||!M.root)return;if(M.body)M.body.alive=false;M.rigid=true;M.parts.forEach(Q=>{if(Q.dyn&&!Q.weld){if(Q.R)Q.st.Orientation=R2euler(Q.R);Q.dyn=false;Q.vel=[0,0,0];}});
  const b={mb:true,M,st:M.root.st,dyn:true,alive:true,collide:false,f:{},vel:(vel||[0,0,0]).slice(),w:[0,0,0]};makeBody(b);b.brad=len(M.root.st.Size)/2;b.wake=1;G.bodies.push(b);M.body=b;}
 function collideModelBody(b,others){const M=b.M,R=b.R;let touched=null;
- M.parts.forEach(Q=>{if(!Q.alive||Q.weld||!Q.mOff)return;const A={c:add(b.st.Position,Rapply(R,Q.mOff)),ax:Rmul(R,eulerR(Q.localOri||[0,0,0])),h:Q.st.Size.map(v=>Math.abs(v)/2)};const br=len(Q.st.Size)/2;
+ M.parts.forEach(Q=>{if(!Q.alive||Q.weld||!Q.mOff)return;const A=Object.assign({},obbOfSt(Q.st),{c:add(b.st.Position,Rapply(R,Q.mOff)),ax:Rmul(R,eulerR(Q.localOri||[0,0,0]))});const br=len(Q.st.Size)/2;
   others.forEach(o=>{if(!o.alive||!o.collide||!o.obb)return;if(o.st.Transparency>=1&&o.f&&o.f.nocollide)return;const Bs=o.obb;if(len(sub(A.c,o.st.Position))>br+(o.brad||len(o.st.Size)/2)+0.5)return;
    if(Bs.sph){const q=closestOBB(Bs.c,A);const d=sub(q,Bs.c);const L=len(d);if(L<Bs.sph){const n=L>1e-5?mul(d,1/L):[0,1,0];resolveContact(b,o,q,n,Bs.sph-L);touched=o;}return;}
    boxCorners(A).forEach(p=>{const pe=penOBB(p,Bs);if(pe){resolveContact(b,o,p,pe.n,pe.depth);touched=o;}});
@@ -6903,7 +6903,22 @@ function rayT(D,o,d,maxT){let best=null;for(const t of D.T){const e1=sub(t.b,t.a
 const RD=norm([0.5772,0.5774,0.5775]);
 function inside(D,l){for(let i=0;i<3;i++)if(Math.abs(l[i])>D.h[i]+1e-4)return false;let n=0;for(const t of D.T){const e1=sub(t.b,t.a),e2=sub(t.c,t.a),pv=cross(RD,e2),det=dot(e1,pv);if(Math.abs(det)<1e-12)continue;const inv=1/det,tv=sub(l,t.a),u=dot(tv,pv)*inv;if(u<0||u>1)continue;const qv=cross(tv,e1),v=dot(RD,qv)*inv;if(v<0||u+v>1)continue;if(dot(e2,qv)*inv>1e-7)n++;}return n%2===1;}
 const isM=st=>st&&st.Shape==='Mesh'&&st.Mesh&&st.Mesh.v&&st.Mesh.v.length>3&&st.Mesh.t&&st.Mesh.t.length;
-const _ob=obbOfSt;obbOfSt=function(st){const B=_ob.apply(this,arguments);if(isM(st)){const D=triData(st);if(D&&D.T.length){B.tm=D;B.h=D.h;}}return B;};
+/* every other round or pointed shape (cylinder, cone, gem, emerald cut, crystal, heart) also collides with its real triangles, not a box */
+const GSH={Cylinder:1,Cone:1,Gem:1,EmeraldCut:1,Crystal:1,Heart:1};const GTC=new Map();
+function geoTris(st){const g=GEO[st.Shape],c=g&&g.cpu;if(!c||!c.P||!c.I)return null;const sz=st.Size.map(v=>Math.max(Math.abs(v),1e-3));const k=st.Shape+'|'+sz.join(',');let D=GTC.get(k);if(D)return D;
+ const P=i=>[c.P[i*3]*sz[0],c.P[i*3+1]*sz[1],c.P[i*3+2]*sz[2]],Nn=i=>c.N?[c.N[i*3]/sz[0],c.N[i*3+1]/sz[1],c.N[i*3+2]/sz[2]]:null;const T=[];
+ for(let t=0;t<c.I.length;t+=3){const ia=c.I[t],ib=c.I[t+1],ic=c.I[t+2];let a=P(ia),b=P(ib),cc=P(ic);let n=cross(sub(b,a),sub(cc,a));const L=len(n);if(L<1e-10)continue;n=mul(n,1/L);
+  const na=Nn(ia),nb=Nn(ib),nc=Nn(ic);if(na&&dot(n,add(add(na,nb),nc))<0){[b,cc]=[cc,b];n=mul(n,-1);}
+  T.push({a,b,c:cc,n,lo:[0,1,2].map(i=>Math.min(a[i],b[i],cc[i])),hi:[0,1,2].map(i=>Math.max(a[i],b[i],cc[i]))});}
+ const h=[0,1,2].map(i=>Math.max(1e-3,...T.map(t=>Math.max(Math.abs(t.lo[i]),Math.abs(t.hi[i])))));
+ const seen=new Set(),vtx=[];T.forEach(t=>[t.a,t.b,t.c].forEach(v=>{const key=v.map(x=>x.toFixed(3)).join(',');if(seen.has(key))return;seen.add(key);vtx.push([v[0]/h[0],v[1]/h[1],v[2]/h[2]]);}));
+ D={T,h,vtx};GTC.set(k,D);if(GTC.size>300)GTC.delete(GTC.keys().next().value);return D;}
+const _ob=obbOfSt;obbOfSt=function(st){const B=_ob.apply(this,arguments);if(isM(st)){const D=triData(st);if(D&&D.T.length){B.tm=D;B.h=D.h;}}
+ else if(st&&GSH[st.Shape]){const D=geoTris(st);if(D&&D.T.length){B.tm=D;B.h=D.h;B.vtx=D.vtx;delete B.lp;delete B.excl;}}return B;};
+window.bxGeoTris=geoTris;
+/* touching between parts: real shapes too (a cone only counts as touched where the cone is) */
+const _oh=obbHit;obbHit=function(A,B){if(!A||!B)return false;if(!(A.tm||B.tm||A.el||B.el))return _oh.apply(this,arguments);const box=X=>X.el||X.tm?{c:X.c,ax:X.ax,h:X.h}:X;if(!_oh(box(A),box(B)))return false;
+ return boxCorners(A).some(q=>insideOBB(q,B,0.05))||boxCorners(B).some(q=>insideOBB(q,A,0.05))||insideOBB(A.c,B,0)||insideOBB(B.c,A,0);};
 const _cl=closestOBB;closestOBB=function(p,B){if(!B||!B.tm)return _cl.apply(this,arguments);const l=toLoc(p,B);if(inside(B.tm,l))return p.slice();const r=closest(B.tm,l);return r?toWld(r.q,B):p.slice();};
 const _in=insideOBB;insideOBB=function(p,B,pad){if(!B||!B.tm)return _in.apply(this,arguments);const l=toLoc(p,B);if(inside(B.tm,l))return true;if(!pad)return false;const r=closest(B.tm,l);return !!r&&r.d2<=pad*pad;};
 const _ry=rayOBB;rayOBB=function(o,d,B,maxT){if(!B||!B.tm)return _ry.apply(this,arguments);const lo=toLoc(o,B),ld=[dot(B.ax[0],d),dot(B.ax[1],d),dot(B.ax[2],d)];if(inside(B.tm,lo))return 0;return rayT(B.tm,lo,ld,maxT==null?1e9:maxT);};
@@ -7923,6 +7938,7 @@ const T=[
  '- Name: what the part is called. Code uses names, like `part_1` for Part1.',
  '- Position, Size, Orientation: where it is, how big, which way it turns.',
  '- Shape: Block, Ball, Cylinder, Wedge, CornerWedge, Cone, Truss, Gem, EmeraldCut, Crystal, Heart or Mesh.',
+ '- Every shape is solid and touchable exactly where you see it, even stretched or inside a model: you stand on the tip of a cone, slide off a ball, and a touch only counts when you really touch the shape (Truss is a full box, like in Roblox).',
  '- Color and BrickColor: pick any color, or a Roblox color name.',
  '- Material: Plastic, Neon, Glass, Metal, Wood, Grass, Ice, Lava and more.',
  '- Transparency (0 = solid, 1 = invisible) and Reflectance (shine).',
