@@ -222,15 +222,16 @@ export class ModStore extends DurableObject {
     if (req.method === 'POST' && what === 'send') {
       const modelId = String(b.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40), name = String(b.name || '').trim().slice(0, 60), about = String(b.about || '').trim().slice(0, 500);
       const data = typeof b.data === 'string' ? b.data : '', thumb = typeof b.thumb === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.thumb) && b.thumb.length <= MAX_THUMB ? b.thumb : '';
-      const src = ['buildx', 'mod', 'studio'].includes(b.src) ? b.src : 'buildx';
+      const src = ['buildx', 'mod', 'studio', 'hub'].includes(b.src) ? b.src : 'buildx';
       if (!modelId || !name || !data) return json({ error: 'Give it a name first.' }, 400);
-      if (data.length > MAX_DATA * 2) return json({ error: 'This is too big to send.' }, 400);
+      if (data.length > MAX_DATA * 6) return json({ error: 'This is too big to send.' }, 400);
       // parts = parts (models), things on screen (GUIs) or lines (code); scripts = parts with code
       let parts = 0, scripts = 0, kind = 'model';
       try {
         const d = JSON.parse(data); if (!d) throw 0;
         if (d.kind === 'image') { if (typeof d.image !== 'string' || !/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(d.image)) throw 0; kind = 'image'; parts = 1; }
         else if (d.kind === 'gui') { if (!d.gui || !Array.isArray(d.gui.els)) throw 0; kind = 'gui'; parts = d.gui.els.length; scripts = d.gui.els.filter(e => e && e.code && String(e.code).trim()).length; }
+        else if (d.kind === 'sound') { if (typeof d.sound !== 'string' || !/^data:audio\/(mpeg|mp3|wav|x-wav|wave|ogg|webm|mp4|aac|x-m4a|m4a|flac);base64,[A-Za-z0-9+/=]+$/.test(d.sound)) throw 0; kind = 'sound'; parts = Math.max(1, Math.round(+d.dur || 1)); }
         else if (d.kind === 'code') { if (typeof d.code !== 'string' || !d.code.trim()) throw 0; kind = 'code'; parts = d.code.split('\n').filter(l => l.trim()).length; scripts = 1; }
         else {
           if (!d.spec || !['Model', 'Part'].includes(d.spec.cls)) throw 0;

@@ -8823,7 +8823,8 @@ async function openMusic() {
   if (!MUS.root) {
     const top = h('div', { class: 's3top' }, studioSections('music'), h('div', { class: 'sp' }),
       h('button', { class: 'btn', onclick: () => musicToAnimate(false) }, 'Song to Animate'),
-      h('button', { class: 'btn', onclick: () => musicToAnimate(true) }, 'Loop part to Animate'));
+      h('button', { class: 'btn', onclick: () => musicToAnimate(true) }, 'Loop part to Animate'),
+      h('button', { class: 'btn', onclick: () => musicToAssets() }, 'Song to Assets'));
     const fr = h('iframe', { class: 'musframe', src: '../music/?studio=1', allow: 'autoplay; microphone' });
     MUS.root = h('div', { id: 'smusic' }, top, fr); MUS.frame = fr; document.body.append(MUS.root);
   }
@@ -8842,6 +8843,35 @@ async function musicToAnimate(loop) {
   const m = await addMedia(new File([got.blob], got.name, { type: 'audio/wav' }), got.name);
   closeMusic();
   if (m) { addAudioClip(m); toast('The song is on the timeline'); }
+}
+
+// renders the song as an MP3 and sends it to the hub's Assets (Sounds); once accepted, BuildX can play it with #play_sound
+async function musicToAssets() {
+  const H = (() => { try { return parent !== window && parent.HubModels ? parent.HubModels : null; } catch (e) { return null; } })();
+  if (!H) { toast('Open Studio Prism from UltraNautic Hub to publish a sound'); return; }
+  const w = MUS.frame && MUS.frame.contentWindow; if (!w || !w.runExport || !w.Exp) { toast('Music is still opening'); return; }
+  if (w.songEnd() <= 0) { toast('Add some notes or sounds first'); return; }
+  let name = 'My song', about = '', loop = false;
+  const ni = h('input', { class: 'txt', value: name, maxlength: 60 }); ni.addEventListener('input', () => name = ni.value); ni.addEventListener('keydown', e => e.stopPropagation());
+  const ai = h('textarea', { class: 'txt', rows: 3, maxlength: 500, placeholder: 'What is it? (you can leave this empty)', style: { width: '100%', resize: 'vertical' } }); ai.addEventListener('input', () => about = ai.value); ai.addEventListener('keydown', e => e.stopPropagation());
+  const lp = h('label', { class: 'hint', style: { display: 'flex', gap: '6px', alignItems: 'center' } }, h('input', { type: 'checkbox', onchange: e => loop = e.target.checked }), 'Only the loop part');
+  modal('Song to Assets', h('div', null, row('Name', ni), ai, lp,
+    h('div', { class: 'hint' }, 'It goes to the hub\'s Assets, in Sounds. Outernautica looks at it first. Once accepted, anyone can use it in BuildX with #play_sound = its name.')),
+    [{ l: 'Cancel' }, { l: 'Send to review', pri: 1, onClick: () => { const nm = (name || '').trim().slice(0, 60); if (!nm) { toast('Give it a name first'); return false; } send(nm); } }], { width: 460 });
+  async function send(nm) {
+    const keep = { fmt: w.Exp.fmt, range: w.Exp.range, stems: w.Exp.stems, bits: w.Exp.bits, sr: w.Exp.sr, kbps: w.Exp.kbps }, dl = w.download; let got = null;
+    Object.assign(w.Exp, { fmt: 'mp3', range: loop ? 'loop' : 'song', stems: false, sr: 44100, kbps: 128 });
+    w.download = (blob, name) => { got = { blob, name }; };
+    toast('Making the sound…');
+    try { await w.runExport(); } catch (e) { toast('The sound could not be made'); return; } finally { w.download = dl; Object.assign(w.Exp, keep); }
+    if (!got) return;
+    if (got.blob.size > 6 * 1024 * 1024) { toast('That song is too long to send (over 6 MB). Try the loop part.', 5000); return; }
+    const url = await new Promise(res => { const r = new FileReader(); r.onload = () => res(String(r.result).replace(/^data:[^;,]*/, 'data:audio/mpeg')); r.readAsDataURL(got.blob); });
+    let dur = 0; try { const ctx = new (window.AudioContext || window.webkitAudioContext)(); const b = await ctx.decodeAudioData(await got.blob.arrayBuffer()); dur = b.duration; ctx.close(); } catch (e) { }
+    toast('Sending…');
+    try { toast(await H.send({ id: 'snd_' + nm.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 34), name: nm, about: about.trim(), thumb: '', src: 'studio', data: JSON.stringify({ v: 1, kind: 'sound', sound: url, dur: Math.round(dur * 10) / 10 }) }), 5000); }
+    catch (e) { toast(e.message || 'Could not send it. Try again.', 4500); }
+  }
 }
 
 /* ================= 3D: three ways to show a model (Normal, Low poly, Blocky) ================= */

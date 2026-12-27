@@ -45,6 +45,7 @@ const HubModels = (() => {
     const rec = { key, name: m.name, by: m.by, date: Date.now(), thumb: okPic(m.thumb) ? m.thumb : '', parts: m.parts | 0, hub: true };
     // pictures, GUIs and code have no spec, so Studio Prism and the Toolbox's model lists leave them out
     if (k === 'image') Object.assign(rec, { asset: 'image', data: d.image, tex: d.tex === 'template' ? 'template' : 'side' });
+    else if (k === 'sound') Object.assign(rec, { asset: 'sound', data: d.sound, dur: +d.dur || 0 });
     else if (k === 'gui') Object.assign(rec, { asset: 'gui', gui: d.gui, anims: d.anims || [], els: (d.gui.els || []).length });
     else if (k === 'code') Object.assign(rec, { asset: 'code', code: d.code });
     else rec.spec = d.spec;
@@ -55,10 +56,11 @@ const HubModels = (() => {
   }
 
   // the kind of an asset: model, anim, image, gui or code (older entries have none and are models)
-  function kindOf(m, d) { const k = (m && m.kind) || (d && d.kind) || ''; if (['image', 'gui', 'code', 'anim'].includes(k)) return k; return d && d.spec && d.spec.anims && d.spec.anims.length ? 'anim' : 'model'; }
-  const KINDS = [['image', 'Images and textures'], ['model', 'Models'], ['anim', 'Animated models'], ['gui', 'GUI'], ['code', 'Code']];
-  const KNAME = { image: 'picture', model: 'model', anim: 'animated model', gui: 'GUI', code: 'code' };
-  const sizeOf = m => { const k = kindOf(m); return k === 'image' ? 'Picture' : k === 'gui' ? count(m.parts, 'thing on screen', 'things on screen') : k === 'code' ? count(m.parts, 'line', 'lines') : count(m.parts, 'part', 'parts'); };
+  function kindOf(m, d) { const k = (m && m.kind) || (d && d.kind) || ''; if (['image', 'sound', 'gui', 'code', 'anim'].includes(k)) return k; return d && d.spec && d.spec.anims && d.spec.anims.length ? 'anim' : 'model'; }
+  const KINDS = [['image', 'Images and textures'], ['sound', 'Sounds'], ['model', 'Models'], ['anim', 'Animated models'], ['gui', 'GUI'], ['code', 'Code']];
+  const KNAME = { sound: 'sound', image: 'picture', model: 'model', anim: 'animated model', gui: 'GUI', code: 'code' };
+  const mmss = n => Math.floor((n | 0) / 60) + ':' + String((n | 0) % 60).padStart(2, '0');
+  const sizeOf = m => { const k = kindOf(m); return k === 'sound' ? 'Sound, ' + mmss(m.parts) : k === 'image' ? 'Picture' : k === 'gui' ? count(m.parts, 'thing on screen', 'things on screen') : k === 'code' ? count(m.parts, 'line', 'lines') : count(m.parts, 'part', 'parts'); };
 
   // BuildX and Studio Prism call these (they run inside the hub, on the same site)
   async function send(m) {
@@ -69,25 +71,31 @@ const HubModels = (() => {
   const mine = () => call('mine', null, true).then(j => j.sent || []);
 
   const count = (n, one, many) => ((n | 0) >= 1000 ? (Math.round((n | 0) / 100) / 10) + 'k' : (n | 0)) + ' ' + ((n | 0) === 1 ? one : many);
-  const SRC = { buildx: 'BuildX', mod: 'Mod editor', studio: 'Studio Prism' };
-  const tile = m => `<button class="gmTile" data-model="${esc(m.id)}"><div class="im">${okPic(m.thumb) ? `<img src="${esc(m.thumb)}" alt="">` : kindOf(m) === 'code' ? '<b class="mdHash">#</b>' : ''}${Date.now() - m.at < 7 * 86400000 ? '<span>NEW</span>' : ''}</div><b>${esc(m.name)}</b><i>by ${esc(m.by)} · ${sizeOf(m)}${m.likes ? ' · ' + count(m.likes, 'like', 'likes') : ''}</i></button>`;
+  const SRC = { buildx: 'BuildX', mod: 'Mod editor', studio: 'Studio Prism', hub: 'the hub' };
+  const WAVE = '<svg class="mdWave" viewBox="0 0 64 32"><path d="M2 16h4M10 10v12M16 4v24M22 12v8M28 7v18M34 13v6M40 5v22M46 10v12M52 14v4M58 16h4"/></svg>';
+  const tile = m => `<button class="gmTile" data-model="${esc(m.id)}"><div class="im">${okPic(m.thumb) ? `<img src="${esc(m.thumb)}" alt="">` : kindOf(m) === 'code' ? '<b class="mdHash">#</b>' : kindOf(m) === 'sound' ? WAVE : ''}${Date.now() - m.at < 7 * 86400000 ? '<span>NEW</span>' : ''}</div><b>${esc(m.name)}</b><i>by ${esc(m.by)} · ${sizeOf(m)}${m.likes ? ' · ' + count(m.likes, 'like', 'likes') : ''}</i></button>`;
 
   // ---------- the Models page ----------
   let sort = 'new', q = '', sec = 'model';
   async function page() {
     const el = $('p-models'); if (!el) return;
     el.innerHTML = `<div class="hmHead"><h3>Assets</h3></div>
-      <p class="note" style="margin:0 0 10px">Pictures, models, animated models, GUIs and code made by players. Tap one to see it, like it, comment, or use it in BuildX, the mod editor or Studio Prism.</p>
+      <p class="note" style="margin:0 0 10px">Pictures, sounds, models, animated models, GUIs and code made by players. Tap one to see it, like it, comment, or use it in BuildX, the mod editor or Studio Prism.</p>
       <div class="seg mdSecs" id="mdSec">${KINDS.map(([k, t]) => `<button data-sec="${k}" class="${sec === k ? 'on' : ''}">${t}</button>`).join('')}</div>
-      <details class="mdHow"><summary>How to add your own pictures, models, GUIs and code</summary>
+      <div class="mdAdd"><button class="pri" data-up="image">Add a picture</button><button class="pri" data-up="sound">Add a sound</button></div>
+      <div id="mdUp"></div>
+      <details class="mdHow"><summary>How to add your own pictures, sounds, models, GUIs and code</summary>
         <p><b>Models and animated models:</b> in BuildX or the mod editor, pick your model in the Explorer (group parts into a model first), then tap <b>Publish model</b> in Properties. A model whose parts have part animations (like a door that opens) keeps them and goes in Animated models. In Studio Prism, tap <b>Send</b> in 3D Model, then <b>Assets</b>.</p>
+        <p><b>Pictures and sounds from your phone:</b> tap <b>Add a picture</b> or <b>Add a sound</b> above.</p>
+        <p><b>Sounds from Studio Prism:</b> in Music, tap <b>Song to Assets</b>.</p>
         <p><b>Images and textures:</b> pick a part that has a picture or texture, then tap <b>Publish picture</b> in Properties.</p>
         <p><b>GUI:</b> in the Explorer's GUI tab, tap <b>Publish</b> next to the GUI.</p>
         <p><b>Code:</b> pick a part, model or script with code, then tap <b>Publish code</b> in Properties.</p>
         <p>Outernautica looks at everything first. When it is accepted, everyone can find it here.</p></details>
       <div class="mdTools"><input id="mdQ" type="search" placeholder="Search" value="${esc(q)}"><div class="seg" id="mdSort">${[['new', 'Newest'], ['likes', 'Most liked'], ['uses', 'Most used']].map(([k, t]) => `<button data-sort="${k}" class="${sort === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
       <div class="gmGrid" id="mdAll"><p class="note">Loading…</p></div>`;
-    el.onclick = e => { const t = e.target.closest('[data-model],[data-sort],[data-sec]'); if (!t) return; if (t.dataset.model) return show(t.dataset.model);
+    el.onclick = e => { const t = e.target.closest('[data-model],[data-sort],[data-sec],[data-up]'); if (!t) return; if (t.dataset.model) return show(t.dataset.model);
+      if (t.dataset.up) return upload(t.dataset.up);
       if (t.dataset.sec) { sec = t.dataset.sec; el.querySelectorAll('#mdSec button').forEach(b => b.classList.toggle('on', b.dataset.sec === sec)); return grid(); }
       sort = t.dataset.sort; el.querySelectorAll('#mdSort button').forEach(b => b.classList.toggle('on', b.dataset.sort === sort)); grid(); };
     $('mdQ').oninput = () => { q = $('mdQ').value; grid(); };
@@ -99,6 +107,54 @@ const HubModels = (() => {
     const L = list.filter(m => kindOf(m) === sec).filter(m => !w || (m.name + ' ' + m.by + ' ' + (m.about || '')).toLowerCase().includes(w)).sort((a, b) => sort === 'likes' ? (b.likes | 0) - (a.likes | 0) || b.at - a.at : sort === 'uses' ? (b.uses | 0) - (a.uses | 0) || b.at - a.at : b.at - a.at);
     const here = list.filter(m => kindOf(m) === sec).length;
     box.innerHTML = L.length ? L.map(tile).join('') : `<p class="note">${here ? 'Nothing matches that search.' : 'Nothing here yet. Be the first to publish one!'}</p>`;
+  }
+
+  // ---------- add a picture or a sound straight from this phone ----------
+  function upload(kind) {
+    if (!account()) { if (window.HubAccount) HubAccount.needSignIn(); return; }
+    const f = document.createElement('input'); f.type = 'file'; f.accept = kind === 'image' ? 'image/*' : 'audio/*';
+    f.onchange = () => { const file = f.files[0]; if (file) (kind === 'image' ? upPic : upSound)(file); };
+    f.click();
+  }
+  const readURL = file => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(file); });
+  const loadImg = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('That file is not a picture.')); im.src = src; });
+  async function upPic(file) {
+    let im; try { im = await loadImg(await readURL(file)); } catch (e) { upSay(e.message); return; }
+    const k = Math.min(1, 1024 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    const png = /png|gif|webp/i.test(file.type), image = c.toDataURL(png ? 'image/png' : 'image/jpeg', 0.9);
+    const t = document.createElement('canvas'); t.width = t.height = 320; const tk = Math.max(320 / im.width, 320 / im.height), g = t.getContext('2d'); g.fillStyle = '#0b1a2e'; g.fillRect(0, 0, 320, 320); g.drawImage(im, (320 - im.width * tk) / 2, (320 - im.height * tk) / 2, im.width * tk, im.height * tk);
+    upForm('image', file.name, `<img src="${image}" alt="" class="mdUpPic">`, { image }, t.toDataURL('image/jpeg', 0.85));
+  }
+  async function upSound(file) {
+    if (file.size > 6 * 1024 * 1024) { upSay('That sound is too big. Up to 6 MB works; MP3 keeps it small.'); return; }
+    let url; try { url = await readURL(file); } catch (e) { upSay('That file could not be read.'); return; }
+    if (!/^data:audio\//.test(url)) url = url.replace(/^data:[^;,]*/, 'data:audio/mpeg');
+    const dur = await new Promise(res => { const a = new Audio(); a.preload = 'metadata'; a.onloadedmetadata = () => res(isFinite(a.duration) ? a.duration : 0); a.onerror = () => res(-1); a.src = url; setTimeout(() => res(0), 8000); });
+    if (dur < 0) { upSay('That file is not a sound this phone can play.'); return; }
+    upForm('sound', file.name, `<audio controls src="${url}" style="width:100%"></audio>`, { sound: url, dur: Math.round(dur * 10) / 10 }, '');
+  }
+  function upSay(t) { const b = $('mdUp'); if (b) b.innerHTML = `<p class="note">${esc(t)}</p>`; }
+  function upForm(kind, fname, preview, payload, thumb) {
+    const b = $('mdUp'); if (!b) return;
+    b.innerHTML = `<div class="mdUpBox"><b>${kind === 'image' ? 'Add a picture' : 'Add a sound'}</b>${preview}
+      ${kind === 'image' ? `<div class="seg" id="mdUpTex"><button data-t="side" class="on">Picture (on every side)</button><button data-t="template">Texture (wraps the part)</button></div>` : ''}
+      <input id="mdUpName" maxlength="60" placeholder="Name"><textarea id="mdUpAbout" rows="2" maxlength="500" placeholder="What is it? (you can leave this empty)"></textarea>
+      <p class="note" id="mdUpErr" style="display:none"></p>
+      <div class="bar"><button id="mdUpNo">Cancel</button><button class="pri" id="mdUpGo">Send to review</button></div></div>`;
+    $('mdUpName').value = fname.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim().slice(0, 60);
+    let tex = 'side';
+    b.querySelectorAll('#mdUpTex button').forEach(x => x.onclick = () => { tex = x.dataset.t; b.querySelectorAll('#mdUpTex button').forEach(y => y.classList.toggle('on', y === x)); });
+    $('mdUpNo').onclick = () => { b.innerHTML = ''; };
+    $('mdUpGo').onclick = async () => {
+      const name = $('mdUpName').value.trim(), e = $('mdUpErr'); if (!name) { e.textContent = 'Give it a name first.'; e.style.display = ''; return; }
+      const go = $('mdUpGo'); go.disabled = true; go.textContent = 'Sending…';
+      try {
+        const data = JSON.stringify(Object.assign({ v: 1, kind }, payload, kind === 'image' ? { tex } : {}));
+        const id = 'up_' + kind + '_' + Date.now().toString(36);
+        const j = await call('send', { id, name, about: $('mdUpAbout').value.trim(), data, thumb, src: 'hub' });
+        b.innerHTML = `<p class="note">Sent! Outernautica will look at "${esc(name)}". If it is accepted, everyone can find it in ${kind === 'image' ? 'Images and textures' : 'Sounds'}.</p>`;
+      } catch (er) { go.disabled = false; go.textContent = 'Send to review'; e.textContent = er.message; e.style.display = ''; }
+    };
   }
 
   // ---------- a model's own page (also used by Outernautica to look at a request) ----------
@@ -153,10 +209,11 @@ const HubModels = (() => {
     const body = !full ? '<p class="note">Loading…</p>' : !D ? `<p class="note">${esc((T && T.dataError) || 'This could not be read.')}</p>`
       : isM ? (S ? tree(S, 0) + (S.anims && S.anims.length ? `<div class="mdNode"><div class="mdRow"><span class="mdK">Animations</span><b>${S.anims.map(a => esc(a.name)).join(', ')}</b></div></div>` : '') : '<p class="note">The parts could not be read.</p>')
       : K === 'gui' ? ((D.gui && D.gui.els) || []).map(e => `<div class="mdNode"><div class="mdRow"><span class="mdK">${esc(e.type || 'Thing')}</span><b>${esc(e.name || '')}</b>${e.text ? `<span class="mdK">${esc(String(e.text).slice(0, 60))}</span>` : ''}</div>${e.code && String(e.code).trim() ? `<pre class="mdCode">${esc(String(e.code).slice(0, 4000))}</pre>` : ''}</div>`).join('')
+      : K === 'sound' ? (typeof D.sound === 'string' && /^data:audio\//.test(D.sound) ? `<audio controls preload="metadata" src="${esc(D.sound)}" style="width:100%"></audio><p class="note">Use it in BuildX with <b>#play_sound = ${esc(m.name)}</b></p>` : '<p class="note">This sound could not be read.</p>')
       : K === 'code' ? `<pre class="mdCode">${esc(String(D.code || '').slice(0, 20000))}</pre>`
       : `<p class="note">${D.tex === 'template' ? 'A texture: it wraps the whole part.' : 'A picture: it goes on every side of a part.'}</p>`;
-    const head = { model: 'Parts', anim: 'Parts', gui: 'Things on screen', code: 'Code', image: 'About it' }[K];
-    $('mdOvB').innerHTML = `<div class="mdView" id="mdView">${big ? `<img src="${big}" alt="" style="object-fit:contain">` : okPic(m.thumb) ? `<img src="${esc(m.thumb)}" alt="">` : K === 'code' ? '<b class="mdHash">#</b>' : ''}</div>
+    const head = { model: 'Parts', anim: 'Parts', gui: 'Things on screen', code: 'Code', image: 'About it', sound: 'Listen' }[K];
+    $('mdOvB').innerHTML = `<div class="mdView" id="mdView">${big ? `<img src="${big}" alt="" style="object-fit:contain">` : okPic(m.thumb) ? `<img src="${esc(m.thumb)}" alt="">` : K === 'code' ? '<b class="mdHash">#</b>' : K === 'sound' ? WAVE : ''}</div>
       <div class="mdTop"><div class="t"><h2>${esc(m.name)}</h2><button class="gmBy" data-uid="${esc(m.uid || '')}">by ${esc(m.by)}</button>
         <div class="gmNums">${nums}</div>
         <div class="bar">${m.req ? `<button class="pri" data-acc="${esc(m.rid)}">Accept</button><button data-dec="${esc(m.rid)}">Decline</button>`
@@ -180,7 +237,9 @@ const HubModels = (() => {
     if (!cur) return;
     const m = cur; err('');
     if (t.dataset.uid) { if (window.HubChat && t.dataset.uid) HubChat.profile(t.dataset.uid); return; }
-    if (t.dataset.use) { if (!data) return; try { history.back(); await use(m, data, t.dataset.use); } catch (er) { show2(er.message); } return; }
+    if (t.dataset.use) { if (!data) return;
+      // close this page first and wait for it: opening the app while the back step is still going made the hub close the app again at once
+      try { await new Promise(r => { let done = false; const go = () => { if (!done) { done = true; removeEventListener('popstate', go); setTimeout(r, 30); } }; addEventListener('popstate', go); history.back(); setTimeout(go, 700); }); await use(m, data, t.dataset.use); } catch (er) { show2(er.message); } return; }
     if (t.dataset.acc || t.dataset.dec) {
       t.disabled = true;
       try { await call(t.dataset.acc ? 'accept' : 'decline', { rid: m.rid }); dispatchEvent(new Event('hubfeedback')); toast2(t.dataset.acc ? '"' + m.name + '" is in Assets now.' : '"' + m.name + '" was declined.'); list = null; history.back(); }
