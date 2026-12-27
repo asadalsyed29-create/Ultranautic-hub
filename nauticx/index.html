@@ -1068,7 +1068,7 @@ TB('ghost','walk through walls (seconds)','#ghost = 5s',(c,h,a)=>{h.ghost=parseT
 TB('forcefield','spawn-style forcefield','#forcefield = 10s',(c,h,a)=>{h.ff=parseTime(a||'10');});
 TB('win','the player wins (on touch: #if = toucher = touch = win = toucher)','#win',(c,h)=>{if(h.kind==='player'&&!G.won){G.won=true;G.wins=(G.wins||0)+1;showTitle('🏆 YOU WIN!',4);sfx('win');fireAll('on_win',null,h);confettiAt(h.pos);}});
 TB('lose','the player loses (on touch: #if = toucher = touch = lose = toucher)','#lose',(c,h)=>{if(h.kind==='player'){showTitle('❌ YOU LOSE',3);killHumanoid(h);}});
-TB('checkpoint','respawn here','#checkpoint',(c,h)=>{const p=c.P.kind==='part'?add(c.P.st.Position,[0,c.P.st.Size[1]/2+0.05,0]):h.pos.slice();if(!h.checkpoint||len(sub(h.checkpoint,p))>0.5){h.checkpoint=p;if(h.kind==='player'){toastMsg('🚩 Checkpoint!');sfx('ding');}}});
+TB('checkpoint','respawn here (add = quiet for no Checkpoint! message)','#checkpoint',(c,h,a)=>{const p=c.P.kind==='part'?add(c.P.st.Position,[0,c.P.st.Size[1]/2+0.05,0]):h.pos.slice();if(!h.checkpoint||len(sub(h.checkpoint,p))>0.5){h.checkpoint=p;const quiet=/^(quiet|silent|no_message)$/i.test(String(a||'').trim())||!!(c.P&&c.P.o&&c.P.o.props&&c.P.o.props.CheckpointQuiet);if(h.kind==='player'&&!quiet){toastMsg('🚩 Checkpoint!');sfx('ding');}}});
 TB('coin','collect a coin (+N coins)','#coin = 1',(c,h,a)=>{h.stats.coins=(h.stats.coins||0)+num(a,1);sfx('coin');if(c.P.kind==='part'&&!c.targeted){c.P.alive=false;}fireAll('on_score',null,h);});
 TB('coins','give coins','#coins = 10',(c,h,a)=>{h.stats.coins=(h.stats.coins||0)+num(a,10);sfx('coin');});
 TB('gem','collect a gem','#gem = 1',(c,h,a)=>{h.stats.gems=(h.stats.gems||0)+num(a,1);sfx('coin');if(c.P.kind==='part'&&!c.targeted)c.P.alive=false;});
@@ -7953,7 +7953,7 @@ const T=[
  '- The angle box: how far Rotate jumps (free, 5, 15, 45, 90 degrees).',
  '- Part: adds a new part. Pick its shape from the list: Block, Ball, Cylinder, Wedge, CornerWedge, Cone or Truss.',
  '- Copy, Delete, Rename and picking many parts are buttons at the top of the Explorer (Duplicate, Delete, Rename, More, Select multiple). Group into a model joins the picked parts into one model. Right-click (or long-press) a part for the same and more: Ungroup, Anchor / Unanchor, Edit code, Move to Storage.',
- '- To put a part (or a model) in a model: long-press it in the Explorer (right-click on a computer) and tap Put in a model…, then pick the model. To take it out again, long-press it and tap Move out of model (it goes one step up). Pick many first to move several at once.',
+ '- To put a part (or a model) in a model: in the Explorer, hold the ≡ at the end of its row and drag it onto the model. To take it out, drag it onto an empty spot in the Explorer (or onto something outside the model). You can also pick it and choose the model under In model in Properties (None takes it out), or long-press it for Put in a model… and Move out of model. Pick many first to move several at once.',
  '- Anchored and CanCollide are in Properties. Anchored parts stay in the air, unanchored parts fall when you play. Turn CanCollide off to let players walk through it.',
  '- Teleport: while it is on, tap a teleporter part to jump to where it sends you.',
  '- Undo and Redo.']],
@@ -7990,6 +7990,7 @@ const T=[
 ['Toolbox',[
  'The Toolbox has ready-made code. Drag one onto a part, or select a part and tap it.',
  '- Touch: kill brick, damage, heal, bounce pad, speed boost, freeze trap, checkpoint, win pad, coin, falling step, teleport pad.',
+ '- Checkpoints show "Checkpoint!" with a ding when you reach them. To make one quiet, pick it and turn off Checkpoint message in Properties (or write #checkpoint = quiet).',
  '- Click: things that happen when a part is clicked or tapped.',
  '- Moving: spinning, moving and patrolling parts.',
  '- Zones: areas that do something while you are inside.',
@@ -9201,6 +9202,51 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
       m.style.maxHeight=(innerHeight-20)+'px';m.style.overflowY='auto';m.style.top=Math.max(10,Math.min(parseFloat(m.style.top)||10,innerHeight-Math.min(models.length+2,14)*34-10))+'px';
       m.querySelectorAll('[data-pm]').forEach(d=>d.onclick=e=>{e.stopPropagation();m.style.display='none';m.style.maxHeight='';m.style.overflowY='';if(d.dataset.pm!=='x')putIn(byId(+d.dataset.pm));});});
     m.style.top=Math.max(4,Math.min(parseFloat(m.style.top)||0,innerHeight-m.children.length*34-10))+'px';};
+})();
+</script>
+<script>
+/* Properties: a part whose code has #checkpoint gets a "Checkpoint message" switch (on = shows "Checkpoint!" and dings when you reach it) */
+(function(){
+  const _rp=refreshProps;refreshProps=function(){_rp.apply(this,arguments);const pp=$('props');const o=typeof sel[0]==='number'?byId(sel[0]):null;
+    if(!pp||!o||sel.length>1||!o.props||!/(^|[\s#=:])checkpoint(\s*$|\s*[=:\n])/im.test(String(o.code||'')))return;
+    const w=document.createElement('div');w.innerHTML=propRow('Checkpoint message','<input type="checkbox" id="pcpmsg"'+(o.props.CheckpointQuiet?'':' checked')+'>')+'<div class="hint">On: players see "Checkpoint!" and hear a ding when they reach it. Off: it saves their spot quietly.</div>';
+    pp.appendChild(w);w.querySelector('#pcpmsg').onchange=e=>{if(e.target.checked)delete o.props.CheckpointQuiet;else o.props.CheckpointQuiet=true;commit();};};
+})();
+</script>
+<script>
+/* Explorer drag and drop: hold the ≡ at the end of a row and drag it onto a model to put it in, or onto an empty
+   spot / a thing outside the model to take it out. Properties also has "In model" to pick it from a list. */
+(function(){
+  const css=document.createElement('style');css.textContent='.erdrag{float:right;padding:0 8px;margin:-3px -6px -3px 6px;line-height:24px;color:var(--mu,#8a93a3);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}.er.dropin{outline:2px solid #3d8bff;outline-offset:-2px;background:rgba(61,139,255,.18)}#explorer.dropout{outline:2px dashed #3d8bff;outline-offset:-3px}#erghost{position:fixed;z-index:9999;pointer-events:none;background:#2a4f86;color:#fff;font:600 13px system-ui,sans-serif;padding:5px 9px;opacity:.92;white-space:nowrap}';document.head.appendChild(css);
+  const isM=o=>o&&(o.cls==='Model'||o.cls==='Folder');
+  const rootOf=o=>{while(o&&typeof o.parent==='number')o=byId(o.parent);return o?o.parent:'Workspace';};
+  function moveTo(L,dest){const moved=L.filter(o=>{if(typeof dest==='number'&&(o.id===dest||descendants(o.id).some(d=>d.id===dest)))return false;return o.parent!==dest;});
+    if(!moved.length)return 0;moved.forEach(o=>o.parent=dest);if(typeof dest==='number')expanded[dest]=true;commit();refreshAll();return moved.length;}
+  let drag=null;
+  function target(x,y){const el=document.elementFromPoint(x,y);const ex=$('explorer');if(!el||!ex||!ex.contains(el))return null;const r=el.closest('.er[data-id]');
+    if(!r)return {out:true};const t=byId(+r.dataset.id);if(!t)return {out:true};if(drag.ids.includes(t.id))return null;return {row:r,t};}
+  function show(tg){document.querySelectorAll('.er.dropin').forEach(r=>r.classList.remove('dropin'));const ex=$('explorer');ex.classList.remove('dropout');if(!tg)return;
+    if(tg.out){ex.classList.add('dropout');return;}if(isM(tg.t))tg.row.classList.add('dropin');else{const p=byId(tg.t.parent);const pr=p?ex.querySelector('.er[data-id="'+p.id+'"]'):null;if(pr)pr.classList.add('dropin');else ex.classList.add('dropout');}}
+  function start(e,id){if(G&&!G.inEdit)return;e.preventDefault();e.stopPropagation();const o=byId(id);if(!o)return;
+    const ids=sel.includes(id)?sel.filter(x=>typeof x==='number'&&byId(x)):[id];
+    const gh=document.createElement('div');gh.id='erghost';gh.textContent=ids.length>1?ids.length+' things':o.name;document.body.appendChild(gh);
+    drag={ids,gh,pid:e.pointerId,tg:null,root:rootOf(o)};try{e.target.setPointerCapture(e.pointerId);}catch(er){}mv(e);}
+  function mv(e){if(!drag)return;drag.gh.style.left=(e.clientX+14)+'px';drag.gh.style.top=(e.clientY-12)+'px';drag.tg=target(e.clientX,e.clientY);show(drag.tg);
+    const ex=$('explorer'),r=ex.getBoundingClientRect();if(e.clientY<r.top+30)ex.scrollTop-=8;else if(e.clientY>r.bottom-30)ex.scrollTop+=8;}
+  function end(e){if(!drag)return;const d=drag;drag=null;d.gh.remove();show(null);const tg=d.tg;if(!tg)return;const L=d.ids.map(byId).filter(Boolean);let dest,name;
+    if(tg.out){dest=d.root;name=null;}else if(isM(tg.t)){dest=tg.t.id;name=tg.t.name;}else{dest=tg.t.parent;const p=byId(dest);name=p?p.name:null;}
+    const n=moveTo(L,dest);if(n)toastEd(name?(n>1?'Put '+n+' things in '+name:'Put '+L[0].name+' in '+name):(n>1?'Took '+n+' things out of their model':'Took '+L[0].name+' out of the model'));}
+  addEventListener('pointermove',mv,{passive:true});addEventListener('pointerup',end);addEventListener('pointercancel',()=>{if(drag){drag.gh.remove();show(null);drag=null;}});
+  const _re=refreshExplorer;refreshExplorer=function(){_re.apply(this,arguments);if(exTab!=='World'&&exTab!=='Storage')return;
+    $('explorer').querySelectorAll('.er[data-id]').forEach(r=>{const id=+r.dataset.id;if(!byId(id))return;const h=document.createElement('span');h.className='erdrag';h.textContent='≡';h.title='Drag onto a model to put it in. Drag onto an empty spot to take it out';
+      h.addEventListener('pointerdown',e=>start(e,id));h.addEventListener('click',e=>e.stopPropagation());h.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();});r.appendChild(h);});};
+  // Properties: In model
+  const _rp=refreshProps;refreshProps=function(){_rp.apply(this,arguments);const pp=$('props');const o=typeof sel[0]==='number'?byId(sel[0]):null;if(!pp||!o||o.parent==null||(G&&!G.inEdit))return;
+    const L=sel.map(byId).filter(x=>x&&x.parent!=null);const bad=new Set();L.forEach(x=>{bad.add(x.id);descendants(x.id).forEach(d=>bad.add(d.id));});
+    const models=S.items.filter(x=>x.cls==='Model'&&!bad.has(x.id));if(!models.length&&typeof o.parent!=='number')return;
+    const esc6=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);const cur=typeof o.parent==='number'?o.parent:'';
+    const w=document.createElement('div');w.innerHTML=propRow('In model','<select id="pinmodel"><option value=""'+(cur===''?' selected':'')+'>None (on its own)</option>'+models.map(m=>'<option value="'+m.id+'"'+(m.id===cur?' selected':'')+'>'+esc6(m.name)+'</option>').join('')+'</select>');
+    pp.insertBefore(w,pp.children[1]||null);w.querySelector('#pinmodel').onchange=e=>{const v=e.target.value;const dest=v===''?rootOf(o):+v;const n=moveTo(L,dest);if(n)toastEd(v===''?'Took it out of the model':'Put it in '+byId(+v).name);};};
 })();
 </script>
 </body></html>
