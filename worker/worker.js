@@ -102,6 +102,12 @@ export class ModStore extends DurableObject {
     this.sql.exec(`CREATE INDEX IF NOT EXISTS mcomments_mid ON mcomments (mid, at)`);
     // Assets (was Browse Models): each entry has a kind: model, anim (a model with part animations), image, gui or code
     for (const t of ['mreqs', 'models']) if (!this.rows(`PRAGMA table_info(${t})`).some(c => c.name === 'kind')) this.sql.exec(`ALTER TABLE ${t} ADD COLUMN kind TEXT DEFAULT 'model'`);
+    // models sent before kinds existed: the ones with part animations are animated models (checked once)
+    if (!this.rows(`SELECT v FROM meta WHERE k = 'kinds1'`).length) {
+      for (const r of this.rows(`SELECT id FROM models WHERE kind IS NULL OR kind = 'model'`)) if (this.animData(this.getData('m:' + r.id))) this.sql.exec(`UPDATE models SET kind = 'anim' WHERE id = ?`, r.id);
+      for (const r of this.rows(`SELECT rid FROM mreqs WHERE status = 'wait' AND (kind IS NULL OR kind = 'model')`)) if (this.animData(this.getData('mr:' + r.rid))) this.sql.exec(`UPDATE mreqs SET kind = 'anim' WHERE rid = ?`, r.rid);
+      this.sql.exec(`INSERT OR REPLACE INTO meta VALUES ('kinds1', '1')`);
+    }
     // one test request, made once, so Outernautica can try accepting a mod
     // (bump SEED to send the test request again)
     const SEED = 'seeded2';
@@ -113,6 +119,7 @@ export class ModStore extends DurableObject {
     this.last = new Map();
   }
   rows(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
+  animData(data) { try { const d = JSON.parse(data); return !!(d && d.spec && Array.isArray(d.spec.anims) && d.spec.anims.length); } catch (e) { return false; } }
   // a player banned from the hub (worker/social.js keeps the bans) can't send mods or games, like or comment
   async banned(uid) { try { return await this.env.SOCIAL.get(this.env.SOCIAL.idFromName('social')).isBanned(uid); } catch (e) { return false; } }
   // kept here for SocialStore's one-time friend-chat rescue (2026-12-18); only callable from the Worker's own code
@@ -276,6 +283,7 @@ export class ModStore extends DurableObject {
       if (what === 'accept') {
         // one entry per model: a newer version replaces it and keeps its uses
         const mid = 'm_' + r.uid.slice(0, 10) + '_' + r.model_id, had = this.rows(`SELECT uses FROM models WHERE id = ?`, mid)[0];
+        if ((!r.kind || r.kind === 'model') && this.animData(this.getData('mr:' + r.rid))) r.kind = 'anim';
         this.sql.exec(`INSERT OR REPLACE INTO models (id, uid, by, name, about, thumb, parts, scripts, src, at, uses, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, mid, r.uid, r.by, r.name, r.about, r.thumb, r.parts, r.scripts, r.src, Date.now(), had ? had.uses : 0, r.kind || 'model');
         this.moveData('mr:' + r.rid, 'm:' + mid);
         this.sql.exec(`UPDATE mreqs SET status = 'yes', thumb = '' WHERE rid = ?`, r.rid);
