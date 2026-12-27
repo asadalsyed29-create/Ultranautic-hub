@@ -178,7 +178,7 @@ const HubFeedback = (() => {
       <div class="fbWait">
         <button data-go="mods"><b>${w.mods}</b><span>Mod request${w.mods === 1 ? '' : 's'}</span></button>
         <button data-go="games"><b>${w.games}</b><span>Game request${w.games === 1 ? '' : 's'}</span></button>
-        <button data-go="models"><b>${w.models}</b><span>Model request${w.models === 1 ? '' : 's'}</span></button>
+        <button data-go="models"><b>${w.models}</b><span>Asset request${w.models === 1 ? '' : 's'}</span></button>
         <button data-go="chat"><b>Chat</b><span>Your messages</span></button>
       </div><div id="fbModReq" class="apps"${modsOpen ? '' : ' style="display:none"'}></div><div id="fbModelReq"${modelsOpen ? '' : ' style="display:none"'}></div>` + seg('fbF', F, filter) + (L.length ? L.map(x => x.chat ? chatCard(x) : x.appeal ? appealCard(x) : card(x)).join('') : '<p class="note">Nothing here.</p>');
     // mod requests open right here in the Inbox

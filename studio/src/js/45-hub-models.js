@@ -77,15 +77,15 @@ function s3AddHubModel(rec) {
   s3Render();
   toast('Added ' + rec.name + ': ' + out.length + ' part' + (out.length === 1 ? '' : 's') + ', each with its name and code', 4000);
 }
-// File > Add a model from Browse Models: the models you took in the hub
+// File > Add a model from Assets: the models you took in the hub
 async function s3HubModelPicker() {
   let L = []; try { L = (await hubmShelf()).filter(r => r.spec).sort((a, b) => b.date - a.date); } catch (e) { }
-  const body = h('div', null, h('div', { class: 'hint' }, 'Models you saved in BuildX or the mod editor, took from Browse Models in the hub, or sent from here to BuildX. Tap one to add it.'));
+  const body = h('div', null, h('div', { class: 'hint' }, 'Models you saved in BuildX or the mod editor, took from Assets in the hub, or sent from here to BuildX. Tap one to add it.'));
   if (!L.length) body.append(h('div', { class: 'hint' }, 'No models yet. Open the hub\'s Models tab and pick a model, or save one in BuildX\'s Explorer > Models.'));
   let m_;
   for (const r of L) body.append(h('div', { class: 'opt', style: { display: 'flex', alignItems: 'center', gap: '10px' }, onclick: () => { m_.close(); s3AddHubModel(r); } },
     r.thumb ? h('img', { src: r.thumb, alt: '', style: { width: '48px', height: '48px', objectFit: 'cover', flex: 'none' } }) : h('span', { style: { width: '48px', height: '48px', flex: 'none', background: '#222' } }),
-    h('span', null, h('b', null, r.name), h('div', { class: 'hint', style: { margin: 0 } }, (r.mine ? 'Saved by you, ' : r.hub ? 'From Browse Models, ' : 'Sent from Studio Prism, ') + (r.by ? 'by ' + r.by + ', ' : '') + (r.parts | 0) + ' parts'))));
+    h('span', null, h('b', null, r.name), h('div', { class: 'hint', style: { margin: 0 } }, (r.mine ? 'Saved by you, ' : r.hub ? 'From Assets in the hub, ' : 'Sent from Studio Prism, ') + (r.by ? 'by ' + r.by + ', ' : '') + (r.parts | 0) + ' parts'))));
   m_ = modal('Model storage', body, [{ l: 'Close' }], { width: 460 });
 }
 // Object panel: which models the part is in, and its Hashline code (it runs when the part is in a BuildX game)
@@ -113,7 +113,7 @@ async function s3PublishModel() {
   const ni = h('input', { class: 'txt', value: name, maxlength: 60 }); ni.addEventListener('input', () => name = ni.value); ni.addEventListener('keydown', e => e.stopPropagation());
   const ai = h('textarea', { class: 'txt', rows: 3, maxlength: 500, placeholder: 'What is it? (you can leave this empty)', style: { width: '100%', resize: 'vertical' } }); ai.addEventListener('input', () => about = ai.value); ai.addEventListener('keydown', e => e.stopPropagation());
   const sizeEl = h('div', { class: 'hint' }), showSize = () => { const s = nxmSize(U); sizeEl.textContent = s ? 'Size in BuildX: ' + s.join(' x ') + ' studs' : ''; }; showSize();
-  modal('Publish to Browse Models', h('div', null, row('Name', ni), ai, rangeRow('Studs per unit', { min: 1, max: 20, step: .5, value: U, dec: 1, onInput: v => { U = v; showSize(); } }), sizeEl,
+  modal('Publish to Assets', h('div', null, row('Name', ni), ai, rangeRow('Studs per unit', { min: 1, max: 20, step: .5, value: U, dec: 1, onInput: v => { U = v; showSize(); } }), sizeEl,
     h('div', { class: 'hint' }, 'Outernautica looks at it first. If it is accepted, everyone can find it in the hub\'s Models tab, like it, comment, and use it in BuildX, the mod editor and Studio Prism. Every part keeps its name and code.')),
     [{ l: 'Cancel' }, { l: 'Send to review', pri: 1, onClick: () => {
       const nm = (name || '').trim().slice(0, 60); if (!nm) { toast('Give your model a name first'); return false; }
@@ -132,10 +132,10 @@ async function s3PublishModel() {
 }
 s3FileMenu = (orig => function (anchor) {
   orig.apply(this, arguments); const list = $('.phmenu', curPop && curPop.el || document); if (!list) return;
-  list.prepend(h('div', { class: 'opt', onclick: () => { closePop(); s3PublishModel(); } }, 'Publish to Browse Models'));
+  list.prepend(h('div', { class: 'opt', onclick: () => { closePop(); s3PublishModel(); } }, 'Publish to Assets'));
   list.prepend(h('div', { class: 'opt', onclick: () => { closePop(); s3HubModelPicker(); } }, 'Model storage (add a saved model)'));
 })(s3FileMenu);
-s3SendMenu = (orig => function () { orig.apply(this, arguments); const g = [...$$('.modal .ebigs')].pop(); if (!g) return; g.append(h('button', { class: 'ebig', onclick: () => { const bg = g.closest('.modal-bg'); if (bg) bg.remove(); s3PublishModel(); } }, h('span', { html: icon('cube3') }), h('b', null, 'Browse Models'), h('small', null, 'Publish it in the hub for everyone'))); })(s3SendMenu);
+s3SendMenu = (orig => function () { orig.apply(this, arguments); const g = [...$$('.modal .ebigs')].pop(); if (!g) return; g.append(h('button', { class: 'ebig', onclick: () => { const bg = g.closest('.modal-bg'); if (bg) bg.remove(); s3PublishModel(); } }, h('span', { html: icon('cube3') }), h('b', null, 'Assets'), h('small', null, 'Publish it in the hub for everyone'))); })(s3SendMenu);
 
 // the hub opens studio/?s3=model or ?s3=anim, and says which model to add (sessionStorage 'hub-add-model')
 (function hubModelFromLink() {

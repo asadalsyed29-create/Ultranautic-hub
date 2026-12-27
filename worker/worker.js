@@ -100,6 +100,8 @@ export class ModStore extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS mlikes (mid TEXT, uid TEXT, at INTEGER, PRIMARY KEY (mid, uid)) WITHOUT ROWID`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS mcomments (cid TEXT PRIMARY KEY, mid TEXT, uid TEXT, by TEXT, text TEXT, at INTEGER)`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS mcomments_mid ON mcomments (mid, at)`);
+    // Assets (was Browse Models): each entry has a kind: model, anim (a model with part animations), image, gui or code
+    for (const t of ['mreqs', 'models']) if (!this.rows(`PRAGMA table_info(${t})`).some(c => c.name === 'kind')) this.sql.exec(`ALTER TABLE ${t} ADD COLUMN kind TEXT DEFAULT 'model'`);
     // one test request, made once, so Outernautica can try accepting a mod
     // (bump SEED to send the test request again)
     const SEED = 'seeded2';
@@ -197,9 +199,9 @@ export class ModStore extends DurableObject {
 
   // everything about Browse Models: /api/mods/models/...
   async models(req, u, path, b, uid, by, owner) {
-    const [, what, id] = path, G = 'id, uid, by, name, about, thumb, parts, scripts, src, at, uses';
+    const [, what, id] = path, G = 'id, uid, by, name, about, thumb, parts, scripts, src, at, uses, kind';
     const LC = `(SELECT COUNT(*) FROM mlikes WHERE mid = models.id) AS likes, (SELECT COUNT(*) FROM mcomments WHERE mid = models.id) AS comments`;
-    const gone = () => json({ error: 'That model is not in Browse Models any more.' }, 404);
+    const gone = () => json({ error: 'That is not in Assets any more.' }, 404);
     if (req.method === 'GET' && !what) return json({ models: this.rows(`SELECT ${G}, ${LC} FROM models ORDER BY at DESC`) });
     if (req.method === 'GET' && what === 'talk' && id) {
       if (!this.rows(`SELECT 1 FROM models WHERE id = ?`, id).length) return gone();
@@ -214,17 +216,25 @@ export class ModStore extends DurableObject {
       const modelId = String(b.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40), name = String(b.name || '').trim().slice(0, 60), about = String(b.about || '').trim().slice(0, 500);
       const data = typeof b.data === 'string' ? b.data : '', thumb = typeof b.thumb === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.thumb) && b.thumb.length <= MAX_THUMB ? b.thumb : '';
       const src = ['buildx', 'mod', 'studio'].includes(b.src) ? b.src : 'buildx';
-      if (!modelId || !name || !data) return json({ error: 'Give your model a name first.' }, 400);
-      let parts = 0, scripts = 0;
+      if (!modelId || !name || !data) return json({ error: 'Give it a name first.' }, 400);
+      if (data.length > MAX_DATA * 2) return json({ error: 'This is too big to send.' }, 400);
+      // parts = parts (models), things on screen (GUIs) or lines (code); scripts = parts with code
+      let parts = 0, scripts = 0, kind = 'model';
       try {
-        const d = JSON.parse(data); if (!d || !d.spec || !['Model', 'Part'].includes(d.spec.cls)) throw 0;
-        const walk = (o, depth) => { if (!o || depth > 40) throw 0; if (o.code && String(o.code).trim()) scripts++; if (o.cls === 'Model') (o.parts || []).forEach(k => walk(k, depth + 1)); else parts++; };
-        walk(d.spec, 0);
-      } catch (e) { return json({ error: 'This model could not be read.' }, 400); }
-      if (!parts) return json({ error: 'This model has no parts.' }, 400);
+        const d = JSON.parse(data); if (!d) throw 0;
+        if (d.kind === 'image') { if (typeof d.image !== 'string' || !/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(d.image)) throw 0; kind = 'image'; parts = 1; }
+        else if (d.kind === 'gui') { if (!d.gui || !Array.isArray(d.gui.els)) throw 0; kind = 'gui'; parts = d.gui.els.length; scripts = d.gui.els.filter(e => e && e.code && String(e.code).trim()).length; }
+        else if (d.kind === 'code') { if (typeof d.code !== 'string' || !d.code.trim()) throw 0; kind = 'code'; parts = d.code.split('\n').filter(l => l.trim()).length; scripts = 1; }
+        else {
+          if (!d.spec || !['Model', 'Part'].includes(d.spec.cls)) throw 0;
+          const walk = (o, depth) => { if (!o || depth > 40) throw 0; if (o.code && String(o.code).trim()) scripts++; if (o.cls === 'Model') (o.parts || []).forEach(k => walk(k, depth + 1)); else parts++; };
+          walk(d.spec, 0); if (Array.isArray(d.spec.anims) && d.spec.anims.length) kind = 'anim';
+        }
+      } catch (e) { return json({ error: 'This could not be read.' }, 400); }
+      if (!parts) return json({ error: kind === 'gui' ? 'This GUI is empty.' : 'This model has no parts.' }, 400);
       const old = this.rows(`SELECT rid FROM mreqs WHERE uid = ? AND model_id = ? AND status = 'wait'`, uid, modelId)[0];
       const rid = old ? old.rid : 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-      this.sql.exec(`INSERT OR REPLACE INTO mreqs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'wait')`, rid, uid, by, modelId, name, about, thumb, parts, scripts, src, Date.now());
+      this.sql.exec(`INSERT OR REPLACE INTO mreqs (rid, uid, by, model_id, name, about, thumb, parts, scripts, src, at, status, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'wait', ?)`, rid, uid, by, modelId, name, about, thumb, parts, scripts, src, Date.now(), kind);
       this.putData('mr:' + rid, data);
       return json({ ok: true, rid, again: !!old });
     }
@@ -253,20 +263,20 @@ export class ModStore extends DurableObject {
     if (req.method === 'POST' && what === 'remove') {
       const mid = String(b.id || ''), m = this.rows(`SELECT uid FROM models WHERE id = ?`, mid)[0];
       if (!m) return json({ ok: true });
-      if (!owner && m.uid !== uid) return json({ error: 'Only the maker or Outernautica can take this model down.' }, 403);
+      if (!owner && m.uid !== uid) return json({ error: 'Only the maker or Outernautica can take this down.' }, 403);
       this.sql.exec(`DELETE FROM models WHERE id = ?`, mid); this.sql.exec(`DELETE FROM gdata WHERE k = ?`, 'm:' + mid); this.sql.exec(`DELETE FROM mlikes WHERE mid = ?`, mid); this.sql.exec(`DELETE FROM mcomments WHERE mid = ?`, mid);
       return json({ ok: true });
     }
     if (!owner) return json({ error: 'Only Outernautica can do that.' }, 403);
-    if (req.method === 'GET' && what === 'requests' && !id) return json({ requests: this.rows(`SELECT rid, uid, by, model_id, name, about, thumb, parts, scripts, src, at FROM mreqs WHERE status = 'wait' ORDER BY at`) });
-    if (req.method === 'GET' && what === 'requests') { const r = this.rows(`SELECT rid, uid, by, name, about, thumb, parts, scripts, src, at FROM mreqs WHERE rid = ?`, id)[0]; return r ? json(Object.assign(r, { data: this.getData('mr:' + id) })) : json({ error: 'That request is gone.' }, 404); }
+    if (req.method === 'GET' && what === 'requests' && !id) return json({ requests: this.rows(`SELECT rid, uid, by, model_id, name, about, thumb, parts, scripts, src, at, kind FROM mreqs WHERE status = 'wait' ORDER BY at`) });
+    if (req.method === 'GET' && what === 'requests') { const r = this.rows(`SELECT rid, uid, by, name, about, thumb, parts, scripts, src, at, kind FROM mreqs WHERE rid = ?`, id)[0]; return r ? json(Object.assign(r, { data: this.getData('mr:' + id) })) : json({ error: 'That request is gone.' }, 404); }
     if (req.method === 'POST' && (what === 'accept' || what === 'decline')) {
       const r = this.rows(`SELECT * FROM mreqs WHERE rid = ? AND status = 'wait'`, String(b.rid || ''))[0];
       if (!r) return json({ error: 'That request is gone.' }, 404);
       if (what === 'accept') {
         // one entry per model: a newer version replaces it and keeps its uses
         const mid = 'm_' + r.uid.slice(0, 10) + '_' + r.model_id, had = this.rows(`SELECT uses FROM models WHERE id = ?`, mid)[0];
-        this.sql.exec(`INSERT OR REPLACE INTO models VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, mid, r.uid, r.by, r.name, r.about, r.thumb, r.parts, r.scripts, r.src, Date.now(), had ? had.uses : 0);
+        this.sql.exec(`INSERT OR REPLACE INTO models (id, uid, by, name, about, thumb, parts, scripts, src, at, uses, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, mid, r.uid, r.by, r.name, r.about, r.thumb, r.parts, r.scripts, r.src, Date.now(), had ? had.uses : 0, r.kind || 'model');
         this.moveData('mr:' + r.rid, 'm:' + mid);
         this.sql.exec(`UPDATE mreqs SET status = 'yes', thumb = '' WHERE rid = ?`, r.rid);
         return json({ ok: true, id: mid });

@@ -1,4 +1,5 @@
-// Browse Models: models that players publish from BuildX, the mod editor or Studio Prism.
+// Assets (was Browse Models): things players publish from BuildX, the mod editor or Studio Prism, in sections:
+// Images and textures, Models, Animated models (models with part animations), GUI and Code.
 // A model waits in Outernautica's Inbox until it is accepted; then everyone can see it here, like it, comment on it,
 // and use it in BuildX, the mod editor, or Studio Prism's 3D Model and 3D Animate. A model keeps its real parts,
 // their names and their code. Kept by the hub's Cloudflare Worker at /api/mods/models/ (worker/worker.js, ModStore).
@@ -40,46 +41,64 @@ const HubModels = (() => {
   // put the model on the shelf, then open the app; the app adds it to what you are making (sessionStorage 'hub-add-model')
   async function use(m, data, app) {
     let d; try { d = JSON.parse(data); } catch (e) { throw new Error('This model could not be read.'); }
-    const key = (m.rid ? 'hubreq:' : 'hub:') + (m.rid || m.id);
-    await shelfPut({ key, name: m.name, by: m.by, date: Date.now(), thumb: okPic(m.thumb) ? m.thumb : '', parts: m.parts | 0, spec: d.spec, hub: true });
+    const key = (m.rid ? 'hubreq:' : 'hub:') + (m.rid || m.id), k = kindOf(m, d);
+    const rec = { key, name: m.name, by: m.by, date: Date.now(), thumb: okPic(m.thumb) ? m.thumb : '', parts: m.parts | 0, hub: true };
+    // pictures, GUIs and code have no spec, so Studio Prism and the Toolbox's model lists leave them out
+    if (k === 'image') Object.assign(rec, { asset: 'image', data: d.image, tex: d.tex === 'template' ? 'template' : 'side' });
+    else if (k === 'gui') Object.assign(rec, { asset: 'gui', gui: d.gui, anims: d.anims || [], els: (d.gui.els || []).length });
+    else if (k === 'code') Object.assign(rec, { asset: 'code', code: d.code });
+    else rec.spec = d.spec;
+    await shelfPut(rec);
     if (!m.rid) call('use', { id: m.id }).catch(() => { });
     try { sessionStorage.setItem('hub-add-model', key); } catch (e) { }
     openApp(APPS[app].url);
   }
 
+  // the kind of an asset: model, anim, image, gui or code (older entries have none and are models)
+  function kindOf(m, d) { const k = (m && m.kind) || (d && d.kind) || ''; if (['image', 'gui', 'code', 'anim'].includes(k)) return k; return d && d.spec && d.spec.anims && d.spec.anims.length ? 'anim' : 'model'; }
+  const KINDS = [['image', 'Images and textures'], ['model', 'Models'], ['anim', 'Animated models'], ['gui', 'GUI'], ['code', 'Code']];
+  const KNAME = { image: 'picture', model: 'model', anim: 'animated model', gui: 'GUI', code: 'code' };
+  const sizeOf = m => { const k = kindOf(m); return k === 'image' ? 'Picture' : k === 'gui' ? count(m.parts, 'thing on screen', 'things on screen') : k === 'code' ? count(m.parts, 'line', 'lines') : count(m.parts, 'part', 'parts'); };
+
   // BuildX and Studio Prism call these (they run inside the hub, on the same site)
   async function send(m) {
     if (!account()) throw new Error('Sign in to the hub first.');
     const j = await call('send', { id: m.id, name: m.name, about: m.about || '', data: m.data, thumb: m.thumb || '', src: m.src });
-    return j.again ? 'Sent again. The newer version replaces the one waiting for review.' : 'Sent! Outernautica will look at it. If it is accepted, everyone can find it in Browse Models.';
+    return j.again ? 'Sent again. The newer version replaces the one waiting for review.' : 'Sent! Outernautica will look at it. If it is accepted, everyone can find it in Assets in the hub.';
   }
   const mine = () => call('mine', null, true).then(j => j.sent || []);
 
   const count = (n, one, many) => ((n | 0) >= 1000 ? (Math.round((n | 0) / 100) / 10) + 'k' : (n | 0)) + ' ' + ((n | 0) === 1 ? one : many);
   const SRC = { buildx: 'BuildX', mod: 'Mod editor', studio: 'Studio Prism' };
-  const tile = m => `<button class="gmTile" data-model="${esc(m.id)}"><div class="im">${okPic(m.thumb) ? `<img src="${esc(m.thumb)}" alt="">` : ''}${Date.now() - m.at < 7 * 86400000 ? '<span>NEW</span>' : ''}</div><b>${esc(m.name)}</b><i>by ${esc(m.by)} · ${count(m.parts, 'part', 'parts')}${m.likes ? ' · ' + count(m.likes, 'like', 'likes') : ''}</i></button>`;
+  const tile = m => `<button class="gmTile" data-model="${esc(m.id)}"><div class="im">${okPic(m.thumb) ? `<img src="${esc(m.thumb)}" alt="">` : kindOf(m) === 'code' ? '<b class="mdHash">#</b>' : ''}${Date.now() - m.at < 7 * 86400000 ? '<span>NEW</span>' : ''}</div><b>${esc(m.name)}</b><i>by ${esc(m.by)} · ${sizeOf(m)}${m.likes ? ' · ' + count(m.likes, 'like', 'likes') : ''}</i></button>`;
 
   // ---------- the Models page ----------
-  let sort = 'new', q = '';
+  let sort = 'new', q = '', sec = 'model';
   async function page() {
     const el = $('p-models'); if (!el) return;
-    el.innerHTML = `<div class="hmHead"><h3>Browse Models</h3></div>
-      <p class="note" style="margin:0 0 10px">Models made by players. Tap one to see its parts, like it, comment, or use it in BuildX, the mod editor or Studio Prism.</p>
-      <details class="mdHow"><summary>How to publish your own model</summary>
-        <p><b>BuildX or the mod editor:</b> pick your model in the Explorer (group parts into a model first), then tap <b>Publish model</b> in Properties.</p>
-        <p><b>Studio Prism:</b> in 3D Model, tap <b>Send</b>, then <b>Browse Models</b>.</p>
-        <p>Outernautica looks at every model first. When it is accepted, everyone can find it here.</p></details>
-      <div class="mdTools"><input id="mdQ" type="search" placeholder="Search models" value="${esc(q)}"><div class="seg" id="mdSort">${[['new', 'Newest'], ['likes', 'Most liked'], ['uses', 'Most used']].map(([k, t]) => `<button data-sort="${k}" class="${sort === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
+    el.innerHTML = `<div class="hmHead"><h3>Assets</h3></div>
+      <p class="note" style="margin:0 0 10px">Pictures, models, animated models, GUIs and code made by players. Tap one to see it, like it, comment, or use it in BuildX, the mod editor or Studio Prism.</p>
+      <div class="seg mdSecs" id="mdSec">${KINDS.map(([k, t]) => `<button data-sec="${k}" class="${sec === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <details class="mdHow"><summary>How to publish your own</summary>
+        <p><b>Models and animated models:</b> in BuildX or the mod editor, pick your model in the Explorer (group parts into a model first), then tap <b>Publish model</b> in Properties. A model whose parts have part animations (like a door that opens) keeps them and goes in Animated models. In Studio Prism, tap <b>Send</b> in 3D Model, then <b>Assets</b>.</p>
+        <p><b>Images and textures:</b> pick a part that has a picture or texture, then tap <b>Publish picture</b> in Properties.</p>
+        <p><b>GUI:</b> in the Explorer's GUI tab, tap <b>Publish</b> next to the GUI.</p>
+        <p><b>Code:</b> pick a part, model or script with code, then tap <b>Publish code</b> in Properties.</p>
+        <p>Outernautica looks at everything first. When it is accepted, everyone can find it here.</p></details>
+      <div class="mdTools"><input id="mdQ" type="search" placeholder="Search" value="${esc(q)}"><div class="seg" id="mdSort">${[['new', 'Newest'], ['likes', 'Most liked'], ['uses', 'Most used']].map(([k, t]) => `<button data-sort="${k}" class="${sort === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
       <div class="gmGrid" id="mdAll"><p class="note">Loading…</p></div>`;
-    el.onclick = e => { const t = e.target.closest('[data-model],[data-sort]'); if (!t) return; if (t.dataset.model) return show(t.dataset.model); sort = t.dataset.sort; el.querySelectorAll('#mdSort button').forEach(b => b.classList.toggle('on', b.dataset.sort === sort)); grid(); };
+    el.onclick = e => { const t = e.target.closest('[data-model],[data-sort],[data-sec]'); if (!t) return; if (t.dataset.model) return show(t.dataset.model);
+      if (t.dataset.sec) { sec = t.dataset.sec; el.querySelectorAll('#mdSec button').forEach(b => b.classList.toggle('on', b.dataset.sec === sec)); return grid(); }
+      sort = t.dataset.sort; el.querySelectorAll('#mdSort button').forEach(b => b.classList.toggle('on', b.dataset.sort === sort)); grid(); };
     $('mdQ').oninput = () => { q = $('mdQ').value; grid(); };
     try { await all(true); grid(); } catch (e) { $('mdAll').innerHTML = `<p class="note">${esc(e.message)}</p>`; }
   }
   function grid() {
     const box = $('mdAll'); if (!box || !list) return;
     const w = q.trim().toLowerCase();
-    const L = list.filter(m => !w || (m.name + ' ' + m.by + ' ' + (m.about || '')).toLowerCase().includes(w)).sort((a, b) => sort === 'likes' ? (b.likes | 0) - (a.likes | 0) || b.at - a.at : sort === 'uses' ? (b.uses | 0) - (a.uses | 0) || b.at - a.at : b.at - a.at);
-    box.innerHTML = L.length ? L.map(tile).join('') : `<p class="note">${list.length ? 'No models match that search.' : 'No models yet. Be the first to publish one!'}</p>`;
+    const L = list.filter(m => kindOf(m) === sec).filter(m => !w || (m.name + ' ' + m.by + ' ' + (m.about || '')).toLowerCase().includes(w)).sort((a, b) => sort === 'likes' ? (b.likes | 0) - (a.likes | 0) || b.at - a.at : sort === 'uses' ? (b.uses | 0) - (a.uses | 0) || b.at - a.at : b.at - a.at);
+    const here = list.filter(m => kindOf(m) === sec).length;
+    box.innerHTML = L.length ? L.map(tile).join('') : `<p class="note">${here ? 'Nothing matches that search.' : 'Nothing here yet. Be the first to publish one!'}</p>`;
   }
 
   // ---------- a model's own page (also used by Outernautica to look at a request) ----------
@@ -100,7 +119,7 @@ const HubModels = (() => {
     open();
     let L = []; try { L = await all(); } catch (e) { }
     let m = L.find(x => x.id === id); if (!m) { try { L = await all(true); } catch (e) { } m = L.find(x => x.id === id); }
-    if (!m) { $('mdOvB').innerHTML = '<p class="note">That model is not in Browse Models any more.</p>'; return; }
+    if (!m) { $('mdOvB').innerHTML = '<p class="note">That is not in Assets any more.</p>'; return; }
     cur = m; paint();
     const [one, t] = await Promise.all([call('one/' + encodeURIComponent(id)).catch(e => ({ error: e.message })), call('talk/' + encodeURIComponent(id), null, !!account()).catch(e => ({ likes: m.likes | 0, liked: false, comments: [], error: e.message }))]);
     if (cur !== m) return;
@@ -113,6 +132,7 @@ const HubModels = (() => {
     cur = Object.assign(r, { req: true }); data = r.data; paint(true); mount3d();
   }
   function spec() { try { return JSON.parse(data).spec; } catch (e) { return null; } }
+  function dat() { try { return JSON.parse(data); } catch (e) { return null; } }
   // the model's parts, names and code, as a tree
   function tree(o, depth) {
     if (!o || depth > 40) return '';
@@ -122,14 +142,21 @@ const HubModels = (() => {
     return `<div class="mdNode"><div class="mdRow"><i class="mdSw" style="background:${col}"></i><b>${esc(o.name)}</b><span class="mdK">${esc(p.Shape || 'Block')}${p.Material ? ', ' + esc(p.Material) : ''}</span></div>${code}</div>`;
   }
   function paint(full) {
-    const m = cur, me = account(), T = talk, S = full ? spec() : null;
+    const m = cur, me = account(), T = talk, D = full ? dat() : null, S = D ? D.spec : null, K = kindOf(m, D), isM = K === 'model' || K === 'anim';
     $('mdOvT').textContent = m.name;
     const C = T ? T.comments : null, n = T ? T.likes : m.likes | 0;
     const canDel = c => me && (c.uid === me.uid || m.uid === me.uid || owner());
-    const useBar = data ? `<div class="hmHead"><h3>Use it in</h3></div><div class="mdUse">${Object.keys(APPS).map(k => `<button class="${k === 'buildx' ? 'pri' : ''}" data-use="${k}">${k === 'buildx' ? 'BuildX' : k === 'mod' ? 'Mod editor' : k === 'model3d' ? 'Studio Prism 3D Model' : 'Studio Prism 3D Animate'}</button>`).join('')}</div>` : '';
-    const nums = m.req ? `${count(m.parts, 'part', 'parts')} · ${count(m.scripts, 'part with code', 'parts with code')} · from ${SRC[m.src] || 'BuildX'}`
-      : `${count(m.parts, 'part', 'parts')} · ${count(m.uses, 'use', 'uses')} · <span>${count(n, 'like', 'likes')}</span> · ${count(T && C ? C.length : m.comments, 'comment', 'comments')}`;
-    $('mdOvB').innerHTML = `<div class="mdView" id="mdView">${okPic(m.thumb) ? `<img src="${esc(m.thumb)}" alt="">` : ''}</div>
+    const useBar = data ? `<div class="hmHead"><h3>Use it in</h3></div><div class="mdUse">${Object.keys(APPS).filter(k => isM || k === 'buildx' || k === 'mod').map(k => `<button class="${k === 'buildx' ? 'pri' : ''}" data-use="${k}">${k === 'buildx' ? 'BuildX' : k === 'mod' ? 'Mod editor' : k === 'model3d' ? 'Studio Prism 3D Model' : 'Studio Prism 3D Animate'}</button>`).join('')}</div>` : '';
+    const nums = m.req ? `${KINDS.find(x => x[0] === K)[1]} · ${sizeOf(m)}${isM ? ' · ' + count(m.scripts, 'part with code', 'parts with code') : ''} · from ${SRC[m.src] || 'BuildX'}`
+      : `${sizeOf(m)} · ${count(m.uses, 'use', 'uses')} · <span>${count(n, 'like', 'likes')}</span> · ${count(T && C ? C.length : m.comments, 'comment', 'comments')}`;
+    const big = K === 'image' && D && typeof D.image === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(D.image) ? D.image : '';
+    const body = !full ? '<p class="note">Loading…</p>' : !D ? `<p class="note">${esc((T && T.dataError) || 'This could not be read.')}</p>`
+      : isM ? (S ? tree(S, 0) + (S.anims && S.anims.length ? `<div class="mdNode"><div class="mdRow"><span class="mdK">Animations</span><b>${S.anims.map(a => esc(a.name)).join(', ')}</b></div></div>` : '') : '<p class="note">The parts could not be read.</p>')
+      : K === 'gui' ? ((D.gui && D.gui.els) || []).map(e => `<div class="mdNode"><div class="mdRow"><span class="mdK">${esc(e.type || 'Thing')}</span><b>${esc(e.name || '')}</b>${e.text ? `<span class="mdK">${esc(String(e.text).slice(0, 60))}</span>` : ''}</div>${e.code && String(e.code).trim() ? `<pre class="mdCode">${esc(String(e.code).slice(0, 4000))}</pre>` : ''}</div>`).join('')
+      : K === 'code' ? `<pre class="mdCode">${esc(String(D.code || '').slice(0, 20000))}</pre>`
+      : `<p class="note">${D.tex === 'template' ? 'A texture: it wraps the whole part.' : 'A picture: it goes on every side of a part.'}</p>`;
+    const head = { model: 'Parts', anim: 'Parts', gui: 'Things on screen', code: 'Code', image: 'About it' }[K];
+    $('mdOvB').innerHTML = `<div class="mdView" id="mdView">${big ? `<img src="${big}" alt="" style="object-fit:contain">` : okPic(m.thumb) ? `<img src="${esc(m.thumb)}" alt="">` : K === 'code' ? '<b class="mdHash">#</b>' : ''}</div>
       <div class="mdTop"><div class="t"><h2>${esc(m.name)}</h2><button class="gmBy" data-uid="${esc(m.uid || '')}">by ${esc(m.by)}</button>
         <div class="gmNums">${nums}</div>
         <div class="bar">${m.req ? `<button class="pri" data-acc="${esc(m.rid)}">Accept</button><button data-dec="${esc(m.rid)}">Decline</button>`
@@ -137,15 +164,15 @@ const HubModels = (() => {
       ${m.about ? `<p class="gmAbout">${esc(m.about)}</p>` : ''}
       <p class="note" id="mdErr" style="display:none"></p>
       ${useBar}
-      <div class="hmHead"><h3>Parts</h3></div>
-      <div class="mdTree">${S ? tree(S, 0) : full ? `<p class="note">${esc((T && T.dataError) || 'The parts could not be read.')}</p>` : '<p class="note">Loading parts…</p>'}</div>
+      <div class="hmHead"><h3>${head}</h3></div>
+      <div class="mdTree">${body}</div>
       ${m.req ? '' : `<div class="hmHead"><h3>Comments</h3></div>
       <div class="gmWrite"><textarea id="mdText" placeholder="${me ? 'Write a comment' : 'Sign in to write a comment'}" rows="2"></textarea><button class="pri" id="mdSend">Post</button></div>
       <div id="mdList">${!C ? '<p class="note">Loading comments…</p>' : T.error ? `<p class="note">${esc(T.error)}</p>` : !C.length ? '<p class="note">No comments yet. Be the first!</p>'
         : C.map(c => `<div class="gmCom"><div class="h"><button class="gmBy" data-uid="${esc(c.uid)}">${esc(c.by)}</button><span>${ago(c.at)}</span>${canDel(c) ? `<button class="gmDel" data-del="${esc(c.cid)}">Delete</button>` : ''}</div><p>${esc(c.text)}</p></div>`).join('')}</div>`}`;
   }
   // the turning 3D picture (once per page)
-  function mount3d() { const S = spec(), box = $('mdView'), mine = cur; if (!S || !box || stop3d) return; HubModel3D.mount(box, S).then(s => { if (cur === mine && box.isConnected && !stop3d) stop3d = s; else s(); }).catch(() => { }); }
+  function mount3d() { const S = spec(), box = $('mdView'), mine = cur; if (!S || !['model', 'anim'].includes(kindOf(cur, dat())) || !box || stop3d) return; HubModel3D.mount(box, S).then(s => { if (cur === mine && box.isConnected && !stop3d) stop3d = s; else s(); }).catch(() => { }); }
   const err = m => { const e = $('mdErr'); if (e) { e.textContent = m || ''; e.style.display = m ? '' : 'none'; } };
   async function onOv(e) {
     const t = e.target.closest('[data-x],[data-use],[data-uid],[data-del],[data-acc],[data-dec],#mdLike,#mdSend,#mdDown'); if (!t) return;
@@ -156,7 +183,7 @@ const HubModels = (() => {
     if (t.dataset.use) { if (!data) return; try { history.back(); await use(m, data, t.dataset.use); } catch (er) { show2(er.message); } return; }
     if (t.dataset.acc || t.dataset.dec) {
       t.disabled = true;
-      try { await call(t.dataset.acc ? 'accept' : 'decline', { rid: m.rid }); dispatchEvent(new Event('hubfeedback')); toast2(t.dataset.acc ? '"' + m.name + '" is in Browse Models now.' : '"' + m.name + '" was declined.'); list = null; history.back(); }
+      try { await call(t.dataset.acc ? 'accept' : 'decline', { rid: m.rid }); dispatchEvent(new Event('hubfeedback')); toast2(t.dataset.acc ? '"' + m.name + '" is in Assets now.' : '"' + m.name + '" was declined.'); list = null; history.back(); }
       catch (er) { t.disabled = false; err(er.message); }
       return;
     }
@@ -193,8 +220,8 @@ const HubModels = (() => {
     say('Loading…');
     let j; try { j = await call('requests', null, true); } catch (e) { say(e.message); return; }
     if (!box.isConnected) return;
-    if (!j.requests.length) { say('No model requests right now.'); return; }
-    box.innerHTML = j.requests.map(r => `<section class="gmReq">${okPic(r.thumb) ? `<img src="${esc(r.thumb)}" alt="">` : '<div></div>'}<div class="t"><b>${esc(r.name)}</b><div>by ${esc(r.by)} · ${count(r.parts, 'part', 'parts')} · from ${SRC[r.src] || 'BuildX'} · ${ago(r.at)}</div>${r.about ? `<p>${esc(r.about)}</p>` : ''}
+    if (!j.requests.length) { say('No asset requests right now.'); return; }
+    box.innerHTML = j.requests.map(r => `<section class="gmReq">${okPic(r.thumb) ? `<img src="${esc(r.thumb)}" alt="">` : '<div></div>'}<div class="t"><b>${esc(r.name)}</b><div>${KINDS.find(x => x[0] === kindOf(r))[1]} · by ${esc(r.by)} · ${sizeOf(r)} · from ${SRC[r.src] || 'BuildX'} · ${ago(r.at)}</div>${r.about ? `<p>${esc(r.about)}</p>` : ''}
       <div class="bar"><button data-look="${esc(r.rid)}">Look at it</button><button class="pri" data-racc="${esc(r.rid)}">Accept</button><button data-rdec="${esc(r.rid)}">Decline</button></div></div></section>`).join('');
     box.onclick = async e => {
       const t = e.target.closest('[data-look],[data-racc],[data-rdec]'); if (!t) return;

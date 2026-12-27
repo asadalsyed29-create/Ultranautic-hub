@@ -7971,7 +7971,7 @@ const T=[
  '- Animations: moves for characters, parts and GUIs.',
  '- GUI: things on the screen (menus, shops, buttons, bars).',
  '- Passes: game passes players can buy.',
- '- Assets: everything kept on this phone, in sections: Images and textures, Models, Animated models, GUI and Code.',
+ '- Models: every model kept on this phone (see Assets in the hub). Tap Spawn to put one in your game.',
  '## Models',
  'Select multiple > tick the parts > Group (or Group into a model). Code on a model runs on all its parts, and they move together.',
  'Tapping a part of a model picks the whole model. Switch the Pick model button to Pick parts to pick one part inside it.']],
@@ -7986,14 +7986,18 @@ const T=[
  '- Kits: a whole game idea at once, like Gem Hunt (gems that appear around the map).',
  '- Items: apple, potions, sword, torch, bomb, key, coin and more, ready to pick up and use.',
  'Some scripts need a spot (like Teleport pad). Open the code and press Pick a spot.']],
-['Browse Models (sharing models)',[
- 'Browse Models is the hub\'s Models tab: models made by players. Each one keeps its parts, their names and their code.',
- '- To use one: open it in the hub and tap BuildX, Mod editor, Studio Prism 3D Model or Studio Prism 3D Animate. It is put in right away and picked.',
- '- Models you used also stay in the Toolbox under Browse Models, ready to add again.',
- '- To publish your own: group your parts into a model, pick the model in the Explorer, then tap Publish model in Properties (or long-press the model in the Explorer). Give it a name and say what it is.',
- '- Outernautica looks at every model first. When it is accepted, everyone can like it, comment on it and use it.',
+['Assets in the hub (sharing)',[
+ 'Assets is a tab in UltraNautic Hub with things made by players, in sections: Images and textures, Models, Animated models, GUI and Code. Models keep their parts, their names and their code.',
+ '- To use one: open it in the hub and tap BuildX or Mod editor (models also go to Studio Prism 3D Model or 3D Animate). It is put in right away.',
+ '- A picture becomes a new part with the picture on it (a texture wraps a new block). A GUI is added to your game (GUI tab). Code becomes a new Script in Scripts.',
+ '- Models you used also stay in the Toolbox under Hub assets, ready to add again.',
+ '- To publish a model: group your parts into a model, pick the model in the Explorer, then tap Publish model in Properties (or long-press the model in the Explorer). A model whose parts have part animations keeps them and goes in Animated models.',
+ '- To publish a picture: pick a part that has a picture or texture, then tap Publish picture in Properties.',
+ '- To publish a GUI: open the GUI tab in the Explorer and tap Publish next to the GUI.',
+ '- To publish code: pick a part, model or script that has code, then tap Publish code in Properties.',
+ '- Outernautica looks at everything first. When it is accepted, everyone can like it, comment on it and use it.',
  'Publishing works the same in the mod editor.',
- 'Assets: the Assets tab in the Explorer keeps things on this phone for any game. Images and textures (pick a part and save its picture, or add one from this device; Put on picked part uses it). Models (pick a model, then Save picked model; also ones from Browse Models and Studio Prism). Animated models (a model whose parts have part animations keeps them, like a door that opens; Spawn puts the model and its animations in, and its code still plays them). GUI (save a GUI from this game, Add to game puts a copy in). Code (save the code of a picked part, model or script; Use adds it to what you picked, or makes a new Script).']],
+ 'Model storage: the Models tab in the Explorer has every model on this phone: ones you saved (pick a model, then Save picked model to storage), ones from Assets in the hub and ones sent from Studio Prism. Tap Spawn to put one in your game. A model whose parts have part animations (like a door that opens) keeps them: spawn it anywhere and its code still plays them.']],
 ['Writing code (Hashline)',[
  'BuildX code is called Hashline.',
  'Select a part, bot, model or script and press Code. Each line is one command that starts with #.',
@@ -8810,11 +8814,11 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
  let sig='';
  async function load(){let L;try{L=await all();}catch(e){return;}L.sort((a,b)=>b.date-a.date);const s=L.map(m=>m.key+m.date).join('|');if(s===sig)return;sig=s;
   for(let i=SCR.length-1;i>=0;i--)if(SCR[i].nxm)SCR.splice(i,1);
-  L.filter(m=>m.spec).forEach(m=>SCR.push({c:m.mine?'Saved models':m.hub?'Browse Models':'Studio Prism',n:m.name,nxm:m.key,i:m.thumb?'<img src="'+m.thumb+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">':'▣',d:(m.hub&&m.by?'By '+m.by+'. ':'')+(m.parts>1?m.parts+' parts. Tap to add it':'Tap to add it'),code:'',kit:()=>put(m)}));
+  L.filter(m=>m.spec).forEach(m=>SCR.push({c:m.mine?'Saved models':m.hub?'Hub assets':'Studio Prism',n:m.name,nxm:m.key,i:m.thumb?'<img src="'+m.thumb+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">':'▣',d:(m.hub&&m.by?'By '+m.by+'. ':'')+(m.parts>1?m.parts+' parts. Tap to add it':'Tap to add it'),code:'',kit:()=>put(m)}));
   try{refreshToolbox();}catch(e){}}
  /* a Remove button on each model */
  const _rt=refreshToolbox;refreshToolbox=function(){_rt.apply(this,arguments);let any=false;document.querySelectorAll('#tblist .scr').forEach(b=>{const s=SCR[+b.dataset.s];if(!s||!s.nxm)return;any=true;const x=document.createElement('span');x.className='nxmdel';x.textContent='Remove';x.onpointerdown=e=>e.stopPropagation();
-   x.onclick=async e=>{e.stopPropagation();e.preventDefault();if(!await bxConfirm('Remove "'+s.n+'" from the Toolbox? Copies already in your games stay.'))return;await del(s.nxm);sig='';load();};b.appendChild(x);});if(any&&$('tbcount'))$('tbcount').textContent=tbCat==='Saved models'?'Models you saved in Assets. Tap one to put it in your game':tbCat==='Browse Models'?'Models you took from Browse Models in the hub. Tap one to put it in your game':'Models you sent from Studio Prism. Tap one to put it in your game';};
+   x.onclick=async e=>{e.stopPropagation();e.preventDefault();if(!await bxConfirm('Remove "'+s.n+'" from the Toolbox? Copies already in your games stay.'))return;await del(s.nxm);sig='';load();};b.appendChild(x);});if(any&&$('tbcount'))$('tbcount').textContent=tbCat==='Saved models'?'Models you saved to Model storage. Tap one to put it in your game':tbCat==='Hub assets'?'Models you took from Assets in the hub. Tap one to put it in your game':'Models you sent from Studio Prism. Tap one to put it in your game';};
  const st=document.createElement('style');st.textContent='.tbi.scr{position:relative}.tbi.scr .nxmdel{display:block;margin-top:4px;font-size:11px;color:var(--mu,#9aa3b2);text-decoration:underline;cursor:pointer}';document.head.appendChild(st);
  load();document.addEventListener('visibilitychange',()=>{if(!document.hidden)load();});window.addEventListener('focus',load);
  try{const bc=new BroadcastChannel(DBN);bc.onmessage=()=>load();}catch(e){}
@@ -8867,14 +8871,14 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
     catch(e){return '';}
     finally{S.items=keepItems;sel=keepSel;Object.assign(cam,keepCam);try{render(false);}catch(e){}}
   }
-  function dialog(m,info,thumb){return new Promise(res=>{const d=document.createElement('div');
+  function dialog(m,info,thumb,opt){opt=opt||{};return new Promise(res=>{const d=document.createElement('div');
     d.style.cssText='position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px';
-    const codeN=(function c(o){return (o.code&&String(o.code).trim()?1:0)+(o.parts||[]).reduce((s,k)=>s+c(k),0);})(info.spec);
+    const codeN=info.spec?(function c(o){return (o.code&&String(o.code).trim()?1:0)+(o.parts||[]).reduce((s,k)=>s+c(k),0);})(info.spec):0;
     d.innerHTML='<div style="background:#1e2229;border:1px solid #3a4150;color:#e8ecf2;width:min(460px,100%);max-height:100%;overflow:auto;padding:16px;font:14px system-ui,sans-serif">'
-      +'<div style="font-weight:700;font-size:16px;margin-bottom:4px">Publish model to Browse Models</div>'
+      +'<div style="font-weight:700;font-size:16px;margin-bottom:4px">'+(opt.title||'Publish model to Assets')+'</div>'
       +'<div style="color:#9aa4b2;margin-bottom:12px">Outernautica looks at it first. If it is accepted, everyone can like it, comment, and use it in BuildX, the mod editor and Studio Prism.</div>'
       +'<div style="display:flex;gap:12px;margin-bottom:12px"><div id="mpPrev" style="width:110px;height:110px;flex:none;background:#0b1a2e center/cover;border:1px solid #3a4150"></div>'
-      +'<div style="flex:1;min-width:0;color:#9aa4b2;font-size:13px"><div>'+info.parts+' part'+(info.parts===1?'':'s')+', '+codeN+' with code</div><div style="margin-top:4px">Names and code go with it.</div><button class="tb" data-k="up" style="margin-top:8px">Use a picture from the phone</button></div></div>'
+      +'<div style="flex:1;min-width:0;color:#9aa4b2;font-size:13px"><div>'+(opt.line||(info.parts+' part'+(info.parts===1?'':'s')+', '+codeN+' with code'+(info.anims?', '+info.anims+' animation'+(info.anims===1?'':'s'):'')))+'</div><div style="margin-top:4px">'+(opt.line2||'Names and code go with it.')+'</div><button class="tb" data-k="up" style="margin-top:8px">Use a picture from the phone</button></div></div>'
       +'<label style="display:block;margin-bottom:4px">Name</label><input id="mpName" maxlength="60" style="width:100%;box-sizing:border-box;padding:8px;background:#11151b;border:1px solid #3a4150;color:#e8ecf2;font:15px system-ui,sans-serif;margin-bottom:10px">'
       +'<label style="display:block;margin-bottom:4px">What is it? (you can leave this empty)</label><textarea id="mpAbout" maxlength="500" rows="3" style="width:100%;box-sizing:border-box;padding:8px;background:#11151b;border:1px solid #3a4150;color:#e8ecf2;font:14px system-ui,sans-serif;resize:vertical"></textarea>'
       +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="tb" data-k="no">Cancel</button><button class="tb" data-k="ok" style="background:#3d8bff;color:#fff;border-color:#3d8bff">Send to review</button></div></div>';
@@ -8883,7 +8887,7 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
     ['keydown','keyup','keypress'].forEach(t=>d.addEventListener(t,e=>e.stopPropagation()));
     d.onclick=e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;
       if(k==='no'){d.remove();res(null);}
-      if(k==='ok'){const name=d.querySelector('#mpName').value.trim();if(!name){bxAlert('Give your model a name first.');return;}d.remove();res({name,about:d.querySelector('#mpAbout').value.trim(),thumb});}
+      if(k==='ok'){const name=d.querySelector('#mpName').value.trim();if(!name){bxAlert('Give it a name first.');return;}d.remove();res({name,about:d.querySelector('#mpAbout').value.trim(),thumb});}
       if(k==='up'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const file=f.files[0];if(!file)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=320;const k2=Math.max(320/im.width,320/im.height);c.getContext('2d').drawImage(im,(320-im.width*k2)/2,(320-im.height*k2)/2,im.width*k2,im.height*k2);thumb=c.toDataURL('image/jpeg',0.85);prev();};im.onerror=()=>bxAlert('That file is not a picture.');im.src=r.result;};r.readAsDataURL(file);};f.click();}
     };});}
   async function publish(m){
@@ -8897,10 +8901,66 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
     try{await bxAlert(await h.send({id,name:got.name,about:got.about,thumb:got.thumb,src:window.BX_MODMODE?'mod':'buildx',data:JSON.stringify({v:1,spec:info.spec})}));}
     catch(e){bxAlert(e.message||'Could not send it. Try again.');}
   }
-  window.bxPublishModel=publish;window.bxModelSpec=specOf;window.bxModelShot=shotOf;
+  /* ---- other assets for the hub's Assets tab: pictures and textures, GUIs, code ---- */
+  const texOf=p=>{const t=p&&p.SideTex;if(!t||typeof t!=='object')return null;return t.All||Object.keys(t).map(k=>t[k]).find(Boolean)||null;};
+  const picOf=o=>o&&o.cls==='Part'&&o.props?(o.props.Texture?{image:o.props.Texture,tex:'template'}:texOf(o.props)?{image:texOf(o.props),tex:'side'}:null):null;
+  const hasCode=o=>o&&['Part','Model','Folder','Script','Bot'].includes(o.cls)&&String(o.code||'').trim();
+  // a small square picture (the tile in the hub) from any picture
+  const square=src=>new Promise(res=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=320;const k=Math.max(320/im.width,320/im.height);const g=c.getContext('2d');g.fillStyle='#0b1a2e';g.fillRect(0,0,320,320);g.drawImage(im,(320-im.width*k)/2,(320-im.height*k)/2,im.width*k,im.height*k);res(c.toDataURL('image/jpeg',0.85));};im.onerror=()=>res('');im.src=src;});
+  // a GUI drawn as boxes and words, for its tile in the hub
+  function guiShot(g){const c=document.createElement('canvas');c.width=320;c.height=180;const x=c.getContext('2d');x.fillStyle='#24354d';x.fillRect(0,0,320,180);
+    const els=g.els||[];const box=e=>{if(!e)return [0,0,320,180];const p=e.parent?box(els.find(q=>q.id===e.parent)):[0,0,320,180];return [p[0]+p[2]*(+e.x||0)/100,p[1]+p[3]*(+e.y||0)/100,p[2]*(+e.w||0)/100,p[3]*(+e.h||0)/100];};
+    const col=v=>{try{return COLOR_HEX(v);}catch(er){return v||'';}};
+    els.forEach(e=>{if(e.visible===false)return;const [bx,by,bw,bh]=box(e);const bg=e.bg!=null?col(e.bg):'';const al=e.alpha==null?1:+e.alpha;if(bg&&al>0){x.globalAlpha=Math.min(1,al);x.fillStyle=bg;x.fillRect(bx,by,bw,bh);x.globalAlpha=1;}
+      if(e.text){x.fillStyle=col(e.color)||'#ffffff';x.font='600 '+Math.max(8,Math.min(bh*0.6,22))+'px system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(String(e.text).slice(0,40),bx+bw/2,by+bh/2,bw);}});
+    return c.toDataURL('image/jpeg',0.85);}
+  async function sendAsset(kind,key,name,payload,thumb,opt){
+    const h=HM();if(!h){bxAlert('Open BuildX from UltraNautic Hub to publish.');return;}
+    if(G){bxAlert('Stop playing first.');return;}
+    const got=await dialog({name},{parts:0},thumb,opt);if(!got)return;
+    const id=(String(S.gameId||'place')+'_'+kind+'_'+key).replace(/[^A-Za-z0-9_-]/g,'').slice(0,40);
+    try{await bxAlert(await h.send({id,name:got.name,about:got.about,thumb:got.thumb,src:window.BX_MODMODE?'mod':'buildx',data:JSON.stringify(Object.assign({v:1,kind},payload))}));}
+    catch(e){bxAlert(e.message||'Could not send it. Try again.');}}
+  async function publishPic(o){const p=picOf(o);if(!p){bxAlert('Pick a part that has a picture or texture first. Give it one in Properties.');return;}
+    sendAsset('image',o.id,o.name+(p.tex==='template'?' texture':' picture'),p,await square(p.image),{title:'Publish picture to Assets',line:p.tex==='template'?'A texture: it wraps the whole part.':'A picture: it goes on every side of a part.',line2:'It goes in Images and textures.'});}
+  function publishCode(o){if(!hasCode(o)){bxAlert('Pick a part, model or script that has code first.');return;}
+    const code=String(o.code);const n=code.split('\n').filter(l=>l.trim()).length;
+    sendAsset('code',o.id,o.name+' code',{code},'',{title:'Publish code to Assets',line:n+' line'+(n===1?'':'s')+' of Hashline code',line2:'It goes in Code.'});}
+  function publishGui(g){if(!g)return;const els=(g.els||[]).length;if(!els){bxAlert('This GUI is empty.');return;}
+    const anims=(S.animations||[]).filter(A=>A.kind==='gui'&&A.gui===g.id).map(A=>{const a=clone(A);delete a.id;delete a.gui;return a;});
+    sendAsset('gui',g.id,g.name,{gui:clone(g),anims},guiShot(g),{title:'Publish GUI to Assets',line:els+' thing'+(els===1?'':'s')+' on screen'+(anims.length?', '+anims.length+' animation'+(anims.length===1?'':'s'):''),line2:'Its code and animations go with it.'});}
+  // a GUI from the hub, added to this game with new ids (and a new name if it is taken)
+  function addGui(rec){const g=clone(rec.gui||{});const L2=(S.guis=S.guis||[]);const ns=new Set(L2.map(x=>x.name));let n=String(rec.name||g.name||'MyGui').replace(/[^\w ]/g,'').trim()||'MyGui';if(ns.has(n)){let i=2;while(ns.has(n+i))i++;n=n+i;}
+    const uid=()=>Math.random().toString(36).slice(2,9);const map={};const oldName=g.name;
+    (g.els||[]).forEach(e=>{map[e.id]=uid();});(g.els||[]).forEach(e=>{e.id=map[e.id];if(e.parent!=null&&map[e.parent])e.parent=map[e.parent];if(oldName&&oldName!==n&&e.code)e.code=e.code.split(oldName).join(n);});
+    g.id=uid();g.name=n;delete g.ctlGui;L2.push(g);
+    (rec.anims||[]).forEach(a0=>{const A=clone(a0);A.id='a'+Date.now().toString(36)+Math.floor(Math.random()*99999);A.gui=g.id;
+      const used=new Set((S.animations||[]).map(x=>nrmName(x.name)));if(used.has(nrmName(A.name))){let i=2;while(used.has(nrmName(A.name+' '+i)))i++;A.name=A.name+' '+i;}
+      A.keys=(A.keys||[]).map(k=>{if(!k.v)return k;const v={};Object.keys(k.v).forEach(id=>{v[map[id]||id]=k.v[id];});return Object.assign({},k,{v});});
+      if(A.els)A.els=A.els.map(id=>map[id]||id);(S.animations=S.animations||[]).push(A);});
+    commit();refreshAll();return n;}
+  // what an asset from the hub becomes in the game
+  function addAsset(rec){
+    if(rec.asset==='image'){const tpl=rec.tex==='template';const props=tpl?{Size:[4,4,4],Position:[0,2,0],Texture:rec.data,Color:'#ffffff',Anchored:true}:{Size:[6,6,0.4],Position:[0,3,0],SideTex:{All:rec.data},Color:'#ffffff',Anchored:true};
+      const ins=insertSpec({spec:[{cls:'Part',name:String(rec.name||'Picture').slice(0,40),props,code:''}]});if(ins&&ins.length)toastEd('Added '+rec.name+' as a new part. Copy its picture to other parts in Properties.');return;}
+    if(rec.asset==='gui'){const n=addGui(rec);exTab='GUI';refreshAll();toastEd('Added the GUI '+n+'. It is in the GUI tab.');return;}
+    if(rec.asset==='code'){const sc=mk('Script',uniqueName(String(rec.name||'Script').replace(/[^\w ]/g,'').trim()||'Script'),{},'Scripts',String(rec.code||''));S.items.push(sc);exTab='Scripts';sel=[sc.id];commit();refreshAll();toastEd('Added '+rec.name+' as a new Script. Copy its lines to any part.');return;}}
+  // Properties: Publish picture / Publish code
+  const _rp2=refreshProps;refreshProps=function(){_rp2.apply(this,arguments);const pp=$('props');const o=typeof sel[0]==='number'?byId(sel[0]):null;if(!pp||!o||!HM()||sel.length>1)return;
+    const w=document.createElement('div');let h='';
+    if(picOf(o))h+='<button class="codebtn" id="ppubpic">Publish picture</button><div class="hint">Sends this part\'s picture to Assets in the hub (Images and textures).</div>';
+    if(hasCode(o))h+='<button class="codebtn" id="ppubcode">Publish code</button><div class="hint">Sends this code to Assets in the hub (Code).</div>';
+    if(!h)return;w.innerHTML=h;pp.append(...w.childNodes);
+    if($('ppubpic'))$('ppubpic').onclick=()=>publishPic(o);if($('ppubcode'))$('ppubcode').onclick=()=>publishCode(o);};
+  // Explorer GUI tab: Publish next to each GUI
+  const _re2=refreshExplorer;refreshExplorer=function(){_re2.apply(this,arguments);if(exTab!=='GUI'||!HM()||(G&&!G.inEdit))return;const gl=(S.guis||[]).filter(g=>!g.ctlGui&&(g.els||[]).length);if(!gl.length)return;const ex=$('explorer');if(!ex)return;
+    const w=document.createElement('div');w.className='bxpubgui';w.style.cssText='padding:8px 10px;border-top:1px solid var(--ln,#2a303a);margin-top:6px';
+    w.innerHTML='<div class="hint" style="padding:0 0 6px">Publish a GUI to Assets in the hub:</div><div style="display:flex;flex-wrap:wrap;gap:4px">'+gl.map(g=>'<button class="tb" data-pubgui="'+String(g.id).replace(/[^\w-]/g,'')+'">Publish '+String(g.name).replace(/[&<>"]/g,'')+'</button>').join('')+'</div>';
+    ex.appendChild(w);w.querySelectorAll('[data-pubgui]').forEach(b=>b.onclick=()=>publishGui(gl.find(g=>String(g.id).replace(/[^\w-]/g,'')===b.dataset.pubgui)));};
+  window.bxPublishModel=publish;window.bxModelSpec=specOf;window.bxModelShot=shotOf;window.bxPublishAsset={pic:publishPic,code:publishCode,gui:publishGui,add:addAsset};
   // Properties: a Publish model button on every model
   const _rp=refreshProps;refreshProps=function(){_rp.apply(this,arguments);const pp=$('props');const o=typeof sel[0]==='number'?byId(sel[0]):null;if(!pp||!o||(o.cls!=='Model'&&o.cls!=='Folder')||!HM())return;
-    const w=document.createElement('div');w.innerHTML='<button class="codebtn" id="ppubmodel">Publish model</button><div class="hint">Sends this model to Browse Models in the hub, with its parts, names and code.</div>';pp.append(...w.childNodes);
+    const w=document.createElement('div');w.innerHTML='<button class="codebtn" id="ppubmodel">Publish model</button><div class="hint">Sends this model to Assets in the hub, with its parts, names and code.</div>';pp.append(...w.childNodes);
     $('ppubmodel').onclick=()=>publish(o);};
   // Explorer long-press / right-click menu
   const _cm=ctxMenu;ctxMenu=function(x,y){_cm.apply(this,arguments);const o=byId(sel[0]);if(!o||(o.cls!=='Model'&&o.cls!=='Folder')||!HM())return;const m=$('ctx');const it=document.createElement('div');it.textContent='Publish model';it.onclick=()=>{m.style.display='none';publish(o);};m.appendChild(it);};
@@ -8908,127 +8968,62 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
   let want=null;try{want=sessionStorage.getItem('hub-add-model');sessionStorage.removeItem('hub-add-model');}catch(e){}
   if(want){const get=()=>new Promise((res,rej)=>{const r=indexedDB.open('nauticx-studio-models',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('models'))r.result.createObjectStore('models',{keyPath:'key'});};r.onsuccess=()=>{const db=r.result;const q=db.transaction('models').objectStore('models').get(want);q.onsuccess=()=>{db.close();res(q.result);};q.onerror=()=>{db.close();rej(q.error);};};r.onerror=()=>rej(r.error);});
     let tries=0;const go=async()=>{if(G||(window.BX_MODMODE&&window.BX_MOD&&!BX_MOD.map&&tries<60)){tries++;return setTimeout(go,500);}
-      let rec;try{rec=await get();}catch(e){return;}if(!rec||!rec.spec)return;
+      let rec;try{rec=await get();}catch(e){return;}if(rec&&rec.asset){addAsset(rec);return;}if(!rec||!rec.spec)return;
       const ins=insertSpec({spec:[JSON.parse(JSON.stringify(rec.spec))]});
-      if(ins&&ins.length){const root=ins.find(o=>o.parent==null||!ins.some(p=>p.id===o.parent))||ins[0];sel=[root.id];if(typeof expanded==='object')expanded[root.id]=true;refreshAll();toastEd('Added '+rec.name+'. It is also in the Toolbox under Browse Models.');}};
+      if(ins&&ins.length){const root=ins.find(o=>o.parent==null||!ins.some(p=>p.id===o.parent))||ins[0];sel=[root.id];if(typeof expanded==='object')expanded[root.id]=true;refreshAll();toastEd('Added '+rec.name+'. It is also in the Toolbox under Hub assets.');}};
     setTimeout(go,window.BX_MODMODE?2500:1200);}
 })();
 </script>
 <script>
-/* ---------- Assets: an Explorer tab with everything kept on this phone, ready to use in any game ----------
-   Sections: Images and textures, Models, Animated models, GUI, Code.
-   Models come from Save picked model, the hub's Browse Models and Studio Prism. Animated models are models that keep
-   their part animations (see specOf / insertSpec). Everything lives in IndexedDB 'nauticx-studio-models' (shared with
-   the hub and Studio Prism, which only read the records that have a spec, so pictures, GUIs and code stay here). */
+/* ---------- Model storage: an Explorer tab with every model on this phone, ready to spawn ----------
+   Holds models you saved here (Save picked model), models you took from the hub's Browse Models, and models sent
+   from Studio Prism. They live in IndexedDB 'nauticx-studio-models' (shared with the hub and Studio Prism), so the
+   same storage shows in BuildX, the mod editor and Studio Prism (File > Model storage). */
 (function(){
   if(window.BX_PLAYONLY||(window.BX_MOD&&BX_MOD.run)||!window.indexedDB)return;
-  const DBN='nauticx-studio-models',TAB='Assets';
+  const DBN='nauticx-studio-models';
   const open=()=>new Promise((res,rej)=>{const r=indexedDB.open(DBN,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('models'))r.result.createObjectStore('models',{keyPath:'key'});};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
   const tx=async(mode,fn)=>{const db=await open();return new Promise((res,rej)=>{const t=db.transaction('models',mode),st=t.objectStore('models');let out;const q=fn(st);if(q)q.onsuccess=()=>{out=q.result;};t.oncomplete=()=>{db.close();res(out);};t.onerror=()=>{db.close();rej(t.error);};});};
   const changed=()=>{try{const bc=new BroadcastChannel(DBN);bc.postMessage('changed');bc.close();}catch(e){}};
-  const newKey=k=>k+':'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  const putRec=async rec=>{try{await tx('readwrite',st=>{st.put(rec);});}catch(e){bxAlert('Not enough space on this phone to save it.');return false;}changed();L=null;load();return true;};
-  let L=null,loading=false,sec='model',filt='all';
-  const SECS=[['img','Images and textures'],['model','Models'],['anim','Animated models'],['gui','GUI'],['code','Code']];
-  const isAnim=m=>!!(m.spec&&m.spec.anims&&m.spec.anims.length);
-  const secOf=m=>m.asset==='image'?'img':m.asset==='gui'?'gui':m.asset==='code'?'code':m.spec?(isAnim(m)?'anim':'model'):null;
+  let L=null,loading=false,filt='all';
   const kind=m=>m.mine?'saved':m.hub?'hub':'studio';
-  const KN={saved:'Saved by you',hub:'From Browse Models',studio:'From Studio Prism'};
-  async function load(){if(loading)return;loading=true;try{L=(await tx('readonly',st=>st.getAll()))||[];L.sort((a,b)=>b.date-a.date);}catch(e){L=[];}loading=false;if(exTab===TAB)refreshExplorer();}
+  const KN={saved:'Saved by you',hub:'From Assets in the hub',studio:'From Studio Prism'};
+  async function load(){if(loading)return;loading=true;try{L=(await tx('readonly',st=>st.getAll()))||[];L.sort((a,b)=>b.date-a.date);}catch(e){L=[];}loading=false;if(exTab==='Models')refreshExplorer();}
   const esc2=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-  const plural=(n,w)=>(n|0)+' '+w+((n|0)===1?'':'s');
-  EXTABS.push([TAB,'📦','Assets']);
-  const css=document.createElement('style');css.textContent='.msf{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.msf button,.msb{font:600 12px system-ui,sans-serif;padding:5px 8px;background:transparent;color:inherit;border:1px solid var(--line,#3a4150);cursor:pointer}.msf button.on{background:#3d8bff;border-color:#3d8bff;color:#fff}.msb{flex:none}.msb.pri{background:#3d8bff;border-color:#3d8bff;color:#fff}.mssec{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}.mssec button{font:600 12px system-ui,sans-serif;padding:6px 9px;background:transparent;color:inherit;border:1px solid var(--line,#3a4150);cursor:pointer}.mssec button.on{background:#2b3446;border-color:#3d8bff}.mscode{font:11px ui-monospace,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.75}#right.msopen>#propsh,#right.msopen>#props{display:none!important}html body #right.msopen #explorer#explorer{display:block!important;flex:1 1 auto!important;height:auto!important;max-height:none!important;overflow:auto}#right.msopen #extabs{display:flex!important}';document.head.appendChild(css);
-  const picked=()=>typeof sel[0]==='number'?byId(sel[0]):null;
-  const isPartO=o=>o&&o.cls==='Part';
-  function rowHTML(m){
-    const s=secOf(m);let pic='',sub='',btns='';
-    if(s==='img'){pic=m.data;sub=(m.tex==='template'?'Texture (whole part)':'Picture (on every side)');btns='<button class="msb pri" data-use="'+esc2(m.key)+'">Put on picked part</button>';}
-    else if(s==='gui'){pic=m.thumb;sub=plural(m.els,'thing')+' on screen';btns='<button class="msb pri" data-use="'+esc2(m.key)+'">Add to game</button>';}
-    else if(s==='code'){sub='<div class="mscode">'+esc2((String(m.code||'').split('\n').find(l=>l.trim())||'').slice(0,80))+'</div>'+plural(String(m.code||'').split('\n').filter(l=>l.trim()).length,'line');btns='<button class="msb pri" data-use="'+esc2(m.key)+'">Use</button>';}
-    else{pic=m.thumb;sub=KN[kind(m)]+(m.by?' · by '+esc2(m.by):'')+' · '+plural(m.parts,'part')+(isAnim(m)?' · '+plural(m.spec.anims.length,'animation'):'');btns='<button class="msb pri" data-use="'+esc2(m.key)+'">Spawn</button>';}
-    return '<div class="msrow" style="display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line,#2a303a)">'
-      +(s==='code'?'<div style="width:46px;height:46px;flex:none;background:#0b1a2e;display:flex;align-items:center;justify-content:center;font:700 15px ui-monospace,monospace;color:#8fb3ff">#</div>':pic?'<img src="'+esc2(pic)+'" alt="" style="width:46px;height:46px;object-fit:cover;flex:none;background:#0b1a2e">':'<div style="width:46px;height:46px;flex:none;background:#0b1a2e"></div>')
-      +'<div style="flex:1;min-width:0"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc2(m.name)+'</div><div class="hint" style="padding:0;font-size:11.5px">'+sub+'</div>'
-      +'<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">'+btns+'<button class="msb" data-rm="'+esc2(m.key)+'">Remove</button></div></div></div>';}
-  function topHTML(){
-    const o=picked();
-    if(sec==='model'||sec==='anim'){const isM=o&&(o.cls==='Model'||o.cls==='Folder');
-      return '<div class="hint" style="padding:0 0 6px">'+(sec==='anim'?'Models that keep their part animations (doors, ramps, spinning parts). Save a model that has part animations and it lands here. Tap Spawn to put one in your game, animations and all.':'Your saved and downloaded models. Tap Spawn to put one in your game.')+'</div>'
-        +'<button class="exact" data-ms="model"'+(isM?'':' style="opacity:.55"')+'>Save picked model'+(isM?' ('+esc2(o.name)+')':'')+'</button>'
-        +'<div class="msf">'+[['all','All'],['saved','Saved'],['hub','Browse Models'],['studio','Studio Prism']].map(([k,t])=>'<button class="'+(filt===k?'on':'')+'" data-mf="'+k+'">'+t+'</button>').join('')+'</div>';}
-    if(sec==='img'){const has=isPartO(o)&&(o.props.Texture||texOf(o.props));
-      return '<div class="hint" style="padding:0 0 6px">Pictures and textures for your parts. Pick a part, then tap Put on picked part.</div>'
-        +'<button class="exact" data-ms="img"'+(has?'':' style="opacity:.55"')+'>Save picked part\'s picture'+(has?' ('+esc2(o.name)+')':'')+'</button>'
-        +'<button class="exact" data-ms="imgfile">Add a picture from this device</button>';}
-    if(sec==='gui'){const gl=(S.guis||[]).filter(g=>!g.ctlGui);
-      return '<div class="hint" style="padding:0 0 6px">Menus and screens from your games. Tap Add to game to put a copy in this game (it shows in the GUI tab).</div>'
-        +(gl.length?'<div class="hint" style="padding:0 0 4px">Save a GUI from this game:</div><div class="msf" style="margin:0 0 4px">'+gl.map(g=>'<button data-sg="'+esc2(g.id)+'">'+esc2(g.name)+'</button>').join('')+'</div>':'<div class="hint" style="padding:0 0 4px">This game has no GUIs to save yet. Make one in the GUI tab.</div>');}
-    if(sec==='code'){const has=o&&(o.cls==='Part'||o.cls==='Model'||o.cls==='Folder'||o.cls==='Script')&&String(o.code||'').trim();
-      return '<div class="hint" style="padding:0 0 6px">Hashline code you want again. Pick a part, model or script and tap Use to add the code to it. With nothing picked, Use makes a new Script.</div>'
-        +'<button class="exact" data-ms="code"'+(has?'':' style="opacity:.55"')+'>Save picked thing\'s code'+(o&&has?' ('+esc2(o.name)+')':'')+'</button>';}
-    return '';}
-  const texOf=p=>{const t=p&&p.SideTex;if(!t||typeof t!=='object')return null;return t.All||Object.keys(t).map(k=>t[k]).find(Boolean)||null;};
-  const _ref=refreshExplorer;refreshExplorer=function(){_ref.apply(this,arguments);try{$('right').classList.toggle('msopen',exTab===TAB);}catch(e){}if(exTab!==TAB)return;const ex=$('explorer');
+  EXTABS.push(['Models','📦','Models']);
+  const css=document.createElement('style');css.textContent='.msf{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.msf button,.msb{font:600 12px system-ui,sans-serif;padding:5px 8px;background:transparent;color:inherit;border:1px solid var(--line,#3a4150);cursor:pointer}.msf button.on{background:#3d8bff;border-color:#3d8bff;color:#fff}.msb{flex:none}.msb.pri{background:#3d8bff;border-color:#3d8bff;color:#fff}#right.msopen>#propsh,#right.msopen>#props{display:none!important}html body #right.msopen #explorer#explorer{display:block!important;flex:1 1 auto!important;height:auto!important;max-height:none!important;overflow:auto}#right.msopen #extabs{display:flex!important}';document.head.appendChild(css);
+  const _ref=refreshExplorer;refreshExplorer=function(){_ref.apply(this,arguments);try{$('right').classList.toggle('msopen',exTab==='Models');}catch(e){}if(exTab!=='Models')return;const ex=$('explorer');
     if(!L){ex.innerHTML='<div class="hint" style="padding:10px">Loading…</div>';load();return;}
-    const show=L.filter(m=>secOf(m)===sec&&((sec!=='model'&&sec!=='anim')||filt==='all'||kind(m)===filt));
-    const EMPTY={img:'No pictures yet. Pick a part with a picture and save it, or add one from this device.',model:'No models yet. Pick a model in the World tab and tap Save picked model, or take one from Browse Models in the hub.',anim:'No animated models yet. Group parts into a model, animate them in the Animations tab, then pick the model and tap Save picked model.',gui:'No GUIs yet. Save one from this game above.',code:'No code yet. Pick something with code and tap Save picked thing\'s code.'};
-    ex.innerHTML='<div class="exbar" style="padding:6px 8px 4px"><div class="mssec">'+SECS.map(([k,t])=>'<button class="'+(sec===k?'on':'')+'" data-sec="'+k+'">'+t+'</button>').join('')+'</div>'+topHTML()+'</div>'
-      +(show.length?show.map(rowHTML).join(''):'<div class="hint" style="padding:14px 10px">'+EMPTY[sec]+'</div>');
-    ex.querySelectorAll('[data-sec]').forEach(b=>b.onclick=()=>{sec=b.dataset.sec;refreshExplorer();});
+    const o=typeof sel[0]==='number'?byId(sel[0]):null,isM=o&&(o.cls==='Model'||o.cls==='Folder');
+    const show=L.filter(m=>m.spec&&(filt==='all'||kind(m)===filt));
+    ex.innerHTML='<div class="exbar" style="padding:6px 8px 4px"><div class="hint" style="padding:0 0 6px">Your saved and downloaded models. Tap Spawn to put one in your game.</div>'
+      +'<button class="exact" data-ms="save"'+(isM?'':' style="opacity:.55"')+'>📦 Save picked model to storage'+(isM?' ('+esc2(o.name)+')':'')+'</button>'
+      +'<div class="msf">'+[['all','All'],['saved','Saved'],['hub','Hub assets'],['studio','Studio Prism']].map(([k,t])=>'<button class="'+(filt===k?'on':'')+'" data-mf="'+k+'">'+t+'</button>').join('')+'</div></div>'
+      +(show.length?show.map(m=>'<div class="msrow" style="display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line,#2a303a)">'
+        +(m.thumb?'<img src="'+esc2(m.thumb)+'" alt="" style="width:46px;height:46px;object-fit:cover;flex:none;background:#0b1a2e">':'<div style="width:46px;height:46px;flex:none;background:#0b1a2e"></div>')
+        +'<div style="flex:1;min-width:0"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc2(m.name)+'</div><div class="hint" style="padding:0;font-size:11.5px">'+KN[kind(m)]+(m.by?' · by '+esc2(m.by):'')+' · '+(m.parts|0)+' part'+((m.parts|0)===1?'':'s')+(m.spec&&m.spec.anims&&m.spec.anims.length?' · '+m.spec.anims.length+' animation'+(m.spec.anims.length===1?'':'s'):'')+'</div></div>'
+        +'<button class="msb pri" data-sp="'+esc2(m.key)+'">Spawn</button><button class="msb" data-rm="'+esc2(m.key)+'">Remove</button></div>').join('')
+        :'<div class="hint" style="padding:14px 10px">'+(L.length?'Nothing here yet.':'No models yet. Pick a model in the World tab and tap Save picked model to storage, or take one from Assets in the hub.')+'</div>');
     ex.querySelectorAll('[data-mf]').forEach(b=>b.onclick=()=>{filt=b.dataset.mf;refreshExplorer();});
-    ex.querySelectorAll('[data-ms]').forEach(b=>b.onclick=()=>{const k=b.dataset.ms,o=picked();if(k==='model')save(o&&(o.cls==='Model'||o.cls==='Folder')?o:null);if(k==='img')saveImg(o);if(k==='imgfile')imgFile();if(k==='code')saveCode(o);});
-    ex.querySelectorAll('[data-sg]').forEach(b=>b.onclick=()=>saveGui((S.guis||[]).find(g=>String(g.id)===b.dataset.sg)));
-    ex.querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>use(L.find(m=>m.key===b.dataset.use)));
-    ex.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{const m=L.find(x=>x.key===b.dataset.rm);if(!m)return;if(!await bxConfirm('Remove "'+m.name+'" from Assets? Copies already in your games stay.'))return;try{await tx('readwrite',st=>{st.delete(m.key);});}catch(e){}changed();L=null;load();});
+    ex.querySelector('[data-ms="save"]').onclick=()=>save(isM?o:null);
+    ex.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>spawn(L.find(m=>m.key===b.dataset.sp)));
+    ex.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{const m=L.find(x=>x.key===b.dataset.rm);if(!m)return;if(!await bxConfirm('Remove "'+m.name+'" from Model storage? Copies already in your games stay.'))return;try{await tx('readwrite',st=>{st.delete(m.key);});}catch(e){}changed();L=null;load();});
   };
-  const playing=()=>{if(G&&!G.inEdit){bxAlert('Stop playing first.');return true;}return false;};
-  function use(m){if(!m||playing())return;const s=secOf(m);
-    if(s==='img'){const o=picked();if(!isPartO(o)){bxAlert('Pick a part first, then tap Put on picked part.');return;}
-      if(m.tex==='template'){o.props.Texture=m.data;delete o.props.TexShapes;}else{o.props.SideTex={All:m.data};}commit();refreshAll();toastEd('Put "'+m.name+'" on '+o.name);return;}
-    if(s==='gui'){addGui(m);return;}
-    if(s==='code'){const o=picked();const code=String(m.code||'');
-      if(o&&(o.cls==='Part'||o.cls==='Model'||o.cls==='Folder'||o.cls==='Script')){o.code=(o.code&&o.code.trim()?o.code.replace(/\s*$/,'')+'\n':'')+code;commit();refreshAll();toastEd('Added "'+m.name+'" to '+o.name);return;}
-      const sc=mk('Script',uniqueName(m.name.replace(/[^\w ]/g,'').trim()||'Script'),{},'Scripts',code);S.items.push(sc);sel=[sc.id];commit();refreshAll();toastEd('Made a Script with "'+m.name+'"');return;}
-    spawn(m);}
-  function spawn(m){if(!m||!m.spec)return;if(playing())return;
+  function spawn(m){if(!m||!m.spec)return;if(G&&!G.inEdit){bxAlert('Stop playing first.');return;}
     const ins=insertSpec({spec:[JSON.parse(JSON.stringify(m.spec))]});if(ins&&ins.length){toastEd('Spawned '+m.name);if(typeof DEVICE!=='undefined'&&DEVICE==='mob'){try{$('right').classList.remove('open');}catch(e){}}}}
   async function save(o){
     if(!o){bxAlert('Pick a model first: tap it in the World tab, then come back here. To make a model, group your parts first.');return;}
-    if(playing())return;
+    if(G&&!G.inEdit){bxAlert('Stop playing first.');return;}
     const info=window.bxModelSpec(o);if(!info.parts){bxAlert('This model has no parts yet.');return;}
-    const name=await bxPrompt('Name for this model in Assets',o.name);if(name==null)return;const nm=String(name).trim().slice(0,60)||o.name;
+    const name=await bxPrompt('Name for this model in storage',o.name);if(name==null)return;const nm=String(name).trim().slice(0,60)||o.name;
     info.spec.name=nm;const thumb=window.bxModelShot(o);
-    if(await putRec({key:newKey('mine'),name:nm,date:Date.now(),thumb,parts:info.parts,spec:info.spec,mine:true})){sec=info.anims?'anim':'model';filt='all';toastEd('Saved "'+nm+'" to Assets'+(info.anims?' with '+plural(info.anims,'animation'):''));}}
-  async function saveImg(o){if(!isPartO(o)){bxAlert('Pick a part that has a picture or texture first.');return;}
-    const tpl=o.props.Texture,side=texOf(o.props);if(!tpl&&!side){bxAlert(o.name+' has no picture. Give it one in Properties first, or add a picture from this device.');return;}
-    const name=await bxPrompt('Name for this picture in Assets',o.name+(tpl?' texture':' picture'));if(name==null)return;
-    if(await putRec({key:newKey('img'),asset:'image',name:String(name).trim().slice(0,60)||o.name,date:Date.now(),data:tpl||side,tex:tpl?'template':'side',mine:true}))toastEd('Saved to Assets');}
-  function imgFile(){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const file=f.files[0];if(!file)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=async()=>{
-      const k=Math.min(1,1024/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-      const png=/png|gif|webp/i.test(file.type);const data=c.toDataURL(png?'image/png':'image/jpeg',0.9);
-      const name=await bxPrompt('Name for this picture in Assets',file.name.replace(/\.[^.]+$/,'').slice(0,60));if(name==null)return;
-      if(await putRec({key:newKey('img'),asset:'image',name:String(name).trim().slice(0,60)||'Picture',date:Date.now(),data,tex:'side',mine:true}))toastEd('Saved to Assets');};
-      im.onerror=()=>bxAlert('That file is not a picture BuildX can open.');im.src=r.result;};r.readAsDataURL(file);};f.click();}
-  async function saveGui(g){if(!g)return;const name=await bxPrompt('Name for this GUI in Assets',g.name);if(name==null)return;
-    const anims=(S.animations||[]).filter(A=>A.kind==='gui'&&A.gui===g.id).map(A=>{const a=clone(A);delete a.id;delete a.gui;return a;});
-    if(await putRec({key:newKey('gui'),asset:'gui',name:String(name).trim().slice(0,60)||g.name,date:Date.now(),gui:clone(g),anims,els:(g.els||[]).length,mine:true}))toastEd('Saved to Assets');}
-  function addGui(m){const g=clone(m.gui||{});const L2=(S.guis=S.guis||[]);const ns=new Set(L2.map(x=>x.name));let n=m.name||g.name||'MyGui';if(ns.has(n)){let i=2;while(ns.has(n+i))i++;n=n+i;}
-    const uid=()=>Math.random().toString(36).slice(2,9);const map={};const oldName=g.name;
-    (g.els||[]).forEach(e=>{map[e.id]=uid();});(g.els||[]).forEach(e=>{e.id=map[e.id];if(e.parent!=null&&map[e.parent])e.parent=map[e.parent];if(oldName&&oldName!==n&&e.code)e.code=e.code.split(oldName).join(n);});
-    g.id=uid();g.name=n;L2.push(g);
-    (m.anims||[]).forEach(a0=>{const A=clone(a0);A.id='a'+Date.now().toString(36)+Math.floor(Math.random()*99999);A.gui=g.id;
-      const used=new Set((S.animations||[]).map(x=>nrmName(x.name)));if(used.has(nrmName(A.name))){let i=2;while(used.has(nrmName(A.name+' '+i)))i++;A.name=A.name+' '+i;}
-      A.keys=(A.keys||[]).map(k=>{if(!k.v)return k;const v={};Object.keys(k.v).forEach(id=>{v[map[id]||id]=k.v[id];});return Object.assign({},k,{v});});
-      if(A.els)A.els=A.els.map(id=>map[id]||id);(S.animations=S.animations||[]).push(A);});
-    commit();refreshAll();toastEd('Added "'+n+'" to this game (GUI tab)');}
-  async function saveCode(o){const code=o&&String(o.code||'');if(!code||!code.trim()){bxAlert('Pick a part, model or script that has code first.');return;}
-    const name=await bxPrompt('Name for this code in Assets',o.name+' code');if(name==null)return;
-    if(await putRec({key:newKey('code'),asset:'code',name:String(name).trim().slice(0,60)||'Code',date:Date.now(),code,mine:true}))toastEd('Saved to Assets');}
+    try{await tx('readwrite',st=>{st.put({key:'mine:'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:nm,date:Date.now(),thumb,parts:info.parts,spec:info.spec,mine:true});});}
+    catch(e){bxAlert('Not enough space on this phone to save it.');return;}
+    changed();toastEd('Saved "'+nm+'" to Model storage'+(info.anims?' with its '+info.anims+' animation'+(info.anims===1?'':'s'):''));filt='all';L=null;load();}
   // keep the list fresh when the hub or Studio Prism change it
-  try{const bc=new BroadcastChannel(DBN);bc.onmessage=()=>{L=null;if(exTab===TAB)load();};}catch(e){}
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden){L=null;if(exTab===TAB)load();}});
-  window.bxModelStorage={open:(s)=>{exTab=TAB;if(s)sec=s;refreshAll();},spawn,save};
+  try{const bc=new BroadcastChannel(DBN);bc.onmessage=()=>{L=null;if(exTab==='Models')load();};}catch(e){}
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){L=null;if(exTab==='Models')load();}});
+  window.bxModelStorage={open:()=>{exTab='Models';refreshAll();},spawn,save};
 })();
 </script>
 </body></html>
