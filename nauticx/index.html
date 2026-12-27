@@ -8008,7 +8008,7 @@ const T=[
  'Assets is a tab in UltraNautic Hub with things made by players, in sections: Images and textures, Models, Animated models, GUI and Code. Models keep their parts, their names and their code.',
  '- To use one: open it in the hub and tap BuildX or Mod editor (models also go to Studio Prism 3D Model or 3D Animate). It is put in right away.',
  '- A picture becomes a new part with the picture on it (a texture wraps a new block). A sound goes in the Sounds tab. A GUI is added to your game (GUI tab). Code becomes a new Script in Scripts.',
- '- Browse Assets: the first group in the Toolbox lists everything in the hub\'s Assets. Tap one to put it in your game right away, without leaving BuildX.',
+ '- Assets: tap the orange Assets button (first in the tools bar, at the bottom on phones) to see everything in the hub\'s Assets (pictures, sounds, models, animated models, GUIs and code) in a big window. Pick a kind or search, then tap one to put it in your game right away, without leaving BuildX. The same list is also the first group in the Toolbox (Browse Assets).',
  '- To publish a model: group your parts into a model, pick the model in the Explorer, then tap Publish model in Properties (or long-press the model in the Explorer). A model whose parts have part animations keeps them and goes in Animated models.',
  '- To publish a picture: pick a part that has a picture or texture, then tap Publish picture in Properties.',
  '- To publish a GUI: open the GUI tab in the Explorer and tap Publish next to the GUI.',
@@ -9061,10 +9061,28 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
  const okPic=t=>typeof t==='string'&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(t);
  const kindOf=m=>['image','sound','gui','code','anim'].includes(m.kind)?m.kind:'model';
  const esc3=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
- let busy=false,loaded=false;
+ let busy=false,loaded=false,LIST=null,win=null,flt='all';
+ /* the big orange Assets button, first in the tools bar (at the bottom on phones), opens everything in the hub's Assets in its own window */
+ {const st=document.createElement('style');st.textContent='#b_assets{background:#e8890c;border-color:#e8890c;color:#fff;font-weight:800}#b_assets:hover{background:#d07a08}body.playing:not(.inedit) #b_assets{display:none}#bxassets{position:fixed;inset:0;z-index:80;background:var(--bg);display:none;flex-direction:column}#bxassets .at{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--pn);border-bottom:1px solid var(--ln)}#bxassets .at b{font-size:16px}#bxassets .af{display:flex;gap:6px;flex-wrap:wrap;padding:10px 12px 0}#bxassets .af .tb.on{background:var(--ac);border-color:var(--ac);color:#fff}#bxassets input{flex:1;min-width:120px;max-width:320px;background:var(--pn2);border:1px solid var(--ln);padding:7px 9px}#bxassets .ag{flex:1;overflow:auto;touch-action:pan-y;padding:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;align-content:start}#bxassets .ac{background:var(--pn);border:1px solid var(--ln);cursor:pointer;display:flex;flex-direction:column;text-align:left;padding:0;color:inherit}#bxassets .ac:hover{border-color:var(--ac)}#bxassets .ac .ai{aspect-ratio:1;background:var(--pn2);display:flex;align-items:center;justify-content:center;font-size:34px;color:var(--mu);overflow:hidden}#bxassets .ac .ai img{width:100%;height:100%;object-fit:cover}#bxassets .ac .an{padding:6px 7px 2px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#bxassets .ac .ak{padding:0 7px 7px;color:var(--mu);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#bxassets .am{grid-column:1/-1;color:var(--mu);padding:20px 4px}';document.head.appendChild(st);
+  const eg=document.getElementById('editgroup');if(eg&&!document.getElementById('b_assets')){const b=document.createElement('button');b.className='tb';b.id='b_assets';b.title='Assets: pictures, sounds, models, animated models, GUIs and code from the hub. Tap one to put it in your game';
+   b.innerHTML='<span class="icw"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7z"></path><path d="M3 7l9 5 9-5M12 12v10"></path></svg></span><span class="lbl"> Assets</span>';
+   b.onclick=openWin;eg.insertBefore(b,eg.firstChild);}}
+ function openWin(){if(G&&!G.inEdit){bxAlert('Stop playing first.');return;}
+  if(!win){win=document.createElement('div');win.id='bxassets';
+   win.innerHTML='<div class="at"><button class="tb" data-x="close" style="background:var(--ac);border-color:var(--ac);color:#fff;font-weight:800">← Back to Editor</button><b>Assets</b><div style="flex:1"></div><input data-x="q" placeholder="Search assets"></div><div class="af"></div><div class="ag"></div>';
+   document.body.appendChild(win);win.querySelector('[data-x=close]').onclick=()=>{win.style.display='none';};win.querySelector('[data-x=q]').oninput=draw;}
+  win.style.display='flex';draw();load();}
+ function draw(){if(!win)return;const F=[['all','All'],['image','Pictures'],['sound','Sounds'],['model','Models'],['anim','Animated models'],['gui','GUIs'],['code','Code']];
+  const af=win.querySelector('.af');af.innerHTML=F.map(([k,n])=>'<button class="tb'+(flt===k?' on':'')+'" data-f="'+k+'">'+n+'</button>').join('');af.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{flt=b.dataset.f;draw();});
+  const g=win.querySelector('.ag');if(!LIST){g.innerHTML='<div class="am">'+(loaded?'':'Loading the hub\'s Assets… (needs the internet)')+'</div>';return;}
+  const q=win.querySelector('[data-x=q]').value.trim().toLowerCase();const L=LIST.filter(m=>(flt==='all'||kindOf(m)===flt)&&(!q||String(m.name).toLowerCase().includes(q)||String(m.by||'').toLowerCase().includes(q)));
+  if(!L.length){g.innerHTML='<div class="am">'+(LIST.length?'Nothing matches.':'Nothing has been published to Assets yet.')+'</div>';return;}
+  g.innerHTML=L.map((m,i)=>'<button class="ac" data-i="'+i+'"><div class="ai">'+(okPic(m.thumb)?'<img src="'+esc3(m.thumb)+'" alt="">':kindOf(m)==='code'?'#':kindOf(m)==='sound'?'♪':'▣')+'</div><div class="an">'+esc3(m.name)+'</div><div class="ak">'+KL[kindOf(m)]+' · by '+esc3(m.by||'?')+'</div></button>').join('');
+  g.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>add(L[+b.dataset.i]));}
  async function add(m){if(busy)return;if(G&&!G.inEdit){bxAlert('Stop playing first.');return;}busy=true;toastEd('Getting '+m.name+'…');
   try{const r=await fetch(API+'one/'+encodeURIComponent(m.id),{cache:'no-store'});const j=await r.json();if(!r.ok)throw new Error(j.error||'');const d=JSON.parse(j.data);const k=kindOf(m);
    fetch(API+'use',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:m.id})}).catch(()=>{});
+   if(win)win.style.display='none';
    if(k==='model'||k==='anim'){const ins=insertSpec({spec:[JSON.parse(JSON.stringify(d.spec))]});if(ins&&ins.length){toastEd('Added '+m.name);if(DEVICE==='mob')$('left').classList.remove('open');}}
    else{const rec=k==='image'?{asset:'image',name:m.name,data:d.image,tex:d.tex}:k==='sound'?{asset:'sound',name:m.name,data:d.sound,dur:d.dur}:k==='gui'?{asset:'gui',name:m.name,gui:d.gui,anims:d.anims||[]}:{asset:'code',name:m.name,code:d.code};
     if(window.bxPublishAsset)bxPublishAsset.add(rec);if(DEVICE==='mob')$('left').classList.remove('open');}}
@@ -9073,8 +9091,8 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
  function put(items){for(let i=SCR.length-1;i>=0;i--)if(SCR[i].hubAsset)SCR.splice(i,1);
   // first in the Toolbox, so it is easy to find
   SCR.unshift(...items);try{refreshToolbox();}catch(e){}}
- async function load(){let L;try{const r=await fetch(API,{cache:'no-store'});L=(await r.json()).models||[];}catch(e){if(!loaded)put([{c:CAT,n:'No internet',hubAsset:1,i:'!',d:'Browse Assets needs the internet. Tap to try again',code:'',kit:load}]);return;}
-  loaded=true;L.sort((a,b)=>b.at-a.at);
+ async function load(){let L;try{const r=await fetch(API,{cache:'no-store'});L=(await r.json()).models||[];}catch(e){if(win&&win.style.display==='flex'&&!LIST)win.querySelector('.ag').innerHTML='<div class="am">Assets needs the internet. Check it, then open Assets again.</div>';if(!loaded)put([{c:CAT,n:'No internet',hubAsset:1,i:'!',d:'Browse Assets needs the internet. Tap to try again',code:'',kit:load}]);return;}
+  loaded=true;L.sort((a,b)=>b.at-a.at);LIST=L.slice();if(win&&win.style.display==='flex')draw();
   const order=['image','sound','model','anim','gui','code'];L.sort((a,b)=>order.indexOf(kindOf(a))-order.indexOf(kindOf(b))||b.at-a.at);
   put(L.length?L.map(m=>({c:CAT,n:m.name,hubAsset:1,i:okPic(m.thumb)?'<img src="'+esc3(m.thumb)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">':kindOf(m)==='code'?'#':kindOf(m)==='sound'?'♪':'▣',d:KL[kindOf(m)]+' · by '+(m.by||'?')+'. Tap to add it',code:'',kit:()=>add(m)})):[{c:CAT,n:'Nothing yet',hubAsset:1,i:'▣',d:'Nothing has been published to Assets yet',code:'',kit:()=>{}}]);}
  const _rt=refreshToolbox;refreshToolbox=function(){_rt.apply(this,arguments);if(((document.querySelector('#tbcats button.on')||{}).dataset||{}).c===CAT&&$('tbcount'))$('tbcount').textContent='Everything in Assets in the hub: pictures, sounds, models, animated models, GUIs and code. Tap one to put it in your game';};
@@ -9150,11 +9168,11 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
         catch(e){bxAlert('That file is not a sound BuildX can play.');return;}
         const s=addSound(file.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' '),url,Math.round(dur*10)/10,false);commit();refreshAll();toastEd('Added the sound '+s.name+'. Play it with #play_sound = '+s.name);};r.readAsDataURL(file);};f.click();}
   const _ref=refreshExplorer;refreshExplorer=function(){_ref.apply(this,arguments);if(exTab!=='Sounds'){stopPreview();return;}try{$('right').classList.add('msopen');}catch(e){}const ex=$('explorer');const L=list();const pub=!!(window.bxPublishAsset&&bxPublishAsset.sound&&bxPublishAsset.canPublish&&bxPublishAsset.canPublish());
-    ex.innerHTML='<div style="padding:6px 8px 4px"><div class="hint" style="padding:0 0 6px">Sound files in this game. Play one from code with <b>#play_sound = Name</b>, <b>#loop_sound = Name</b> or <b>#play_sound_here = Name</b>, and stop it with <b>#stop_sound = Name</b>. More sounds are in Browse Assets in the Toolbox.</div>'
+    ex.innerHTML='<div style="padding:6px 8px 4px"><div class="hint" style="padding:0 0 6px">Sound files in this game. Play one from code with <b>#play_sound = Name</b>, <b>#loop_sound = Name</b> or <b>#play_sound_here = Name</b>, and stop it with <b>#stop_sound = Name</b>. More sounds are in the orange Assets button in the tools bar.</div>'
       +'<button class="exact" data-sd="add">Add a sound from this device</button></div>'
       +(L.length?L.map(s=>'<div style="display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line,#2a303a)"><div style="flex:1;min-width:0"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc4(s.name)+'</div><div class="hint" style="padding:0;font-size:11.5px">'+mmss(s.dur)+(MEM.has(s.id)?'':' · not on this device')+'</div>'
         +'<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px"><button class="tb" data-sp="'+esc4(s.id)+'">'+(preview&&preview.id===s.id?'Stop':'Listen')+'</button><button class="tb" data-sn="'+esc4(s.id)+'">Rename</button>'+(pub?'<button class="tb" data-su="'+esc4(s.id)+'">Publish</button>':'')+'<button class="tb" data-sx="'+esc4(s.id)+'">Delete</button></div></div></div>').join('')
-        :'<div class="hint" style="padding:14px 10px">No sounds yet. Add one from this device, or take one from Browse Assets in the Toolbox.</div>');
+        :'<div class="hint" style="padding:14px 10px">No sounds yet. Add one from this device, or take one from the orange Assets button in the tools bar.</div>');
     const by=id=>L.find(s=>s.id===id);
     ex.querySelector('[data-sd="add"]').onclick=()=>{if(G&&!G.inEdit){bxAlert('Stop playing first.');return;}importFile();};
     ex.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{const s=by(b.dataset.sp);if(s)listen(s);});
