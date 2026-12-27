@@ -2001,13 +2001,21 @@ function insertSpec(entry,at){if(G&&!G.inEdit)return;const pt=at||placePoint();c
  let tops=[];entry.spec.forEach(sp=>{order=[];const top=mkItem(sp,'Workspace',base);tops.push(top);if(sp.anims&&sp.anims.length)addSpecAnims(sp.anims,order,base,created);if(sp.sounds&&window.bxAddSpecSounds)bxAddSpecSounds(sp.sounds);});sel=tops.map(o=>o.id);commit();refreshAll();sfx('pop');return tops;}
 /* an animated model's animations, made again on the parts that were just put in (see specOf). A name already used in
    the game gets a number, and the model's code that plays it is changed to the new name */
+/* where a part animation was made: the middle of the other (still) parts of its model, so moving the model later
+   moves the animation with it (keys are kept as spots in the world) */
+function animTop(id){let o=byId(id),top=null;while(o&&o.parent!=null&&o.parent!=='Workspace'){const p=byId(o.parent);if(!p)break;if(p.cls==='Model')top=p;o=p;}return top;}
+function animHomeOf(A){const top=(A.parts||[]).map(animTop).find(Boolean);if(!top)return null;const moving=new Set(A.parts);
+ const ids=descendants(top.id).filter(o=>!moving.has(o.id)&&o.props&&o.props.Position).map(o=>o.id);if(!ids.length)return null;return {ids,P:animMid(ids)};}
+function animMid(ids){const L=ids.map(byId).filter(o=>o&&o.props&&o.props.Position);if(!L.length)return null;const m=[0,0,0];L.forEach(o=>{for(let k=0;k<3;k++)m[k]+=o.props.Position[k]/L.length;});return m;}
+function animShift(A){if(!A||!A.home||!A.home.P)return null;const m=animMid(A.home.ids||[]);if(!m)return null;const d=[m[0]-A.home.P[0],m[1]-A.home.P[1],m[2]-A.home.P[2]];return Math.hypot(d[0],d[1],d[2])>1e-4?d:null;}
+window.bxAnimHome=animHomeOf;
 function addSpecAnims(list,order,off,created){S.animations=S.animations||[];const ren={};
  const used=new Set(S.animations.map(A=>nrmName(A.name)));
  list.forEach(a0=>{const A=clone(a0);A.id='a'+Date.now().toString(36)+Math.floor(Math.random()*99999);
   let n=A.name||'Animation';if(used.has(nrmName(n))){const b=n.replace(/\s*\d+$/,'');let i=2;while(used.has(nrmName(b+' '+i)))i++;n=b+' '+i;}used.add(nrmName(n));if(n!==A.name)ren[A.name]=n;A.name=n;
   A.parts=(a0.parts||[]).map(i=>order[i]).filter(id=>id!=null);
   A.keys=(a0.keys||[]).map(k=>{const k2=clone(k);k2.v={};Object.keys(k.v||{}).forEach(i=>{const id=order[+i];if(id==null)return;const v=clone(k.v[i]);if(v&&v.P)v.P=add(v.P,off);k2.v[id]=v;});return k2;});
-  if(A.parts.length)S.animations.push(A);});
+  delete A.home;if(A.parts.length){if(window.bxAnimFit)try{bxAnimFit(A);}catch(e){}const hm=animHomeOf(A);if(hm)A.home=hm;S.animations.push(A);}});
  const olds=Object.keys(ren);if(!olds.length)return;
  const esc=t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
  created.forEach(o=>{if(!o.code)return;olds.forEach(on=>{o.code=o.code.replace(new RegExp('((?:play|stop)_animation\\s*[=:]\\s*)'+esc(on)+'(?=\\s*$|\\s*[=:])','gim'),(m,a)=>a+ren[on]);});});}
@@ -5687,13 +5695,16 @@ const _rx=refreshExplorer;refreshExplorer=function(){_rx.apply(this,arguments);i
   const ng=$('na_gui');ng.innerHTML=mkKind==='gui'?(gl.length?pillsHTML(gl.map(g=>[g.id,g.name]),mkGui,'g'):'<span class="hint">Make a GUI in the GUI tab first.</span>'):'';ng.querySelectorAll('[data-g]').forEach(x=>x.onclick=()=>{mkGui=x.dataset.g;sync();});};
  w.querySelectorAll('[data-k]').forEach(x=>x.onclick=()=>{mkKind=x.dataset.k;if(mkKind==='gui'&&!mkGui&&gl[0])mkGui=gl[0].id;sync();});sync();
  const mk=menu.querySelector('[data-a="mk"]');const old=mk.onclick;mk.onclick=()=>{if(mkKind==='char')return old&&old();const g=gl.find(x=>x.id===mkGui);if(mkKind==='gui'&&!g){bxAlert('Pick which GUI to animate.');return;}
-  const n=uniqueName((nm.value||'').trim()||(mkKind==='parts'?'Part animation':g.name+' anim'));const A=newPGA(mkKind,n,mkKind==='gui'?{gui:g.id}:{});if(mkKind==='parts'){A.parts=sel.filter(id=>isPart(byId(id)));A.loop=true;A.len=2;}
+  const n=uniqueName((nm.value||'').trim()||(mkKind==='parts'?'Part animation':g.name+' anim'));const A=newPGA(mkKind,n,mkKind==='gui'?{gui:g.id}:{});if(mkKind==='parts'){A.parts=sel.filter(id=>isPart(byId(id)));A.loop=true;A.len=2;const hm=animHomeOf(A);if(hm)A.home=hm;}
   ANIMS().push(A);commit();mkKind='char';const c=menu.querySelector('[data-a="cx"]');if(c)c.click();A.kind==='parts'?paOpen(A):gaOpen(A);};};
 
 /* =========================== PLAY MODE =========================== */
 let RUN=[];
 const pgByName=n=>{const k=nrmName(n);return ANIMS().find(a=>(a.kind==='parts'||a.kind==='gui')&&nrmName(a.name)===k);};
-function startRun(A){RUN=RUN.filter(r=>r.A.id!==A.id);RUN.push({A,t0:G.t});}
+function startRun(A){
+ /* another part animation still moving the same parts (a door's open while close starts) stops, or the two fight and the parts drift away */
+ const mine=A.kind==='parts'?new Set(A.parts||[]):null;
+ RUN=RUN.filter(r=>r.A.id!==A.id&&!(mine&&r.A.kind==='parts'&&(r.A.parts||[]).some(id=>mine.has(id))));RUN.push({A,t0:G.t});}
 const _pa=window.playAnim;window.playAnim=function(h,a){const n=String(a||'').split(':')[0].trim();const A=pgByName(n);if(A&&G){startRun(A);return;}return _pa.apply(this,arguments);};
 if(CMDS.stop_animation&&CMDS.stop_animation.hum){const h0=CMDS.stop_animation.hum;CMDS.stop_animation.hum=function(c,h,a){if(a&&String(a).trim()){const A=pgByName(a);if(A){RUN=RUN.filter(r=>r.A.id!==A.id);return;}}return h0.apply(this,arguments);};}
 let openWas={};
@@ -5708,7 +5719,7 @@ const _gs=gameStep;gameStep=function(dt){_gs.apply(this,arguments);if(!G||!RUN.l
  RUN.forEach(R=>{if(R.A.kind!=='parts')return;const A=R.A;let t=(G.t-R.t0)*(A.speed||1);if(!A.loop&&t>=A.len){t=A.len;R.done=true;}
   if(!map){map={};G.parts.forEach(P=>{if(P&&P.o&&P.alive!==false)map[P.o.id]=P;});}
   /* moved by how much the animation changes, not put at fixed spots: a part (or model) that is flown, driven or moved by code still goes where it is going while it animates */
-  (A.parts||[]).forEach(id=>{const P=map[id];if(!P)return;const v=sampleT(A,id,t);if(!v)return;const prev=LASTV[id]||(P.o&&P.o.props?PFIELDS(P.o):v);
+  (A.parts||[]).forEach(id=>{const P=map[id];if(!P)return;const v=sampleT(A,id,t);if(!v)return;let prev=LASTV[id];if(!prev){prev=P.o&&P.o.props?PFIELDS(P.o):v;const sh=animShift(A);if(sh&&prev.P)prev=Object.assign({},prev,{P:[prev.P[0]-sh[0],prev.P[1]-sh[1],prev.P[2]-sh[2]]});}
    window.bxAnimDelta(P,prev,v);LASTV[id]=v;if(P.vel)P.vel=[0,0,0];if(P.v&&Array.isArray(P.v))P.v=[0,0,0];});});
  RUN=RUN.filter(R=>!(R.A.kind==='parts'&&R.done));};
 /* GUI animations while playing */
@@ -7942,6 +7953,7 @@ const T=[
  '- The angle box: how far Rotate jumps (free, 5, 15, 45, 90 degrees).',
  '- Part: adds a new part. Pick its shape from the list: Block, Ball, Cylinder, Wedge, CornerWedge, Cone or Truss.',
  '- Copy, Delete, Rename and picking many parts are buttons at the top of the Explorer (Duplicate, Delete, Rename, More, Select multiple). Group into a model joins the picked parts into one model. Right-click (or long-press) a part for the same and more: Ungroup, Anchor / Unanchor, Edit code, Move to Storage.',
+ '- To put a part (or a model) in a model: long-press it in the Explorer (right-click on a computer) and tap Put in a model…, then pick the model. To take it out again, long-press it and tap Move out of model (it goes one step up). Pick many first to move several at once.',
  '- Anchored and CanCollide are in Properties. Anchored parts stay in the air, unanchored parts fall when you play. Turn CanCollide off to let players walk through it.',
  '- Teleport: while it is on, tap a teleporter part to jump to where it sends you.',
  '- Undo and Redo.']],
@@ -8839,6 +8851,7 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
   const kids=id=>S.items.filter(o=>o.parent===id);
   // the model as Toolbox spec: { cls:'Model', name, code, parts:[...] }, placed round its middle, standing at 0
   function specOf(m){
+    (S.animations||[]).forEach(A=>{if(A.kind==='parts'&&window.bxAnimFit)try{bxAnimFit(A);}catch(e){}});
     const order=[];
     const walk=o=>{if(o.cls==='Model'||o.cls==='Folder')return {cls:'Model',name:o.name,code:o.code||'',parts:kids(o.id).map(walk)};
       order.push(o.id);return {cls:o.cls,name:o.name,props:clone(o.props||{}),code:o.code||''};};
@@ -8854,7 +8867,7 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
          animation plays wherever the model is put later */
       const idx=new Map(order.map((id,i)=>[id,i])),an=[];
       (S.animations||[]).forEach(A=>{if(A.kind!=='parts'||!A.parts||!A.parts.length)return;if(!A.parts.every(id=>idx.has(id)))return;
-        const a=clone(A);delete a.id;a.parts=A.parts.map(id=>idx.get(id));
+        const a=clone(A);delete a.id;delete a.home;a.parts=A.parts.map(id=>idx.get(id));
         a.keys=(A.keys||[]).map(k=>{const k2=clone(k);k2.v={};Object.keys(k.v||{}).forEach(id=>{if(!idx.has(+id)&&!idx.has(id))return;const v=clone(k.v[id]);if(v&&v.P)v.P=[r(v.P[0]-cx),r(v.P[1]-y0),r(v.P[2]-cz)];k2.v[idx.has(+id)?idx.get(+id):idx.get(id)]=v;});return k2;});
         an.push(a);});
       if(an.length)sp.anims=an;}
@@ -9145,6 +9158,49 @@ window.addEventListener('appinstalled',()=>{const b=document.getElementById('f_i
     ex.querySelectorAll('[data-su]').forEach(b=>b.onclick=()=>{const s=by(b.dataset.su);if(s)bxPublishAsset.sound(s);});
     ex.querySelectorAll('[data-sx]').forEach(b=>b.onclick=async()=>{const s=by(b.dataset.sx);if(!s)return;if(!await bxConfirm('Delete the sound "'+s.name+'" from this game?'))return;stopPreview();S.sounds=L.filter(x=>x!==s);commit();refreshAll();});
   };
+})();
+</script>
+<script>
+/* a model with part animations that was moved after the animations were made: its animation keys move with it
+   (before playing and before opening the animation editor), so doors open where the model is now */
+(function(){
+  /* keys that are all off by the same step from where the parts stand (the model was moved after the animation was
+     made, also in models published before this was fixed): the step that puts every part back on one of its keys */
+  const near=(a,b,e)=>a&&b&&a.length===b.length&&a.every((x,i)=>Math.abs(x-b[i])<e);
+  function fitShift(A){const ids=(A.parts||[]).filter(id=>{const o=byId(id);return o&&o.props&&o.props.Position;});if(!ids.length)return null;
+    const cands=ids.map(id=>{const o=byId(id),P=o.props.Position,O=o.props.Orientation||[0,0,0];const out=[];
+      (A.keys||[]).forEach(k=>{const v=k.v&&k.v[id];if(!v||!v.P)return;if(v.O&&!near(v.O,O,0.02))return;if(v.S&&o.props.Size&&!near(v.S,o.props.Size,0.02))return;out.push([P[0]-v.P[0],P[1]-v.P[1],P[2]-v.P[2]]);});return out;});
+    if(cands.some(c=>!c.length))return null;if(cands.every(c=>c.some(d=>Math.hypot(d[0],d[1],d[2])<0.002)))return null;
+    for(const d of cands[0]){if(Math.hypot(d[0],d[1],d[2])<0.002)continue;if(cands.every(c=>c.some(e=>near(e,d,0.01))))return d;}return null;}
+  function shiftKeys(A,d){(A.keys||[]).forEach(k=>Object.values(k.v||{}).forEach(v=>{if(v&&v.P)v.P=[v.P[0]+d[0],v.P[1]+d[1],v.P[2]+d[2]].map(x=>Math.round(x*1000)/1000);}));}
+  function fit(A){const d=fitShift(A);if(!d)return false;shiftKeys(A,d);if(A.home&&A.home.ids)A.home.P=animMid(A.home.ids);return true;}
+  window.bxAnimFit=fit;
+  function rebase(){let ch=false;(S.animations||[]).forEach(A=>{if(A.kind!=='parts')return;if(fit(A)){ch=true;return;}const sh=animShift(A);if(!sh)return;
+    (A.keys||[]).forEach(k=>Object.values(k.v||{}).forEach(v=>{if(v&&v.P)v.P=[v.P[0]+sh[0],v.P[1]+sh[1],v.P[2]+sh[2]].map(x=>Math.round(x*1000)/1000);}));A.home.P=animMid(A.home.ids);ch=true;});
+    if(ch)try{save();}catch(e){}}
+  const _sp=startPlay;startPlay=function(){if(!G)try{rebase();}catch(e){}return _sp.apply(this,arguments);};
+  if(typeof paOpen==='function'){const _po=paOpen;paOpen=function(){if(!G)try{rebase();}catch(e){}return _po.apply(this,arguments);};}
+})();
+</script>
+<script>
+/* Explorer right-click / long-press: Move out of model (one step up) and Put in a model (pick which one) */
+(function(){
+  const _cm=ctxMenu;
+  const esc5=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+  const picked=()=>sel.filter(id=>typeof id==='number').map(byId).filter(o=>o&&o.parent!=null);
+  const isM=o=>o&&(o.cls==='Model'||o.cls==='Folder');
+  function moveOut(){const L=picked().filter(o=>isM(byId(o.parent)));if(!L.length)return;L.forEach(o=>{const p=byId(o.parent);o.parent=p.parent!=null?p.parent:'Workspace';});commit();refreshAll();toastEd(L.length>1?'Moved '+L.length+' things out of their models':'Moved '+L[0].name+' out of the model');}
+  function putIn(M){const L=picked().filter(o=>o.id!==M.id&&!descendants(o.id).some(d=>d.id===M.id));if(!L.length)return;L.forEach(o=>o.parent=M.id);expanded[M.id]=true;commit();refreshAll();toastEd(L.length>1?'Put '+L.length+' things in '+M.name:'Put '+L[0].name+' in '+M.name);}
+  ctxMenu=function(x,y){_cm.apply(this,arguments);if(G&&!G.inEdit)return;const m=$('ctx');const L=picked();if(!L.length)return;
+    const add=(t,fn)=>{const d=document.createElement('div');d.textContent=t;d.onclick=e=>{e.stopPropagation();fn();};m.appendChild(d);return d;};
+    if(L.some(o=>isM(byId(o.parent))))add('Move out of model',()=>{m.style.display='none';moveOut();});
+    const bad=new Set();L.forEach(o=>{bad.add(o.id);descendants(o.id).forEach(d=>bad.add(d.id));});
+    const models=S.items.filter(o=>o.cls==='Model'&&!bad.has(o.id));
+    if(models.length)add('Put in a model…',()=>{
+      m.innerHTML='<div style="font-weight:600;cursor:default;opacity:.7">Put in which model?</div>'+models.map(o=>'<div data-pm="'+o.id+'">'+esc5(o.name)+'</div>').join('')+'<div data-pm="x">Cancel</div>';
+      m.style.maxHeight=(innerHeight-20)+'px';m.style.overflowY='auto';m.style.top=Math.max(10,Math.min(parseFloat(m.style.top)||10,innerHeight-Math.min(models.length+2,14)*34-10))+'px';
+      m.querySelectorAll('[data-pm]').forEach(d=>d.onclick=e=>{e.stopPropagation();m.style.display='none';m.style.maxHeight='';m.style.overflowY='';if(d.dataset.pm!=='x')putIn(byId(+d.dataset.pm));});});
+    m.style.top=Math.max(4,Math.min(parseFloat(m.style.top)||0,innerHeight-m.children.length*34-10))+'px';};
 })();
 </script>
 </body></html>
