@@ -104,7 +104,7 @@
   // ---------- the player ----------
   const p = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, R: 0.36, H: 1.5, onGround: false, jumps: 0, hover: 3, coyote: 0, rolling: false, diving: false, hang: null, pull: null, climbT: 0, carry: null, safe: [0, 0, 0], boosted: false, gliding: false, thrust: 0, bonkT: 0 };
   let me = null, mode = 'menu';
-  const hoverMax = () => S.mk >= 3 ? 8 : S.mk >= 2 ? 4.5 : 3;
+  const hoverMax = () => S.mk >= 3 ? 8 : S.mk >= 2 ? 5 : 3;
   const cam = { yaw: 0, pitch: 0.32, dist: 6.5, cur: 6.5, x: 0, y: 0, z: 0, lastTouch: 99 };
 
   // ---------- world state ----------
@@ -196,6 +196,8 @@
       const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), Art.mat('brass')); knob.position.set(-sx * (lw - 0.12), 1.05, 0.07); hinge.add(knob);
       leaves.push({ hinge, sx });
     }
+    // a dark wooden frame round the doorway: covers the wall's cut edges
+    { const fr = new THREE.Group(); for (const sx of [-1, 1]) { const j = new THREE.Mesh(Build.boxGeo(0.2, h + 0.12, 0.62, 1), dark); j.position.set(sx * (w / 2 + 0.08), (h + 0.12) / 2, 0); fr.add(j); } const l = new THREE.Mesh(Build.boxGeo(w + 0.36, 0.22, 0.62, 1), dark); l.position.y = h + 0.1; fr.add(l); fr.children.forEach(m => m.castShadow = true); g.add(fr); }
     // a solid slab while it's locked
     const col = Col.add({ x: dq.x, y: dq.y + h / 2, z: dq.z, hx: w / 2, hy: h / 2, hz: 0.12, ry: dq.ry, cam: false });
     let label = null;
@@ -309,16 +311,16 @@
         if (p.rolling) standUp();
         if (p.diving) p.diving = false;
         if (p.onGround || p.coyote > 0) { p.vy = 9.8; p.onGround = false; p.coyote = 0; p.jumps = 1; Sound.play('jump', 0.6, 0.95 + Math.random() * 0.1); }
-        else if (p.jumps < 2 && !heavy) { p.vy = 11; p.jumps = 2; p.burst = 0.45; Sound.play('burst', 0.85); Robot.show(me, 'focus', 0.6); }
+        else if (p.jumps < 2 && !heavy) { p.vy = 14; p.vx *= 0.45; p.vz *= 0.45; p.jumps = 2; p.burst = 0.45; Sound.play('burst', 0.85); Robot.show(me, 'focus', 0.6); }
       }
     }
     // ---- Rocket Boost (Mk II) ----
-    if (boostReq) { boostReq = false; if (S.mk >= 2 && !p.boosted && !heavy) { if (p.rolling) standUp(); p.vy = 20; p.onGround = false; p.boosted = true; p.diving = false; p.burst = 0.9; Sound.play('liftoff', 0.8); Robot.show(me, 'wow', 1.2); } else Sound.play('nope', 0.3); }
+    if (boostReq) { boostReq = false; if (S.mk >= 2 && !p.boosted && !heavy) { if (p.rolling) standUp(); p.vy = 21; p.onGround = false; p.boosted = true; p.diving = false; p.burst = 0.9; Sound.play('liftoff', 0.8); Robot.show(me, 'wow', 1.2); } else Sound.play('nope', 0.3); }
     // ---- hover, glide, jet flight ----
     let thrust = 0;
     p.flying = S.mk >= 3 && hoverHeld && !p.onGround && p.hover > 0 && !heavy && !p.rolling;
     p.hovering = !p.onGround && hoverHeld && p.hover > 0 && !heavy && !p.rolling && !p.diving && p.vy < 1;
-    if (p.hovering) { p.vy = Math.max(p.vy, p.flying ? (il > 0.1 ? 0 : -0.5) : -0.3); p.hover -= dt; thrust = 0.75; }
+    if (p.hovering) { p.vy = Math.max(p.vy, 0); p.hover -= dt; thrust = 0.75; }
     p.gliding = has('sail') && jumpHeld && !p.onGround && p.vy < -1 && !p.hovering && !p.rolling && !p.diving && !heavy;
     if (p.burst > 0) { p.burst -= dt; thrust = 1; }
     p.thrust += (thrust - p.thrust) * Math.min(1, dt * 14);
@@ -328,8 +330,8 @@
     // ---- climbing a wall: push into it in the air and you scramble up a little; near the top you grab the edge ----
     const wall = p.lastWall;
     if (!p.onGround && wall && !p.rolling && !p.diving && !heavy && p.hangCd <= 0 && il > 0.3 && (wx * wall[0] + wz * wall[1]) < -0.5) {
-      p.climbT += dt; if (p.climbT < 0.7) { p.vy = Math.max(p.vy, 5.5); stepPh += dt * 6; if (stepPh > 1) { stepPh = 0; Sound.play('step', 0.4, 1.15); } }
-      else p.vy = Math.max(p.vy, -2.5);
+      p.climbT += dt; if (p.climbT < 1.1) { p.vy = Math.max(p.vy, 6.8); stepPh += dt * 6; if (stepPh > 1) { stepPh = 0; Sound.play('step', 0.4, 1.15); } }
+      else p.vy = Math.max(p.vy, -2.2);
     }
     // ---- move through the world ----
     const prevVy = p.vy, wasG = p.onGround;
@@ -344,9 +346,9 @@
       if (p.rolling && h.speed > 2.5) { const k = 0.35; p.vx *= k; p.vz *= k; if (p.bonkT <= 0) { Sound.play('land', clamp(h.speed / 12, 0.3, 0.9), 0.8); p.bonkT = 0.25; if (h.speed > 7) Robot.show(me, 'dizzy', 1); } }
       if (p.diving && h.speed > 2) { p.diving = false; p.vx *= 0.2; p.vz *= 0.2; Sound.play('land', 0.5); Robot.show(me, 'dizzy', 1); }
     }
-    if (p.headHit && p.climbT > 0) p.climbT = 1;
+    if (p.headHit && p.climbT > 0) p.climbT = 2;
     // grab a ledge: falling (or climbing) next to a wall whose top is just above your hands, with room up there
-    if (!p.onGround && p.lastWall && !p.rolling && !p.diving && !heavy && p.hangCd <= 0 && p.vy < 2) {
+    if (!p.onGround && p.lastWall && !p.rolling && !p.diving && !heavy && p.hangCd <= 0 && (p.vy < 2 || p.climbT > 0)) {
       const [nx, nz] = p.lastWall, tx = p.x - nx * 0.55, tz = p.z - nz * 0.55, f = Col.floorAt(tx, tz, p.y + 2.1, 0.05).h;
       if (f > p.y + 1.05 && f < p.y + 2.1 && Col.room(tx, f + 0.02, tz, 0.3, 1.5) && Col.room(p.x, p.y + 0.4, p.z, 0.3, Math.max(0.1, Math.min(1.1, f - 0.6 - p.y - 0.4)))) {
         p.hang = { top: f, nx, nz }; p.y = f - 1.45; p.vx = p.vy = p.vz = 0; p.climbT = 0; Sound.play('step', 0.6, 0.8);
