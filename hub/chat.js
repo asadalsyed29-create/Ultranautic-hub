@@ -150,12 +150,28 @@ const HubChat = (() => {
     // the Android app: its own notifications through Firebase (the app hands over its address when it has one)
     if (inApp()) { const A = window.NauticApp; for (let i = 0; i < 10 && A && A.fcmToken; i++) { const t = A.fcmToken(); if (t) { try { await call('push-on', { ep: 'fcm:' + t }); } catch (e) { } return; } await new Promise(r => setTimeout(r, 3000)); } return; }
     try { if (pushCan() && pushWanted() && perm() === 'granted') { const sub = await pushSub(true); if (sub) await call('push-on', { ep: sub.endpoint }); } } catch (e) { } }
-  // tapping a notification opens the right tab (and the chat with that friend)
+  // tapping a notification opens the right place: a chat message opens that chat, an invite joins their Horizons server,
+  // anything about a player opens their profile. An open app or window is closed first so the place shows on top.
   function hubGo(d) {
-    d = d || {}; if (!d.hubGo) return;
-    if (/^u=/.test(d.hubGo)) { profile(d.hubGo.slice(2)); return; }
-    location.hash = d.hubGo;
-    if (d.hubGo === 'chat' && d.who) ask('profile', { uid: d.who }).then(r => openChat(d.who, r.person.name, r.person)).catch(() => { });
+    d = d || {}; let go = String(d.hubGo || ''); if (!go) return;
+    const who = String(d.who || '');
+    // older notifications said only 'chat' and kept the friend in who
+    if (go === 'chat' && /^[A-Za-z0-9_-]{6,64}$/.test(who)) go = 'chat=' + who;
+    // the hub isn't ready yet (the app or page is still starting): it opens this place once it is (index.html fromHash)
+    if (!window.hubReady) { history.replaceState(null, '', location.pathname + '#' + go); return; }
+    const run = document.getElementById('run');
+    if (run && run.classList.contains('on') && typeof closeApp === 'function') closeApp();
+    ['chatOv', 'profOv'].forEach(id => { const o = document.getElementById(id); if (o) o.classList.remove('on'); });
+    open = null;
+    history.replaceState(null, '', location.pathname + '#' + go); window.fromHash();
+  }
+  // a chat with a player, from a notification (#chat=uid)
+  function chatWith(uid) { ask('profile', { uid }).then(r => openChat(uid, r.person.name, r.person)).catch(e => toast(e.message || 'Couldn\'t open that chat.')); }
+  // an invite notification (#join=uid): join the Horizons server they're on now, or show their profile if they left
+  async function joinPlayer(uid) {
+    let r; try { r = await ask('profile', { uid }); } catch (e) { toast(e.message || 'Couldn\'t open that game.'); return; }
+    if (r.person.here && typeof openApp === 'function') openApp('online/?app=1&server=' + encodeURIComponent(r.person.here));
+    else { toast(r.person.name + ' isn\'t in Horizons any more.'); profile(uid); }
   }
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => hubGo(e.data));
   // notifications are required: the hub stays covered until they are on. Only a phone that really can't get them
@@ -742,5 +758,5 @@ const HubChat = (() => {
   const home = () => ask('home');
   const person = uid => ask('profile', { uid }).then(r => r.person);
   const find = q => ask('search', { q }).then(r => r.people);
-  return { invite, go: hubGo, rpc: ask, ban: p => safety('ban', p), warn: p => safety('warn', p), init, shown, profile, profileByName, gate, pushToggle, pushPaint, askPush, here, app, home, person, find, avatar, connect, openChat: (uid, name) => ask('profile', { uid }).then(r => openChat(uid, name, r.person)) };
+  return { invite, go: hubGo, chatWith, joinPlayer, rpc: ask, ban: p => safety('ban', p), warn: p => safety('warn', p), init, shown, profile, profileByName, gate, pushToggle, pushPaint, askPush, here, app, home, person, find, avatar, connect, openChat: (uid, name) => ask('profile', { uid }).then(r => openChat(uid, name, r.person)) };
 })();
