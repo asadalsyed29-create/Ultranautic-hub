@@ -122,12 +122,13 @@ const Robot = (() => {
     if (o.hat === 'chef') { const h = coat(0xf4f2ec, 0.95); M(new THREE.CylinderGeometry(0.2, 0.2, 0.18, 16), h, 0, top + 0.09, 0, head); M(new THREE.SphereGeometry(0.25, 16, 10), h, 0, top + 0.26, 0, head).scale.set(1, 0.7, 1); }
     // the ball you curl up into: two half shells with a trim band, hidden until you roll
     const ball = G(root, 0, 0.42, 0); ball.visible = false;
+    const bjet = G(root, 0, 0.5, -0.46); bjet.visible = false; M(new THREE.ConeGeometry(0.13, 0.55, 12), m.flame, 0, 0, -0.27, bjet).rotation.x = -Math.PI / 2; // the thruster jet behind the ball
     M(new THREE.SphereGeometry(0.42, 22, 16), paint, 0, 0, 0, ball); M(new THREE.TorusGeometry(0.42, 0.04, 8, 28), trim, 0, 0, 0, ball);
     const bscreen = M(new THREE.PlaneGeometry(0.34, 0.2), new THREE.MeshBasicMaterial({ map: ftex }), 0, 0, 0.415, ball); bscreen.castShadow = false;
     screen.userData.keep = bscreen.userData.keep = gauge.userData.keep = true;
     compact(root);
     root.scale.setScalar(s);
-    const R = { root, body, torso, head, neck, legs, arms, nozzle, flame, ball, gauge, fctx, ftex, face: o.face || 'classic', paint, trim, hipY, s, expr: 'idle', exprT: 0, blinkT: 2 + Math.random() * 3, blink: false, phase: Math.random() * 6, rollA: 0, lastDraw: '', t: 0, height: (hipY + 0.6 + hh + 0.1) * s };
+    const R = { root, body, torso, head, neck, legs, arms, nozzle, flame, ball, bjet, gauge, fctx, ftex, face: o.face || 'classic', paint, trim, hipY, s, expr: 'idle', exprT: 0, blinkT: 2 + Math.random() * 3, blink: false, phase: Math.random() * 6, rollA: 0, lastDraw: '', t: 0, height: (hipY + 0.6 + hh + 0.1) * s };
     drawFaceNow(R); return R;
   }
   // fewer draw calls: within each moving part, meshes that share a material become one mesh
@@ -159,25 +160,61 @@ const Robot = (() => {
     // rolling: the robot hides in its ball, which spins with your speed
     const rolling = !!(st.roll > 0 || st.rolled);
     R.ball.visible = rolling; R.body.visible = !rolling;
-    if (rolling) { R.rollA += (st.roll || 0) * dt / 0.42; R.ball.rotation.x = R.rollA; return; }
+    R.bjet.visible = rolling && st.thrust > 0.05;
+    if (rolling) { R.rollA += (st.roll || 0) * dt / 0.42; R.ball.rotation.x = R.rollA; R.ball.position.y = 0.5 + Math.sin(t * 7) * 0.03; R.bjet.scale.set(1, 1, 0.7 + Math.sin(t * 50) * 0.12 + (st.roll || 0) / 25); return; } // the ball floats on its jet
     R.ball.rotation.x = 0;
-    const sp = st.speed || 0; R.phase += dt * (3 + sp * 9);
-    const sw = Math.sin(R.phase), cw = Math.cos(R.phase);
-    let hipA = 0, kneeA = 0, armA = 0, armOut = 0.12, elbow = -0.25, lean = 0, bob = 0;
-    if (st.hang) { armA = -2.9; elbow = -0.1; hipA = 0.1; kneeA = 0.3; armOut = 0.15; }
-    else if (st.climb) { armA = -2.4 + sw * 0.5; elbow = -0.4; hipA = -0.6 - sw * 0.4; kneeA = 1.0; }
-    else if (st.dive) { armA = -3.0; armOut = 0.05; elbow = 0; hipA = 0.3; kneeA = 0.1; lean = 1.25; }
-    else if (st.air) { const up = st.vy > 0; hipA = up ? -0.8 : -0.3; kneeA = up ? 1.3 : 0.6; armA = up ? -0.6 : -1.2; armOut = up ? 0.35 : 0.8; elbow = -0.5; lean = 0.1; if (st.thrust > 0.3) { armOut = 0.6; armA = 0.3; hipA = 0.15; kneeA = 0.3; } }
-    else if (sp > 0.02) { hipA = sw * 0.75 * Math.min(1, sp * 1.4); kneeA = Math.max(0, -cw) * 1.1 * sp + 0.1; armA = -sw * 0.8 * sp; elbow = -0.35 - sp * 0.4; lean = sp * 0.18; bob = Math.abs(cw) * 0.05 * sp; }
-    else { armA = Math.sin(t * 1.6) * 0.04; bob = Math.sin(t * 2.2) * 0.008; }
-    if (st.carry) { armA = -1.4; elbow = -0.5; armOut = 0.05; }
-    if (st.cheer) { armA = -2.8 + Math.sin(t * 12) * 0.25; armOut = 0.5; elbow = -0.2; bob = Math.abs(Math.sin(t * 8)) * 0.12; }
-    if (st.wave) { /* right arm waves */ }
-    for (const L of R.legs) { const ph = L.sx > 0 ? 1 : -1; L.hip.rotation.x = ease(L.hip.rotation.x, sp > 0.02 && !st.air && !st.hang && !st.climb && !st.dive ? -hipA * ph : -hipA, k); L.knee.rotation.x = ease(L.knee.rotation.x, sp > 0.02 && !st.air && !st.hang && !st.climb ? (ph > 0 ? Math.max(0, cw) : Math.max(0, -cw)) * 1.1 * sp + 0.1 : kneeA, k); L.ankle.rotation.x = -L.hip.rotation.x - L.knee.rotation.x * 0.6 + (st.air ? 0 : 0); }
-    for (const A of R.arms) { const ph = A.sx > 0 ? 1 : -1; let a = sp > 0.02 && !st.air && !st.hang && !st.climb && !st.carry && !st.cheer && !st.dive ? armA * ph : armA; if (st.wave && A.sx > 0) a = -2.6 + Math.sin(t * 9) * 0.3; A.sh.rotation.x = ease(A.sh.rotation.x, a, k); A.sh.rotation.z = ease(A.sh.rotation.z, A.sx * armOut, k); A.el.rotation.x = ease(A.el.rotation.x, elbow, k); }
-    R.body.position.y = R.hipY + bob; R.body.rotation.x = ease(R.body.rotation.x, lean, k);
-    R.head.rotation.x = ease(R.head.rotation.x, st.look || (st.air ? -0.1 : 0), k * 0.5);
-    R.head.rotation.y = ease(R.head.rotation.y, st.turn || (sp < 0.05 && !st.air ? Math.sin(t * 0.4) * 0.25 : 0), k * 0.3);
+    const sp = st.speed || 0, run = Math.min(1, sp * 1.2);
+    R.phase += dt * (sp > 0.02 && !st.air ? 4 + sp * 8 : 3);
+    const ph = R.phase, sw = Math.sin(ph);
+    // one-shot moves: a squash when you land, a flip when you double jump
+    if (R.wasAir && !st.air && !st.hang && !st.climb) R.landT = Math.min(0.22, 0.08 + Math.max(0, -(R.lastVy || 0)) * 0.012);
+    R.wasAir = st.air; R.lastVy = st.vy; R.landT = Math.max(0, (R.landT || 0) - dt);
+    if (R.flipT) { R.flipT = Math.max(0, R.flipT - dt); if (!st.air) R.flipT = 0; }
+    const pose = { hip: [0, 0], knee: [0.08, 0.08], arm: [0, 0], out: [0.12, 0.12], elbow: [-0.25, -0.25], lean: 0, bob: 0, sway: 0, twist: 0, look: 0, turn: 0 };
+    const set = (k, l, rr) => { pose[k] = [l, rr]; };
+    if (st.hang) {
+      // hanging from an edge: arms up, legs swinging a little
+      const s2 = Math.sin(t * 2.2) * 0.18; set('arm', -2.95, -2.95); set('out', 0.22, 0.22); set('elbow', -0.15, -0.15); set('hip', 0.15 + s2, 0.15 - s2); set('knee', 0.35, 0.45); pose.lean = -0.08; pose.look = -0.35;
+    } else if (st.climb) {
+      // scrambling up: arms reach in turn, legs push in turn
+      const c = Math.sin(t * 13); set('arm', -2.5 + c * 0.5, -2.5 - c * 0.5); set('elbow', -0.5 - Math.max(0, c) * 0.4, -0.5 - Math.max(0, -c) * 0.4); set('out', 0.2, 0.2); set('hip', -0.7 - c * 0.45, -0.7 + c * 0.45); set('knee', 1.1 + c * 0.3, 1.1 - c * 0.3); pose.lean = -0.15; pose.look = -0.4;
+    } else if (st.dive) {
+      set('arm', -3.0, -3.0); set('out', 0.05, 0.05); set('elbow', 0, 0); set('hip', 0.3, 0.25); set('knee', 0.15, 0.25); pose.lean = 1.25;
+    } else if (st.air) {
+      if (st.thrust > 0.3) {
+        // riding the thruster: arms out for balance, legs hanging and swaying
+        const s2 = Math.sin(t * 3) * 0.12; set('arm', 0.25, 0.25); set('out', 0.75 + s2, 0.75 - s2); set('elbow', -0.35, -0.35); set('hip', 0.1 + s2, 0.1 - s2); set('knee', 0.35, 0.3); pose.lean = 0.05;
+      } else if (st.vy > 0) {
+        // going up: one knee tucked, arms thrown up
+        set('arm', -1.9, -0.9); set('out', 0.35, 0.45); set('elbow', -0.6, -0.4); set('hip', -1.0, -0.2); set('knee', 1.5, 0.5); pose.lean = 0.12; pose.look = -0.15;
+      } else {
+        // falling: legs reach down for the floor, arms flail when it's a long drop
+        const fl = Math.min(1, -st.vy / 14), f = Math.sin(t * 16) * fl; set('arm', -1.3 + f * 0.4, -1.3 - f * 0.4); set('out', 0.8 + fl * 0.3, 0.8 + fl * 0.3); set('elbow', -0.4, -0.4); set('hip', -0.35, -0.15); set('knee', 0.6, 0.35); pose.lean = 0.05 - fl * 0.1; pose.look = 0.15 * fl;
+      }
+    } else if (sp > 0.02) {
+      // walking to running: the lifted leg bends, arms swing against the legs, a bob on each step and a sway
+      const a = 0.55 + run * 0.4, lift = 0.35 + run * 0.9;
+      for (const [i, s] of [[0, 1], [1, -1]]) { const q = sw * s; pose.hip[i] = -q * a; pose.knee[i] = 0.12 + Math.max(0, Math.cos(ph) * s) * lift; pose.arm[i] = q * (0.55 + run * 0.5); pose.elbow[i] = -0.3 - run * 0.9; pose.out[i] = 0.1 + run * 0.06; }
+      pose.lean = 0.06 + run * 0.22; pose.bob = Math.abs(Math.cos(ph)) * (0.03 + run * 0.05); pose.sway = sw * 0.05 * (1 - run * 0.5); pose.twist = sw * (0.12 + run * 0.1);
+    } else {
+      // standing: breathing, looking about now and then
+      const br = Math.sin(t * 2.0); set('arm', br * 0.03, -br * 0.03); set('out', 0.13 + br * 0.02, 0.13 + br * 0.02); pose.bob = br * 0.008; pose.turn = Math.sin(t * 0.37) * 0.3 + Math.sin(t * 0.13) * 0.2; pose.look = Math.sin(t * 0.29) * 0.08;
+    }
+    if (st.carry) { set('arm', -1.45, -1.45); set('elbow', -0.55, -0.55); set('out', 0.05, 0.05); }
+    if (st.cheer) { const c = Math.sin(t * 12) * 0.25; set('arm', -2.8 + c, -2.8 - c); set('out', 0.5, 0.5); set('elbow', -0.2, -0.2); pose.bob = Math.abs(Math.sin(t * 8)) * 0.12; }
+    if (st.wave) { pose.arm[1] = -2.6 + Math.sin(t * 9) * 0.3; pose.elbow[1] = -0.3; }
+    // landing: knees give, body dips
+    if (R.landT > 0) { const q = Math.sin(R.landT / 0.22 * Math.PI) ; pose.knee = pose.knee.map(v => v + q * 0.9); pose.hip = pose.hip.map(v => v - q * 0.45); pose.bob -= q * 0.12; pose.lean += q * 0.2; }
+    const kk = st.air || R.landT > 0 ? Math.min(1, dt * 16) : k;
+    R.legs.forEach((L, i) => { const j = L.sx > 0 ? 1 : 0; L.hip.rotation.x = ease(L.hip.rotation.x, pose.hip[j], kk); L.knee.rotation.x = ease(L.knee.rotation.x, pose.knee[j], kk); L.ankle.rotation.x = -L.hip.rotation.x - L.knee.rotation.x * 0.7; });
+    R.arms.forEach(A => { const j = A.sx > 0 ? 1 : 0; A.sh.rotation.x = ease(A.sh.rotation.x, pose.arm[j], kk); A.sh.rotation.z = ease(A.sh.rotation.z, A.sx * pose.out[j], kk); A.el.rotation.x = ease(A.el.rotation.x, pose.elbow[j], kk); });
+    R.body.position.y = R.hipY + pose.bob;
+    const flip = R.flipT ? -(1 - R.flipT / 0.5) * Math.PI * 2 : 0;
+    R.body.rotation.x = R.flipT ? pose.lean + flip : ease(R.body.rotation.x, pose.lean, kk);
+    R.body.rotation.z = ease(R.body.rotation.z, pose.sway, k);
+    if (R.torso) R.torso.rotation.y = ease(R.torso.rotation.y, pose.twist, k);
+    R.head.rotation.x = ease(R.head.rotation.x, st.look || pose.look, k * 0.5);
+    R.head.rotation.y = ease(R.head.rotation.y, st.turn || pose.turn - pose.twist, k * 0.3);
   }
   return { make, tick, show, setFace, setPaint, setFuel, facePic, FACES };
 })();
