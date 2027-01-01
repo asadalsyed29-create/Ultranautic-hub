@@ -70,6 +70,11 @@ function schedRange(a, b) {
   }
 }
 function fire(tr, pr, m, v, when, dur, dest, live) {
+  if (pr.od && !pr._part) { // Overdrive Guitar: one note can be a power chord and/or palm muted
+    const vs = odParts(tr, pr, m, v, dur, 60 / song.bpm).map(x => fire(tr, Object.assign({ _part: 1 }, x.pr), x.m, x.v, when + x.off, x.d, dest, live)).filter(Boolean);
+    tr._last = m;
+    return { get end() { return Math.max(0, ...vs.map(x => x.end)); }, stop(t) { for (const x of vs) x.stop(t); } };
+  }
   const ent = soundFor(pr, m, true, v);
   const opt = { bpm: song.bpm, lastMidi: tr._last };
   tr._last = m;
