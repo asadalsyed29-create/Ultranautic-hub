@@ -303,6 +303,12 @@ function makeIR(sr, type) {
 }
 
 /* ---------- master bus and track strips ---------- */
+let SAFE = null;
+function safeCurve() {
+  if (SAFE) return SAFE; const n = 4096; SAFE = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1, a = Math.abs(x); SAFE[i] = Math.sign(x) * (a <= 0.9 ? a : 0.9 + 0.1 * Math.tanh((a - 0.9) / 0.1)); }
+  return SAFE;
+}
 function makeBus(ctx, song) {
   const bus = {};
   bus.input = ctx.createGain();
@@ -310,7 +316,9 @@ function makeBus(ctx, song) {
   bus.vol = ctx.createGain();
   bus.lim = ctx.createDynamicsCompressor(); bus.lim.threshold.value = -2; bus.lim.ratio.value = 20; bus.lim.attack.value = 0.001; bus.lim.release.value = 0.08; bus.lim.knee.value = 0;
   bus.an = ctx.createAnalyser(); bus.an.fftSize = 2048;
-  bus.input.connect(bus.glue).connect(bus.vol).connect(bus.lim).connect(bus.an).connect(ctx.destination);
+  // last safety: anything the limiter lets past 0.9 is rounded off softly instead of cracking at full scale
+  bus.safe = ctx.createWaveShaper(); bus.safe.curve = safeCurve();
+  bus.input.connect(bus.glue).connect(bus.vol).connect(bus.lim).connect(bus.safe).connect(bus.an).connect(ctx.destination);
   bus.rev = ctx.createConvolver(); bus.revIn = ctx.createGain(); bus.revOut = ctx.createGain();
   bus.revHp = ctx.createBiquadFilter(); bus.revHp.type = 'highpass'; bus.revHp.frequency.value = 180;
   bus.revIn.connect(bus.revHp).connect(bus.rev).connect(bus.revOut).connect(bus.input);
