@@ -3021,6 +3021,23 @@ function singStop() {
   commit(); renderPanel(); drawTimeline();
   toast('Added ' + notes.length + (notes.length === 1 ? ' note' : ' notes') + '. Undo takes them away.');
 }
+// the note of a sound with no clear pitch: a resonant ring (glass, bottle, a hollow spot) gives its own note,
+// a plain knock gives a note by brightness (deep thud = low, sharp tick = high)
+function tapNote(x, sr, j0) {
+  const N = 2048; if (j0 + N > x.length) j0 = Math.max(0, x.length - N); if (x.length < N) return null;
+  const re = new Float32Array(N), im = new Float32Array(N);
+  for (let i = 0; i < N; i++) re[i] = x[j0 + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)));
+  for (let i = 1, j = 0; i < N; i++) { let b = N >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; } }
+  for (let len = 2; len <= N; len <<= 1) { const a = -2 * Math.PI / len; for (let i = 0; i < N; i += len) for (let k2 = 0; k2 < len / 2; k2++) { const c = Math.cos(a * k2), sn = Math.sin(a * k2), u = i + k2, v = u + len / 2, tr = re[v] * c - im[v] * sn, ti = re[v] * sn + im[v] * c; re[v] = re[u] - tr; im[v] = im[u] - ti; re[u] += tr; im[u] += ti; } }
+  const bin = sr / N, lo = Math.ceil(70 / bin), hi = Math.floor(5000 / bin); let sum = 0, wsum = 0, pk = 0, pi = 0, tot = 0;
+  for (let i = lo; i <= hi; i++) { const mg = Math.hypot(re[i], im[i]); tot += mg; sum += mg * i * bin; wsum += mg; if (mg > pk && i * bin < 2000) { pk = mg; pi = i; } }
+  if (wsum < 1e-6) return null;
+  const mean = tot / (hi - lo + 1);
+  if (pk > mean * 8 && pi) { let pm = 69 + 12 * Math.log2(pi * bin / 440); while (pm > 84) pm -= 12; while (pm < 48) pm += 12; return pm; }
+  const cen = sum / wsum, f = clamp(Math.log2(cen / 250) / Math.log2(4000 / 250), 0, 1);
+  return 48 + f * 36;
+}
+function snapToPcs(m, pcs) { let best = Math.round(m), bd = 99; for (let d = -3; d <= 3; d++) { const c = Math.round(m) + d; if (pcs.includes(((c % 12) + 12) % 12) && Math.abs(c - m) < bd) { bd = Math.abs(c - m); best = c; } } return best; }
 // the heart of it: mic samples -> notes in beats of the clip
 function voiceToNotes(x, sr, S) {
   // 1. down to 16 kHz (enough for voices), then a pitch and a loudness every 16 ms
@@ -3054,7 +3071,7 @@ function voiceToNotes(x, sr, S) {
     const loud = rms[f] > th, onset = f > 2 && rms[f] > th * 1.5 && rms[f] > 2.2 * Math.min(rms[f - 1], rms[f - 2], rms[f - 3]);
     if (!loud) { if (cur && ++cur.gap >= 2) { segs.push(cur); cur = null; } continue; }
     const p = voiced(f) ? f0[f] : null;
-    if (cur && ((onset && cur.b - cur.a >= (drum ? 2 : 9)) || (p != null && cur.ps.length >= 3 && Math.abs(p - med(cur.ps)) > 0.8 && (f + 2 < F && voiced(f + 1) && voiced(f + 2) && Math.abs(f0[f + 1] - med(cur.ps)) > 0.8)))) { segs.push(cur); cur = null; }
+    if (cur && ((onset && cur.b - cur.a >= (drum ? 4 : 9)) || (p != null && cur.ps.length >= 3 && Math.abs(p - med(cur.ps)) > 0.8 && (f + 2 < F && voiced(f + 1) && voiced(f + 2) && Math.abs(f0[f + 1] - med(cur.ps)) > 0.8)))) { segs.push(cur); cur = null; }
     if (!cur) cur = { a: f, b: f, ps: [], cs: [], gap: 0 };
     cur.b = f; cur.gap = 0; if (p != null) cur.ps.push(p); cur.cs.push(cen[f]);
   }
@@ -3073,7 +3090,11 @@ function voiceToNotes(x, sr, S) {
     else if (s.ps.length >= Math.max(3, (s.b - s.a + 1) * 0.4)) {
       m = Math.round(med(s.ps.length > 4 ? s.ps.slice(1, -1) : s.ps));
       if (keyPcs && !keyPcs.includes(((m % 12) + 12) % 12)) m += keyPcs.includes(((m + 1) % 12 + 12) % 12) ? 1 : -1;
-    } else { const ch = hm && hm.at(S.c.start + t); m = 60 + (ch ? ch.root : (song.key || 0)); d = Math.min(d, q * 2); }
+    } else { // a tap or knock: its note comes from how deep or bright it sounds, kept in the song's key
+      const tn = tapNote(x, sr, Math.floor(s.a * HOP * k));
+      const pcs = keyPcs || (hm && hm.key && hm.key.pcs) || SCALES.major.s.map(v => (v + (song.key || 0)) % 12);
+      m = tn == null ? 60 + (song.key || 0) : snapToPcs(tn, pcs); d = Math.min(d, q * 2);
+    }
     if (out.length && Math.abs(out[out.length - 1].t - t) < 1e-6 && out[out.length - 1].m === m) continue;
     out.push({ t, d, m: clamp(m, 0, 127), v });
   }
