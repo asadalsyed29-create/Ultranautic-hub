@@ -9,7 +9,7 @@ function instPanel(pb) {
   const ed = h('div', { class: 'ed' });
   const q = h('input', { class: 'txt', placeholder: 'Search 501 sounds', value: Brow.q, oninput: e => { Brow.q = e.target.value; fill(); }, onkeydown: e => e.stopPropagation() });
   const oct = segBox({ value: tr.oct || 0, options: [-2, -1, 0, 1, 2].map(v => ({ v, l: v > 0 ? '+' + v : String(v) })), onChange: v => { tr.oct = v; commit(); } }); oct.style.flex = 'none'; oct.style.width = '170px';
-  ed.append(h('div', { class: 'srch' }, q, h('span', { class: 'lab note hidem' }, 'Octave'), oct));
+  ed.append(h('div', { class: 'srch' }, q, h('span', { class: 'lab note hidem' }, 'Octave'), oct, h('button', { class: 'btn sm', style: { flex: 'none', marginLeft: 'auto' }, onclick: recordInstrument }, ...[iconEl('mic'), 'Record a sound'])));
   if (cur.od) ed.append(odControls(tr, true));
   const famsEl = h('div', { class: 'fams' }), grid = h('div', { class: 'styles' });
   ed.append(h('div', { class: 'brow' }, famsEl, grid));
@@ -23,7 +23,7 @@ function instPanel(pb) {
     grid.innerHTML = '';
     const qq = Brow.q.trim().toLowerCase();
     const items = qq ? fams.flatMap(f => f.items.filter(p => p.name.toLowerCase().includes(qq) || f.name.toLowerCase().includes(qq))) : (fams.find(f => f.id === Brow.fam) || fams[0]).items;
-    if (!items.length) grid.append(h('div', { class: 'note' }, Brow.fam === 'user' && !qq ? 'Import or record sounds in the Sounds tab, then play them here like an instrument.' : 'Nothing found.'));
+    if (!items.length) grid.append(h('div', { class: 'note' }, Brow.fam === 'user' && !qq ? 'Tap Record a sound above, or import sounds in the Sounds tab, then play them here like an instrument.' : 'Nothing found.'));
     for (const p of items) {
       const famName = (FAMILIES.find(f => f.id === p.fam) || { name: 'Your sound' }).name;
       const el = h('div', { class: 'sty' + (p.id === tr.preset ? ' on' : ''), onclick: () => { choosePreset(tr, p); $$('.sty', grid).forEach(x => x.classList.remove('on')); el.classList.add('on'); } }, h('b', null, p.name), qq ? h('small', null, famName) : null);
@@ -183,7 +183,8 @@ function soundsPanel(pb) {
   const list = h('div', { class: 'slist' });
   sc.append(h('div', { class: 'btnrow', style: { marginBottom: '10px' } },
     h('button', { class: 'btn pri', onclick: () => $('#fileIn').click() }, ...[iconEl('upload'), 'Import sounds']),
-    h('button', { class: 'btn', onclick: () => { let tr = selTrack(); if (!tr || tr.kind !== 'audio') { tr = song.tracks.find(t => t.kind === 'audio') || addTrack('audio'); Sel.track = tr.id; renderHeads(); } Mic.start(); } }, ...[iconEl('mic'), 'Record with microphone'])),
+    h('button', { class: 'btn', onclick: () => { let tr = selTrack(); if (!tr || tr.kind !== 'audio') { tr = song.tracks.find(t => t.kind === 'audio') || addTrack('audio'); Sel.track = tr.id; renderHeads(); } Mic.start(); } }, ...[iconEl('mic'), 'Record with microphone']),
+    h('button', { class: 'btn', onclick: recordInstrument }, ...[iconEl('keys'), 'Record into an instrument'])),
     h('div', { class: 'note', style: { marginBottom: '8px' } }, 'Import sound effects, music or videos (their sound is used). Add a sound to the song, cut it in the Audio editor, or play it as an instrument.'), list);
   pb.append(sc);
   renderSounds = () => {

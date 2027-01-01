@@ -22,6 +22,9 @@ function noteEditor(pb, c) {
     const toolSeg = segBox({ value: Ed.tool, options: [{ v: 'draw', i: 'pen', l: 'Draw', t: 'Draw notes' }, { v: 'erase', i: 'erase', l: 'Delete', t: 'Tap or swipe over notes to delete them' }, { v: 'select', i: 'sel', l: 'Pick', t: 'Pick notes by dragging a box' }, { v: 'pan', i: 'hand', l: 'Scroll', t: 'Drag to scroll the notes' }], onChange: v => { const was = Ed.tool; Ed.tool = v; if (v === 'erase' && was === 'select' && Sel.notes.size) delNotes(); } });
     toolSeg.style.flex = 'none'; toolSeg.classList.add('pin');
     tools.append(toolSeg, h('span', { class: 'sep' }),
+      h('button', { class: 'tb' + (GLOW.on ? ' on' : ''), title: 'Light up the notes that fit the chords and the key', onclick: e => { GLOW.on = !GLOW.on; localStorage.setItem('nm-glow', GLOW.on ? '1' : '0'); e.currentTarget.classList.toggle('on', GLOW.on); draw(); } }, 'Glow'),
+      h('button', { class: 'tb', title: 'Write a short melody that fits the chords', onclick: () => addMelodyIdea(c, tr, draw, lenF) }, 'Melody idea'),
+      h('span', { class: 'sep' }),
       h('span', { class: 'lab' }, 'Snap'), selectBox({ value: Ed.snap, options: SNAPS, onChange: v => { Ed.snap = v; draw(); } }),
       h('span', { class: 'lab' }, 'Length'), selectBox({ value: Ed.len, options: LENS, onChange: v => Ed.len = v }),
       h('span', { class: 'lab' }, 'Chord'), selectBox({ value: Ed.chord, options: Object.keys(CHORDS).map(k => ({ v: k, l: CHORDS[k][0] })), onChange: v => Ed.chord = v }),
@@ -99,6 +102,8 @@ function drawRoll(g, W, H, dpr, c, tr) {
   }
   // outside clip
   const xe = nx(c.len); if (xe < W) { g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(Math.max(KW, xe), RT, W - xe, gh); }
+  drawGlow(g, c, tr, W, mTop, mBot, ny, nx, kh, gh);
+  drawRowHint(g, W, ny, kh);
   // notes
   for (const n of c.notes) {
     const x = nx(n.t), y = ny(n.m), w = Math.max(3, n.d * R.rz); if (x > W || x + w < KW || y > RT + gh || y + kh < RT) continue;
@@ -142,12 +147,12 @@ function rollInput(cv, c, tr, draw) {
   const noteAt = (x, y) => { const b = toB(x), m = toM(y); for (let i = c.notes.length - 1; i >= 0; i--) { const n = c.notes[i]; if (n.m === m && b >= n.t && b <= n.t + n.d) return n; } return null; };
   cv.addEventListener('pointerdown', e => {
     cv.setPointerCapture(e.pointerId); const p = pos(e); ptrs.set(e.pointerId, p);
-    if (ptrs.size === 2) { if (act && act.kind === 'new' && act.made) { c.notes = c.notes.filter(n => !act.made.includes(n)); } const [a, b] = [...ptrs.values()]; act = { kind: 'pinch', dx0: Math.abs(a.x - b.x) || 1, dy0: Math.abs(a.y - b.y) || 1, rz0: R.rz, kh0: R.kh, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, bx: toB((a.x + b.x) / 2), my: ((a.y + b.y) / 2 - RT + R.sy) / R.kh }; return; }
+    if (ptrs.size === 2) { if (act && act.kind === 'new' && act.made) { c.notes = c.notes.filter(n => !act.made.includes(n)); holdStop(act.held); R.down = null; R.hint = null; } const [a, b] = [...ptrs.values()]; act = { kind: 'pinch', dx0: Math.abs(a.x - b.x) || 1, dy0: Math.abs(a.y - b.y) || 1, rz0: R.rz, kh0: R.kh, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, bx: toB((a.x + b.x) / 2), my: ((a.y + b.y) / 2 - RT + R.sy) / R.kh }; return; }
     const vh = velH(p.H - SB);
     if (p.y > p.H - SB) { act = sbDown(p, sbGeo(p.W, KW, rollTotal(c, p.W)), draw); return; }
     if (p.y < RT) { act = { kind: 'seek' }; T.pos = Math.max(0, c.start + rsnap(toB(p.x))); if (T.playing) seek(T.pos); draw(); drawTimeline(); return; }
     if (vh && p.y > p.H - SB - vh) { act = { kind: 'vel' }; velAt(p); return; }
-    if (p.x < KW) { const m = toM(p.y); R.down = m; liveOn(m, Ed.vel, 'rk'); act = { kind: 'keys', y0: p.y, sy0: R.sy, m }; draw(); return; }
+    if (p.x < KW) { const m = toM(p.y); R.down = m; R.hint = { x: KW }; liveOn(m, Ed.vel, 'rk'); act = { kind: 'keys', y0: p.y, sy0: R.sy, m }; draw(); return; }
     const n = noteAt(p.x, p.y);
     if (Ed.tool === 'pan') { act = { kind: 'pan', x0: p.x, y0: p.y, sx0: R.sx, sy0: R.sy }; return; }
     if (Ed.tool === 'erase') { act = { kind: 'erase', gone: 0 }; eraseAt(p); return; }
@@ -167,8 +172,9 @@ function rollInput(cv, c, tr, draw) {
     Sel.notes.clear();
     const made = chordNotes(m).filter(x => x >= 0 && x <= 127).map(mm => ({ t: b, d: Ed.len, m: mm, v: Ed.vel }));
     for (const q of made) { c.notes.push(q); Sel.notes.add(q); }
-    act = { kind: 'new', made, x0: p.x, b0: b, moved: false };
-    ensureAudio(); for (const q of made) audition(tr, q.m, q.v, 0.3);
+    // hear before you place: the note keeps sounding while held; slide up or down to try others, let go to place it
+    act = { kind: 'new', made, x0: p.x, y0: p.y, b0: b, moved: false, axis: null, m0: m, orig: made.map(q => q.m) };
+    act.held = holdStart(tr, made.map(q => q.m), Ed.vel); R.down = m; R.hint = { x: p.x };
     draw(); drawTimeline();
   });
   const eraseAt = p => { const n = noteAt(p.x, p.y); if (!n) return; c.notes = c.notes.filter(x => x !== n); Sel.notes.delete(n); act.gone++; draw(); drawTimeline(); };
@@ -180,10 +186,14 @@ function rollInput(cv, c, tr, draw) {
     if (act.kind === 'sb') { act.mv(p.x); return; }
     if (act.kind === 'erase') { eraseAt(p); return; }
     if (act.kind === 'vel') { velAt(p); return; }
-    if (act.kind === 'keys') { const m = toM(p.y); if (m !== act.m) { liveOff('rk'); liveOn(m, Ed.vel, 'rk'); act.m = m; R.down = m; draw(); } return; }
+    if (act.kind === 'keys') { const m = toM(p.y); if (m !== act.m) { R.hint = { x: KW }; liveOff('rk'); liveOn(m, Ed.vel, 'rk'); act.m = m; R.down = m; draw(); } return; }
     if (act.kind === 'pan') { R.sx = Math.max(0, act.sx0 - (p.x - act.x0)); R.sy = act.sy0 - (p.y - act.y0); draw(); return; }
     if (act.kind === 'box') { R.box = { x1: Math.min(act.x0, p.x), y1: Math.min(act.y0, p.y), x2: Math.max(act.x0, p.x), y2: Math.max(act.y0, p.y) }; const b1 = toB(R.box.x1), b2 = toB(R.box.x2), m1 = toM(R.box.y2), m2 = toM(R.box.y1); for (const n of c.notes) { if (n.m >= m1 && n.m <= m2 && n.t + n.d >= b1 && n.t <= b2) Sel.notes.add(n); } draw(); return; }
-    if (act.kind === 'new') { const e2 = Math.max(Ed.snap || 0.0625, rsnap(toB(p.x)) - act.b0); if (Math.abs(p.x - act.x0) > 6) { act.moved = true; for (const q of act.made) q.d = Math.max(Ed.snap || 0.0625, e2); draw(); } return; }
+    if (act.kind === 'new') {
+      if (!act.axis) { const dx = Math.abs(p.x - act.x0), dy = Math.abs(p.y - act.y0); if (Math.max(dx, dy) > 7) act.axis = dy > dx ? 'pitch' : 'len'; else return; }
+      if (act.axis === 'pitch') { const dm = toM(p.y) - act.m0; const nm = act.orig.map(o => clamp(o + dm, 0, 127)); R.hint = { x: p.x }; if (nm[0] !== act.made[0].m) { act.made.forEach((q, i) => q.m = nm[i]); holdStop(act.held, true); act.held = holdStart(tr, nm, Ed.vel); R.down = nm[0]; } draw(); return; }
+      const e2 = Math.max(Ed.snap || 0.0625, rsnap(toB(p.x)) - act.b0); act.moved = true; R.hint = null; for (const q of act.made) q.d = Math.max(Ed.snap || 0.0625, e2); draw(); return;
+    }
     const dxb = (p.x - act.x0) / R.rz, dm = -Math.round((p.y - act.y0) / R.kh);
     if (!act.moved && Math.hypot(p.x - act.x0, p.y - act.y0) < 5) return; act.moved = true;
     if (act.kind === 'move') {
@@ -200,7 +210,8 @@ function rollInput(cv, c, tr, draw) {
     if (act.kind === 'pinch') { if (!ptrs.size) act = null; return; }
     if (act.kind === 'sb') { R.sbDrag = false; draw(); }
     if (act.kind === 'erase' && act.gone) commit();
-    if (act.kind === 'keys') { liveOff('rk'); R.down = null; draw(); }
+    if (act.kind === 'keys') { liveOff('rk'); R.down = null; R.hint = null; draw(); }
+    if (act.kind === 'new') { holdStop(act.held); R.down = null; R.hint = null; draw(); }
     if (act.kind === 'seek' && T.playing) seek(T.pos);
     if (act.kind === 'box') { R.box = null; draw(); }
     if (act.kind === 'new') { const e2 = Math.max(...c.notes.map(n => n.t + n.d)); if (e2 > c.len) c.len = Math.ceil(e2 / song.sig) * song.sig; commit(); drawTimeline(); }

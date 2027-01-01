@@ -45,11 +45,11 @@ const Sounds = {
     s.peaks = peaksOf(buf);
     this.map.set(s.id, s); return s;
   },
-  async save(s) { const chans = []; for (let c = 0; c < s.buf.numberOfChannels; c++) chans.push(s.buf.getChannelData(c).slice()); await DB.put('sounds', { id: s.id, name: s.name, added: s.added, sr: s.buf.sampleRate, chans }); },
+  async save(s) { const chans = []; for (let c = 0; c < s.buf.numberOfChannels; c++) chans.push(s.buf.getChannelData(c).slice()); await DB.put('sounds', { id: s.id, name: s.name, added: s.added, sr: s.buf.sampleRate, chans, root: s.root || null }); },
   async loadAll() {
     try {
       const all = await DB.all('sounds');
-      for (const r of all) { if (this.map.has(r.id)) continue; const b = new AudioBuffer({ numberOfChannels: r.chans.length, length: r.chans[0].length, sampleRate: r.sr }); r.chans.forEach((c, i) => b.copyToChannel(c, i)); const s = this.fromBuffer(b, r.name, r.id); s.added = r.added; }
+      for (const r of all) { if (this.map.has(r.id)) continue; const b = new AudioBuffer({ numberOfChannels: r.chans.length, length: r.chans[0].length, sampleRate: r.sr }); r.chans.forEach((c, i) => b.copyToChannel(c, i)); const s = this.fromBuffer(b, r.name, r.id); s.added = r.added; if (r.root) s.root = r.root; }
     } catch (e) { }
   },
   async remove(id) { this.map.delete(id); try { await DB.del('sounds', id); } catch (e) { } }

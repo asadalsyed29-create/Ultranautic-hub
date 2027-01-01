@@ -236,6 +236,8 @@ canvas{display:block;touch-action:none}
 .odbox{flex:none;padding:6px 10px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:2px 16px}
 .grp .odbox{padding:0;border:0}
 .odk{min-width:0}
+.rimet{height:8px;background:var(--p3);margin-top:12px}
+.rimet i{display:block;height:100%;width:0;background:var(--acc)}
 </style></head><body>
 <div id="app">
   <div id="top">
@@ -1392,7 +1394,7 @@ const Smp = {
 const softLayer = (pr, vel) => !!(SMPSETS[pr.p.set] && SMPSETS[pr.p.set].v && (pr.p.soft || (vel != null && vel < 0.55)));
 function getPreset(id) {
   if (PRESETS[id]) return PRESETS[id];
-  if (id && id.startsWith('user:')) { const s = Sounds.get(id.slice(5)); return { id, e: 'user', name: s ? s.name : 'Missing sound', fam: 'user', sid: id.slice(5), rel: 0.15, vf: 0, gain: 1, root: 60 }; }
+  if (id && id.startsWith('user:')) { const s = Sounds.get(id.slice(5)); return { id, e: 'user', name: s ? s.name : 'Missing sound', fam: 'user', sid: id.slice(5), rel: 0.15, vf: 0, gain: 1, root: s && s.root || 60 }; }
   return PRESETS['piano.0'];
 }
 // returns entry, a promise, or null (live engines)
@@ -1825,11 +1827,11 @@ const Sounds = {
     s.peaks = peaksOf(buf);
     this.map.set(s.id, s); return s;
   },
-  async save(s) { const chans = []; for (let c = 0; c < s.buf.numberOfChannels; c++) chans.push(s.buf.getChannelData(c).slice()); await DB.put('sounds', { id: s.id, name: s.name, added: s.added, sr: s.buf.sampleRate, chans }); },
+  async save(s) { const chans = []; for (let c = 0; c < s.buf.numberOfChannels; c++) chans.push(s.buf.getChannelData(c).slice()); await DB.put('sounds', { id: s.id, name: s.name, added: s.added, sr: s.buf.sampleRate, chans, root: s.root || null }); },
   async loadAll() {
     try {
       const all = await DB.all('sounds');
-      for (const r of all) { if (this.map.has(r.id)) continue; const b = new AudioBuffer({ numberOfChannels: r.chans.length, length: r.chans[0].length, sampleRate: r.sr }); r.chans.forEach((c, i) => b.copyToChannel(c, i)); const s = this.fromBuffer(b, r.name, r.id); s.added = r.added; }
+      for (const r of all) { if (this.map.has(r.id)) continue; const b = new AudioBuffer({ numberOfChannels: r.chans.length, length: r.chans[0].length, sampleRate: r.sr }); r.chans.forEach((c, i) => b.copyToChannel(c, i)); const s = this.fromBuffer(b, r.name, r.id); s.added = r.added; if (r.root) s.root = r.root; }
     } catch (e) { }
   },
   async remove(id) { this.map.delete(id); try { await DB.del('sounds', id); } catch (e) { } }
@@ -2548,6 +2550,9 @@ function noteEditor(pb, c) {
     const toolSeg = segBox({ value: Ed.tool, options: [{ v: 'draw', i: 'pen', l: 'Draw', t: 'Draw notes' }, { v: 'erase', i: 'erase', l: 'Delete', t: 'Tap or swipe over notes to delete them' }, { v: 'select', i: 'sel', l: 'Pick', t: 'Pick notes by dragging a box' }, { v: 'pan', i: 'hand', l: 'Scroll', t: 'Drag to scroll the notes' }], onChange: v => { const was = Ed.tool; Ed.tool = v; if (v === 'erase' && was === 'select' && Sel.notes.size) delNotes(); } });
     toolSeg.style.flex = 'none'; toolSeg.classList.add('pin');
     tools.append(toolSeg, h('span', { class: 'sep' }),
+      h('button', { class: 'tb' + (GLOW.on ? ' on' : ''), title: 'Light up the notes that fit the chords and the key', onclick: e => { GLOW.on = !GLOW.on; localStorage.setItem('nm-glow', GLOW.on ? '1' : '0'); e.currentTarget.classList.toggle('on', GLOW.on); draw(); } }, 'Glow'),
+      h('button', { class: 'tb', title: 'Write a short melody that fits the chords', onclick: () => addMelodyIdea(c, tr, draw, lenF) }, 'Melody idea'),
+      h('span', { class: 'sep' }),
       h('span', { class: 'lab' }, 'Snap'), selectBox({ value: Ed.snap, options: SNAPS, onChange: v => { Ed.snap = v; draw(); } }),
       h('span', { class: 'lab' }, 'Length'), selectBox({ value: Ed.len, options: LENS, onChange: v => Ed.len = v }),
       h('span', { class: 'lab' }, 'Chord'), selectBox({ value: Ed.chord, options: Object.keys(CHORDS).map(k => ({ v: k, l: CHORDS[k][0] })), onChange: v => Ed.chord = v }),
@@ -2625,6 +2630,8 @@ function drawRoll(g, W, H, dpr, c, tr) {
   }
   // outside clip
   const xe = nx(c.len); if (xe < W) { g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(Math.max(KW, xe), RT, W - xe, gh); }
+  drawGlow(g, c, tr, W, mTop, mBot, ny, nx, kh, gh);
+  drawRowHint(g, W, ny, kh);
   // notes
   for (const n of c.notes) {
     const x = nx(n.t), y = ny(n.m), w = Math.max(3, n.d * R.rz); if (x > W || x + w < KW || y > RT + gh || y + kh < RT) continue;
@@ -2668,12 +2675,12 @@ function rollInput(cv, c, tr, draw) {
   const noteAt = (x, y) => { const b = toB(x), m = toM(y); for (let i = c.notes.length - 1; i >= 0; i--) { const n = c.notes[i]; if (n.m === m && b >= n.t && b <= n.t + n.d) return n; } return null; };
   cv.addEventListener('pointerdown', e => {
     cv.setPointerCapture(e.pointerId); const p = pos(e); ptrs.set(e.pointerId, p);
-    if (ptrs.size === 2) { if (act && act.kind === 'new' && act.made) { c.notes = c.notes.filter(n => !act.made.includes(n)); } const [a, b] = [...ptrs.values()]; act = { kind: 'pinch', dx0: Math.abs(a.x - b.x) || 1, dy0: Math.abs(a.y - b.y) || 1, rz0: R.rz, kh0: R.kh, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, bx: toB((a.x + b.x) / 2), my: ((a.y + b.y) / 2 - RT + R.sy) / R.kh }; return; }
+    if (ptrs.size === 2) { if (act && act.kind === 'new' && act.made) { c.notes = c.notes.filter(n => !act.made.includes(n)); holdStop(act.held); R.down = null; R.hint = null; } const [a, b] = [...ptrs.values()]; act = { kind: 'pinch', dx0: Math.abs(a.x - b.x) || 1, dy0: Math.abs(a.y - b.y) || 1, rz0: R.rz, kh0: R.kh, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, bx: toB((a.x + b.x) / 2), my: ((a.y + b.y) / 2 - RT + R.sy) / R.kh }; return; }
     const vh = velH(p.H - SB);
     if (p.y > p.H - SB) { act = sbDown(p, sbGeo(p.W, KW, rollTotal(c, p.W)), draw); return; }
     if (p.y < RT) { act = { kind: 'seek' }; T.pos = Math.max(0, c.start + rsnap(toB(p.x))); if (T.playing) seek(T.pos); draw(); drawTimeline(); return; }
     if (vh && p.y > p.H - SB - vh) { act = { kind: 'vel' }; velAt(p); return; }
-    if (p.x < KW) { const m = toM(p.y); R.down = m; liveOn(m, Ed.vel, 'rk'); act = { kind: 'keys', y0: p.y, sy0: R.sy, m }; draw(); return; }
+    if (p.x < KW) { const m = toM(p.y); R.down = m; R.hint = { x: KW }; liveOn(m, Ed.vel, 'rk'); act = { kind: 'keys', y0: p.y, sy0: R.sy, m }; draw(); return; }
     const n = noteAt(p.x, p.y);
     if (Ed.tool === 'pan') { act = { kind: 'pan', x0: p.x, y0: p.y, sx0: R.sx, sy0: R.sy }; return; }
     if (Ed.tool === 'erase') { act = { kind: 'erase', gone: 0 }; eraseAt(p); return; }
@@ -2693,8 +2700,9 @@ function rollInput(cv, c, tr, draw) {
     Sel.notes.clear();
     const made = chordNotes(m).filter(x => x >= 0 && x <= 127).map(mm => ({ t: b, d: Ed.len, m: mm, v: Ed.vel }));
     for (const q of made) { c.notes.push(q); Sel.notes.add(q); }
-    act = { kind: 'new', made, x0: p.x, b0: b, moved: false };
-    ensureAudio(); for (const q of made) audition(tr, q.m, q.v, 0.3);
+    // hear before you place: the note keeps sounding while held; slide up or down to try others, let go to place it
+    act = { kind: 'new', made, x0: p.x, y0: p.y, b0: b, moved: false, axis: null, m0: m, orig: made.map(q => q.m) };
+    act.held = holdStart(tr, made.map(q => q.m), Ed.vel); R.down = m; R.hint = { x: p.x };
     draw(); drawTimeline();
   });
   const eraseAt = p => { const n = noteAt(p.x, p.y); if (!n) return; c.notes = c.notes.filter(x => x !== n); Sel.notes.delete(n); act.gone++; draw(); drawTimeline(); };
@@ -2706,10 +2714,14 @@ function rollInput(cv, c, tr, draw) {
     if (act.kind === 'sb') { act.mv(p.x); return; }
     if (act.kind === 'erase') { eraseAt(p); return; }
     if (act.kind === 'vel') { velAt(p); return; }
-    if (act.kind === 'keys') { const m = toM(p.y); if (m !== act.m) { liveOff('rk'); liveOn(m, Ed.vel, 'rk'); act.m = m; R.down = m; draw(); } return; }
+    if (act.kind === 'keys') { const m = toM(p.y); if (m !== act.m) { R.hint = { x: KW }; liveOff('rk'); liveOn(m, Ed.vel, 'rk'); act.m = m; R.down = m; draw(); } return; }
     if (act.kind === 'pan') { R.sx = Math.max(0, act.sx0 - (p.x - act.x0)); R.sy = act.sy0 - (p.y - act.y0); draw(); return; }
     if (act.kind === 'box') { R.box = { x1: Math.min(act.x0, p.x), y1: Math.min(act.y0, p.y), x2: Math.max(act.x0, p.x), y2: Math.max(act.y0, p.y) }; const b1 = toB(R.box.x1), b2 = toB(R.box.x2), m1 = toM(R.box.y2), m2 = toM(R.box.y1); for (const n of c.notes) { if (n.m >= m1 && n.m <= m2 && n.t + n.d >= b1 && n.t <= b2) Sel.notes.add(n); } draw(); return; }
-    if (act.kind === 'new') { const e2 = Math.max(Ed.snap || 0.0625, rsnap(toB(p.x)) - act.b0); if (Math.abs(p.x - act.x0) > 6) { act.moved = true; for (const q of act.made) q.d = Math.max(Ed.snap || 0.0625, e2); draw(); } return; }
+    if (act.kind === 'new') {
+      if (!act.axis) { const dx = Math.abs(p.x - act.x0), dy = Math.abs(p.y - act.y0); if (Math.max(dx, dy) > 7) act.axis = dy > dx ? 'pitch' : 'len'; else return; }
+      if (act.axis === 'pitch') { const dm = toM(p.y) - act.m0; const nm = act.orig.map(o => clamp(o + dm, 0, 127)); R.hint = { x: p.x }; if (nm[0] !== act.made[0].m) { act.made.forEach((q, i) => q.m = nm[i]); holdStop(act.held, true); act.held = holdStart(tr, nm, Ed.vel); R.down = nm[0]; } draw(); return; }
+      const e2 = Math.max(Ed.snap || 0.0625, rsnap(toB(p.x)) - act.b0); act.moved = true; R.hint = null; for (const q of act.made) q.d = Math.max(Ed.snap || 0.0625, e2); draw(); return;
+    }
     const dxb = (p.x - act.x0) / R.rz, dm = -Math.round((p.y - act.y0) / R.kh);
     if (!act.moved && Math.hypot(p.x - act.x0, p.y - act.y0) < 5) return; act.moved = true;
     if (act.kind === 'move') {
@@ -2726,7 +2738,8 @@ function rollInput(cv, c, tr, draw) {
     if (act.kind === 'pinch') { if (!ptrs.size) act = null; return; }
     if (act.kind === 'sb') { R.sbDrag = false; draw(); }
     if (act.kind === 'erase' && act.gone) commit();
-    if (act.kind === 'keys') { liveOff('rk'); R.down = null; draw(); }
+    if (act.kind === 'keys') { liveOff('rk'); R.down = null; R.hint = null; draw(); }
+    if (act.kind === 'new') { holdStop(act.held); R.down = null; R.hint = null; draw(); }
     if (act.kind === 'seek' && T.playing) seek(T.pos);
     if (act.kind === 'box') { R.box = null; draw(); }
     if (act.kind === 'new') { const e2 = Math.max(...c.notes.map(n => n.t + n.d)); if (e2 > c.len) c.len = Math.ceil(e2 / song.sig) * song.sig; commit(); drawTimeline(); }
@@ -2841,6 +2854,134 @@ function keyboardEl() {
 }
 function onLiveNote(m, on) { if (on) KB.lit.add(m); else KB.lit.delete(m); if (KB.draw && document.body.contains($('#kbd'))) KB.draw(); }
 
+/* ================= note editor helpers =================
+   - hear before you place: holding a new note keeps it sounding; slide up/down to try other notes, let go to place it
+   - good-note glow: rows that fit the chord playing at that moment (from the other tracks) and the song's key light up
+   - drag to hear: sliding on the keys plays each note and lights its row across the grid
+   - melody ideas: one button writes a short melody that fits the chords, on the track's own instrument */
+const GLOW = { on: localStorage.getItem('nm-glow') !== '0', cache: null, key: '' };
+const PC = m => ((m % 12) + 12) % 12;
+// held preview notes (they keep sounding until let go)
+function holdStart(tr, ms, v) {
+  ensureAudio(); const pr = getPreset(tr.preset), dest = strip(AC, tr).input;
+  const vs = ms.map(m => fire(tr, pr, m + (pr.e === 'drum' ? 0 : tr.oct * 12), v, AC.currentTime + 0.005, null, dest, true)).filter(Boolean);
+  vs.t0 = AC.currentTime; return vs;
+}
+// a quick tap still sounds for 0.3 s, like before
+function holdStop(vs, now) { if (!vs || !AC) return; const t = now ? AC.currentTime + 0.01 : Math.max(AC.currentTime + 0.01, (vs.t0 || 0) + 0.3); for (const v of vs) try { v.stop(t); } catch (e) { } }
+
+/* ---------- harmony: the song's key and the chord at each beat ---------- */
+const KK_MAJ = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88], KK_MIN = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
+function harmony(tr) {
+  const k = (typeof Hist !== 'undefined' && Hist.cur ? Hist.cur.length + ':' + Hist.past.length : '') + '|' + (tr && tr.id) + '|' + song.key + song.scale;
+  if (GLOW.cache && GLOW.key === k) return GLOW.cache;
+  const others = [], all = [];
+  for (const c of song.clips) {
+    if (c.sid || !c.notes) continue; const t = trackOf(c); if (!t || t.kind !== 'inst') continue;
+    for (const n of c.notes) { if (n.t >= c.len) continue; const x = { a: c.start + n.t, b: c.start + Math.min(n.t + n.d, c.len), m: n.m + (t.oct || 0) * 12 }; all.push(x); if (t !== tr) others.push(x); }
+  }
+  // key: the song setting if there is one, otherwise a guess from all the notes
+  let key = null;
+  if (song.scale && song.scale !== 'none') key = { root: song.key, pcs: SCALES[song.scale].s.map(s => (s + song.key) % 12) };
+  else if (all.length >= 4) {
+    const h = new Array(12).fill(0); for (const x of all) h[PC(x.m)] += Math.max(0.1, x.b - x.a);
+    let best = -1e9;
+    for (let r = 0; r < 12; r++) for (const [prof, sc] of [[KK_MAJ, SCALES.major.s], [KK_MIN, SCALES.minor.s]]) {
+      let s = 0; for (let i = 0; i < 12; i++) s += h[(i + r) % 12] * prof[i];
+      if (s > best) { best = s; key = { root: r, pcs: sc.map(x => (x + r) % 12), minor: prof === KK_MIN }; }
+    }
+  }
+  const memo = new Map();
+  const at = b => { // chord sounding in song beat b (from the other tracks), or null
+    const bi = Math.floor(b); if (memo.has(bi)) return memo.get(bi);
+    const w = new Array(12).fill(0); let low = 999, lowPc = -1;
+    for (const x of others) { const o = Math.min(bi + 1, x.b) - Math.max(bi, x.a); if (o <= 0) continue; w[PC(x.m)] += o; if (x.m < low) { low = x.m; lowPc = PC(x.m); } }
+    let res = null;
+    if (w.some(v => v > 0)) {
+      let best = 0;
+      for (let r = 0; r < 12; r++) for (const iv of [[0, 4, 7], [0, 3, 7]]) {
+        const pcs = iv.map(i => (i + r) % 12); let s = 0;
+        for (let p = 0; p < 12; p++) s += pcs.includes(p) ? w[p] : -0.6 * w[p];
+        if (lowPc === r) s += 0.5; if (key && key.pcs.includes(pcs[1])) s += 0.05;
+        if (s > best) { best = s; res = { root: r, pcs }; }
+      }
+    }
+    memo.set(bi, res); return res;
+  };
+  GLOW.cache = { at, key, has: others.length > 0 }; GLOW.key = k;
+  return GLOW.cache;
+}
+// the glow under the notes, drawn per beat column
+function drawGlow(g, c, tr, W, mTop, mBot, ny, nx, kh, gh) {
+  if (!GLOW.on) return;
+  const hm = harmony(tr); if (!hm.has && !hm.key) return;
+  const b0 = Math.max(0, Math.floor(R.sx / R.rz)), b1 = Math.ceil((R.sx + W) / R.rz);
+  for (let b = b0; b <= b1; b++) {
+    const x0 = Math.max(KW, nx(b)), x1 = Math.min(W, nx(b + 1)); if (x1 <= x0) continue;
+    const ch = hm.at(c.start + b);
+    for (let m = mTop; m >= mBot - 1; m--) {
+      const p = PC(m); let a = 0;
+      if (ch && ch.pcs.includes(p)) a = p === ch.root ? 0.2 : 0.13;
+      else if (hm.key && hm.key.pcs.includes(p) && !ch && (!song.scale || song.scale === 'none')) a = 0.055;
+      if (!a) continue;
+      g.fillStyle = `rgba(63,214,192,${a})`; g.fillRect(x0, ny(m), x1 - x0, kh - 1);
+    }
+  }
+}
+// the row being played (keys or a new note being slid), with its name by the finger
+function drawRowHint(g, W, ny, kh) {
+  if (R.down == null) return;
+  const y = ny(R.down); g.fillStyle = 'rgba(63,214,192,0.18)'; g.fillRect(KW, y, W - KW, kh);
+  if (R.hint) { const t = noteName(R.down); g.font = '600 13px system-ui,sans-serif'; const w = g.measureText(t).width + 14, x = Math.min(W - w - 4, Math.max(KW + 4, R.hint.x + 18)), yy = Math.max(RT + 2, y - 26);
+    g.fillStyle = '#3fd6c0'; g.fillRect(x, yy, w, 22); g.fillStyle = '#04201b'; g.textBaseline = 'middle'; g.fillText(t, x + 7, yy + 11); }
+}
+
+/* ---------- melody ideas ---------- */
+const RHY4 = [[[0, 1], [1, 1], [2, 1.5], [3.5, 0.5]], [[0, 0.5], [0.5, 0.5], [1, 1], [2, 0.5], [2.5, 0.5], [3, 1]], [[0, 1.5], [1.5, 0.5], [2, 2]], [[0, 0.5], [0.5, 0.5], [1, 0.5], [1.5, 0.5], [2, 2]],
+  [[0, 1], [1, 0.5], [1.5, 1.5], [3, 1]], [[0.5, 0.5], [1, 1], [2, 1], [3, 0.5], [3.5, 0.5]], [[0, 0.75], [0.75, 0.75], [1.5, 0.5], [2, 1], [3, 1]]];
+const ENDS4 = [[[0, 1], [1, 3]], [[0, 0.5], [0.5, 0.5], [1, 3]], [[0, 2], [2, 2]], [[0, 1], [1, 1], [2, 2]]];
+function melodyIdea(c, tr) {
+  const rnd = Math.random, pick = a => a[Math.floor(rnd() * a.length)], sig = song.sig, bars = Math.max(1, Math.min(8, Math.round(c.len / sig)));
+  const hm = harmony(tr), key = hm.key || { root: song.key || 0, pcs: SCALES.major.s.map(s => (s + (song.key || 0)) % 12) };
+  // chord per beat: from the other tracks, or a common progression in the key (I V vi IV, or i VI III VII)
+  const deg = key.minor ? [0, 5, 2, 6] : [0, 4, 5, 3];
+  const sc = SCALES.major.s; const minorSc = SCALES.minor.s;
+  const triad = d => { const s = key.minor ? minorSc : sc; return [0, 2, 4].map(k => (s[(d + k) % 7] + key.root) % 12); };
+  const chordAt = b => { const ch = hm.at(c.start + b); if (ch) return ch.pcs; return triad(deg[Math.floor(b / sig) % 4]); };
+  const lo = 64, hi = 84; const scaleNotes = []; for (let m = lo; m <= hi; m++) if (key.pcs.includes(PC(m))) scaleNotes.push(m);
+  const near = (prev, pcs, maxJump) => { let best = null, bd = 1e9; for (const m of scaleNotes) { if (!pcs.includes(PC(m))) continue; const d = Math.abs(m - prev) + (Math.abs(m - prev) > maxJump ? 20 : 0) + rnd() * 1.5; if (d < bd) { bd = d; best = m; } } return best == null ? prev : best; };
+  const step = (prev, dir) => { const i = scaleNotes.indexOf(prev); const j = clamp((i < 0 ? scaleNotes.findIndex(m => m >= prev) : i) + dir, 0, scaleNotes.length - 1); return scaleNotes[j]; };
+  // rhythm: a two-bar idea, repeated with small changes, ending on a long note
+  const barRhy = () => sig === 4 ? pick(RHY4) : Array.from({ length: sig }, (_, i) => [i, 1]);
+  const A = [barRhy(), barRhy()], rhythm = [];
+  for (let b = 0; b < bars; b++) { let r = A[b % 2]; if (b === bars - 1 && sig === 4) r = pick(ENDS4); else if (b >= 2 && rnd() < 0.3) r = barRhy(); rhythm.push(r.map(([t, d]) => [b * sig + t, d])); }
+  const notes = []; let prev = near(72, chordAt(0), 12), dir = rnd() < 0.5 ? 1 : -1;
+  rhythm.flat().forEach(([t, d], i, arr) => {
+    const strong = Math.abs(t % 1) < 1e-6 && (Math.abs(t % 2) < 1e-6 || d >= 1), last = i === arr.length - 1, pcs = chordAt(t);
+    let m;
+    if (last) m = near(prev, [pcs[0]], 7);
+    else if (strong) m = near(prev, pcs, 5);
+    else { if (rnd() < 0.25) dir = -dir; if (prev >= hi - 2) dir = -1; if (prev <= lo + 2) dir = 1; m = step(prev, dir * (rnd() < 0.8 ? 1 : 2)); }
+    notes.push({ t, d: Math.min(d, c.len - t) * (strong || last ? 0.95 : 0.9), m, v: +(Math.abs(t % sig) < 1e-6 ? 0.88 : 0.72 + rnd() * 0.1).toFixed(2) });
+    prev = m;
+  });
+  return notes.filter(n => n.t < c.len && n.d > 0);
+}
+async function addMelodyIdea(c, tr, draw, lenF) {
+  if (c.len < song.sig) { c.len = song.sig * 2; if (lenF) lenF.set(c.len / song.sig); }
+  const mine = R.idea && R.idea.clip === c.id ? R.idea.notes : null;
+  const own = c.notes.filter(n => !(mine && mine.some(x => x.t === n.t && x.m === n.m && x.d === n.d)));
+  if (own.length && !(await confirmBox('Put a melody idea in this clip in place of its notes? Undo brings your notes back.', 'Put the idea in'))) return;
+  const notes = melodyIdea(c, tr);
+  c.notes = notes.map(n => ({ ...n })); Sel.notes.clear();
+  R.idea = { clip: c.id, notes: notes.map(n => ({ ...n })) };
+  const ms = notes.map(n => n.m), mid = (Math.min(...ms) + Math.max(...ms)) / 2; R.sy = (127 - mid) * R.kh - 120; R.sx = 0;
+  commit(); draw(); drawTimeline();
+  // hear it right away
+  if (T.playing) stop(false); T.pos = c.start; play();
+  toast('Melody idea added. Tap Melody idea again for another one.');
+}
+
 /* ================= panels: instrument browser, track effects, mixer, sounds, audio editor ================= */
 const Brow = { fam: null, q: '' };
 function instPanel(pb) {
@@ -2852,7 +2993,7 @@ function instPanel(pb) {
   const ed = h('div', { class: 'ed' });
   const q = h('input', { class: 'txt', placeholder: 'Search 501 sounds', value: Brow.q, oninput: e => { Brow.q = e.target.value; fill(); }, onkeydown: e => e.stopPropagation() });
   const oct = segBox({ value: tr.oct || 0, options: [-2, -1, 0, 1, 2].map(v => ({ v, l: v > 0 ? '+' + v : String(v) })), onChange: v => { tr.oct = v; commit(); } }); oct.style.flex = 'none'; oct.style.width = '170px';
-  ed.append(h('div', { class: 'srch' }, q, h('span', { class: 'lab note hidem' }, 'Octave'), oct));
+  ed.append(h('div', { class: 'srch' }, q, h('span', { class: 'lab note hidem' }, 'Octave'), oct, h('button', { class: 'btn sm', style: { flex: 'none', marginLeft: 'auto' }, onclick: recordInstrument }, ...[iconEl('mic'), 'Record a sound'])));
   if (cur.od) ed.append(odControls(tr, true));
   const famsEl = h('div', { class: 'fams' }), grid = h('div', { class: 'styles' });
   ed.append(h('div', { class: 'brow' }, famsEl, grid));
@@ -2866,7 +3007,7 @@ function instPanel(pb) {
     grid.innerHTML = '';
     const qq = Brow.q.trim().toLowerCase();
     const items = qq ? fams.flatMap(f => f.items.filter(p => p.name.toLowerCase().includes(qq) || f.name.toLowerCase().includes(qq))) : (fams.find(f => f.id === Brow.fam) || fams[0]).items;
-    if (!items.length) grid.append(h('div', { class: 'note' }, Brow.fam === 'user' && !qq ? 'Import or record sounds in the Sounds tab, then play them here like an instrument.' : 'Nothing found.'));
+    if (!items.length) grid.append(h('div', { class: 'note' }, Brow.fam === 'user' && !qq ? 'Tap Record a sound above, or import sounds in the Sounds tab, then play them here like an instrument.' : 'Nothing found.'));
     for (const p of items) {
       const famName = (FAMILIES.find(f => f.id === p.fam) || { name: 'Your sound' }).name;
       const el = h('div', { class: 'sty' + (p.id === tr.preset ? ' on' : ''), onclick: () => { choosePreset(tr, p); $$('.sty', grid).forEach(x => x.classList.remove('on')); el.classList.add('on'); } }, h('b', null, p.name), qq ? h('small', null, famName) : null);
@@ -3026,7 +3167,8 @@ function soundsPanel(pb) {
   const list = h('div', { class: 'slist' });
   sc.append(h('div', { class: 'btnrow', style: { marginBottom: '10px' } },
     h('button', { class: 'btn pri', onclick: () => $('#fileIn').click() }, ...[iconEl('upload'), 'Import sounds']),
-    h('button', { class: 'btn', onclick: () => { let tr = selTrack(); if (!tr || tr.kind !== 'audio') { tr = song.tracks.find(t => t.kind === 'audio') || addTrack('audio'); Sel.track = tr.id; renderHeads(); } Mic.start(); } }, ...[iconEl('mic'), 'Record with microphone'])),
+    h('button', { class: 'btn', onclick: () => { let tr = selTrack(); if (!tr || tr.kind !== 'audio') { tr = song.tracks.find(t => t.kind === 'audio') || addTrack('audio'); Sel.track = tr.id; renderHeads(); } Mic.start(); } }, ...[iconEl('mic'), 'Record with microphone']),
+    h('button', { class: 'btn', onclick: recordInstrument }, ...[iconEl('keys'), 'Record into an instrument'])),
     h('div', { class: 'note', style: { marginBottom: '8px' } }, 'Import sound effects, music or videos (their sound is used). Add a sound to the song, cut it in the Audio editor, or play it as an instrument.'), list);
   pb.append(sc);
   renderSounds = () => {
@@ -3183,6 +3325,86 @@ function audioEditor(pb, c) {
   cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); if (e.ctrlKey || Math.abs(e.deltaY) > Math.abs(e.deltaX)) zoom(Math.exp(e.deltaY * 0.003), e.clientX - r.left); else { const span = AE.v1 - AE.v0; AE.v0 = clamp(AE.v0 + e.deltaX / W * span, 0, s.dur - span); AE.v1 = AE.v0 + span; draw(); } }, { passive: false });
 }
 function iconEl(n) { const d = document.createElement('span'); d.innerHTML = icon(n); return d.firstChild; }
+
+/* ================= record a sound straight into an instrument =================
+   Record with the microphone (up to 6 s). The silence before and after is cut, the level is evened out,
+   and the note it was sung or played at is found, so every key plays it in tune. Then the track plays it. */
+function findPitch(buf) { // YIN on a few windows after the attack; returns { m, ok }
+  const sr = buf.sampleRate, d = buf.getChannelData(0), N = 2048, maxT = Math.floor(sr / 60), minT = Math.floor(sr / 1200), res = [];
+  for (const st of [0.06, 0.14, 0.24, 0.36]) {
+    const i0 = Math.floor(st * sr); if (i0 + N + maxT >= d.length) break;
+    let e = 0; for (let i = 0; i < N; i++) e += d[i0 + i] * d[i0 + i]; if (e / N < 1e-5) continue;
+    const df = new Float32Array(maxT + 1);
+    for (let t = minT; t <= maxT; t++) { let s = 0; for (let i = 0; i < N; i++) { const x = d[i0 + i] - d[i0 + i + t]; s += x * x; } df[t] = s; }
+    let run = 0, tau = -1; const cm = new Float32Array(maxT + 1); cm[minT] = 1;
+    for (let t = minT + 1; t <= maxT; t++) { run += df[t]; cm[t] = df[t] * (t - minT) / (run || 1); }
+    for (let t = minT + 1; t < maxT; t++) if (cm[t] < 0.15) { while (t + 1 < maxT && cm[t + 1] < cm[t]) t++; tau = t; break; }
+    if (tau < 0) continue;
+    const a = cm[tau - 1], b = cm[tau], c = cm[tau + 1], sh = (a - c) / (2 * (a - 2 * b + c) || 1);
+    res.push(69 + 12 * Math.log2(sr / (tau + (isFinite(sh) ? sh : 0)) / 440));
+  }
+  if (res.length < 2) return { m: 60, ok: false };
+  res.sort((x, y) => x - y); const med = res[Math.floor(res.length / 2)];
+  const close = res.filter(x => Math.abs(x - med) < 0.7).length;
+  return { m: Math.round(med), ok: close >= Math.ceil(res.length * 0.6) };
+}
+function tidyRecording(buf) { // cut the silence around the sound, fade the end, even the level
+  const sr = buf.sampleRate, ch = buf.numberOfChannels, n = buf.length, mono = new Float32Array(n);
+  for (let c = 0; c < ch; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) mono[i] += d[i] / ch; }
+  let pk = 0; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(mono[i]));
+  if (pk < 0.003) return null;
+  const th = pk * 0.06; let a = 0, b = n - 1;
+  while (a < n && Math.abs(mono[a]) < th) a++; while (b > a && Math.abs(mono[b]) < th * 0.5) b--;
+  a = Math.max(0, a - Math.floor(0.008 * sr)); b = Math.min(n - 1, b + Math.floor(0.12 * sr));
+  const len = b - a + 1, out = new AudioBuffer({ numberOfChannels: 1, length: len, sampleRate: sr }), o = out.getChannelData(0), g = 0.9 / pk, fo = Math.min(len, Math.floor(0.05 * sr)), fi = Math.min(len, Math.floor(0.003 * sr));
+  for (let i = 0; i < len; i++) { let v = mono[a + i] * g; if (i < fi) v *= i / fi; if (i > len - fo) v *= (len - i) / fo; o[i] = v; }
+  return out;
+}
+function recordInstrument() {
+  const tr = selTrack();
+  const st = { stream: null, rec: null, chunks: [], buf: null, pitch: null, t0: 0, timer: null, an: null };
+  const msg = h('div', { class: 'note', style: { color: 'var(--tx)', fontSize: '13px', marginBottom: '10px' } }, 'Sing, hum or play one note (or make any sound). Up to 6 seconds.');
+  const met = h('div', { class: 'rimet' }, h('i')); const time = h('div', { class: 'note' }, '');
+  const recB = h('button', { class: 'btn pri', onclick: () => st.rec ? stopRec() : startRec() }, 'Record');
+  const listen = h('button', { class: 'btn', disabled: true, onclick: () => { if (st.buf) { ensureAudio(); const s = AC.createBufferSource(); s.buffer = st.buf; s.connect(BUS.get(AC).input); s.start(); } } }, 'Listen');
+  const use = h('button', { class: 'btn pri', disabled: true, onclick: () => useIt() }, 'Use as instrument');
+  const body = h('div', null, msg, h('div', { class: 'btnrow' }, recB, listen), met, time, h('div', { class: 'btnrow', style: { marginTop: '12px' } }, use));
+  const m = modal('Record a sound into an instrument', body, [], { width: 420, onClose: () => { clearInterval(st.timer); if (st.rec) try { st.rec.stop(); } catch (e) { } if (st.stream) st.stream.getTracks().forEach(t => t.stop()); } });
+  async function startRec() {
+    ensureAudio();
+    try { st.stream = st.stream || await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
+    catch (e) { msg.textContent = 'The microphone could not be opened. Allow microphone access for this page and try again.'; return; }
+    if (!st.an) { st.an = AC.createAnalyser(); st.an.fftSize = 1024; AC.createMediaStreamSource(st.stream).connect(st.an); }
+    st.chunks = []; const mr = new MediaRecorder(st.stream); st.rec = mr;
+    mr.ondataavailable = e => st.chunks.push(e.data); mr.onstop = done;
+    mr.start(); st.t0 = performance.now(); recB.textContent = 'Stop'; listen.disabled = use.disabled = true; msg.textContent = 'Recording…';
+    const a = new Float32Array(1024);
+    st.timer = setInterval(() => { st.an.getFloatTimeDomainData(a); let p = 0; for (const x of a) p = Math.max(p, Math.abs(x)); met.firstChild.style.width = clamp((20 * Math.log10(p + 1e-6) + 50) / 50, 0, 1) * 100 + '%'; const s = (performance.now() - st.t0) / 1000; time.textContent = s.toFixed(1) + ' s'; if (s >= 6) stopRec(); }, 50);
+  }
+  function stopRec() { clearInterval(st.timer); met.firstChild.style.width = '0'; if (st.rec) { const r = st.rec; st.rec = null; recB.textContent = 'Record again'; try { r.stop(); } catch (e) { } } }
+  async function done() {
+    try {
+      const blob = new Blob(st.chunks, { type: st.chunks[0] && st.chunks[0].type || 'audio/webm' });
+      const ab = await blob.arrayBuffer(), raw = await new Promise((res, rej) => AC.decodeAudioData(ab, res, rej));
+      st.buf = tidyRecording(raw);
+      if (!st.buf) { msg.textContent = 'That was too quiet. Try again closer to the microphone.'; return; }
+      st.pitch = findPitch(st.buf);
+      msg.textContent = st.pitch.ok ? 'Got it. Its note is ' + noteName(st.pitch.m) + ', so every key will play it in tune.' : 'Got it. It has no clear note, so C4 plays it as it is and other keys make it higher or lower.';
+      time.textContent = st.buf.duration.toFixed(1) + ' s'; listen.disabled = use.disabled = false;
+    } catch (e) { msg.textContent = 'The recording could not be read. Try again.'; }
+  }
+  async function useIt() {
+    const n = Sounds.list().filter(s => /^My sound \d+$/.test(s.name)).length + 1;
+    const s = Sounds.fromBuffer(st.buf, 'My sound ' + n); s.root = st.pitch.ok ? st.pitch.m : 60; await Sounds.save(s);
+    m.close();
+    const id = 'user:' + s.id; let t = tr;
+    if (!t || t.kind === 'audio') { t = newTrack('inst', id, s.name); song.tracks.push(t); if (AC) strip(AC, t); }
+    else { t.preset = id; t.kind = 'inst'; t.name = s.name; if (AC) updateStrip(AC, t); }
+    Sel.track = t.id; commit(); drawAll(); renderSounds && renderSounds();
+    setTab('edit'); if (!selClip()) { Ed.kbd = true; renderPanel(); }
+    toast(s.name + ' is now an instrument. Play it on the keys.');
+  }
+}
 
 /* ================= export (WAV), song files ================= */
 const Exp = { range: 'song', fmt: 'wav', bits: 16, sr: 48000, kbps: 256, tail: 2.5, stems: false };
