@@ -208,3 +208,7 @@
 .s3bgrid .s3add{align-items:flex-start;padding:6px 8px}
 .s3bgrid .s3add.on{border-color:var(--acc)}
 .s3bgrid .s3add small{text-align:left}
+/* Effects browser (Draw) */
+.fxb .txt{width:100%;margin-bottom:8px}
+.fxblist{max-height:60vh;overflow-y:auto}
+.fxbgrid{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
