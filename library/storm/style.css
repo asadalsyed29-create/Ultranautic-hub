@@ -1,0 +1,6 @@
+.stats { display: flex; justify-content: space-between; gap: 12px; }
+.stats b { font-size: 16px; }
+#liftShow { color: #e8d49a; }
+#nextShow { color: #a6a397; font-size: 12px; }
+#mini { position: absolute; right: 10px; bottom: 10px; width: 132px; height: 132px; border: 1px solid #3a4046; pointer-events: none !important; opacity: 0.92; }
+.how p { margin: 0 0 7px; }
