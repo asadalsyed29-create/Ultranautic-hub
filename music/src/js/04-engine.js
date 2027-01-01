@@ -78,7 +78,7 @@ const Smp = {
 const softLayer = (pr, vel) => !!(SMPSETS[pr.p.set] && SMPSETS[pr.p.set].v && (pr.p.soft || (vel != null && vel < 0.55)));
 function getPreset(id) {
   if (PRESETS[id]) return PRESETS[id];
-  if (id && id.startsWith('user:')) { const s = Sounds.get(id.slice(5)); return { id, e: 'user', name: s ? s.name : 'Missing sound', fam: 'user', sid: id.slice(5), rel: 0.15, vf: 0, gain: 1, root: 60 }; }
+  if (id && id.startsWith('user:')) { const s = Sounds.get(id.slice(5)); return { id, e: 'user', name: s ? s.name : 'Missing sound', fam: 'user', sid: id.slice(5), rel: 0.15, vf: 0, gain: 1, root: s && s.root || 60 }; }
   return PRESETS['piano.0'];
 }
 // returns entry, a promise, or null (live engines)
