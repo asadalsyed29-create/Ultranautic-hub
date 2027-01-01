@@ -22,7 +22,7 @@ function noteEditor(pb, c) {
     const toolSeg = segBox({ value: Ed.tool, options: [{ v: 'draw', i: 'pen', l: 'Draw', t: 'Draw notes' }, { v: 'erase', i: 'erase', l: 'Delete', t: 'Tap or swipe over notes to delete them' }, { v: 'select', i: 'sel', l: 'Pick', t: 'Pick notes by dragging a box' }, { v: 'pan', i: 'hand', l: 'Scroll', t: 'Drag to scroll the notes' }], onChange: v => { const was = Ed.tool; Ed.tool = v; if (v === 'erase' && was === 'select' && Sel.notes.size) delNotes(); } });
     toolSeg.style.flex = 'none'; toolSeg.classList.add('pin');
     tools.append(toolSeg, h('span', { class: 'sep' }),
-      singBtn(),
+      singBtn(), h('button', { class: 'tb', title: 'Type letters like T. T. Tata and they turn into music', onclick: () => lettersBox(c, tr, draw, lenF) }, 'Letters'),
       h('button', { class: 'tb' + (GLOW.on ? ' on' : ''), title: 'Light up the notes that fit the chords and the key', onclick: e => { GLOW.on = !GLOW.on; localStorage.setItem('nm-glow', GLOW.on ? '1' : '0'); e.currentTarget.classList.toggle('on', GLOW.on); draw(); } }, 'Glow'),
       h('button', { class: 'tb', title: 'Write a short melody that fits the chords', onclick: () => addMelodyIdea(c, tr, draw, lenF) }, 'Melody idea'),
       h('span', { class: 'sep' }),
@@ -39,7 +39,7 @@ function noteEditor(pb, c) {
       h('span', { class: 'sep' }), kbBtn());
   } else {
     tools.append(h('span', { class: 'lab' }, 'Steps'), selectBox({ value: R.dstep || 0.25, options: [{ v: 0.25, l: '1/16' }, { v: 0.125, l: '1/32' }, { v: 1 / 6, l: '1/16 triplet' }, { v: 0.5, l: '1/8' }], onChange: v => { R.dstep = v; draw(); } }),
-      singBtn(), h('span', { class: 'sep' }),
+      singBtn(), h('button', { class: 'tb', title: 'Type letters like T. T. Tata and they turn into music', onclick: () => lettersBox(c, tr, draw, lenF) }, 'Letters'), h('span', { class: 'sep' }),
       h('span', { class: 'lab' }, 'Velocity'), velSlider(),
       h('span', { class: 'lab' }, 'Swing'), (() => { const s = slider({ value: tr.swing || 0, min: 0, max: 1, step: 0.05, onInput: (v, f) => { tr.swing = v; if (f) commit(); } }); s.style.width = '90px'; s.style.flex = 'none'; return s; })(),
       h('span', { class: 'lab' }, 'Bars'), lenF,
