@@ -172,7 +172,7 @@
     dyn.actions = WD.actions.slice(); dyn.movers = WD.movers; dyn.anims = WD.anims;
     if (WD.ship) buildShipActions();
     // the player
-    me = Robot.make({ paint: S.paint, face: S.face, head: 'thruster' }); scene.add(me.root); addSail();
+    me = Robot.make({ paint: S.paint, face: S.face, head: 'thruster', legs: 0.5 }); scene.add(me.root); addSail();
     const sp = WD.spawn; Object.assign(p, { x: sp[0], y: sp[1], z: sp[2], vx: 0, vy: 0, vz: 0, yaw: sp[3], rolling: false, diving: false, hang: null, pull: null, carry: null, H: 1.5, R: 0.36 }); p.safe = [p.x, p.y, p.z]; cam.yaw = sp[3] + PI; cam.x = p.x; cam.z = p.z; cam.y = p.y + 1.5;
     refresh(); Sound.music(world.music);
     if (window.HubWarm) HubWarm.run({ renderer, scene, camera });
