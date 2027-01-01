@@ -6,3 +6,6 @@ Nautic Music instrument samples (recorded instruments)
   adaptation by S. Christian Collins), MIT license (see MuseScore_General_License.md).
 
 Notes were recorded every 3 semitones and cut into one file each by music/tools/render.py.
+- Overdrive Guitar (easy), samples/egtr: clean electric guitar recordings from tonejs-instruments by Nicholaus P. Brosowsky
+  (https://github.com/nbrosowsky/tonejs-instruments), CC-BY 3.0. The overdrive is the app's amp on those recordings.
+  Its palm mute plays samples/mutegtr (MuseScore_General, above).

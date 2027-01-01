@@ -83,6 +83,7 @@ async function renderOffline(fromB, toB, only, prog, sr = Exp.sr) {
       const m = n.m + (pr.e === 'drum' ? 0 : tr.oct * 12), when = (n.b - fromB) * sp;
       let ent = soundFor(pr, m, false, n.v); if (ent && ent.then) ent = await ent;
       if (pr.mono && mono) mono.stop(when);
+      if (pr.od) { for (const x of odParts(tr, pr, m, n.v, n.d * sp, sp)) { let e2 = soundFor(x.pr, x.m, false, x.v); if (e2 && e2.then) e2 = await e2; playNote(ctx, st.input, trAdj(tr, x.pr), x.m, x.v, when + x.off, x.d, e2, { bpm: song.bpm }); } last = m; continue; }
       const v = playNote(ctx, st.input, pr2, m, n.v, when, n.d * sp, ent, { bpm: song.bpm, lastMidi: last });
       last = m; if (pr.mono) mono = v;
     }

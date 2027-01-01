@@ -7,9 +7,10 @@ function instPanel(pb) {
   const cur = getPreset(tr.preset);
   if (!Brow.fam) Brow.fam = cur.fam;
   const ed = h('div', { class: 'ed' });
-  const q = h('input', { class: 'txt', placeholder: 'Search 500 sounds', value: Brow.q, oninput: e => { Brow.q = e.target.value; fill(); }, onkeydown: e => e.stopPropagation() });
+  const q = h('input', { class: 'txt', placeholder: 'Search 501 sounds', value: Brow.q, oninput: e => { Brow.q = e.target.value; fill(); }, onkeydown: e => e.stopPropagation() });
   const oct = segBox({ value: tr.oct || 0, options: [-2, -1, 0, 1, 2].map(v => ({ v, l: v > 0 ? '+' + v : String(v) })), onChange: v => { tr.oct = v; commit(); } }); oct.style.flex = 'none'; oct.style.width = '170px';
   ed.append(h('div', { class: 'srch' }, q, h('span', { class: 'lab note hidem' }, 'Octave'), oct));
+  if (cur.od) ed.append(odControls(tr, true));
   const famsEl = h('div', { class: 'fams' }), grid = h('div', { class: 'styles' });
   ed.append(h('div', { class: 'brow' }, famsEl, grid));
   pb.append(ed);
@@ -40,15 +41,45 @@ function choosePreset(tr, p) {
   const d = defFx(); for (const k of ['drive', 'chorus', 'trem', 'delay']) if (old.tfx && old.tfx[k] != null && tr.fx[k] === old.tfx[k]) tr.fx[k] = d[k];
   if (old.tfx && old.tfx.rev != null && tr.fx.rev === old.tfx.rev) tr.fx.rev = d.rev;
   if (p.tfx) Object.assign(tr.fx, p.tfx);
+  if (p.od && !tr.od) tr.od = Object.assign({}, OD_DEF);
   if (AC) updateStrip(AC, tr);
   commit(); renderHeads(); drawTimeline();
+  if (!!old.od !== !!p.od) renderPanel();
   previewPreset(tr, p);
+}
+/* the easy controls of the Overdrive Guitar: gain, tone, power chords, palm mute, a starter riff */
+function odControls(tr, compact) {
+  if (!tr.od) tr.od = Object.assign({}, OD_DEF);
+  const o = tr.od, up = fin => { if (AC) updateStrip(AC, tr); if (fin) commit(); };
+  const gain = rangeRow('Gain', { value: o.gain, min: 0, max: 10, step: 0.5, dec: 1, def: OD_DEF.gain, onInput: (v, fin) => { o.gain = v; up(fin); } });
+  const tone = rangeRow('Tone', { value: o.tone, min: 0, max: 10, step: 0.5, dec: 1, def: OD_DEF.tone, onInput: (v, fin) => { o.tone = v; up(fin); } });
+  const pw = checkBox('Power chords', o.power, v => { o.power = v; commit(); audition(tr, 40, 0.85, 0.6); });
+  const pm = segBox({ value: o.pm, options: [{ v: 'off', l: 'Off' }, { v: 'short', l: 'Short notes' }, { v: 'all', l: 'All notes' }], onChange: v => { o.pm = v; commit(); audition(tr, 40, 0.85, 0.2); } });
+  const riff = h('button', { class: 'btn sm', onclick: () => odRiff(tr) }, 'Add a starter riff');
+  const el = h('div', { class: 'odbox' + (compact ? ' cmp' : '') },
+    h('div', { class: 'odk' }, gain, tone),
+    h('div', { class: 'odk' }, row('Palm mute', pm), h('div', { class: 'row' }, pw, h('div', { style: { flex: 1 } }), riff)));
+  return el;
+}
+// a two-bar riff on the low E string: palm-muted chugs, then open power chords that ring
+function odRiff(tr) {
+  const b = Math.floor(beatNow() / song.sig) * song.sig;
+  const N = (t, m, d, v) => ({ t, m, d, v });
+  const notes = [N(0, 40, 0.4, 0.9), N(0.5, 40, 0.4, 0.8), N(1, 40, 0.4, 0.85), N(1.5, 40, 0.4, 0.8), N(2, 43, 1, 0.95), N(3, 45, 1, 0.95),
+    N(4, 40, 0.4, 0.9), N(4.5, 40, 0.4, 0.8), N(5, 40, 0.4, 0.85), N(5.5, 40, 0.4, 0.8), N(6, 38 + 12, 2, 1)];
+  const c = { id: uid(), tr: tr.id, start: b, len: 8, notes: notes.map(n => Object.assign({}, n, { m: n.m - (tr.oct || 0) * 12 })) };
+  song.clips.push(c); Sel.clip = c.id; commit(); drawAll(); toast('Riff added. Press play to hear it.');
 }
 let prevT = 0;
 function previewPreset(tr, p) {
   ensureAudio();
   const id = ++prevT;
   if (p.e === 'drum') { const pat = [[0, 0], [4, 0.5], [1, 1], [4, 1.5], [0, 2], [0, 2.25], [4, 2.5], [1, 3], [5, 3.5]]; preload(p).then(() => { if (id !== prevT) return; const t0 = AC.currentTime + 0.05, sp = 0.25; for (const [r, b] of pat) fire(tr, p, DRUM_NOTES[r], 0.85, t0 + b * sp, null, strip(AC, tr).input, true); }); return; }
+  if (p.od) { // a little riff: muted chugs, then a power chord that rings
+    preload(p, [40, 43, 45]).then(() => { if (id !== prevT) return; const t0 = AC.currentTime + 0.05, dest = strip(AC, tr).input, sp = 60 / song.bpm;
+      [0, 0.5, 1, 1.5].forEach(b => fire(tr, p, 40 + tr.oct * 12, 0.85, t0 + b * sp * 0.5, sp * 0.2, dest, true)); fire(tr, p, 43 + tr.oct * 12, 0.95, t0 + sp, sp * 1.5, dest, true); });
+    return;
+  }
   const low = ['bass'].includes(p.fam) ? 36 : p.fam === 'fx' ? 60 : 48 + 12;
   const ns = [low, low + 4, low + 7, low + 12];
   preload(p, ns.map(n => n + tr.oct * 12)).then(() => {
@@ -73,6 +104,7 @@ function fxPanel(pb) {
     h('div', { class: 'note' }, 'Cuts at 0 are off.'));
   const g3 = h('div', { class: 'grp' }, h('h4', null, 'Space and punch'), R2('Reverb', 'rev', 0, 1, 0.01), R2('Echo', 'delay', 0, 1, 0.01), R2('Compressor', 'comp', 0, 1, 0.01));
   const parts = [g1, g2, g3];
+  if (tr.kind !== 'audio' && getPreset(tr.preset).od) parts.unshift(h('div', { class: 'grp' }, h('h4', null, 'Overdrive guitar'), odControls(tr)));
   if (tr.kind !== 'audio') {
     parts.unshift(h('div', { class: 'grp' }, h('h4', null, 'Sound: ' + getPreset(tr.preset).name),
       rangeRow('Attack', { value: tr.att || 0, min: 0, max: 3, step: 0.01, suf: 's', onInput: (v, fin) => { tr.att = v; if (fin) commit(); } }),

@@ -92,6 +92,7 @@ function soundFor(pr, m, front, vel) {
 }
 function preload(pr, notes) {
   if (!pr) return Promise.resolve();
+  if (pr.od && !pr._pm) { const ns = []; for (const m of notes || [40, 45, 52]) ns.push(m, m + 7, m + 12); return Promise.all([preload(Object.assign({ _pm: 1 }, pr), ns), preload(Object.assign({ _pm: 1 }, PRESETS['guitar.25m']), ns)]); }
   const ps = [];
   if (pr.e === 'drum') for (const m of DRUM_NOTES) ps.push(soundFor(pr, m));
   else if (pr.e === 'smp') { const zs = new Set(); for (const m of notes || [60]) zs.add(zoneOf(pr, m)); const two = SMPSETS[pr.p.set] && SMPSETS[pr.p.set].v; for (const z of zs) { if (two) ps.push(Smp.get(pr.p.set, z, true)); if (!pr.p.soft) ps.push(Smp.get(pr.p.set, z, false)); } }
@@ -337,7 +338,8 @@ function makeStrip(ctx, tr) {
   s.input = ctx.createGain();
   s.drive = ctx.createWaveShaper(); s.drive.oversample = '4x'; s.cab = ctx.createBiquadFilter(); s.cab.type = 'lowpass';
   s.dGain = ctx.createGain();
-  s.input.connect(s.drive).connect(s.cab).connect(s.dGain);
+  odAmp(ctx, s); s.input.connect(s.odIn); s.input.connect(s.odByp); // amp of the Overdrive Guitar (04b), straight through for other sounds
+  s.odSum.connect(s.drive).connect(s.cab).connect(s.dGain);
   // chorus: two modulated delays left and right
   s.chDry = ctx.createGain(); s.chWet = ctx.createGain(); s.chOut = ctx.createGain();
   const mg = ctx.createChannelMerger(2); s.chL = ctx.createDelay(0.05); s.chR = ctx.createDelay(0.05);
@@ -376,6 +378,7 @@ function strip(ctx, tr) { const bus = BUS.get(ctx); return bus.strips.get(tr.id)
 function updateStrip(ctx, tr, soloOn) {
   const bus = BUS.get(ctx); if (!bus) return; const s = bus.strips.get(tr.id); if (!s) return;
   const f = tr.fx;
+  odUpdate(s, tr);
   s.drive.curve = f.drive > 0 ? curve('drive', Math.round(f.drive * 40) / 40) : null;
   s.cab.frequency.value = f.drive > 0 ? 7500 - f.drive * 3000 : 22000;
   s.dGain.gain.value = f.drive > 0 ? 1 - f.drive * 0.45 : 1;

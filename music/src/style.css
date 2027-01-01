@@ -226,3 +226,6 @@ canvas{display:block;touch-action:none}
   .th .sub{display:none}
   #kbd{height:74px}
 }
+.odbox{flex:none;padding:6px 10px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:2px 16px}
+.grp .odbox{padding:0;border:0}
+.odk{min-width:0}
