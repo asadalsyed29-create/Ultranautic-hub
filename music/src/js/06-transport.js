@@ -1,7 +1,8 @@
 /* ================= playback: scheduler, live playing, recording ================= */
 function ensureAudio() {
   if (!AC) {
-    AC = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    // phones get a bigger sound buffer so songs don't crackle when the phone is busy (keys answer a little later)
+    AC = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: PHONE_AUDIO ? 'playback' : 'interactive' });
     makeBus(AC, song);
     for (const t of song.tracks) strip(AC, t);
     Render.start();
@@ -9,6 +10,8 @@ function ensureAudio() {
   if (AC.state !== 'running') AC.resume();
   return AC;
 }
+const PHONE_AUDIO = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+const AHEAD = PHONE_AUDIO ? 0.45 : 0.18; // notes are scheduled this far ahead
 const T = { playing: false, t0: 0, b0: 0, sched: 0, voices: [], timer: null, pos: 0, rec: false, recNotes: new Map(), mono: new Map() };
 const spb = () => 60 / song.bpm;
 function beatNow() { if (!T.playing) return T.pos; let b = T.b0 + (AC.currentTime - T.t0) / spb(); if (song.loop.on && song.loop.b > song.loop.a && b >= song.loop.b) b = song.loop.a + ((b - song.loop.a) % (song.loop.b - song.loop.a)); return b; }
@@ -32,7 +35,7 @@ function toggle() { T.playing ? stop(false) : play(); }
 function seek(b) { b = Math.max(0, b); const was = T.playing; if (was) { stop(false); } T.pos = b; if (was) play(); else drawAll(); }
 // beat -> context time while playing (accounts for loop wraps already scheduled)
 function tick() {
-  const horizon = AC.currentTime + 0.18, sp = spb();
+  const horizon = AC.currentTime + AHEAD, sp = spb();
   let endB = T.b0 + (horizon - T.t0) / sp;
   while (T.sched < endB) {
     let a = T.sched, b = endB;
@@ -88,7 +91,7 @@ function fire(tr, pr, m, v, when, dur, dest, live) {
   if (ent && ent.then) { // not rendered yet: play as soon as it is (only if not too late)
     let vc = null, stopped = null;
     const proxy = { end: Infinity, stop(t) { stopped = t; if (vc) vc.stop(t); } };
-    ent.then(e => { const now = AC.currentTime; if (!live && now > when + 0.12) return; vc = go(e, Math.max(when, now + 0.005)); if (stopped != null && vc) vc.stop(Math.max(stopped, now + 0.01)); });
+    ent.then(e => { const now = AC.currentTime; if (!live && now > when + (PHONE_AUDIO ? 0.3 : 0.12)) return; vc = go(e, Math.max(when, now + 0.005)); if (stopped != null && vc) vc.stop(Math.max(stopped, now + 0.01)); });
     return proxy;
   }
   return go(ent, when);
