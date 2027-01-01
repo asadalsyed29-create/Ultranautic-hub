@@ -1652,7 +1652,7 @@ function makeStrip(ctx, tr) {
   s.input = ctx.createGain();
   s.drive = ctx.createWaveShaper(); s.drive.oversample = '4x'; s.cab = ctx.createBiquadFilter(); s.cab.type = 'lowpass';
   s.dGain = ctx.createGain();
-  odAmp(ctx, s); s.input.connect(s.odIn); s.input.connect(s.odByp); // amp of the Overdrive Guitar (04b), straight through for other sounds
+  s.odSum = ctx.createGain(); s.input.connect(s.odSum); // the Overdrive Guitar's amp (04b) is put in here only on tracks that use it
   s.odSum.connect(s.drive).connect(s.cab).connect(s.dGain);
   // chorus: two modulated delays left and right
   s.chDry = ctx.createGain(); s.chWet = ctx.createGain(); s.chOut = ctx.createGain();
@@ -1731,29 +1731,33 @@ function odCurve(k) {
   for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; const y = x >= 0 ? (Math.tanh(k * (x + b)) - z) / n0 : (Math.tanh(k * (x * 0.85 + b)) - z) / n0 * 1.05; c[i] = Math.max(-1, Math.min(1, y)); }
   OD_CURVES.set(k, c); return c;
 }
-// the amp block of a track strip: input -> [amp | straight] -> the track effects
+// the amp block of a track strip: input -> amp -> the track effects. Built only for tracks that play the Overdrive Guitar,
+// so other tracks cost nothing extra (phones crackle when every track carries an amp).
 function odAmp(ctx, s) {
   const bq = (type, f, q, g) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q != null) b.Q.value = q; if (g != null) b.gain.value = g; return b; };
-  s.odIn = ctx.createGain(); s.odByp = ctx.createGain(); s.odOut = ctx.createGain(); s.odSum = ctx.createGain();
+  s.odIn = ctx.createGain(); s.odOut = ctx.createGain();
   s.odTight = bq('highpass', 110, 0.7); s.odMid = bq('peaking', 760, 0.9, 7); s.odPreLp = bq('lowpass', 6500, 0.6);
   s.odPre = ctx.createGain();
-  s.odSh1 = ctx.createWaveShaper(); s.odSh1.oversample = '4x';
-  s.odSh2 = ctx.createWaveShaper(); s.odSh2.oversample = '4x'; s.odSh2.curve = odCurve(1.6);
-  // speaker cabinet (a 4x12 box): no deep lows, a dip in the boxy mids, a bump where the pick bites, nothing above the speaker
-  s.odCab = [bq('highpass', 75, 0.8), bq('peaking', 120, 1, 2.5), bq('peaking', 420, 1.1, -4), bq('peaking', 2300, 1.2, 3), bq('lowpass', 5200, 0.9), bq('lowpass', 7000, 0.5)];
+  s.odSh1 = ctx.createWaveShaper(); s.odSh1.oversample = '2x';
+  s.odSh2 = ctx.createWaveShaper(); s.odSh2.curve = odCurve(1.6);
+  // speaker cabinet: no deep lows, a dip in the boxy mids, a bump where the pick bites, nothing above the speaker
+  s.odCab = [bq('highpass', 75, 0.8), bq('peaking', 420, 1.1, -4), bq('peaking', 2300, 1.2, 3), bq('lowpass', 5200, 0.9), bq('peaking', 120, 1, 2.5), bq('lowpass', 7000, 0.5)];
   s.odIn.connect(s.odTight).connect(s.odMid).connect(s.odPreLp).connect(s.odPre).connect(s.odSh1).connect(s.odSh2);
   let n = s.odSh2; for (const b of s.odCab) { n.connect(b); n = b; }
-  n.connect(s.odOut).connect(s.odSum); s.odByp.connect(s.odSum);
+  n.connect(s.odOut);
 }
 function odUpdate(s, tr) {
-  if (!s.odIn) return;
-  const on = !!getPreset(tr.preset).od, o = odOf(tr), g = clamp(o.gain, 0, 10), t = clamp(o.tone, 0, 10);
-  s.odIn.gain.value = on ? 1 : 0; s.odByp.gain.value = on ? 0 : 1;
+  if (!s.odSum) return;
+  const on = !!getPreset(tr.preset).od;
+  if (on && !s.odIn) { odAmp(s.input.context, s); s.input.disconnect(s.odSum); s.input.connect(s.odIn); s.odOut.connect(s.odSum); }
+  else if (!on && s.odIn) { s.input.disconnect(s.odIn); s.odOut.disconnect(); s.input.connect(s.odSum); s.odIn = null; }
+  if (!on) return;
+  const o = odOf(tr), g = clamp(o.gain, 0, 10), t = clamp(o.tone, 0, 10);
   s.odPre.gain.value = 1.2 + g * g * 0.55; // 0 = almost clean, 5 = crunchy, 10 = heavy
   s.odSh1.curve = odCurve(1 + g * 0.9);
   s.odMid.gain.value = 3 + g * 0.5;
-  s.odCab[3].gain.value = -2 + t * 0.9; // presence
-  s.odCab[4].frequency.value = 2600 + t * 420; // tone: dark to bright
+  s.odCab[2].gain.value = -2 + t * 0.9; // presence
+  s.odCab[3].frequency.value = 2600 + t * 420; // tone: dark to bright
   s.odOut.gain.value = 0.55 / (1 + g * 0.06);
 }
 // one played note -> the guitar notes that really sound (power chord, palm mute)
