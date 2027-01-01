@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head><script>/* UltraNautic Hub: every app needs a hub account with a linked YouTube channel; without one (or when banned), go to the hub */try{var A=JSON.parse(localStorage.getItem('ultranautic.account')||'null');if((!A||!A.ytid||A.banned)&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname))(window.top===window?location:top.location).replace('/');}catch(e){}</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Ballz</title>
+<meta name="theme-color" content="#14161b">
+<link rel="icon" type="image/jpeg" href="icons/icon.jpg">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<div id="gate" class="hidden"><b>Ballz</b><span>Coming soon.</span></div>
+
+<section id="setup" class="screen">
+  <header class="bar">
+    <button id="hubBtn">Hub</button>
+    <h1>Ballz</h1>
+    <div id="presets" class="chips"></div>
+  </header>
+  <div class="split">
+    <div class="left">
+      <div class="prevWrap"><canvas id="prev"></canvas><span class="tag">Preview</span></div>
+      <button id="startBtn" class="pri big">Start</button>
+      <div class="mine">
+        <div class="mineHead"><b>My setups</b><button id="saveBtn">Save this setup</button></div>
+        <div id="mineList"></div>
+      </div>
+    </div>
+    <div class="right">
+      <nav id="tabs" class="tabs"></nav>
+      <div id="panel" class="panel"></div>
+    </div>
+  </div>
+</section>
+
+<section id="play" class="screen hidden">
+  <canvas id="view"></canvas>
+  <div class="hud">
+    <div class="stats">
+      <div class="cnt"><b id="sIn">0</b><span id="sLim">/ 500</span></div>
+      <div class="meter"><i id="sBar"></i></div>
+      <div class="row2"><span>Time <b id="sTime">0:00</b></span><span>Escaped <b id="sEsc">0</b></span><span>Popped <b id="sPop">0</b></span><span>Bounces <b id="sBnc">0</b></span></div>
+    </div>
+    <div class="btns">
+      <button id="pauseBtn">Pause</button>
+      <button id="speedBtn">1x</button>
+      <button id="restartBtn">Restart</button>
+      <button id="soundBtn">Sound on</button>
+      <button id="backBtn">Setup</button>
+    </div>
+  </div>
+  <div id="tapHint" class="hint hidden">Tap inside the container to drop a ball</div>
+  <div id="endBox" class="endBox hidden">
+    <h2 id="endTitle">The container exploded</h2>
+    <div id="endStats" class="endStats"></div>
+    <div class="row"><button id="againBtn" class="pri">Run again</button><button id="endSetupBtn">Change setup</button></div>
+  </div>
+</section>
+
+<script src="js/sim.js?v=1"></script>
+<script src="js/draw.js?v=1"></script>
+<script src="js/audio.js?v=1"></script>
+<script src="js/app.js?v=1"></script>
+</body>
+</html>
