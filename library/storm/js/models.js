@@ -17,7 +17,7 @@ const Models = (() => {
       glass: std({ map: Art.glassDark(), roughness: 0.15, metalness: 0.6 }), tyre: std({ map: Art.tyre(), roughness: 0.9 }), door: std({ map: Art.door() }),
       steel: std({ color: 0x8c9399, roughness: 0.45, metalness: 0.7 }), darkSteel: std({ color: 0x3b4044, roughness: 0.6, metalness: 0.5 }), redSteel: std({ color: 0xb0322a, roughness: 0.5, metalness: 0.4 }),
       plastic: std({ color: 0x2f5a3a, roughness: 0.6 }), wood: std({ color: 0x8a6a48 }), stone: std({ map: Art.concrete('#a7a196') }),
-      gasSign: std({ map: Art.sign('FUEL', '#c8352b', '#ffffff') }), lamp: std({ color: 0xffe0a0, emissive: 0xffc070, emissiveIntensity: 0.6 }),
+      gasSign: std({ map: Art.sign('FUEL', '#c8352b', '#ffffff') }), clock: std({ map: Art.clock() }), lamp: std({ color: 0xffe0a0, emissive: 0xffc070, emissiveIntensity: 0.6 }),
     };
     return MAT;
   }
@@ -162,10 +162,16 @@ const Models = (() => {
       add('white', cyl(4.6, 4.6, 5, 24, 3, 3), at(0, 19.5, 0)); add('white', new T.SphereGeometry(4.6, 24, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), at(0, 17, 0)); add('white', new T.ConeGeometry(4.8, 2.6, 24), at(0, 23.3, 0));
       add('darkSteel', cyl(4.7, 4.7, 0.25, 24), at(0, 17.2, 0)); add('steel', cyl(0.5, 0.5, 17, 8), at(0, 8.5, 0));
     });
-    K.church = kind('church', { size: 11, r: 9, h: 26, snd: 'house' }, add => {
-      add('stone', box(10, 8, 18, 2.5), at(0, 4, 0)); const g = gable(10, 18, 5, 0.4); add('shingleB', g.roof, at(0, 8, 0)); add('stone', g.ends, at(0, 8, 0));
-      add('stone', box(4.5, 14, 4.5, 2.5), at(0, 7, 10)); add('shingleB', new T.ConeGeometry(3.6, 9, 4), at(0, 18.5, 10, Math.PI / 4)); add('white', box(0.25, 2.2, 0.25), at(0, 24, 10)); add('white', box(1.2, 0.25, 0.25), at(0, 24.4, 10));
-      add('door', box(1.8, 3.2, 0.1), at(0, 1.6, 12.3)); for (const z of [-6, -2, 2, 6]) for (const s of [-1, 1]) add('glass', box(0.1, 3.2, 1.2), at(s * 5.03, 4, z)); add('glass', new T.CircleGeometry(1, 16), at(0, 10.2, 12.27));
+    K.hall = kind('hall', { size: 11, r: 10, h: 24, snd: 'house' }, add => {
+      // town hall: a wide two-storey brick block with a white portico and a square clock tower
+      add('brick', box(20, 9, 12, 2.5), at(0, 4.5, 0)); add('roofTar', box(20.6, 0.6, 12.6), at(0, 9.3, 0)); add('trim', box(20.8, 0.5, 12.8), at(0, 9.0, 0));
+      add('trim', box(8, 0.8, 3.2), at(0, 7.6, 7.6)); add('trim', box(8, 0.6, 3.2), at(0, 0.3, 7.6)); for (const x of [-3.4, -1.15, 1.15, 3.4]) add('white', cyl(0.35, 0.4, 7, 10), at(x, 3.9, 8.6));
+      add('door', box(2, 3.2, 0.1), at(0, 1.6, 6.06));
+      for (const y of [2.4, 6.2]) for (const x of [-8, -5.5, 5.5, 8]) { add('trim', box(1.4, 1.9, 0.08), at(x, y, 6.02)); add('glass', box(1.15, 1.6, 0.1), at(x, y, 6.03)); }
+      for (const y of [2.4, 6.2]) for (const z of [-3.5, 0, 3.5]) for (const sx of [-1, 1]) { add('trim', box(0.08, 1.9, 1.4), at(sx * 10.02, y, z)); add('glass', box(0.1, 1.6, 1.15), at(sx * 10.03, y, z)); }
+      add('stone', box(4.6, 10, 4.6, 2.5), at(0, 14, -1)); add('trim', box(5, 0.4, 5), at(0, 19.2, -1));
+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; add('clock', new T.CircleGeometry(1.5, 24), at(Math.sin(a) * 2.32, 16.6, -1 + Math.cos(a) * 2.32, a)); }
+      add('metal', new T.ConeGeometry(3.6, 3.4, 4), at(0, 21.1, -1, Math.PI / 4));
     });
     const block = (name, mat, W, D, floors, fh, size, tex) => kind(name, { size, r: Math.max(W, D) * 0.62, h: floors * fh + 1, snd: mat === 'flat' ? 'house' : 'glass' }, add => {
       const H = floors * fh; add(mat, box(W, H, D, tex, fh), at(0, H / 2, 0)); add('roofTar', box(W + 0.4, 0.5, D + 0.4), at(0, H + 0.25, 0));
@@ -184,7 +190,7 @@ const Models = (() => {
     return K;
   }
   // what the tornado can lift at this size, for the hint line
-  const TIERS = [[0.4, 'bins and post boxes'], [0.6, 'bushes and hay'], [0.8, 'fences'], [1.5, 'cars'], [1.8, 'trees'], [2.4, 'sheds'], [3.2, 'big trees'], [3.6, 'buses and lorries'], [5.5, 'houses'], [7, 'barns and silos'], [8, 'the petrol station'], [10, 'the water tower'], [11, 'the church'], [13, 'flats'], [18, 'offices'], [20, 'the radio mast'], [26, 'towers'], [30, 'everything']];
+  const TIERS = [[0.4, 'bins and post boxes'], [0.6, 'bushes and hay'], [0.8, 'fences'], [1.5, 'cars'], [1.8, 'trees'], [2.4, 'sheds'], [3.2, 'big trees'], [3.6, 'buses and lorries'], [5.5, 'houses'], [7, 'barns and silos'], [8, 'the petrol station'], [10, 'the water tower'], [11, 'the town hall'], [13, 'flats'], [18, 'offices'], [20, 'the radio mast'], [26, 'towers'], [30, 'everything']];
   function canLift(sz) { let t = TIERS[0][1]; for (const [s, n] of TIERS) if (sz >= s) t = n; return t; }
   function next(sz) { for (const [s, n] of TIERS) if (sz < s) return [s, n]; return null; }
   return { all, canLift, next, mats };

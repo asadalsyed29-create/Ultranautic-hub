@@ -131,6 +131,12 @@ const Art = (() => {
   function glassDark() { const c = cv(64, 64), x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 64, 64); g.addColorStop(0, '#516672'); g.addColorStop(0.5, '#1c262d'); g.addColorStop(1, '#33424c'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return tex(c, false); }
   function tyre() { const c = cv(64, 64), x = c.getContext('2d'); x.fillStyle = '#1b1b1b'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#9a9a9a'; x.beginPath(); x.arc(32, 32, 14, 0, 7); x.fill(); x.fillStyle = '#5a5a5a'; x.beginPath(); x.arc(32, 32, 6, 0, 7); x.fill(); return tex(c, false); }
   function door() { const c = cv(64, 128), x = c.getContext('2d'); x.fillStyle = '#5b3a24'; x.fillRect(0, 0, 64, 128); x.strokeStyle = 'rgba(0,0,0,0.4)'; x.lineWidth = 3; x.strokeRect(10, 12, 44, 46); x.strokeRect(10, 70, 44, 46); x.fillStyle = '#d8b25a'; x.beginPath(); x.arc(50, 70, 3, 0, 7); x.fill(); grain(x, 64, 128, 400, 0.15); return tex(c, false); }
+  function clock() {
+    const c = cv(128, 128), x = c.getContext('2d'); x.fillStyle = '#efe9d8'; x.beginPath(); x.arc(64, 64, 62, 0, 7); x.fill(); x.strokeStyle = '#2a2622'; x.lineWidth = 4; x.stroke();
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; x.lineWidth = i % 3 ? 2 : 4; x.beginPath(); x.moveTo(64 + Math.sin(a) * 50, 64 - Math.cos(a) * 50); x.lineTo(64 + Math.sin(a) * 58, 64 - Math.cos(a) * 58); x.stroke(); }
+    x.lineCap = 'round'; x.lineWidth = 5; x.beginPath(); x.moveTo(64, 64); x.lineTo(64 + 26, 64 - 14); x.stroke(); x.lineWidth = 3; x.beginPath(); x.moveTo(64, 64); x.lineTo(64 - 8, 64 - 44); x.stroke();
+    x.fillStyle = '#2a2622'; x.beginPath(); x.arc(64, 64, 4, 0, 7); x.fill(); return tex(c, false);
+  }
   function sign(text, bg, fg) { const c = cv(256, 64), x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, 256, 64); x.fillStyle = fg; x.font = 'bold 34px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 128, 34); return tex(c, false); }
 
   // the whole map's ground as one big painting: fields, grass, roads with lines, pavements, car parks
@@ -180,5 +186,5 @@ const Art = (() => {
     x.putImageData(im, 0, 0); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; return t;
   }
 
-  return { rng, cloud, puff, siding, brick, barnWood, windows, shingles, metalRoof, concrete, bark, leaves, straw, strawEnd, carPaint, glassDark, tyre, door, sign, ground, detail };
+  return { rng, cloud, puff, siding, brick, barnWood, windows, shingles, metalRoof, concrete, bark, leaves, straw, strawEnd, carPaint, glassDark, tyre, door, sign, clock, ground, detail };
 })();
