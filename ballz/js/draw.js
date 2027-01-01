@@ -36,6 +36,10 @@ const Draw = (() => {
     const S = 96, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), m = S / 2, r = S / 2 - 2;
     const base = hex(col), W = [255, 250, 240], K = [18, 16, 22];
     let gr;
+    if (style === 'plain') {
+      g.fillStyle = col; g.beginPath(); g.arc(m, m, r, 0, Math.PI * 2); g.fill();
+      return c;
+    }
     if (style === 'matte') {
       gr = g.createRadialGradient(m - r * 0.3, m - r * 0.35, r * 0.1, m, m, r * 1.05);
       gr.addColorStop(0, mix(base, W, 0.22)); gr.addColorStop(0.6, col); gr.addColorStop(1, mix(base, K, 0.5));
@@ -193,7 +197,7 @@ const Draw = (() => {
       g.globalAlpha = 1;
     }
     // balls
-    const bst = cfg.ballStyle || 'glossy';
+    const bst = cfg.ballStyle || 'plain';
     for (const b of B) { const sp = sprite(colorOf(b, cfg), bst); g.drawImage(sp, b.x - b.r, b.y - b.r, b.r * 2, b.r * 2); }
     // pops, sparks, rings
     const dt = opts.dt || 0.016;
