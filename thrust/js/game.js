@@ -144,6 +144,7 @@
   const fuelMat = new THREE.MeshStandardMaterial({ color: 0xff9a2a, emissive: 0x803000, roughness: 0.35, metalness: 0.1 });
   function startWorld() {
     clearScene(); Col.clear(); Build.begin(scene);
+    cut = null; puffs.splice(0).forEach(q => scene.remove(q.m));
     for (const k of Object.keys(dyn)) dyn[k] = Array.isArray(dyn[k]) ? [] : k === 'cores' ? {} : null;
     world = Worlds[S.world];
     WD = { ground: () => 0, spawn: [0, 2, 0, 0], drops: [], scraps: [], chips: [], npcs: [], places: [], actions: [], items: [], movers: [], anims: [], ship: null, coreAt: {}, water: null };
@@ -184,7 +185,7 @@
     return scrapProto.clone();
   }
   function chipModel(face) { const g = new THREE.Group(), card = new THREE.Mesh(Build.rbox(0.62, 0.42, 0.06, 0.025, 2), new THREE.MeshStandardMaterial({ color: 0x20262c, metalness: 0.6, roughness: 0.3 })); g.add(card); const t = new THREE.CanvasTexture(Robot.facePic(face, 'happy', 1)); t.encoding = THREE.sRGBEncoding; for (const s of [1, -1]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.33), new THREE.MeshBasicMaterial({ map: t })); f.position.z = 0.032 * s; if (s < 0) f.rotation.y = PI; g.add(f); } return g; }
-  function coreModel() { const g = new THREE.Group(); const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.62, 16), new THREE.MeshStandardMaterial({ color: 0xffc050, emissive: 0xff8a10, emissiveIntensity: 0.9, roughness: 0.2 })); g.add(glass); for (const y of [-0.36, 0.36]) { const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.12, 16), Art.mat('steel')); cap.position.y = y; g.add(cap); } for (let k = 0; k < 4; k++) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.62, 0.05), Art.mat('steel')); const a = k / 4 * PI * 2; bar.position.set(Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3); g.add(bar); } g.visible = false; return g; }
+  function coreModel() { const g = new THREE.Group(); const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.62, 16), new THREE.MeshStandardMaterial({ color: 0xffc050, emissive: 0xff8a10, emissiveIntensity: 0.9, roughness: 0.2 })); g.add(glass); for (const y of [-0.36, 0.36]) { const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.12, 16), Art.mat('steel')); cap.position.y = y; g.add(cap); } for (let k = 0; k < 4; k++) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.62, 0.05), Art.mat('steel')); const a = k / 4 * PI * 2; bar.position.set(Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3); g.add(bar); } const ring = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.035, 8, 32), new THREE.MeshBasicMaterial({ color: 0xffd070 })); ring.rotation.x = PI / 2.4; g.add(ring); g.userData.ring = ring; g.visible = false; return g; }
   // a place's doorway gets two wooden doors that swing open; while the place is locked they stay shut and solid
   function makeDoor(pl, dq) {
     dq = dq || pl.door; const g = new THREE.Group(); g.position.set(dq.x, dq.y, dq.z); g.rotation.y = dq.ry; scene.add(g);
@@ -245,6 +246,8 @@
     for (const f of dyn.anims) f(T, dt, api);
     stepWorld(dt);
     stepCamera(dt);
+    if (cut) cutTick(dt);
+    stepPuffs(dt);
     me.root.position.set(p.x, p.y, p.z); me.root.rotation.y = p.yaw;
     Robot.tick(me, dt, { speed: clamp(Math.hypot(p.vx, p.vz) / 7, 0, 1.3), air: !p.onGround, vy: p.vy, thrust: p.thrust, roll: p.rolling ? Math.hypot(p.vx, p.vz) : 0, rolled: p.rolling, hang: !!p.hang && !p.pull, climb: p.climbT > 0 && p.climbT < 0.7 || !!p.pull, carry: !!p.carry, cheer: p.cheerT > 0, dive: p.diving });
     if (me.sail) { me.sail.visible = has('sail'); me.sailOpen += ((p.gliding ? 1 : 0) - me.sailOpen) * Math.min(1, dt * 10); for (const [w, sd] of me.sail.userData.w) { w.rotation.z = sd * ((1 - me.sailOpen) * 1.35 + me.sailOpen * 0.15); } }
@@ -415,7 +418,7 @@
     for (const s of dyn.scraps) { if (s.got) continue; s.g.rotation.y = T * 1.4; s.g.position.y = s.y + Math.sin(T * 2 + s.x) * 0.1; if ((s.x - cx) ** 2 + (s.y - cy) ** 2 + (s.z - cz) ** 2 < 1.4) { s.got = true; s.g.visible = false; w.scrap[s.id] = true; S.scrap++; Sound.play('gear', 0.8, 1.3); const left = dyn.scraps.filter(q => !q.got).length; toast(`Scrap: ${S.scrap}. ${left ? left + ' more hidden in this world.' : 'That was the last one here!'} Rusk trades scrap for upgrades.`); hud(); Save.changed(); } }
     for (const c of dyn.chips) { if (c.got) continue; c.g.rotation.y = T * 1.6; c.g.position.y = c.y + Math.sin(T * 2) * 0.1; if ((c.x - cx) ** 2 + (c.y - cy) ** 2 + (c.z - cz) ** 2 < 1.4) { c.got = true; c.g.visible = false; w.chips[c.face] = true; Sound.play('chip', 0.9); popup('Face chip!', `${Robot.FACES[c.face][0]} face. Print it at the Face Machine to wear it.`, Robot.facePic(c.face, 'happy', 1)); Save.changed(); } }
     // cores
-    for (const id in dyn.cores) { const c = dyn.cores[id]; if (!c.g.visible) continue; c.g.rotation.y = T * 1.5; c.g.position.y = c.y + Math.sin(T * 2) * 0.12; if ((c.x - cx) ** 2 + (c.y - cy) ** 2 + (c.z - cz) ** 2 < 1.6 && mode === 'play') gotCore(id); }
+    for (const id in dyn.cores) { const c = dyn.cores[id]; if (!c.g.visible) continue; if (cut && cut.c === c) continue; c.g.rotation.y = T * 1.5; c.g.userData.ring.rotation.z = T * 2; c.g.position.y = c.y + Math.sin(T * 2) * 0.12; if ((c.x - cx) ** 2 + (c.y - cy) ** 2 + (c.z - cz) ** 2 < 2.4 && mode === 'play') gotCore(id); }
     // doors swing open as you come up to an open place, and you walk straight in
     for (const d of dyn.doors) {
       const open = !d.pl || w.open[d.pl.id], dx = p.x - d.dq.x, dz = p.z - d.dq.z, dist = Math.hypot(dx, dz);
@@ -452,7 +455,7 @@
     near = mode === 'play' ? nearAction() : null;
     const ab = $('actBtn'); if (near) { ab.textContent = near.label; ab.classList.remove('hidden'); } else ab.classList.add('hidden');
     if (actReq) { actReq = false; if (near && mode === 'play') near.run(); }
-    $('rollBtn').textContent = p.rolling ? 'Stand' : p.onGround ? 'Roll' : 'Dive';
+    $('rollBtn').textContent = p.rolling ? 'Stop' : p.onGround ? 'Roll' : 'Dive';
     $('boostBtn').classList.toggle('hidden', S.mk < 2); $('boostBtn').classList.toggle('used', p.boosted);
     const hb = $('hoverBox'); hb.classList.toggle('show', p.hover < hoverMax() - 0.01); $('hoverBar').style.width = (p.hover / hoverMax() * 100) + '%';
     // ambient sound
@@ -475,16 +478,38 @@
     const w = ws(); if (w.fuel < pl.cost) { toast(`You need ${pl.cost} fuel to open the ${pl.name}. You have ${w.fuel}.`); Sound.play('nope', 0.5); return; }
     w.fuel -= pl.cost; w.open[pl.id] = true; Sound.play('unlock', 0.9); Robot.show(me, 'happy', 1.5); toast(`The ${pl.name} is open!`); refresh(); Save.changed();
   }
+  // grabbing a Fuel Core: it lifts over your head spinning, you cheer, then it drops into your chest with a puff of smoke
+  let cut = null; const puffs = [];
   function gotCore(id) {
-    const w = ws(); w.cores[id] = true; dyn.cores[id].g.visible = false; Sound.play('core', 1); p.cheerT = 2.2; Robot.show(me, 'love', 2.5);
-    const pl = WD.places.find(q => q.id === id), n = Object.keys(w.cores).length, N = WD.places.length;
-    setTimeout(() => popup('Fuel Core!', `${n} of ${N} Fuel Cores in ${world.name}. ${n >= N ? 'Take them all to the ship!' : 'Bring them to the ship at the pier.'}`, null), 1400);
-    refresh(); Save.changed();
+    if (cut) return;
+    const w = ws(), c = dyn.cores[id]; w.cores[id] = true; Sound.play('core', 1); Robot.show(me, 'love', 3); Save.changed();
+    if (p.carry) dropCarry(true); if (p.rolling) standUp();
+    cut = { t: 0, id, c, x0: c.g.position.x, y0: c.g.position.y, z0: c.g.position.z }; mode = 'cut'; p.vx = p.vz = 0; p.cheerT = 2.4;
   }
+  function cutTick(dt) {
+    const c = cut, o = c.c.g; c.t += dt; jumpReq = rollReq = boostReq = actReq = false;
+    const hx = p.x, hy = p.y + 2.7, hz = p.z, sm = k => k * k * (3 - 2 * k);
+    if (c.t < 1) { const k = sm(c.t); o.position.set(c.x0 + (hx - c.x0) * k, c.y0 + (hy - c.y0) * k, c.z0 + (hz - c.z0) * k); o.scale.setScalar(1 + 0.4 * k); }
+    else if (c.t < 1.7) o.position.set(hx, hy + Math.sin((c.t - 1) * 9) * 0.08, hz);
+    else { const k = sm(Math.min(1, (c.t - 1.7) / 0.4)); o.position.set(hx, hy - 1.6 * k, hz); o.scale.setScalar(1.4 * (1 - k) + 0.15); }
+    o.rotation.y += dt * (3 + c.t * 9); o.userData.ring.rotation.z += dt * 12;
+    // the camera swings round to look at the robot's face
+    let d = p.yaw - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * Math.min(1, dt * 2.5); cam.pitch += (0.12 - cam.pitch) * Math.min(1, dt * 2.5);
+    if (c.t >= 2.1 && !c.done) { c.done = true; o.visible = false; o.scale.setScalar(1); puff(p.x, p.y + 1.1, p.z, 14); Sound.play('burst', 0.8); Robot.show(me, 'love', 2); }
+    if (c.t >= 2.6) {
+      cut = null; mode = 'play'; refresh();
+      const w = ws(), n = Object.keys(w.cores).length, N = WD.places.length;
+      popup('Fuel Core!', `${n} of ${N} Fuel Cores in ${world.name}. ${n >= N ? 'Take them all to the ship!' : 'Bring them to the ship at the pier.'}`, null);
+    }
+  }
+  // soft grey puffs that swell, rise and fade
+  const puffMat = new THREE.MeshLambertMaterial({ color: 0xe8e4dc, transparent: true, opacity: 0.85, depthWrite: false }), puffGeo = new THREE.IcosahedronGeometry(0.22, 1);
+  function puff(x, y, z, n) { for (let i = 0; i < n; i++) { const m = new THREE.Mesh(puffGeo, puffMat.clone()); const a = Math.random() * PI * 2, s = 1.2 + Math.random() * 1.6; m.position.set(x, y, z); scene.add(m); puffs.push({ m, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: 0.6 + Math.random() * 1.4, t: 0, life: 0.7 + Math.random() * 0.5 }); } }
+  function stepPuffs(dt) { for (let i = puffs.length - 1; i >= 0; i--) { const q = puffs[i]; q.t += dt; const k = q.t / q.life; q.m.position.x += q.vx * dt; q.m.position.y += q.vy * dt; q.m.position.z += q.vz * dt; q.vx *= 0.92; q.vz *= 0.92; q.m.scale.setScalar(1 + k * 2.2); q.m.material.opacity = 0.85 * (1 - k); if (k >= 1) { scene.remove(q.m); q.m.material.dispose(); puffs.splice(i, 1); } } }
   // the ship: hand in cores, upgrade, fly on
   function buildShipActions() {
     const sh = WD.ship;
-    dyn.actions.push({ x: sh.x, y: sh.y, z: sh.z, r: 3, label: () => 'Ship', run: () => openShip() });
+    dyn.actions.push({ x: sh.x, y: sh.y, z: sh.z, r: sh.r || 3, label: () => 'Ship computer', run: () => openShip() });
   }
 
   // ---------- markers over doors and people ----------
@@ -567,7 +592,7 @@
     d.querySelectorAll('#qrow button').forEach(b => b.onclick = () => { settings.q = b.dataset.q; saveSettings(); d.querySelectorAll('#qrow button').forEach(x => x.className = x === b ? 'pri' : ''); d.querySelector('#qnote').textContent = 'Close and open the game again to use it.'; });
     const rb = d.querySelector('#restart'); rb.onclick = () => { if (rb.dataset.sure) { Save.S = Save.fresh(); S = Save.S; Save.changed(); closePanel(); startWorld(); mode = 'play'; return; } rb.dataset.sure = '1'; rb.textContent = 'Tap again to start over'; };
   };
-  const HOW = `<div class="how"><p><b>Move.</b> Stick on the left (or WASD). Drag on the right to look round.</p><p><b>Jump.</b> Jump (Space). Press it again in the air to fire your thruster for a double jump.</p><p><b>Hover.</b> Hold Hover (F) in the air to float until the thruster bar runs out.</p><p><b>Roll.</b> On the ground, Roll (C) curls you into a ball that rides along on your thruster by itself and fits under low gaps. Steer with the stick. Hit something and you stop. Press Roll again, or Jump, to stand up.</p><p><b>Dive.</b> In the air, Roll (C) dives you forward. You roll when you land.</p><p><b>Climb.</b> Jump at a wall and keep pushing into it to scramble up. Reach an edge and you grab it; press Jump to pull yourself up.</p><p><b>Fuel.</b> Get close and it flies to you. Spend it to open places: walk up to a locked door and press the Action button.</p><p><b>Places.</b> Walk in through the door. Each place has a job; do it and a Fuel Core appears. Bring every core to the ship.</p><p><b>Scrap and face chips.</b> Hidden round each world. Rusk trades scrap for upgrades. Print chips at the Face Machine.</p><p><b>Action (E).</b> Talk, open, pick up, put down, use.</p></div>`;
+  const HOW = `<div class="how"><p><b>Move.</b> Stick on the left (or WASD). Drag on the right to look round.</p><p><b>Jump.</b> Jump (Space). Press it again in the air to fire your thruster for a double jump.</p><p><b>Hover.</b> Hold Hover (F) in the air to float until the thruster bar runs out.</p><p><b>Roll.</b> On the ground, Roll (C) tucks you up small and you glide along just over the ground on your thruster, low enough to fit under gaps. Steer with the stick. Hit something and you stop. Press it again, or Jump, to stop.</p><p><b>Dive.</b> In the air, Roll (C) dives you forward. You roll when you land.</p><p><b>Climb.</b> Jump at a wall and keep pushing into it to scramble up. Reach an edge and you grab it; press Jump to pull yourself up.</p><p><b>Fuel.</b> Get close and it flies to you. Spend it to open places: walk up to a locked door and press the Action button.</p><p><b>Places.</b> Walk in through the door. Each place has a job; do it and a Fuel Core appears. Bring every core to the ship.</p><p><b>Scrap and face chips.</b> Hidden round each world. Rusk trades scrap for upgrades. Print chips at the Face Machine.</p><p><b>Action (E).</b> Talk, open, pick up, put down, use.</p></div>`;
   $('howBtn').onclick = $('howBtn2').onclick = () => openPanel('How to play', HOW);
   const toHub = () => { try { parent.postMessage({ t: 'ultranautic', close: true }, location.origin); } catch (e) { } history.back(); };
   $('hubBtn').onclick = toHub; $('menuHub').onclick = toHub;
