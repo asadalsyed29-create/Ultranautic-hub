@@ -14,7 +14,7 @@
     dup: { escapeOne: true, escapeAll: false, spikeOne: false, spikeAll: false, bounceOne: false, bounceAll: false, popOne: false, touch: false, timer: false }, copies: 2, spawnAt: 'center', timerSec: 3, maxGen: 0, newSmaller: false,
     limit: 500, atLimit: 'explode', explodeForce: 1, slowmo: true, afterEnd: 'results', timeLimit: 0,
     gravity: true, gravityStr: 1.6, gravityDir: 'down', wind: 0,
-    colors: 'rainbow', color: '#e5533d', ballStyle: 'glossy', wall: 'steel', bg: 'slate', trails: true, showCount: true, tapAdd: true, zoom: 1, hideHud: false,
+    colors: 'rainbow', color: '#e5533d', ballStyle: 'plain', wall: 'steel', bg: 'slate', trails: false, showCount: true, tapAdd: false, zoom: 1, hideHud: false,
     sound: 'piano', tune: 'scale', octave: 0, pitch: 'normal', bounceWhich: 'all', volByHit: true, clackSound: 'pingpong', pegSound: 'glock', popSound: 'pop', spikeSound: 'metal', escapeSound: 'whoosh', dupSound: 'off', explodeSound: true,
     volume: 80, musicPick: 'pluck', musicVol: 55,
   };
@@ -26,14 +26,15 @@
     ['Shrinking trap', { balls: 4, shape: 'triangle', mode: 'closed', shrink: 2, grow: 1.5, gravity: false, spin: 0.8, dup: {}, limit: 100, sound: 'musicbox', tune: 'twinkle' }],
     ['Zero gravity', { balls: 10, shape: 'octagon', gaps: 3, gapSize: 25, gravity: false, ballHits: true, spin: 0.5, dup: { escapeAll: true }, copies: 2, limit: 800, sound: 'pingpong' }],
     ['Bounce splitter', { balls: 1, mode: 'spikes', spikes: 6, spikeLen: 16, dup: { bounceOne: true }, copies: 1, limit: 300, speed: 1.6, sound: 'marimba', tune: 'canon' }],
-    ['Peg garden', { balls: 3, mode: 'escape', gaps: 2, gapSize: 30, pegs: 14, pegSize: 4, spin: 0.4, dup: { escapeOne: true }, copies: 2, limit: 600, sound: 'kalimba', tune: 'perball', wall: 'wood', bg: 'paper', ballStyle: 'matte' }],
-    ['Golden spin-up', { balls: 2, shape: 'pentagon', mode: 'both', spikes: 5, spin: 0.5, spinUp: 40, dup: { escapeOne: true, spikeAll: true }, copies: 2, limit: 700, wall: 'gold', bg: 'night', ballStyle: 'metal', sound: 'bells', tune: 'minuet' }],
-    ['Glass marbles', { balls: 20, shape: 'circle', mode: 'closed', spin: 0.3, ballHits: true, dup: { timer: true }, timerSec: 2, copies: 3, limit: 250, wall: 'glass', bg: 'ocean', ballStyle: 'glass', sound: 'marble', clackSound: 'marble', pitch: 'size', sizeMode: 'mixed' }],
+    ['Peg garden', { balls: 3, mode: 'escape', gaps: 2, gapSize: 30, pegs: 14, pegSize: 4, spin: 0.4, dup: { escapeOne: true }, copies: 2, limit: 600, sound: 'kalimba', tune: 'perball', wall: 'wood', bg: 'paper' }],
+    ['Golden spin-up', { balls: 2, shape: 'pentagon', mode: 'both', spikes: 5, spin: 0.5, spinUp: 40, dup: { escapeOne: true, spikeAll: true }, copies: 2, limit: 700, wall: 'gold', bg: 'night', sound: 'bells', tune: 'minuet' }],
+    ['Glass marbles', { balls: 20, shape: 'circle', mode: 'closed', spin: 0.3, ballHits: true, dup: { timer: true }, timerSec: 2, copies: 3, limit: 250, wall: 'glass', bg: 'ocean', sound: 'marble', clackSound: 'marble', pitch: 'size', sizeMode: 'mixed' }],
     ['Drifting box', { balls: 4, shape: 'square', mode: 'escape', gaps: 1, gapSize: 35, move: 1.2, spin: 0.6, gravity: false, dup: { escapeOne: true }, copies: 2, limit: 400, sound: 'steeldrum', tune: 'rowboat', wall: 'copper' }],
   ];
   const clone = o => JSON.parse(JSON.stringify(o));
-  const withDefaults = o => { const c = Object.assign(clone(DEFAULTS), clone(o || {})); c.dup = Object.assign({ escapeOne: false, escapeAll: false, spikeOne: false, spikeAll: false, bounceOne: false, bounceAll: false, popOne: false, touch: false, timer: false }, (o && o.dup) || DEFAULTS.dup); return c; };
-  let cfg; try { cfg = withDefaults(JSON.parse(localStorage.getItem('ballz.last') || 'null') || {}); } catch (e) { cfg = withDefaults({}); }
+  const withDefaults = o => { const c = Object.assign(clone(DEFAULTS), clone(o || {})); c.v2 = 1; c.dup = Object.assign({ escapeOne: false, escapeAll: false, spikeOne: false, spikeAll: false, bounceOne: false, bounceAll: false, popOne: false, touch: false, timer: false }, (o && o.dup) || DEFAULTS.dup); return c; };
+  let cfg; try { const o = JSON.parse(localStorage.getItem('ballz.last') || 'null') || {}; if (!o.v2) { o.tapAdd = false; o.ballStyle = 'plain'; o.trails = false; } cfg = withDefaults(o); } catch (e) { cfg = withDefaults({}); }
+  cfg.v2 = 1;
   const saveLast = () => { try { localStorage.setItem('ballz.last', JSON.stringify(cfg)); } catch (e) { } };
 
   // ---------- the options ----------
@@ -135,14 +136,14 @@
     ['Look', [
       { k: 'colors', t: 'seg', l: 'Ball colours', o: [['rainbow', 'Rainbow'], ['random', 'Random'], ['generation', 'By generation'], ['one', 'One colour']] },
       { k: 'color', t: 'swatch', l: 'The one colour', on: () => cfg.colors === 'one' },
-      { k: 'ballStyle', t: 'seg', l: 'Ball look', o: [['glossy', 'Shiny'], ['matte', 'Rubber'], ['glass', 'Glass'], ['metal', 'Metal']] },
+      { k: 'ballStyle', t: 'seg', l: 'Ball look', o: [['plain', 'Plain'], ['glossy', 'Shiny'], ['matte', 'Rubber'], ['glass', 'Glass'], ['metal', 'Metal']] },
       { k: 'wall', t: 'seg', l: 'Container look', o: [['steel', 'Steel'], ['gold', 'Gold'], ['copper', 'Copper'], ['wood', 'Wood'], ['dark', 'Dark iron'], ['white', 'White'], ['glass', 'Glass']] },
       { k: 'bg', t: 'seg', l: 'Background', o: [['slate', 'Slate'], ['night', 'Night sky'], ['ocean', 'Deep sea'], ['plum', 'Plum'], ['paper', 'Paper'], ['black', 'Black']] },
       { k: 'trails', t: 'chk', l: 'Trails behind balls' },
       { k: 'showCount', t: 'chk', l: 'Big ball count in the middle' },
       { k: 'zoom', t: 'range', l: 'Zoom', min: 0.5, max: 1.4, step: 0.05, fmt: v => Math.round(v * 100) + '%' },
       { k: 'hideHud', t: 'chk', l: 'Hide the counters and buttons while it runs (tap the top to show them)' },
-      { k: 'tapAdd', t: 'chk', l: 'Tap to drop in more balls' },
+      { k: 'tapAdd', t: 'chk', l: 'Let me tap to drop in more balls (off = pure simulation)' },
     ]],
   ];
   const get = k => k.split('.').reduce((o, p) => o[p], cfg);
@@ -211,7 +212,17 @@
   // ---------- preview on the setup screen ----------
   const pc = $('prev'), pg = pc.getContext('2d');
   let psim = new BallSim(cfg, { quiet: true }), pdirty = 0;
-  function changed(now) { saveLast(); pdirty = now ? 1 : 0.25; }
+  // undo / redo: every change keeps the setup as it was before (a slider drag counts as one change)
+  const undoS = [], redoS = []; let before = JSON.stringify(cfg), lastPush = 0, lastSlide = false;
+  function urButtons() { $('undoBtn').disabled = !undoS.length; $('redoBtn').disabled = !redoS.length; }
+  function changed(now) {
+    const t = performance.now(), cur = JSON.stringify(cfg);
+    if (cur !== before) { if (now || !lastSlide || t - lastPush > 600 || !undoS.length) undoS.push(before); lastPush = t; lastSlide = !now; if (undoS.length > 100) undoS.shift(); redoS.length = 0; before = cur; urButtons(); }
+    saveLast(); pdirty = now ? 1 : 0.25;
+  }
+  function restore(json) { cfg = withDefaults(JSON.parse(json)); before = JSON.stringify(cfg); saveLast(); pdirty = 1; buildPanel(); urButtons(); }
+  $('undoBtn').onclick = () => { if (!undoS.length) return; redoS.push(JSON.stringify(cfg)); restore(undoS.pop()); };
+  $('redoBtn').onclick = () => { if (!redoS.length) return; undoS.push(JSON.stringify(cfg)); restore(redoS.pop()); };
   // ---------- the game screen ----------
   const vc = $('view'), vg = vc.getContext('2d');
   let sim = null, paused = false, speed = 1, running = false, scale = 1, soundOn = true;
