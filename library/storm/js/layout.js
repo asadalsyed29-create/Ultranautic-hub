@@ -59,7 +59,7 @@ const Layout = (() => {
     }
 
     // --- suburbs: four houses per block with gardens, specials on a few blocks ---
-    const specials = { '-52.5,157.5': 'church', '122.5,-17.5': 'gas', '-122.5,-52.5': 'water', '52.5,-122.5': 'flats', '157.5,52.5': 'gas', '-157.5,17.5': 'church', '122.5,122.5': 'flats', '-122.5,-157.5': 'flats' };
+    const specials = { '-52.5,157.5': 'hall', '122.5,-17.5': 'gas', '-122.5,-52.5': 'water', '52.5,-122.5': 'flats', '157.5,52.5': 'gas', '-157.5,17.5': 'hall', '122.5,122.5': 'flats', '-122.5,-157.5': 'flats' };
     for (const [bx, bz] of blocks) {
       const town = Math.abs(bx) < TOWN && Math.abs(bz) < TOWN; if (town) continue;
       const sp = specials[bx + ',' + bz];
