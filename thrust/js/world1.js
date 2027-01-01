@@ -73,18 +73,7 @@ Worlds.cove = {
     B.box(4, 0.3, PZ1 - PZ0, 'deck', 0, PY - 0.3, (PZ0 + PZ1) / 2, 0, { tile: 2 });
     for (let z = PZ0 + 2; z < PZ1; z += 4) for (const sx of [-1.8, 1.8]) B.cyl(0.18, 4.5, 'wood', sx, PY - 4.8, z, { seg: 8, solid: false });
     B.fence([[-2, PZ0 + 2], [-2, PZ1 - 8]], PY, 'woodPale'); B.fence([[2, PZ0 + 2], [2, PZ1 - 8]], PY, 'woodPale');
-    B.box(12, 0.3, 10, 'deck', 0, PY - 0.3, PZ1 + 4, 0, { tile: 2 });
-    for (let x = -5; x <= 5; x += 2.5) for (const z of [PZ1, PZ1 + 8]) B.cyl(0.2, 4.6, 'wood', x, PY - 4.9, z, { seg: 8, solid: false });
-    // the ship: a little round rocket-boat with fins, sitting on its landing legs
-    const sx0 = 0, sz0 = PZ1 + 5, sy0 = PY + 1.6;
-    B.put(new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(1.5, 3.6, 8, 20) : new THREE.CylinderGeometry(1.5, 1.5, 5, 20), 'paint:#d8dce2', sx0, sy0 + 1.0, sz0, 0, PI / 2);
-    B.put(new THREE.CylinderGeometry(1.53, 1.53, 0.5, 20), 'paint:#d0562e', sx0, sy0 + 1.0, sz0 + 0.6, 0, PI / 2);
-    B.put(new THREE.SphereGeometry(0.85, 16, 10, 0, PI * 2, 0, PI / 2), 'glass', sx0, sy0 + 2.25, sz0 - 1.2);
-    for (const [fx, fy, rz] of [[1.5, 0.3, -0.5], [-1.5, 0.3, 0.5], [0, 2.4, 0]]) B.put(B.boxGeo(0.12, 1.4, 1.6, 1), 'paint:#d0562e', sx0 + fx, sy0 + 1 + fy, sz0 + 2.4, 0, 0, rz);
-    B.put(new THREE.CylinderGeometry(0.55, 0.8, 0.8, 16, 1, true), 'iron', sx0, sy0 + 1.0, sz0 + 3.6, 0, PI / 2);
-    for (const [lx, lz] of [[1.2, -1.4], [-1.2, -1.4], [1.2, 1.6], [-1.2, 1.6]]) { B.rod([sx0 + lx * 0.7, sy0 + 0.5, sz0 + lz], [sx0 + lx * 1.15, PY, sz0 + lz * 1.1], 0.08, 0.08, 'steel'); }
-    C.add({ x: sx0, y: sy0 + 1, z: sz0, hx: 1.5, hy: 1.6, hz: 3.2, cam: true });
-    K.ship({ x: sx0, y: PY, z: sz0 - 3.6 });
+    const SHIP = Worlds.buildShip(K, PY, PZ1);
     B.sign('Your ship', 2.6, PY + 2.2, PZ1 - 0.5, 0, 2);
     K.npc({ id: 'rivet', name: 'Captain Rivet', x: 2.4, z: PZ1 + 0.5, y: PY, yaw: PI, look: { paint: 0x2e4a6e, trim: 0xe8e0c8, head: 'thruster', face: 'sky', hat: 'cap' }, talk: (G) => { const n = Object.keys(G.ws().cores).length; return n >= 4 ? ['All four cores! Climb aboard, the ship is ready.'] : [`${n} of 4 Fuel Cores so far. Every place in town has a job that gives one.`, 'The Windmill is cheapest to open. Try there first.']; } });
     K.spawn(0, PY, PZ1 - 6, PI);
@@ -256,7 +245,7 @@ Worlds.cove = {
     const fm = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.62), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(Robot.facePic('classic', 'happy', 1)) })); fm.material.map.encoding = THREE.sRGBEncoding; fm.position.set(9 - Math.sin(0.7) * 0.66, TOWN + 1.75, -7 + Math.cos(0.7) * 0.66); fm.rotation.y = -0.7; K.scene.add(fm);
     K.sign('Face Machine', 9 - Math.sin(0.7) * 0.67, TOWN + 2.35, -7 + Math.cos(0.7) * 0.67, -0.7, 1.6);
     K.action({ x: 9 - Math.sin(0.7) * 1.2, y: TOWN, z: -7 + Math.cos(0.7) * 1.2, r: 1.8, label: 'Face Machine', run: G => G.openFaces() });
-    K.npc({ id: 'pip', name: 'Pip', x: 4, z: 12, yaw: -2.4, look: { paint: 0xe8c040, trim: 0xf0f0f0, head: 'dome', face: 'pink', s: 0.7 }, lines: ['Did you know you can roll under low gaps? Press Roll!', 'There are bits of scrap hidden all round. Rusk swaps them for cool stuff.', 'I saw something shiny on top of the tallest house.'] });
+    K.npc({ id: 'pip', name: 'Pip', x: 4, z: 12, yaw: -2.4, look: { paint: 0xe8c040, trim: 0xf0f0f0, head: 'dome', face: 'pink', s: 0.7 }, lines: ['Did you know you can glide under low gaps? Press Roll!', 'There are bits of scrap hidden all round. Rusk swaps them for cool stuff.', 'I saw something shiny on top of the tallest house.'] });
     // fuel round the square and along the paths
     K.ring(0, TOWN + 0.9, 0, 7, 16);
     K.trail([[-14, null, 0], [-46, null, 4]], 2, 0.9); K.trail([[14, null, 0], [50, null, 3]], 2, 0.9);
@@ -277,7 +266,7 @@ Worlds.cove = {
     K.scrap(-12, TOWN + 0.6, -50);
     K.chip('amber', tall.x, TOWN + tall.h + tall.rise + 0.7, tall.z);
     K.chip('mint', GX + 6.5, GY + 0.5, GZ - 11.5);
-    K.chip('rose', 0, PY + 0.7, PZ1 + 8.5);
+    K.chip('rose', 0, SHIP.roofY + 1.7, SHIP.Zc + 2);
     K.chip('gold', TX - 2.8, bellY + 0.8, TZ + 2.8);
     K.chip('lime', NX - M(15.6), IY + 0.6, NZ - M(12.35));
   },

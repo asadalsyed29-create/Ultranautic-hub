@@ -157,11 +157,10 @@ const Robot = (() => {
     R.blinkT -= dt; if (R.blinkT <= 0) { R.blink = !R.blink; R.blinkT = R.blink ? 0.12 : 2 + Math.random() * 3.5; }
     drawFaceNow(R);
     if (R.flame) { R.flame.visible = st.thrust > 0.05; if (R.flame.visible) { const f = 0.6 + st.thrust * 0.6 + Math.sin(t * 50) * 0.08; R.flame.scale.set(1, f, 1); } }
-    // rolling: the robot hides in its ball, which spins with your speed
+    // hover-gliding (the Roll move): tucked up small, riding low over the ground on the thruster
     const rolling = !!(st.roll > 0 || st.rolled);
-    R.ball.visible = rolling; R.body.visible = !rolling;
-    R.bjet.visible = rolling && st.thrust > 0.05;
-    if (rolling) { R.rollA += (st.roll || 0) * dt / 0.42; R.ball.rotation.x = R.rollA; R.ball.position.y = 0.5 + Math.sin(t * 7) * 0.03; R.bjet.scale.set(1, 1, 0.7 + Math.sin(t * 50) * 0.12 + (st.roll || 0) / 25); return; } // the ball floats on its jet
+    R.ball.visible = false; R.body.visible = true;
+    R.bjet.visible = rolling && st.thrust > 0.05; if (R.bjet.visible) R.bjet.scale.set(1, 1, 0.8 + Math.sin(t * 50) * 0.12 + (st.roll || 0) / 20);
     R.ball.rotation.x = 0;
     const sp = st.speed || 0, run = Math.min(1, sp * 1.2);
     R.phase += dt * (sp > 0.02 && !st.air ? 4 + sp * 8 : 3);
@@ -172,7 +171,10 @@ const Robot = (() => {
     if (R.flipT) { R.flipT = Math.max(0, R.flipT - dt); if (!st.air) R.flipT = 0; }
     const pose = { hip: [0, 0], knee: [0.08, 0.08], arm: [0, 0], out: [0.12, 0.12], elbow: [-0.25, -0.25], lean: 0, bob: 0, sway: 0, twist: 0, look: 0, turn: 0 };
     const set = (k, l, rr) => { pose[k] = [l, rr]; };
-    if (st.hang) {
+    if (rolling) {
+      // gliding: knees tucked up, arms back like a skier, leaning into it, a little bob on the jet
+      const b = Math.sin(t * 7) * 0.03; set('hip', -1.5, -1.5); set('knee', 2.2, 2.2); set('arm', 0.7, 0.7); set('out', 0.35, 0.35); set('elbow', -0.5, -0.5); pose.lean = 0.95; pose.bob = 0.42 - R.hipY + b; pose.look = -0.7;
+    } else if (st.hang) {
       // hanging from an edge: arms up, legs swinging a little
       const s2 = Math.sin(t * 2.2) * 0.18; set('arm', -2.95, -2.95); set('out', 0.22, 0.22); set('elbow', -0.15, -0.15); set('hip', 0.15 + s2, 0.15 - s2); set('knee', 0.35, 0.45); pose.lean = -0.08; pose.look = -0.35;
     } else if (st.climb) {
