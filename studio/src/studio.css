@@ -212,3 +212,4 @@
 .fxb .txt{width:100%;margin-bottom:8px}
 .fxblist{max-height:60vh;overflow-y:auto}
 .fxbgrid{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.s3copy{display:flex;flex-wrap:wrap;gap:4px}
