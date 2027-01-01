@@ -338,7 +338,7 @@ function makeStrip(ctx, tr) {
   s.input = ctx.createGain();
   s.drive = ctx.createWaveShaper(); s.drive.oversample = '4x'; s.cab = ctx.createBiquadFilter(); s.cab.type = 'lowpass';
   s.dGain = ctx.createGain();
-  odAmp(ctx, s); s.input.connect(s.odIn); s.input.connect(s.odByp); // amp of the Overdrive Guitar (04b), straight through for other sounds
+  s.odSum = ctx.createGain(); s.input.connect(s.odSum); // the Overdrive Guitar's amp (04b) is put in here only on tracks that use it
   s.odSum.connect(s.drive).connect(s.cab).connect(s.dGain);
   // chorus: two modulated delays left and right
   s.chDry = ctx.createGain(); s.chWet = ctx.createGain(); s.chOut = ctx.createGain();
