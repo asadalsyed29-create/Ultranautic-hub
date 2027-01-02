@@ -1222,7 +1222,7 @@
     const type = it ? it.type : claimType; if (!ITEMS[type] || type === 'trophy') return;
     if (itemId.startsWith('drop:')) { if (!G.drops.has(itemId)) return; G.drops.delete(itemId); syncDrops(); Net.toAll({ t: 'drop', del: itemId }); }
     else { G.taken.set(itemId, Date.now() + ITEM_RESPAWN); Net.toAll({ t: 'taken', id: itemId }); }
-    if (p === G.me) gotItem(type); else Net.toOne(p.id, { t: 'got', id: itemId, type });
+    if (p === G.me) gotItem(type, itemId); else Net.toOne(p.id, { t: 'got', id: itemId, type });
   }
   function recordRace(name, time) {
     const b = G.board.filter(r => r.name !== name || r.time < time);
@@ -1304,7 +1304,7 @@
     else if (m.t === 'pw') { if (Array.isArray(m.on)) G.game.setPower(new Set(m.on.filter(k => typeof k === 'string'))); }
     else if (m.t === 'taken') G.taken.set(m.id, 0);
     else if (m.t === 'back') G.taken.delete(m.id);
-    else if (m.t === 'got') { if (ITEMS[m.type]) gotItem(m.type); }
+    else if (m.t === 'got') { if (ITEMS[m.type]) gotItem(m.type, m.id); }
     else if (m.t === 'board') { G.board = Array.isArray(m.list) ? m.list.slice(0, 5) : []; G.dirty = true; renderBag(); }
     else if (m.t === 'sys') sys(cleanText(m.text));
     else if (m.t === 'announce') announce(cleanText(m.text));
@@ -1325,7 +1325,14 @@
   function applyWire(a, b, add) { G.B.wire(a, b, add); G.dirty = true; G.game.wiresDirty = true; }
 
   // ---------- items & inventory ----------
-  function gotItem(type) {
+  // a treasure chest you open counts once for the "Open 5 treasure chests" quest
+  function openedChest(key, quiet) {
+    if (!prog.mark('chests', key)) return 0;
+    const n = prog.count('chests'); if (n <= 5 && !quiet) setTimeout(() => showToast('Treasure chest opened! ' + n + ' of 5', 2000), 1100);
+    questCheck(); prog.save(); return n;
+  }
+  function gotItem(type, id) {
+    if (typeof id === 'string') { const it = G.game.findItem(id) || (G.game.realm && G.game.realm.items.find(i => i.id === id)); if (it && it.chest) openedChest(id); }
     const b = G.body.p; G.game.fx.burst([b[0], b[1] + 0.3, b[2]], 18, { cols: type === 'coin' ? ['#ffd24a', '#fff2a8'] : ['#ffffff', ITEMS[type].color, '#fff2a8'], shape: 26, size: 0.18, speed: 3.5, life: 0.8, lift: 1.5 });
     if (type === 'coin') { prog.give(5); Sound.play('coin'); showToast('+' + coinsX(5) + ' coins!', 1000); renderBag(); questCheck(); return; }
     Sound.play('pickup'); prog.add('items'); if (type === 'star') prog.max('star', 1); if (type === 'key') prog.max('skykey', 1); if (type === 'trophy') prog.max('trophy', 1); questCheck();
@@ -1730,7 +1737,7 @@
   }
   const parkUI = {
     toast: (t, ms) => showToast(t, ms), banner: (a, b, c) => banner(a, b, c),
-    finish: (t, coins, kind) => { showToast(t, 5000); prog.give(coins); prog.add({ golf: 'golfs', bowl: 'bowls', hunt: 'hunts' }[kind]); questCheck(); prog.save(); Sound.play('quest'); },
+    finish: (t, coins, kind) => { prog.give(coins); prog.add({ golf: 'golfs', bowl: 'bowls', hunt: 'hunts' }[kind]); if (kind === 'hunt') { const n = openedChest('hunt:' + Date.now(), true); if (n && n <= 5) t += ' · Chests ' + n + ' of 5'; } showToast(t, 5000); questCheck(); prog.save(); Sound.play('quest'); },
     goal: () => { prog.add('goals'); questCheck(); },
   };
   function toggleNail() {

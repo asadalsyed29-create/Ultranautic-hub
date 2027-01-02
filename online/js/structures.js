@@ -75,7 +75,7 @@ class Structures {
     const mb = new MeshBuilder().collect(); const s = { ...p, items: [], lights: [], triggers: [], label: STRUCT_TYPES[p.type] };
     const R = M4.rotY(p.rot); mb.at([p.x, p.y, p.z], R);
     const L = (lx, ly, lz) => { const v = M4.apply3(R, [lx, ly, lz]); return [p.x + v[0], p.y + v[1], p.z + v[2]]; };
-    const item = (type, lx, ly, lz) => s.items.push({ id: 's:' + p.key + ':' + s.items.length, type, p: L(lx, ly, lz) });
+    const item = (type, lx, ly, lz, chest) => s.items.push(Object.assign({ id: 's:' + p.key + ':' + s.items.length, type, p: L(lx, ly, lz) }, chest ? { chest: 1 } : null));
     const N = this.N, rnd = k => N.hash(p.seed, k, 950);
     if (!(p.type === 'cave' && !this.T.theme && window.CaveSites && CaveSites.build(mb, p, s, item, L, rnd, this.T))) buildStructure(mb, p, s, item, L, rnd);
     s.mesh = mb.build(gl); this.grid.add(mb.tris, s);

@@ -424,7 +424,7 @@ function buildStructure(mb, p, s, item, L, rnd) {
       mb.push([5, 0, 7.5], M4.rotY(-0.3)); H.flatBox(-1, 0.8, -0.6, 1, 0.9, 0.6, BC.woodL); for (const [x, z] of [[-0.85, -0.45], [0.85, -0.45], [-0.85, 0.45], [0.85, 0.45]]) H.flatBox(x - 0.05, 0, z - 0.05, x + 0.05, 0.8, z + 0.05, BC.woodD); H.deco(-0.6, 0.9, -0.4, 0.6, 0.92, 0.4, '#f0e2b8'); mb.caps([-0.3, 0.93, -0.2], [0.1, 0.93, 0.1], 0.015, 0.015, 3, C('#c8343a')); mb.caps([0.1, 0.93, -0.1], [0.3, 0.93, 0.1], 0.015, 0.015, 3, C('#c8343a')); mb.caps([0.1, 0.93, 0.1], [0.3, 0.93, -0.1], 0.015, 0.015, 3, C('#c8343a')); mb.pop();
       H.barrel(8, 4); H.barrel(8.8, 5.1); H.crate(7, 2.5);
       mb.push([-9, 0.15, 6], M4.rotY(0.6)); H.flatBox(-0.8, -0.1, -0.6, 0.8, 0.5, 0.6, '#7a4a2a'); mb.push([0, 0.5, -0.6], M4.rotX(-0.9)); mb.lathe([[0.62, 0], [0.5, 0.35], [0, 0.45]], 8, C('#9a6a3a'), 0); mb.pop(); for (const sx of [-0.8, 0.8]) H.deco(sx - 0.05, -0.1, -0.62, sx + 0.05, 0.5, 0.62, BC.gold); for (let k = 0; k < 6; k++) mb.cyl(-0.5 + k * 0.2, 0.5, -0.2 + (k % 2) * 0.3, 0.1, 0.1, 0.06, 8, glowC(C(BC.gold))); mb.pop();
-      s.lights.push({ p: L(2, 1, 10), r: 8, c: [1, 0.6, 0.3] }, { p: L(-9, 1, 6), r: 6, c: [1, 0.85, 0.4] }); item('shell', 4, 0.6, 12); item('coin', -9, 1, 6); break;
+      s.lights.push({ p: L(2, 1, 10), r: 8, c: [1, 0.6, 0.3] }, { p: L(-9, 1, 6), r: 6, c: [1, 0.85, 0.4] }); item('shell', 4, 0.6, 12); item('coin', -9, 1, 6, 1); break;
     }
     case 'lighthouse': { // harbour beacon: a tall open steel tower with criss-cross braces and stairs inside, a lamp cabin on top, a boathouse with a slipway and a lifeboat
       const red = C('#d8443a'), wht = C('#f2f4f8');
