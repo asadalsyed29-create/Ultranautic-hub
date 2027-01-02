@@ -59,7 +59,9 @@ function noteEditor(pb, c) {
   size(); draw();
   drum ? drumInput(cv, c, tr, draw) : rollInput(cv, c, tr, draw);
 
-  function singBtn() { const b = tbtn('mic', 'Sing, hum or make sounds and they turn into notes', () => Sing.on ? singStop() : singStart(c, tr, b, draw), Sing.on ? 'Stop' : 'Sing', 'tb' + (Sing.on ? ' on singrec' : '')); if (Sing.on) Sing.btn = b; return b; }
+  function singBtn() { const b = tbtn('mic', 'Sing, hum or make sounds and they turn into notes', () => Sing.on ? singStop() : singStart(c, tr, b, draw), Sing.on ? 'Stop' : 'Sing', 'tb' + (Sing.on ? ' on singrec' : '')); if (Sing.on) Sing.btn = b;
+    const hb = h('button', { class: 'tb', title: 'What Sing listens for: Sounds, Songs, Voices', onclick: () => singHearPop(hb, () => { hb.textContent = 'Hears: ' + singHearLabel(); }) }, 'Hears: ' + singHearLabel());
+    const f = document.createDocumentFragment(); f.append(b, hb); return f; }
   function velSlider() { const s = slider({ value: Ed.vel, min: 0.05, max: 1, step: 0.01, onInput: (v, f) => { Ed.vel = v; if (Sel.notes.size) { Sel.notes.forEach(n => n.v = v); draw(); if (f) commit(); } } }); s.style.width = '90px'; s.style.flex = 'none'; return s; }
   function kbBtn(l = 'Keyboard') { return tbtn(drum ? 'drum' : 'keys', 'Show the playable ' + l.toLowerCase(), () => { Ed.kbd = !Ed.kbd; renderPanel(); }, l, 'tb' + (Ed.kbd ? ' on' : '')); }
   function picked() { return Sel.notes.size ? c.notes.filter(n => Sel.notes.has(n)) : c.notes; }
