@@ -1,7 +1,7 @@
 // Galaxy Translator: works offline from a saved copy; a new CACHE name downloads the new version
-const CACHE = 'translate-v1';
+const CACHE = 'translate-v2';
 const clean = r => r && r.redirected ? r.blob().then(b => new Response(b, { status: r.status, statusText: r.statusText, headers: r.headers })) : Promise.resolve(r);
-const FILES = ['./', './index.html', './style.css?v=1', ...['words', 'langs', 'crack', 'app'].map(f => './js/' + f + '.js?v=1'), './icons/icon.jpg'];
+const FILES = ['./', './index.html', './style.css?v=2', ...['words', 'langs', 'crack', 'app'].map(f => './js/' + f + '.js?v=2'), './icons/icon.jpg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(u => fetch(new Request(u, { cache: 'reload' })).then(r => r.ok && clean(r).then(x => c.put(u, x))).catch(() => {})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('translate-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

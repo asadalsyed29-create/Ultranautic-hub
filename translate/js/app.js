@@ -102,7 +102,8 @@
   function drawPick() {
     const f = $('pickFind').value.trim().toLowerCase(), box = $('pickList'); box.innerHTML = '';
     let grp = '';
-    Langs.L.filter(l => !f || (l.name + ' ' + l.help + ' ' + l.group).toLowerCase().includes(f)).forEach(l => {
+    const GO = ['Keyboard', 'Order', 'Letters', 'Ciphers', 'Codes', 'Secret talk', 'Alphabets', 'Looks', 'Fonts'], go = l => { const i = GO.indexOf(l.group); return i < 0 ? 99 : i; };
+    Langs.L.filter(l => !f || (l.name + ' ' + l.help + ' ' + l.group).toLowerCase().includes(f)).map((l, i) => [l, i]).sort((a, b) => go(a[0]) - go(b[0]) || a[1] - b[1]).map(x => x[0]).forEach(l => {
       if (l.group !== grp) { grp = l.group; const g = document.createElement('div'); g.className = 'grp'; g.textContent = grp; box.append(g); }
       const b = document.createElement('button'); b.className = 'pick';
       let ex = ''; try { ex = l.enc('hello', Langs.defaults(l.id)); } catch (e) { }
