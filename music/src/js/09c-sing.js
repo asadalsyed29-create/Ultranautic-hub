@@ -7,31 +7,105 @@ const Sing = { on: false };
 async function singStart(c, tr, btn, draw) {
   ensureAudio();
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } }); }
+  // the phone's own echo remover is off: on Android it switches to "phone call" sound and chops up the voice.
+  // The song the mic picks up from the speaker is taken out here instead (singClean), because we know exactly what was played.
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
   catch (e) { msgBox('Microphone', 'The microphone could not be opened. Allow microphone access for this page and try again.'); return; }
-  const src = AC.createMediaStreamSource(stream), sp = AC.createScriptProcessor(2048, 1, 1), mute = AC.createGain(); mute.gain.value = 0;
-  const chunks = []; Sing.first = null;
-  sp.onaudioprocess = e => { if (!Sing.on) return; const d = e.inputBuffer.getChannelData(0); if (Sing.first == null) Sing.first = AC.currentTime - d.length / AC.sampleRate; chunks.push(new Float32Array(d)); };
-  src.connect(sp); sp.connect(mute).connect(AC.destination);
+  const bus = BUS.get(AC);
+  // three lanes recorded side by side, sample for sample: 0 = microphone, 1 = the song as it goes to the speaker, 2 = a click at the song's start
+  const src = AC.createMediaStreamSource(stream), mg = AC.createChannelMerger(3), sp = AC.createScriptProcessor(4096, 3, 1), mute = AC.createGain(); mute.gain.value = 0;
+  const lanes = [[], [], []];
+  sp.onaudioprocess = e => { if (!Sing.on) return; for (let k = 0; k < 3; k++) lanes[k].push(new Float32Array(e.inputBuffer.getChannelData(k))); };
+  src.connect(mg, 0, 0); if (bus) bus.an.connect(mg, 0, 1);
+  mg.connect(sp); sp.connect(mute).connect(AC.destination);
   if (T.playing) stop(false);
+  Sing.on = true;
   T.pos = Math.max(0, c.start - (c.start >= song.sig ? song.sig : 0)); play();
-  Object.assign(Sing, { on: true, c, tr, stream, src, sp, mute, chunks, t0: T.t0, b0: T.b0, lat: (AC.outputLatency || 0.02) + (AC.baseLatency || 0), btn, draw });
+  const mk = AC.createBuffer(1, 8, AC.sampleRate); mk.getChannelData(0)[0] = 1;
+  const mks = AC.createBufferSource(); mks.buffer = mk; mks.connect(mg, 0, 2); mks.start(T.t0);
+  Object.assign(Sing, { c, tr, stream, src, mg, sp, mute, mks, bus, lanes, t0: T.t0, b0: T.b0, lat: (AC.outputLatency || 0.02) + (AC.baseLatency || 0) + 0.02, btn, draw });
   btn.classList.add('on', 'singrec'); btn.lastChild.textContent = 'Stop';
   toast(c.start >= song.sig ? 'Sing or make sounds when the clip starts (after one bar)' : 'Sing or make sounds now');
 }
 function singStop() {
   if (!Sing.on) return; Sing.on = false;
   const S = Sing; stop(false);
-  try { S.src.disconnect(); S.sp.disconnect(); S.mute.disconnect(); } catch (e) { } S.stream.getTracks().forEach(t => t.stop());
+  try { S.src.disconnect(); if (S.bus) S.bus.an.disconnect(S.mg); S.mks.disconnect(); S.mg.disconnect(); S.sp.disconnect(); S.mute.disconnect(); } catch (e) { } S.stream.getTracks().forEach(t => t.stop());
   S.btn.classList.remove('on', 'singrec'); S.btn.lastChild.textContent = 'Sing';
-  const n = S.chunks.reduce((a, x) => a + x.length, 0); if (!n || S.first == null) { toast('Nothing was heard'); return; }
-  const all = new Float32Array(n); let o = 0; for (const x of S.chunks) { all.set(x, o); o += x.length; }
-  const notes = voiceToNotes(all, AC.sampleRate, S);
+  const join = a => { const n = a.reduce((s, x) => s + x.length, 0), o = new Float32Array(n); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
+  const mic = join(S.lanes[0]), ref = join(S.lanes[1]), mark = join(S.lanes[2]);
+  if (mic.length < AC.sampleRate * 0.2) { toast('Nothing was heard'); return; }
+  let im = -1; for (let i = 0; i < mark.length; i++) if (mark[i] > 0.5) { im = i; break; }
+  // context time of sample 0: exact from the click; if the click was missed, guess from the buffer
+  S.first = im >= 0 ? S.t0 - im / AC.sampleRate : S.t0 - 0.1;
+  const cl = singClean(mic, ref, AC.sampleRate);
+  if (cl.delay != null) S.lat = cl.delay; // the song's trip out of the speaker and back into the mic = how late you hear it + how late the mic is
+  const notes = voiceToNotes(cl.x, AC.sampleRate, S);
   const c = S.c; if (!notes.length) { toast('No notes were heard. Sing a little louder or closer.'); return; }
   Sel.notes.clear(); for (const q of notes) { c.notes.push(q); Sel.notes.add(q); }
   const e2 = Math.max(...c.notes.map(q => q.t + q.d)); if (e2 > c.len) c.len = Math.ceil(e2 / song.sig) * song.sig;
   commit(); renderPanel(); drawTimeline();
   toast('Added ' + notes.length + (notes.length === 1 ? ' note' : ' notes') + '. Undo takes them away.');
+}
+// in-place FFT (re, im; length a power of two); inv = inverse without the 1/N
+function fftIP(re, im, inv) {
+  const N = re.length;
+  for (let i = 1, j = 0; i < N; i++) { let b = N >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+  for (let len = 2; len <= N; len <<= 1) {
+    const a = (inv ? 2 : -2) * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a), hl = len >> 1;
+    for (let i = 0; i < N; i += len) { let cr = 1, ci = 0; for (let k = 0; k < hl; k++) { const u = i + k, v = u + hl, tr = re[v] * cr - im[v] * ci, ti = re[v] * ci + im[v] * cr; re[v] = re[u] - tr; im[v] = im[u] - ti; re[u] += tr; im[u] += ti; const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr; } }
+  }
+}
+// take the song out of the microphone recording.
+// 1. find how late the song shows up in the mic (cross-correlation, PHAT weighted so the delay peak is sharp)
+// 2. per frequency, learn how loud the speaker-to-mic song is (least squares over the whole take; your voice doesn't match the song, so it averages out)
+// 3. subtract it, and silence moments that are only song leftovers
+function singClean(mic, ref, sr) {
+  let rp = 0; for (let i = 0; i < ref.length; i++) rp = Math.max(rp, Math.abs(ref[i]));
+  if (rp < 1e-3) return { x: mic, delay: null };
+  // 1. delay, on a 4x lower rate copy (up to 0.6 s)
+  const dn = 4, Ld = Math.floor(Math.min(mic.length, sr * 30) / dn); let P = 1; while (P < Ld * 2) P <<= 1;
+  const ar = new Float64Array(P), ai = new Float64Array(P), br = new Float64Array(P), bi = new Float64Array(P);
+  for (let i = 0; i < Ld; i++) { let s = 0, t = 0; for (let j = 0; j < dn; j++) { s += mic[i * dn + j]; t += ref[i * dn + j]; } ar[i] = s; br[i] = t; }
+  fftIP(ar, ai); fftIP(br, bi);
+  for (let i = 0; i < P; i++) { const xr = ar[i] * br[i] + ai[i] * bi[i], xi = ai[i] * br[i] - ar[i] * bi[i], m = Math.hypot(xr, xi) || 1; ar[i] = xr / m; ai[i] = xi / m; }
+  fftIP(ar, ai, true);
+  const maxLag = Math.floor(0.6 * sr / dn); let best = -1, bv = -1e9;
+  for (let l = 0; l <= maxLag; l++) { if (ar[l] > bv) { bv = ar[l]; best = l; } }
+  let second = 0; for (let l = 0; l <= maxLag; l++) if (Math.abs(l - best) > 12) second = Math.max(second, ar[l]);
+  if (bv < second * 2.5) return { x: mic, delay: null }; // no clear echo of the song in the mic (headphones): nothing to take out
+  const D = best * dn;
+  // 2 + 3. STFT, 2048 window, quarter hops, Hann
+  const N = 2048, H = N / 4, L = mic.length, nf = Math.floor((L - N) / H) + 1, win = new Float32Array(N);
+  for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+  const K = N / 2 + 1, spec = (sig, off, f) => { const re = new Float64Array(N), im = new Float64Array(N), a = f * H - off; for (let i = 0; i < N; i++) { const j = a + i; re[i] = j >= 0 && j < sig.length ? sig[j] * win[i] : 0; } fftIP(re, im); return [re, im]; };
+  // learn the speaker-to-mic sound (pass 2 makes the spectra again, to stay light on memory)
+  const num = new Float64Array(K * 2), den = new Float64Array(K);
+  for (let f = 0; f < nf; f++) {
+    const x = spec(mic, 0, f), r = spec(ref, D, f);
+    for (let k = 0; k < K; k++) { const rr = r[0][k], ri = r[1][k], xr = x[0][k], xi = x[1][k]; num[2 * k] += xr * rr + xi * ri; num[2 * k + 1] += xi * rr - xr * ri; den[k] += rr * rr + ri * ri; }
+  }
+  const out = new Float32Array(L), norm = new Float32Array(L), yE = new Float64Array(nf), eE = new Float64Array(nf);
+  for (let f = 0; f < nf; f++) {
+    const [xr, xi] = spec(mic, 0, f), [rr, ri] = spec(ref, D, f), re = new Float64Array(N), im = new Float64Array(N);
+    for (let k = 0; k < K; k++) {
+      const d = den[k] || 1e-12, hr = num[2 * k] / d, hi = num[2 * k + 1] / d, er = rr[k] * hr - ri[k] * hi, ei = rr[k] * hi + ri[k] * hr;
+      const yr = xr[k] - er, yi = xi[k] - ei; re[k] = yr; im[k] = yi; if (k > 0 && k < N / 2) { re[N - k] = yr; im[N - k] = -yi; }
+      if (k > 2) { yE[f] += yr * yr + yi * yi; eE[f] += er * er + ei * ei; }
+    }
+    fftIP(re, im, true);
+    const a = f * H; for (let i = 0; i < N; i++) { out[a + i] += re[i] / N * win[i]; norm[a + i] += win[i] * win[i]; }
+  }
+  for (let i = 0; i < L; i++) out[i] = norm[i] > 1e-3 ? out[i] / norm[i] : 0;
+  // what is left of the song is never fully gone (a phone speaker rattles), so moments where what is left is no louder
+  // than the usual leftover are silenced: only your own sounds stay
+  let eMax = 0; for (let f = 0; f < nf; f++) eMax = Math.max(eMax, eE[f]);
+  const ratios = []; for (let f = 0; f < nf; f++) if (eE[f] > eMax * 0.01) ratios.push(yE[f] / eE[f]);
+  ratios.sort((p, q) => p - q); const rho = ratios.length ? ratios[Math.floor(ratios.length * 0.2)] : 0;
+  const keep = new Float32Array(nf); for (let f = 0; f < nf; f++) keep[f] = yE[f] > 4 * rho * eE[f] ? 1 : 0;
+  const g2 = new Float32Array(nf); for (let f = 0; f < nf; f++) g2[f] = Math.max(keep[f], keep[f - 1] || 0, keep[f + 1] || 0);
+  for (let i = 0; i < L; i++) { const fp = (i - N / 2) / H, f0 = Math.max(0, Math.min(nf - 1, Math.floor(fp))), f1 = Math.min(nf - 1, f0 + 1), t = clamp(fp - f0, 0, 1); out[i] *= g2[f0] * (1 - t) + g2[f1] * t; }
+  return { x: out, delay: D / sr };
 }
 // the note of a sound with no clear pitch: a resonant ring (glass, bottle, a hollow spot) gives its own note,
 // a plain knock gives a note by brightness (deep thud = low, sharp tick = high)
@@ -52,6 +126,8 @@ function tapNote(x, sr, j0) {
 function snapToPcs(m, pcs) { let best = Math.round(m), bd = 99; for (let d = -3; d <= 3; d++) { const c = Math.round(m) + d; if (pcs.includes(((c % 12) + 12) % 12) && Math.abs(c - m) < bd) { bd = Math.abs(c - m); best = c; } } return best; }
 // the heart of it: mic samples -> notes in beats of the clip
 function voiceToNotes(x, sr, S) {
+  // 0. quiet takes (phone held away, soft humming) are turned up first, so soft singing still counts
+  { let p = 0; for (let i = 0; i < x.length; i++) p = Math.max(p, Math.abs(x[i])); if (p < 0.0015) return []; if (p < 0.5) { const g = 0.5 / p, y = new Float32Array(x.length); for (let i = 0; i < x.length; i++) y[i] = x[i] * g; x = y; } }
   // 1. down to 16 kHz (enough for voices), then a pitch and a loudness every 16 ms
   const R2 = 16000, k = sr / R2, L = Math.floor(x.length / k), y = new Float32Array(L);
   for (let i = 0; i < L; i++) { const a = Math.floor(i * k), b = Math.min(x.length, Math.floor((i + 1) * k)); let s = 0; for (let j = a; j < b; j++) s += x[j]; y[i] = s / Math.max(1, b - a); }
