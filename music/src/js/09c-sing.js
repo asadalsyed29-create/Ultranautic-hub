@@ -4,6 +4,24 @@
    played by the track's own instrument. Sounds with no note (claps, beatbox, taps) become hits:
    on a drum track low ones are kicks, middle ones snares and bright ones hi-hats; on an instrument track they play the chord's root. */
 const Sing = { on: false };
+// what Sing listens for (toggles next to the Sing button): Voices = singing and humming become notes,
+// Sounds = taps, claps, knocks and beatbox become hits, Songs = music (a speaker, a real instrument) becomes notes and chords
+function singHear() { let o = null; try { o = JSON.parse(localStorage.getItem('nm-sing-hear')); } catch (e) { } return Object.assign({ voices: true, sounds: true, songs: false }, o || {}); }
+function singHearPop(anchor, onChange) {
+  const H = singHear(), list = h('div');
+  const row = (k, l, sub) => { const r = h('div', { class: 'opt' + (H[k] ? ' on' : ''), style: { display: 'flex', alignItems: 'center', gap: '10px' } });
+    const box = h('span', { style: { width: '18px', height: '18px', flex: 'none', border: '2px solid currentColor', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' } });
+    const paint = () => { r.classList.toggle('on', !!H[k]); box.innerHTML = H[k] ? icon('check') : ''; const sv = box.querySelector('svg'); if (sv) { sv.style.width = '14px'; sv.style.height = '14px'; } };
+    r.onclick = () => { H[k] = !H[k]; if (!H.voices && !H.sounds && !H.songs) { H[k] = true; toast('Sing needs at least one of these on'); } localStorage.setItem('nm-sing-hear', JSON.stringify(H)); paint(); onChange && onChange(); };
+    r.append(box, h('div', null, h('div', null, l), h('small', { style: { display: 'block', opacity: 0.7, whiteSpace: 'normal', margin: '2px 0 0', padding: '0', float: 'none' } }, sub))); paint(); return r; };
+  list.append(h('div', { class: 'gh' }, 'Sing listens for'),
+    row('sounds', 'Sounds', 'Taps, claps, knocks and beatbox become hits'),
+    row('songs', 'Songs', 'Music from a speaker or an instrument becomes notes and chords'),
+    row('voices', 'Voices', 'Singing and humming become notes'));
+  list.style.maxWidth = '300px';
+  openPop(anchor, list);
+}
+function singHearLabel() { const H = singHear(), on = ['Sounds', 'Songs', 'Voices'].filter(n => H[n.toLowerCase()]); return on.length === 3 ? 'All' : on.join(' + '); }
 async function singStart(c, tr, btn, draw) {
   ensureAudio();
   let stream;
@@ -124,6 +142,53 @@ function tapNote(x, sr, j0) {
   return 48 + f * 36;
 }
 function snapToPcs(m, pcs) { let best = Math.round(m), bd = 99; for (let d = -3; d <= 3; d++) { const c = Math.round(m) + d; if (pcs.includes(((c % 12) + 12) % 12) && Math.abs(c - m) < bd) { bd = Math.abs(c - m); best = c; } } return best; }
+// Songs: several notes at once. Every frame, each note from C2 to C7 gets a score from its harmonics
+// (the strongest is taken, its harmonics are taken out, then the next, up to 6); notes that last become notes in the clip.
+function songToNotes(x, sr, S, q, keyPcs) {
+  const N = 8192, HOP = 1024, F = Math.floor((x.length - N) / HOP) + 1; if (F < 3) return [];
+  const bin = sr / N, win = new Float32Array(N); for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+  const M0 = 36, M1 = 96, act = [], rmsF = new Float32Array(F);
+  const re = new Float64Array(N), im = new Float64Array(N), mag = new Float64Array(N / 2);
+  for (let f = 0; f < F; f++) {
+    const a = f * HOP; let e = 0; for (let i = 0; i < N; i++) { const v = x[a + i]; e += v * v; re[i] = v * win[i]; im[i] = 0; }
+    rmsF[f] = Math.sqrt(e / N); fftIP(re, im);
+    let mx = 0; for (let k = 0; k < N / 2; k++) { mag[k] = Math.hypot(re[k], im[k]); if (mag[k] > mx) mx = mag[k]; }
+    const got = new Map(); act.push(got); if (mx < 1e-9) continue;
+    // spectral peaks with their exact frequency (in MIDI numbers)
+    const pks = [];
+    for (let k = 3; k < N / 2 - 1; k++) { const m0 = mag[k]; if (m0 > mx * 0.01 && m0 > mag[k - 1] && m0 >= mag[k + 1]) { const a0 = Math.log(mag[k - 1] + 1e-12), b0 = Math.log(m0), c0 = Math.log(mag[k + 1] + 1e-12), sh = 0.5 * (a0 - c0) / (a0 - 2 * b0 + c0 || 1); pks.push({ m: 69 + 12 * Math.log2((k + clamp(sh, -0.5, 0.5)) * bin / 440), a: Math.sqrt(m0 / mx), used: false }); } }
+    const near = mm => { let bp = null; for (const q of pks) if (!q.used && Math.abs(q.m - mm) < 0.4 && (!bp || q.a > bp.a)) bp = q; return bp; };
+    let first = 0;
+    for (let n = 0; n < 6; n++) {
+      let best = -1, bs = 0, bset = null;
+      for (let m = M0; m <= M1; m++) {
+        if (got.has(m)) continue; const p0 = near(m); if (!p0 || p0.a < 0.2) continue; // the note's own first harmonic must be clearly there
+        let sc = 0; const set = []; set.h = [];
+        for (let hh = 1; hh <= 8; hh++) { const q = near(m + 12 * Math.log2(hh)); if (q) { sc += q.a * Math.pow(0.8, hh - 1); set.push(q); set.h.push(hh); } }
+        if (sc > bs) { bs = sc; best = m; bset = set; }
+      }
+      if (best < 0 || (first && bs < first * 0.25)) break; if (!first) first = bs;
+      got.set(best, bs); const a0 = bset[0].a; for (let i = 0; i < bset.length; i++) { const q = bset[i]; q.a = i === 0 ? 0 : Math.max(0, q.a - a0 * Math.pow(0.7, bset.h[i] - 1)); if (q.a < 0.12) q.used = true; } // take out what this note itself gives each harmonic
+    }
+    for (const [m, sc] of [...got]) for (const [l, sl] of got) if (l < m && [12, 19, 24, 28, 31].includes(m - l) && sc < sl * 0.5) { got.delete(m); break; } // an overtone of a stronger lower note
+    { // shared harmonics stay, weaker
+    }
+  }
+  let pkR = 0; for (const v of rmsF) pkR = Math.max(pkR, v); const th = pkR * 0.08;
+  const dt = HOP / sr, beatAt = sec => S.b0 + (S.first + sec - S.lat - S.t0) / (60 / song.bpm) - S.c.start;
+  const out = [], open = new Map(); let pkS = 0; for (const g of act) for (const v of g.values()) pkS = Math.max(pkS, v);
+  const close = (m, o, fEnd) => { if (fEnd - o.a < 3) return; const sec = o.a * dt + N / 2 / sr; let t = Math.round(beatAt(sec) / q) * q; if (t < 0) return; const d = Math.max(q, Math.round((beatAt(fEnd * dt + N / 2 / sr) - beatAt(sec)) / q) * q);
+    let mm = m; if (keyPcs && !keyPcs.includes(((mm % 12) + 12) % 12)) mm += keyPcs.includes(((mm + 1) % 12 + 12) % 12) ? 1 : -1;
+    out.push({ t, d, m: mm, v: +clamp(0.45 + 0.55 * o.s / (pkS || 1), 0.3, 1).toFixed(2) }); };
+  for (let f = 0; f <= F; f++) {
+    const g = f < F && rmsF[f] > th ? act[f] : new Map();
+    for (const [m, o] of open) { if (g.has(m)) { o.gap = 0; o.s = Math.max(o.s, g.get(m)); } else if (++o.gap > 1) { close(m, o, f - o.gap + 1); open.delete(m); } }
+    for (const [m, sc] of g) if (!open.has(m)) open.set(m, { a: f, gap: 0, s: sc });
+  }
+  // a short note sitting an octave (or octave + fifth) above a longer one that holds it is only that note's overtone
+  const ghost = n => n.d <= q * 1.01 && out.some(o => o !== n && [12, 19, 24].includes(n.m - o.m) && o.t <= n.t + 1e-6 && o.t + o.d >= n.t + n.d - 1e-6 && o.d > n.d);
+  const seen = new Set(); return out.filter(n => { const id = n.t + ':' + n.m; if (seen.has(id) || ghost(n)) return false; seen.add(id); return true; });
+}
 // the heart of it: mic samples -> notes in beats of the clip
 function voiceToNotes(x, sr, S) {
   // 0. quiet takes (phone held away, soft humming) are turned up first, so soft singing still counts
@@ -132,7 +197,7 @@ function voiceToNotes(x, sr, S) {
   const R2 = 16000, k = sr / R2, L = Math.floor(x.length / k), y = new Float32Array(L);
   for (let i = 0; i < L; i++) { const a = Math.floor(i * k), b = Math.min(x.length, Math.floor((i + 1) * k)); let s = 0; for (let j = a; j < b; j++) s += x[j]; y[i] = s / Math.max(1, b - a); }
   const N = 512, HOP = 256, minT = 16, maxT = 240, F = Math.max(0, Math.floor((L - N - maxT) / HOP));
-  const drum = S.tr.kind === 'drum';
+  const drum = S.tr.kind === 'drum', hear = S.hear || singHear(), poly = !drum && hear.songs;
   const rms = new Float32Array(F), f0 = new Float32Array(F), cen = new Float32Array(F), df = new Float32Array(maxT + 1), cm = new Float32Array(maxT + 1);
   for (let f = 0; f < F; f++) {
     const i0 = f * HOP; // loudness and brightness from the full-rate sound (hi-hats live above 8 kHz)
@@ -145,6 +210,7 @@ function voiceToNotes(x, sr, S) {
     let run = 0, tau = -1; cm[minT] = 1;
     for (let t = minT + 1; t <= maxT; t++) { run += df[t]; cm[t] = df[t] * (t - minT) / (run || 1); }
     for (let t = minT + 1; t < maxT; t++) if (cm[t] < 0.18) { while (t + 1 < maxT && cm[t + 1] < cm[t]) t++; tau = t; break; }
+    if (tau < 0) { let gm = 9; for (let t = minT + 1; t < maxT; t++) gm = Math.min(gm, cm[t]); const th2 = gm * 1.5 + 0.02; if (gm < 0.35) for (let t = minT + 1; t < maxT; t++) if (cm[t] < th2) { while (t + 1 < maxT && cm[t + 1] < cm[t]) t++; tau = t; break; } } // a breathy or phone-mic voice: its dip is shallower, still a note
     if (tau > 0) { const a = cm[tau - 1], b = cm[tau], c2 = cm[tau + 1], sh = (a - c2) / (2 * (a - 2 * b + c2) || 1); f0[f] = 69 + 12 * Math.log2(R2 / (tau + (isFinite(sh) ? Math.max(-1, Math.min(1, sh)) : 0)) / 440); }
   }
   let pk = 0; for (const v of rms) pk = Math.max(pk, v); const th = Math.max(0.006, pk * 0.1);
@@ -175,17 +241,21 @@ function voiceToNotes(x, sr, S) {
     const v = +clamp(0.45 + 0.55 * top / (pkS || 1), 0.3, 1).toFixed(2);
     let m;
     if (drum) { const c0 = med(s.cs); m = c0 < 0.04 ? 36 : c0 < 0.2 ? 38 : 42; d = q; }
-    else if (s.ps.length >= Math.max(3, (s.b - s.a + 1) * 0.4)) {
+    else if (s.ps.length >= Math.max(3, (s.b - s.a + 1) * 0.3) && (hear.voices || poly)) {
+      if (poly) continue; // Songs is on: pitched parts come from the chord finder below
+
       m = Math.round(med(s.ps.length > 4 ? s.ps.slice(1, -1) : s.ps));
       if (keyPcs && !keyPcs.includes(((m % 12) + 12) % 12)) m += keyPcs.includes(((m + 1) % 12 + 12) % 12) ? 1 : -1;
-    } else { // a tap or knock: its note comes from how deep or bright it sounds, kept in the song's key
-      const tn = tapNote(x, sr, Math.floor(s.a * HOP * k));
+    } else if (!hear.sounds) continue;
+    else { // a tap or knock: its note comes from how deep or bright it sounds, kept in the song's key
+      const tn = s.ps.length >= 3 ? med(s.ps) : tapNote(x, sr, Math.floor(s.a * HOP * k)); // a sound with a clear note keeps it
       const pcs = keyPcs || (hm && hm.key && hm.key.pcs) || SCALES.major.s.map(v => (v + (song.key || 0)) % 12);
       m = tn == null ? 60 + (song.key || 0) : snapToPcs(tn, pcs); d = Math.min(d, q * 2);
     }
     if (out.length && Math.abs(out[out.length - 1].t - t) < 1e-6 && out[out.length - 1].m === m) continue;
     out.push({ t, d, m: clamp(m, 0, 127), v });
   }
+  if (poly) for (const n of songToNotes(x, sr, S, q, keyPcs)) out.push(n);
   // a short piece glued to the same note right after it is one note (a wobbly start)
   out.sort((p, r) => p.t - r.t);
   for (let i = out.length - 2; i >= 0; i--) { const A = out[i], B = out[i + 1]; if (!drum && A.m === B.m && A.d <= q + 1e-6 && B.t - A.t <= q * 2 + 1e-6) { A.d = B.t + B.d - A.t; A.v = Math.max(A.v, B.v); out.splice(i + 1, 1); } }
