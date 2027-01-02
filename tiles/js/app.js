@@ -7,9 +7,8 @@ const App = (() => {
   let D = { best: {}, speed: {}, lives: 3, vol: 80, off: 0, tab: 'All', open: null };
   try { Object.assign(D, JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { } };
-  const GROUPS = ['All', 'Nautara', 'Storm Band', 'More', 'Bonus'];
+  const GROUPS = ['All', 'Horizons', 'Storm Band'];
   const SPEEDS = [[0.85, 'Slow'], [1, 'Normal'], [1.2, 'Fast'], [1.4, 'Faster']];
-  const NAMES = { grand: 'piano', grand_bright: 'bright piano', grand_mellow: 'soft piano', honky: 'honky-tonk piano', mandolin: 'mandolin', flute: 'flute', tine: 'electric piano', oboe: 'oboe', distgtr: 'electric guitar', pizz: 'plucked strings', musicbox: 'music box', marimba: 'marimba', trumpet: 'trumpet', cello: 'cello', violin: 'violin', kalimba: 'kalimba', xylo: 'xylophone' };
   let current = null;
 
   $('hubBtn').onclick = () => { try { parent.postMessage({ t: 'ultranautic', close: true }, location.origin); } catch (e) { } if (window.parent === window) location.href = '../'; else history.back(); };
@@ -18,9 +17,10 @@ const App = (() => {
 
   const star = on => `<svg viewBox="0 0 24 24" class="${on ? 'on' : ''}"><path d="M12 2.5l2.9 6.2 6.7.8-5 4.6 1.4 6.7L12 17.4l-5.9 3.4 1.4-6.7-5-4.6 6.7-.8z"/></svg>`;
   const starsHtml = n => star(n >= 1) + star(n >= 2) + star(n >= 3);
-  const lenOf = s => { const a = Arrange.build(s); return { sec: Math.round(a.lenBeats * a.spb), tiles: a.tune.reduce((k, n) => k + n.ps.length, 0) }; };
-  const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-  const INFO = {}; SONGS.forEach(s => INFO[s.id] = lenOf(s));
+  const mmss = s => Math.floor(s / 60) + ':' + String(Math.round(s) % 60).padStart(2, '0');
+  const MAPS = {}, getMap = id => MAPS[id] || (MAPS[id] = fetch('maps/' + id + '.json?v=2').then(r => r.json()));
+  const imgOf = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+  if (!GROUPS.includes(D.tab)) D.tab = 'All';
 
   function tabs() {
     $('tabs').innerHTML = GROUPS.map(g => `<button data-g="${g}" class="${D.tab === g ? 'on' : ''}">${g}</button>`).join('');
@@ -30,13 +30,11 @@ const App = (() => {
     const L = $('list'); L.innerHTML = '';
     SONGS.filter(s => D.tab === 'All' || s.group === D.tab).forEach(s => {
       const b = D.best[s.id], row = document.createElement('div'); row.className = 'song' + (D.open === s.id ? ' open' : '');
-      const inf = INFO[s.id];
-      row.innerHTML = `<div class="head"><canvas width="120" height="80"></canvas><div class="txt"><b></b><span class="sub"></span><span class="meta">${mmss(inf.sec)} · ${inf.tiles} tiles${b ? ' · best ' + b.score.toLocaleString() : ''}</span></div><div class="stars">${starsHtml(b ? b.stars : 0)}</div></div>
+      row.innerHTML = `<div class="head"><img class="th" alt="" loading="lazy" src="${s.bg}"><div class="txt"><b></b><span class="sub"></span><span class="meta">${b ? 'best ' + b.score.toLocaleString() : ''}</span></div><div class="stars">${starsHtml(b ? b.stars : 0)}</div></div>
         <div class="more"><div class="lbl">Speed</div><div class="seg">${SPEEDS.map(([v, n]) => `<button data-v="${v}" class="${(D.speed[s.id] || 1) === v ? 'on' : ''}">${n}</button>`).join('')}</div><button class="pri play">Play</button></div>`;
       row.querySelector('b').textContent = s.title;
-      row.querySelector('.sub').textContent = s.group + ' · ' + (NAMES[s.lead.set] || s.lead.set) + (b && b.full ? ' · no misses' : '');
-      const c = row.querySelector('canvas'), x = c.getContext('2d');
-      requestAnimationFrame(() => { x.drawImage(Scenes.thumb(s.scene, 120, 80), 0, 0); });
+      row.querySelector('.sub').textContent = s.group + (b && b.full ? ' · no misses' : '');
+      getMap(s.id).then(m => { row.querySelector('.meta').textContent = mmss(m.dur) + ' · ' + m.notes.length + ' tiles' + (b ? ' · best ' + b.score.toLocaleString() : ''); }).catch(() => { });
       row.querySelector('.head').onclick = () => { D.open = D.open === s.id ? null : s.id; save(); list(); };
       row.querySelectorAll('.seg button').forEach(bt => bt.onclick = () => { D.speed[s.id] = +bt.dataset.v; save(); row.querySelectorAll('.seg button').forEach(z => z.classList.toggle('on', z === bt)); });
       row.querySelector('.play').onclick = () => play(s);
@@ -46,12 +44,14 @@ const App = (() => {
 
   async function play(s) {
     current = s; Sound.init(); if (Sound.ctx.state === 'suspended') Sound.ctx.resume(); Sound.setVolume(D.vol / 100);
-    const keys = Game.needs(s);
-    $('loadTitle').textContent = s.title; $('loadBar').style.width = '0%'; $('loading').classList.remove('hidden');
-    await Sound.load(keys, n => { $('loadBar').style.width = Math.round(n / keys.length * 100) + '%'; });
+    $('loadTitle').textContent = s.title; $('loadBar').style.width = '0%'; $('loadText').textContent = 'Loading the song'; $('loading').classList.remove('hidden');
+    let map, buf, img;
+    try { [map, buf, img] = await Promise.all([getMap(s.id), Sound.load(s.file, p => { $('loadBar').style.width = Math.round(p * 100) + '%'; }), imgOf(s.bg)]); }
+    catch (e) { $('loadText').textContent = 'Could not load the song. Check your connection.'; setTimeout(() => $('loading').classList.add('hidden'), 1800); return; }
     $('loading').classList.add('hidden');
+    if (current !== s) return;
     $('menu').classList.add('hidden'); $('cv').classList.remove('hidden');
-    Game.start(s, { speed: D.speed[s.id] || 1, lives: D.lives, off: D.off }, results);
+    Game.start(s, map, buf, img, { speed: D.speed[s.id] || 1, lives: D.lives, off: D.off }, results);
   }
   function toMenu() { Game.quit(); $('cv').classList.add('hidden'); ['pause', 'results'].forEach(k => $(k).classList.add('hidden')); $('menu').classList.remove('hidden'); list(); }
   function results(r) {
