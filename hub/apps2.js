@@ -35,6 +35,8 @@ const HubApps2 = (() => {
       line: 'Animate, draw, edit photos, model in 3D and make music.', about: 'Video editing with keyframes, painting with rulers and symmetry, pro photo tools, 3D models and a music maker, all in one.' },
     { key: 'translate', group: 'make', name: 'Galaxy Translator', kind: 'Code maker', open: 'translate/', icon: 'icons/v2/translate.jpg', still: 'hub/home/translate.jpg', verb: 'translating', btn: 'Open',
       line: 'Turn text into secret code and back.', about: 'Stack as many languages as you like, in any order: Reversed, Symbols, Right and Left by any number of keys (both at once take turns, or go random), Morse, binary, star glyphs and lots more. Paste a code to decode it, or let the code cracker work it out.', when: () => typeof translateShown === 'function' && translateShown() },
+    { key: 'shape', group: 'make', name: 'Text to Shape', kind: '3D maker', open: 'shape/', icon: 'icons/v2/shape.jpg', still: 'hub/home/shape.jpg', verb: 'shaping', btn: 'Open',
+      line: 'Type a word and it turns into a 3D shape.', about: 'Pick a line, a sphere or a cube. Soft-sounding words like bob go lumpy, sharp ones like koala go spiky. On a line, each word can make its own shape.', when: () => typeof shapeShown === 'function' && shapeShown() },
   ];
   const shownApps = () => APPS.filter(a => !a.when || a.when());
   const whoIn = (d, k) => { const L = (d && d.who && d.who[k]) || []; return L.length ? ': ' + L.slice(0, 5).join(', ') + (L.length > 5 ? ` and ${L.length - 5} more` : '') : ''; };
