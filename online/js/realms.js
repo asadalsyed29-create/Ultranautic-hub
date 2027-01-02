@@ -30,7 +30,7 @@ class Realm {
     return mb.build(gl);
   }
   solid(mb) { if (mb.tris && mb.tris.length) this.grid.add(mb.tris, { k: Math.random() }); }
-  item(id, type, x, y, z) { this.items.push({ id: 'realm:' + this.kind + ':' + id, type, p: [this.o[0] + x, this.o[1] + y, this.o[2] + z] }); }
+  item(id, type, x, y, z, chest) { this.items.push(Object.assign({ id: 'realm:' + this.kind + ':' + id, type, p: [this.o[0] + x, this.o[1] + y, this.o[2] + z] }, chest ? { chest: 1 } : null)); }
   build(gl) {
     const o = this.o, R = (k, s) => this.R(k, s), N = this.N, L = (x, y, z) => [o[0] + x, o[1] + y, o[2] + z];
     const add = (mesh, kind = 'world') => this.meshes.push({ mesh, kind });
@@ -78,7 +78,7 @@ class Realm {
       smb.pop();
       // giant clams with pearls
       for (let k = 0; k < 5; k++) { const a = k * 1.25 + 0.4, x = Math.cos(a) * 60, z = Math.sin(a) * 60, y = floor(x, z); dmb.sph(L(x, y + 0.6, z), [2.4, 0.9, 2], 12, hex('#9a7aa8'), 0.2); dmb.push(L(x, y + 1.2, z - 1.6), M4.rotX(-0.9)); dmb.sph([0, 0, 1.6], [2.4, 0.5, 2], 12, hex('#b08ac0'), 0); dmb.pop(); this.item('pearl' + k, 'pearl', x, y + 1.6, z); }
-      this.item('chest', 'gem', 30, floor(30, -25) + 4, -25);
+      this.item('chest', 'gem', 30, floor(30, -25) + 4, -25, 1);
       this.solid(smb); add(smb.build(gl), 'deco'); add(dmb.build(gl), 'deco');
       for (let k = 0; k < 6; k++) this.lights.push({ p: L(Math.cos(k) * 50, floor(Math.cos(k) * 50, Math.sin(k) * 50) + 4, Math.sin(k) * 50), r: 22, c: [0.3, 0.9, 1] });
       this.start = L(0, floor(0, 6) + 2, 6); this.exit = L(0, floor(0, 0) + 1.6, 0); this.floorAt = (x, z) => o[1] + floor(x - o[0], z - o[2]);
