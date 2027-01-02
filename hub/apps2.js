@@ -32,7 +32,9 @@ const HubApps2 = (() => {
     { key: 'nauticx', group: 'make', name: 'BuildX', kind: 'Game maker', open: 'nauticx/index.html', icon: 'icons/v2/nauticx.jpg', still: 'hub/home/poster-nauticx.jpg?v=3', verb: 'building', btn: 'Open',
       line: 'Make your own 3D games and publish them to the hub.', about: 'Parts, bots, one-line code, models, animations and GUIs. Publish a game and everyone in the hub can play it.' },
     { key: 'studio', group: 'make', name: 'Studio Prism', kind: 'Video, drawing, 3D and music', open: 'studio/', icon: 'icons/v2/studio.jpg', still: 'hub/home/poster-studio.jpg?v=3', verb: 'making', btn: 'Open',
-      line: 'Animate, draw, edit photos, model in 3D and make music.', about: 'Video editing with keyframes, painting with rulers and symmetry, pro photo tools, 3D models and a music maker, all in one.' }
+      line: 'Animate, draw, edit photos, model in 3D and make music.', about: 'Video editing with keyframes, painting with rulers and symmetry, pro photo tools, 3D models and a music maker, all in one.' },
+    { key: 'translate', group: 'make', name: 'Galaxy Translator', kind: 'Code maker', open: 'translate/', icon: 'icons/v2/translate.jpg', still: 'hub/home/translate.jpg', verb: 'translating', btn: 'Open',
+      line: 'Turn text into secret code and back.', about: 'Stack as many languages as you like, in any order: Reversed, Symbols, Right and Left by any number of keys (both at once take turns, or go random), Morse, binary, star glyphs and lots more. Paste a code to decode it, or let the code cracker work it out.', when: () => typeof translateShown === 'function' && translateShown() },
   ];
   const shownApps = () => APPS.filter(a => !a.when || a.when());
   const whoIn = (d, k) => { const L = (d && d.who && d.who[k]) || []; return L.length ? ': ' + L.slice(0, 5).join(', ') + (L.length > 5 ? ` and ${L.length - 5} more` : '') : ''; };

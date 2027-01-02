@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head><script>/* UltraNautic Hub: every app needs a hub account with a linked YouTube channel; without one (or when banned), go to the hub */try{var A=JSON.parse(localStorage.getItem('ultranautic.account')||'null');if((!A||!A.ytid||A.banned)&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname))(window.top===window?location:top.location).replace('/');}catch(e){}</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Galaxy Translator</title>
+<meta name="theme-color" content="#0b0f1c">
+<link rel="icon" type="image/jpeg" href="icons/icon.jpg">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<canvas id="stars"></canvas>
+<div id="gate" class="hidden"><b>Galaxy Translator</b><span>Coming soon.</span></div>
+
+<main id="app">
+  <header class="bar">
+    <button id="hubBtn">Hub</button>
+    <h1>Galaxy Translator</h1>
+  </header>
+  <div class="split">
+    <section class="texts">
+      <div class="box">
+        <div class="boxHead"><b>Normal text</b><span class="sp"></span><button data-copy="plain">Copy</button><button data-clear="plain">Clear</button></div>
+        <textarea id="plain" spellcheck="false" placeholder="Type here to turn it into code"></textarea>
+      </div>
+      <div class="box">
+        <div class="boxHead"><b>Code</b><span class="sp"></span><button data-copy="code">Copy</button><button data-clear="code">Clear</button></div>
+        <textarea id="code" spellcheck="false" placeholder="Or paste a code here to decode it"></textarea>
+        <button id="crackBtn" class="wide">Crack a code I don't know</button>
+      </div>
+      <div id="toast" class="toast hidden"></div>
+    </section>
+    <section class="chainCol">
+      <div class="chainHead"><b>Languages</b><span class="muted" id="chainCount"></span><span class="sp"></span><button id="clearChain">Remove all</button></div>
+      <p class="muted small">Normal text goes through these from top to bottom. Decoding goes from bottom to top.</p>
+      <div id="chain"></div>
+      <button id="addBtn" class="pri wide">Add a language</button>
+    </section>
+  </div>
+</main>
+
+<div id="picker" class="sheet hidden">
+  <div class="sheetBox">
+    <div class="sheetHead"><b>Add a language</b><span class="sp"></span><button id="pickClose">Close</button></div>
+    <input id="pickFind" placeholder="Find a language" spellcheck="false">
+    <div id="pickList" class="sheetBody"></div>
+  </div>
+</div>
+
+<div id="cracker" class="sheet hidden">
+  <div class="sheetBox">
+    <div class="sheetHead"><b>Code cracker</b><span class="sp"></span><button id="crackClose">Close</button></div>
+    <div class="sheetBody">
+      <p class="muted small">Tries up to 3 languages in every order and keeps the answers that make real words.</p>
+      <textarea id="crackIn" spellcheck="false" placeholder="Paste the code here"></textarea>
+      <button id="crackGo" class="pri wide">Crack it</button>
+      <div id="crackBar" class="barOut hidden"><i></i></div>
+      <div id="crackOut"></div>
+    </div>
+  </div>
+</div>
+
+<script src="js/words.js?v=1"></script>
+<script src="js/langs.js?v=1"></script>
+<script src="js/crack.js?v=1"></script>
+<script src="js/app.js?v=1"></script>
+</body>
+</html>
