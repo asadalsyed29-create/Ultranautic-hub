@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head><script>/* UltraNautic Hub: every app needs a hub account with a linked YouTube channel; without one (or when banned), go to the hub */try{var A=JSON.parse(localStorage.getItem('ultranautic.account')||'null');if((!A||!A.ytid||A.banned)&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname))(window.top===window?location:top.location).replace('/');}catch(e){}</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Extraterrestrial Tiles</title>
+<meta name="theme-color" content="#0b0f1e">
+<link rel="icon" type="image/jpeg" href="icons/icon.jpg">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<div id="gate" class="hidden"><b>Extraterrestrial Tiles</b><span>Coming soon.</span></div>
+
+<main id="menu">
+  <header class="bar">
+    <button id="hubBtn">Hub</button>
+    <h1>Extraterrestrial Tiles</h1>
+    <button id="setBtn">Settings</button>
+  </header>
+  <nav class="tabs" id="tabs"></nav>
+  <div class="list" id="list"></div>
+</main>
+
+<div id="settings" class="sheet hidden">
+  <div class="box">
+    <h2>Settings</h2>
+    <div class="lbl">Lives</div>
+    <div class="seg" id="livesSeg"><button data-v="1">1</button><button data-v="3">3</button><button data-v="5">5</button><button data-v="99">No fail</button></div>
+    <div class="lbl">Volume</div>
+    <input type="range" id="vol" min="0" max="100" step="1">
+    <div class="lbl">Tap timing</div>
+    <div class="seg" id="offSeg"><button data-v="-0.06">Earlier</button><button data-v="0">Normal</button><button data-v="0.06">Later</button></div>
+    <p class="help">If your taps always feel late or early (some Bluetooth headphones add a delay), change this.</p>
+    <div class="row"><button id="setClose" class="pri">Done</button></div>
+  </div>
+</div>
+
+<canvas id="cv" class="hidden"></canvas>
+
+<div id="loading" class="sheet hidden"><div class="box small"><div id="loadTitle"></div><div class="bar2"><i id="loadBar"></i></div><div class="help" id="loadText">Loading the instruments</div></div></div>
+
+<div id="pause" class="sheet hidden">
+  <div class="box small">
+    <h2>Paused</h2>
+    <div class="col"><button id="resumeBtn" class="pri">Resume</button><button id="restartBtn">Start again</button><button id="songsBtn">Songs</button></div>
+  </div>
+</div>
+
+<div id="results" class="sheet hidden">
+  <div class="box">
+    <div class="kind" id="resKind"></div>
+    <h2 id="resTitle"></h2>
+    <div id="resStars" class="stars"></div>
+    <div class="grid" id="resGrid"></div>
+    <div class="row"><button id="resSongs">Songs</button><button id="resAgain" class="pri">Play again</button></div>
+  </div>
+</div>
+
+<script src="js/sets.js?v=1"></script>
+<script src="js/songs.js?v=1"></script>
+<script src="js/arrange.js?v=1"></script>
+<script src="js/audio.js?v=1"></script>
+<script src="js/scenes.js?v=1"></script>
+<script src="js/game.js?v=1"></script>
+<script src="js/app.js?v=1"></script>
+</body>
+</html>
