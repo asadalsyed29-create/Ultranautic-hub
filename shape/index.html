@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head><script>/* UltraNautic Hub: every app needs a hub account with a linked YouTube channel; without one (or when banned), go to the hub */try{var A=JSON.parse(localStorage.getItem('ultranautic.account')||'null');if((!A||!A.ytid||A.banned)&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname))(window.top===window?location:top.location).replace('/');}catch(e){}</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Text to Shape</title>
+<meta name="theme-color" content="#11141c">
+<link rel="icon" type="image/jpeg" href="icons/icon.jpg">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<div id="gate" class="hidden"><b>Text to Shape</b><span>Coming soon.</span></div>
+
+<main id="app">
+  <header class="bar">
+    <button id="hubBtn">Hub</button>
+    <h1>Text to Shape</h1>
+  </header>
+  <div class="split">
+    <section class="panel">
+      <label class="lbl" for="txt">Your text</label>
+      <textarea id="txt" spellcheck="false" maxlength="300" placeholder="Type a word or a sentence"></textarea>
+      <div class="lbl">Shape</div>
+      <div class="seg" id="base">
+        <button data-b="line">Line</button><button data-b="sphere">Sphere</button><button data-b="cube">Cube</button>
+      </div>
+      <div id="lineOpts">
+        <div class="chk" id="perWord"><i></i><span>Each word makes its own shape</span></div>
+        <p class="help" id="perHelp"></p>
+      </div>
+      <div class="lbl">How each word feels</div>
+      <div id="feel"></div>
+    </section>
+    <section class="view">
+      <canvas id="cv"></canvas>
+      <button id="resetView">Reset view</button>
+    </section>
+  </div>
+</main>
+
+<script src="js/three.min.js?v=r147"></script>
+<script src="js/shape.js?v=1"></script>
+<script src="js/app.js?v=1"></script>
+</body>
+</html>
