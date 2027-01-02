@@ -3,7 +3,9 @@ const Crack = (() => {
   const C = [];
   const add = (id, o) => C.push({ id, o: Object.assign(Langs.defaults(id), o || {}) });
   ['symbols', 'reverse', 'revwords', 'wordorder', 'pairs', 'mirror', 'dvorak', 'atbash', 'rot13', 'vowels', 'leet', 'swapcase', 'upside', 'full', 'small', 'circle', 'braille', 'star', 'strike', 'glitch',
-    'morse', 'binary', 'hex', 'octal', 'decimal', 'a1z26', 'base64', 'bacon', 'tap', 'nato', 'phone'].forEach(id => add(id));
+    'morse', 'binary', 'hex', 'octal', 'decimal', 'a1z26', 'base64', 'bacon', 'tap', 'nato', 'phone',
+    'rot5', 'rot18', 'rot47', 'trithemius', 'polybius', 'morsesound', 'roman', 'kenny', 'base32', 'url', 'html', 'unicode', 'piglatin', 'ubbi', 'eggy', 'ob', 'greek', 'runes', 'ogham', 'mirrorw',
+    'bold', 'italic', 'bolditalic', 'script', 'fraktur', 'double', 'sans', 'sansbold', 'mono', 'super', 'boxed', 'paren'].forEach(id => add(id));
   [[1, 0], [0, 1], [2, 0], [0, 2], [3, 0], [0, 3]].forEach(([right, left]) => add('keys', { right, left }));
   [[1, 1, 'right'], [1, 1, 'left'], [2, 2, 'right'], [2, 2, 'left'], [1, 2, 'right'], [2, 1, 'right']].forEach(([right, left, start]) => add('keys', { right, left, start }));
   for (let n = 1; n < 26; n++) if (n !== 13) add('caesar', { n });
