@@ -25,6 +25,16 @@ function sizeTimeline() {
   if (!tl) return; DPR = Math.min(2, devicePixelRatio || 1);
   const r = $('#tlWrap').getBoundingClientRect(); tlW = r.width; tlH = r.height;
   tl.width = Math.max(1, tlW * DPR); tl.height = Math.max(1, tlH * DPR);
+  // the playhead lives on its own see-through layer on top, so playing only redraws one line (less lag on phones)
+  if (!tlOv) { tlOv = h('canvas', { style: { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none' } }); const w = $('#tlWrap'); if (getComputedStyle(w).position === 'static') w.style.position = 'relative'; w.append(tlOv); }
+  tlOv.width = tl.width; tlOv.height = tl.height; tlOvX = null;
+}
+let tlOv = null, tlOvX = null;
+function drawTlHead() {
+  if (!tlOv || !song) return;
+  const px = Math.round(bx(AC ? beatNow() : T.pos)) + 0.5; if (px === tlOvX) return; tlOvX = px;
+  const g = tlOv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, tlOv.width, tlOv.height); g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.fillStyle = '#ff5a4d'; g.fillRect(px - 0.5, 0, 1.5, tlH); g.beginPath(); g.moveTo(px - 6, 0); g.lineTo(px + 6, 0); g.lineTo(px, 8); g.fill();
 }
 const bx = b => b * Ed.zoom - Ed.sx;
 const xb = x => (x + Ed.sx) / Ed.zoom;
@@ -153,9 +163,7 @@ function drawTimeline() {
   g.font = '11px system-ui,sans-serif'; g.textBaseline = 'middle';
   const every = Ed.zoom * sig < 34 ? (Ed.zoom * sig < 12 ? 8 : 4) : 1;
   for (let b = Math.floor(b0 / sig) * sig; b <= b1; b += sig) { const bar = b / sig; if (bar % every) continue; const x = bx(b); g.fillStyle = '#62666e'; g.fillRect(Math.round(x) + 0.5, 12, 1, 12); g.fillStyle = '#a5a9b1'; g.fillText(String(bar + 1), x + 4, 15); }
-  // playhead
-  const px = Math.round(bx(AC ? beatNow() : T.pos)) + 0.5;
-  g.fillStyle = '#ff5a4d'; g.fillRect(px - 0.5, 0, 1.5, H); g.beginPath(); g.moveTo(px - 6, 0); g.lineTo(px + 6, 0); g.lineTo(px, 8); g.fill();
+  tlOvX = null; drawTlHead();
 }
 function drawWaveIn(g, c, x, y, w, hh, col) {
   const s = Sounds.get(c.sid); if (!s) return;

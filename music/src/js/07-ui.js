@@ -75,7 +75,7 @@ let lastClock = '';
 function frame() {
   const b = AC ? beatNow() : T.pos;
   const s = fmtPos(b); if (s !== lastClock) { $('#clock').textContent = s; lastClock = s; }
-  if (T.playing) { followPlayhead(b); drawTimeline(); drawEditorHead && drawEditorHead(); }
+  if (T.playing) { const sx0 = Ed.sx; followPlayhead(b); if (Ed.sx !== sx0) drawTimeline(); else drawTlHead(); drawEditorHead && drawEditorHead(); }
   if (Ed.tab === 'mixer') meters();
   requestAnimationFrame(frame);
 }

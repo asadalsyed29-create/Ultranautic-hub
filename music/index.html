@@ -2170,7 +2170,7 @@ let lastClock = '';
 function frame() {
   const b = AC ? beatNow() : T.pos;
   const s = fmtPos(b); if (s !== lastClock) { $('#clock').textContent = s; lastClock = s; }
-  if (T.playing) { followPlayhead(b); drawTimeline(); drawEditorHead && drawEditorHead(); }
+  if (T.playing) { const sx0 = Ed.sx; followPlayhead(b); if (Ed.sx !== sx0) drawTimeline(); else drawTlHead(); drawEditorHead && drawEditorHead(); }
   if (Ed.tab === 'mixer') meters();
   requestAnimationFrame(frame);
 }
@@ -2288,6 +2288,16 @@ function sizeTimeline() {
   if (!tl) return; DPR = Math.min(2, devicePixelRatio || 1);
   const r = $('#tlWrap').getBoundingClientRect(); tlW = r.width; tlH = r.height;
   tl.width = Math.max(1, tlW * DPR); tl.height = Math.max(1, tlH * DPR);
+  // the playhead lives on its own see-through layer on top, so playing only redraws one line (less lag on phones)
+  if (!tlOv) { tlOv = h('canvas', { style: { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none' } }); const w = $('#tlWrap'); if (getComputedStyle(w).position === 'static') w.style.position = 'relative'; w.append(tlOv); }
+  tlOv.width = tl.width; tlOv.height = tl.height; tlOvX = null;
+}
+let tlOv = null, tlOvX = null;
+function drawTlHead() {
+  if (!tlOv || !song) return;
+  const px = Math.round(bx(AC ? beatNow() : T.pos)) + 0.5; if (px === tlOvX) return; tlOvX = px;
+  const g = tlOv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, tlOv.width, tlOv.height); g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.fillStyle = '#ff5a4d'; g.fillRect(px - 0.5, 0, 1.5, tlH); g.beginPath(); g.moveTo(px - 6, 0); g.lineTo(px + 6, 0); g.lineTo(px, 8); g.fill();
 }
 const bx = b => b * Ed.zoom - Ed.sx;
 const xb = x => (x + Ed.sx) / Ed.zoom;
@@ -2416,9 +2426,7 @@ function drawTimeline() {
   g.font = '11px system-ui,sans-serif'; g.textBaseline = 'middle';
   const every = Ed.zoom * sig < 34 ? (Ed.zoom * sig < 12 ? 8 : 4) : 1;
   for (let b = Math.floor(b0 / sig) * sig; b <= b1; b += sig) { const bar = b / sig; if (bar % every) continue; const x = bx(b); g.fillStyle = '#62666e'; g.fillRect(Math.round(x) + 0.5, 12, 1, 12); g.fillStyle = '#a5a9b1'; g.fillText(String(bar + 1), x + 4, 15); }
-  // playhead
-  const px = Math.round(bx(AC ? beatNow() : T.pos)) + 0.5;
-  g.fillStyle = '#ff5a4d'; g.fillRect(px - 0.5, 0, 1.5, H); g.beginPath(); g.moveTo(px - 6, 0); g.lineTo(px + 6, 0); g.lineTo(px, 8); g.fill();
+  tlOvX = null; drawTlHead();
 }
 function drawWaveIn(g, c, x, y, w, hh, col) {
   const s = Sounds.get(c.sid); if (!s) return;
@@ -2581,10 +2589,15 @@ function noteEditor(pb, c) {
   if (Ed.kbd) ed.append(keyboardEl());
   pb.append(ed);
   const g = cv.getContext('2d'); let W = 0, H = 0, dpr = 1;
-  const size = () => { dpr = Math.min(2, devicePixelRatio || 1); const r = cvw.getBoundingClientRect(); W = r.width; H = r.height; cv.width = Math.max(1, W * dpr); cv.height = Math.max(1, H * dpr); };
+  // playhead on its own layer: while the song plays only that line is redrawn, not the whole editor
+  const ov = h('canvas', { style: { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none' } }); if (getComputedStyle(cvw).position === 'static') cvw.style.position = 'relative'; cvw.append(ov);
+  let ovX = null;
+  const head = () => { const q = R.ph; if (!q || !document.body.contains(ov)) return; const pb = (AC ? beatNow() : T.pos) - c.start, x = pb >= 0 && pb <= c.len ? q.x0 + pb * q.k - q.off : -1, vis = x >= q.x0 ? x : -1; if (vis === ovX) return; ovX = vis;
+    const g2 = ov.getContext('2d'); g2.setTransform(1, 0, 0, 1, 0, 0); g2.clearRect(0, 0, ov.width, ov.height); if (vis < 0) return; g2.setTransform(dpr, 0, 0, dpr, 0, 0); g2.fillStyle = '#ff5a4d'; g2.fillRect(vis, 0, 1.5, q.h); };
+  const size = () => { dpr = Math.min(2, devicePixelRatio || 1); const r = cvw.getBoundingClientRect(); W = r.width; H = r.height; cv.width = Math.max(1, W * dpr); cv.height = Math.max(1, H * dpr); ov.width = cv.width; ov.height = cv.height; ovX = null; };
   const ro = new ResizeObserver(() => { size(); draw(); }); ro.observe(cvw);
-  const draw = () => { if (!document.body.contains(cv)) { ro.disconnect(); return; } if (!song.clips.includes(c)) return; drum ? drawDrums(g, W, H, dpr, c, tr) : drawRoll(g, W, H, dpr, c, tr); };
-  redrawEditor = draw; resizeEditor = () => { size(); draw(); }; drawEditorHead = draw;
+  const draw = () => { if (!document.body.contains(cv)) { ro.disconnect(); return; } if (!song.clips.includes(c)) return; drum ? drawDrums(g, W, H, dpr, c, tr) : drawRoll(g, W, H, dpr, c, tr); ovX = null; head(); };
+  redrawEditor = draw; resizeEditor = () => { size(); draw(); }; drawEditorHead = head;
   size(); draw();
   drum ? drumInput(cv, c, tr, draw) : rollInput(cv, c, tr, draw);
 
@@ -2669,9 +2682,7 @@ function drawRoll(g, W, H, dpr, c, tr) {
   g.font = '10.5px system-ui,sans-serif'; g.textBaseline = 'middle';
   for (let b = Math.floor(b0 / song.sig) * song.sig; b <= b1; b += song.sig) { const x = nx(b); if (x < KW) continue; g.fillStyle = '#a5a9b1'; g.fillText(String(Math.floor((c.start + b) / song.sig) + 1), x + 3, 9); g.fillStyle = '#62666e'; g.fillRect(x, 8, 1, 10); }
   g.fillStyle = '#16171a'; g.fillRect(0, 0, KW, RT);
-  // playhead
-  const pb = (AC ? beatNow() : T.pos) - c.start;
-  if (pb >= 0 && pb <= c.len) { const x = nx(pb); if (x >= KW) { g.fillStyle = '#ff5a4d'; g.fillRect(x, 0, 1.5, H - SB); } }
+  R.ph = { x0: KW, k: R.rz, off: R.sx, h: H - SB }; // the playhead is drawn on the layer above
   drawSB(g, W, H, sbGeo(W, KW, rollTotal(c, W)));
 }
 function rollInput(cv, c, tr, draw) {
@@ -2783,8 +2794,7 @@ function drawDrums(g, W, H, dpr, c, tr) {
   g.fillStyle = '#16171a'; g.fillRect(0, 0, W, RT); g.fillStyle = '#2a2c31'; g.fillRect(0, RT - 1, W, 1);
   g.font = '10.5px system-ui,sans-serif';
   for (let s = 0; s < steps; s++) { const b = s * st; if (Math.abs(b % 1) > 1e-6) continue; const x = DNW + s * cw - R.sx; if (x < DNW) continue; g.fillStyle = Math.abs(b % song.sig) < 1e-6 ? '#c9ccd2' : '#62666e'; g.fillText(Math.abs(b % song.sig) < 1e-6 ? String(Math.floor((c.start + b) / song.sig) + 1) : String(Math.floor(b % song.sig) + 1), x + 3, 9); }
-  const pb = (AC ? beatNow() : T.pos) - c.start;
-  if (pb >= 0 && pb <= c.len) { const x = DNW + pb / st * cw - R.sx; if (x >= DNW) { g.fillStyle = '#ff5a4d'; g.fillRect(x, 0, 1.5, H - SB); } }
+  R.ph = { x0: DNW, k: cw / st, off: R.sx, h: H - SB };
   drawSB(g, W, H, sbGeo(W, DNW, steps * cw + 20));
 }
 function drumInput(cv, c, tr, draw) {
@@ -3261,7 +3271,7 @@ function voiceToNotes(x, sr, S) {
    Drum tracks: deep letters (B D G M N O U W) are kicks, sharp ones (T K P C Q J R L V and A E I Y) snares,
    hissing ones (S Z X F H) hi-hats. Instrument tracks: every letter has its own note in the song's key. */
 const LET_KICK = 'BDGMNOUW', LET_HAT = 'SZXFH', VOW = 'AEIOUY';
-function lettersToNotes(text, tr) {
+function lettersToNotes(text, tr, loop) {
   const drum = tr.kind === 'drum', sig = song.sig, out = [];
   const pcs = song.scale && song.scale !== 'none' ? SCALES[song.scale].s : SCALES.major.s;
   const root = 60 + (song.key || 0);
@@ -3270,6 +3280,11 @@ function lettersToNotes(text, tr) {
   // blocks of lines: lines touching each other play together, an empty line starts the next bar
   const blocks = []; let cur = null;
   for (const l of text.replace(/\r/g, '').split('\n')) { if (l.trim() === '') { cur = null; continue; } if (!cur) blocks.push(cur = []); cur.push(l); }
+  // loop: bars a..b (counted from 1) play n times in a row, the bars after them move along
+  if (loop && loop.on && loop.n > 1 && blocks.length) {
+    const a = clamp(loop.a, 1, blocks.length) - 1, b = clamp(loop.b, a + 1, blocks.length), part = blocks.slice(a, b);
+    blocks.splice(a, b - a, ...Array.from({ length: loop.n }, () => part).flat());
+  }
   const seen = new Set();
   blocks.forEach((blk, bar) => blk.forEach(line => {
     const words = line.trim().split(/\s+/).flatMap(w => /^[.\-_]+$/.test(w) ? ['.'] : [w.replace(/[^A-Za-z]/g, '')]).filter(w => w !== '');
@@ -3294,16 +3309,38 @@ function lettersToNotes(text, tr) {
   return { notes: out, bars: blocks.length };
 }
 function lettersBox(c, tr, draw, lenF) {
-  const ta = h('textarea', { class: 'txt', rows: 5, wrap: 'off', spellcheck: 'false', style: { width: '100%', height: '130px', fontFamily: 'ui-monospace,monospace', fontSize: '15px', resize: 'vertical', whiteSpace: 'pre', overflowX: 'auto', overflowWrap: 'normal' }, onkeydown: e => e.stopPropagation() });
+  const ta = h('textarea', { class: 'txt', rows: 5, wrap: 'off', spellcheck: 'false', style: { width: '100%', height: 'min(130px, 30vh)', fontFamily: 'ui-monospace,monospace', fontSize: '15px', resize: 'vertical', whiteSpace: 'pre', overflowX: 'auto', overflowWrap: 'normal' }, onkeydown: e => e.stopPropagation() });
   ta.value = localStorage.getItem('nm-letters') || 'T. T. Tata\nB. Bb';
   const help = h('div', { class: 'note', style: { marginTop: '8px', lineHeight: '1.5' } },
     'Lines under each other play at the same time. Leave an empty line to go to the next bar. Each word is one beat, and ' + (tr.kind === 'drum' ? 'the sounds inside a word split it (Tata = two quick hits).' : 'its letters split it into quick notes.') + ' A lone . or - is a rest. Capital letters hit harder. ',
     tr.kind === 'drum' ? 'On this drum track B D G M N O U W are kicks, S Z X F H are hi-hats and the other letters are snares.' : 'On this track every letter plays its own note in the song\'s key, on ' + getPreset(tr.preset).name + '.');
-  modal('Letters into music', h('div', null, ta, help), [{ l: 'Cancel' }, { l: 'Make music', pri: 1, onClick: () => { lettersGo(ta.value); } }], { width: 460 });
+  // Loop setting: which bars repeat and how many times (saved)
+  const LP = Object.assign({ on: false, a: 1, b: 1, n: 2 }, (() => { try { return JSON.parse(localStorage.getItem('nm-letters-loop')); } catch (e) { return null; } })() || {});
+  const saveLP = () => localStorage.setItem('nm-letters-loop', JSON.stringify(LP));
+  const barCount = () => { let n = 0, inB = false; for (const l of ta.value.replace(/\r/g, '').split('\n')) { if (l.trim() === '') inB = false; else if (!inB) { inB = true; n++; } } return Math.max(1, n); };
+  const barOpts = () => Array.from({ length: barCount() }, (_, i) => ({ v: i + 1, l: 'Bar ' + (i + 1) }));
+  const lpBtn = h('button', { class: 'tb', type: 'button' }), fromS = h('span'), toS = h('span'), row2 = h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '8px' } });
+  const timesS = selectBox({ value: LP.n, options: Array.from({ length: 31 }, (_, i) => ({ v: i + 2, l: (i + 2) + ' times' })), onChange: v => { LP.n = v; saveLP(); } });
+  const fixLP = () => { const n = barCount(); LP.a = clamp(LP.a, 1, n); LP.b = clamp(LP.b, LP.a, n); };
+  const buildSel = () => {
+    fixLP(); fromS.replaceChildren(selectBox({ value: LP.a, options: barOpts(), onChange: v => { LP.a = v; if (LP.b < v) LP.b = v; saveLP(); buildSel(); } }));
+    toS.replaceChildren(selectBox({ value: LP.b, options: barOpts().filter(o => o.v >= LP.a), onChange: v => { LP.b = v; saveLP(); } }));
+  };
+  // the lines picked (selected) in the box become the looped bars
+  const pickBtn = h('button', { class: 'tb', type: 'button', onclick: () => {
+    const v = ta.value.replace(/\r/g, ''), s0 = ta.selectionStart, s1 = Math.max(s0, ta.selectionEnd - 1); let bar = 0, inB = false, pos = 0, a = null, b = null;
+    for (const l of v.split('\n')) { if (l.trim() === '') inB = false; else { if (!inB) { inB = true; bar++; } if (pos + l.length >= s0 && pos <= s1) { if (a == null) a = bar; b = bar; } } pos += l.length + 1; }
+    if (a == null) { toast('Select some lines in the box first'); return; } LP.a = a; LP.b = b; saveLP(); buildSel(); toast(a === b ? 'Bar ' + a + ' will loop' : 'Bars ' + a + ' to ' + b + ' will loop'); } }, 'Use selected lines');
+  const paintLP = () => { lpBtn.textContent = 'Loop: ' + (LP.on ? 'on' : 'off'); lpBtn.classList.toggle('on', LP.on); row2.style.display = LP.on ? 'flex' : 'none'; if (LP.on) buildSel(); };
+  lpBtn.onclick = () => { LP.on = !LP.on; saveLP(); paintLP(); };
+  ta.addEventListener('input', () => { if (LP.on) buildSel(); });
+  row2.append(h('span', null, 'Loop'), fromS, h('span', null, 'to'), toS, timesS, pickBtn);
+  const loopBox = h('div', { style: { marginTop: '10px' } }, lpBtn, row2); paintLP();
+  modal('Letters into music', h('div', null, ta, loopBox, help), [{ l: 'Cancel' }, { l: 'Make music', pri: 1, onClick: () => { lettersGo(ta.value); } }], { width: 460 });
   setTimeout(() => ta.focus(), 30);
   async function lettersGo(text) {
     localStorage.setItem('nm-letters', text);
-    const r = lettersToNotes(text, tr); if (!r.notes.length) { toast('Type some letters first'); return; }
+    const r = lettersToNotes(text, tr, LP); if (!r.notes.length) { toast('Type some letters first'); return; }
     if (c.notes.length && !(await confirmBox('Put the letters\' music in this clip in place of its notes? Undo brings your notes back.', 'Put it in'))) return;
     c.notes = r.notes; c.len = Math.max(song.sig, r.bars * song.sig); if (lenF) lenF.set(c.len / song.sig);
     Sel.notes.clear(); if (tr.kind !== 'drum') { const ms = r.notes.map(n => n.m); R.sy = (127 - (Math.min(...ms) + Math.max(...ms)) / 2) * R.kh - 120; } R.sx = 0;
