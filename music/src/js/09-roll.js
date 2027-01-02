@@ -52,10 +52,15 @@ function noteEditor(pb, c) {
   if (Ed.kbd) ed.append(keyboardEl());
   pb.append(ed);
   const g = cv.getContext('2d'); let W = 0, H = 0, dpr = 1;
-  const size = () => { dpr = Math.min(2, devicePixelRatio || 1); const r = cvw.getBoundingClientRect(); W = r.width; H = r.height; cv.width = Math.max(1, W * dpr); cv.height = Math.max(1, H * dpr); };
+  // playhead on its own layer: while the song plays only that line is redrawn, not the whole editor
+  const ov = h('canvas', { style: { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none' } }); if (getComputedStyle(cvw).position === 'static') cvw.style.position = 'relative'; cvw.append(ov);
+  let ovX = null;
+  const head = () => { const q = R.ph; if (!q || !document.body.contains(ov)) return; const pb = (AC ? beatNow() : T.pos) - c.start, x = pb >= 0 && pb <= c.len ? q.x0 + pb * q.k - q.off : -1, vis = x >= q.x0 ? x : -1; if (vis === ovX) return; ovX = vis;
+    const g2 = ov.getContext('2d'); g2.setTransform(1, 0, 0, 1, 0, 0); g2.clearRect(0, 0, ov.width, ov.height); if (vis < 0) return; g2.setTransform(dpr, 0, 0, dpr, 0, 0); g2.fillStyle = '#ff5a4d'; g2.fillRect(vis, 0, 1.5, q.h); };
+  const size = () => { dpr = Math.min(2, devicePixelRatio || 1); const r = cvw.getBoundingClientRect(); W = r.width; H = r.height; cv.width = Math.max(1, W * dpr); cv.height = Math.max(1, H * dpr); ov.width = cv.width; ov.height = cv.height; ovX = null; };
   const ro = new ResizeObserver(() => { size(); draw(); }); ro.observe(cvw);
-  const draw = () => { if (!document.body.contains(cv)) { ro.disconnect(); return; } if (!song.clips.includes(c)) return; drum ? drawDrums(g, W, H, dpr, c, tr) : drawRoll(g, W, H, dpr, c, tr); };
-  redrawEditor = draw; resizeEditor = () => { size(); draw(); }; drawEditorHead = draw;
+  const draw = () => { if (!document.body.contains(cv)) { ro.disconnect(); return; } if (!song.clips.includes(c)) return; drum ? drawDrums(g, W, H, dpr, c, tr) : drawRoll(g, W, H, dpr, c, tr); ovX = null; head(); };
+  redrawEditor = draw; resizeEditor = () => { size(); draw(); }; drawEditorHead = head;
   size(); draw();
   drum ? drumInput(cv, c, tr, draw) : rollInput(cv, c, tr, draw);
 
@@ -140,9 +145,7 @@ function drawRoll(g, W, H, dpr, c, tr) {
   g.font = '10.5px system-ui,sans-serif'; g.textBaseline = 'middle';
   for (let b = Math.floor(b0 / song.sig) * song.sig; b <= b1; b += song.sig) { const x = nx(b); if (x < KW) continue; g.fillStyle = '#a5a9b1'; g.fillText(String(Math.floor((c.start + b) / song.sig) + 1), x + 3, 9); g.fillStyle = '#62666e'; g.fillRect(x, 8, 1, 10); }
   g.fillStyle = '#16171a'; g.fillRect(0, 0, KW, RT);
-  // playhead
-  const pb = (AC ? beatNow() : T.pos) - c.start;
-  if (pb >= 0 && pb <= c.len) { const x = nx(pb); if (x >= KW) { g.fillStyle = '#ff5a4d'; g.fillRect(x, 0, 1.5, H - SB); } }
+  R.ph = { x0: KW, k: R.rz, off: R.sx, h: H - SB }; // the playhead is drawn on the layer above
   drawSB(g, W, H, sbGeo(W, KW, rollTotal(c, W)));
 }
 function rollInput(cv, c, tr, draw) {
@@ -254,8 +257,7 @@ function drawDrums(g, W, H, dpr, c, tr) {
   g.fillStyle = '#16171a'; g.fillRect(0, 0, W, RT); g.fillStyle = '#2a2c31'; g.fillRect(0, RT - 1, W, 1);
   g.font = '10.5px system-ui,sans-serif';
   for (let s = 0; s < steps; s++) { const b = s * st; if (Math.abs(b % 1) > 1e-6) continue; const x = DNW + s * cw - R.sx; if (x < DNW) continue; g.fillStyle = Math.abs(b % song.sig) < 1e-6 ? '#c9ccd2' : '#62666e'; g.fillText(Math.abs(b % song.sig) < 1e-6 ? String(Math.floor((c.start + b) / song.sig) + 1) : String(Math.floor(b % song.sig) + 1), x + 3, 9); }
-  const pb = (AC ? beatNow() : T.pos) - c.start;
-  if (pb >= 0 && pb <= c.len) { const x = DNW + pb / st * cw - R.sx; if (x >= DNW) { g.fillStyle = '#ff5a4d'; g.fillRect(x, 0, 1.5, H - SB); } }
+  R.ph = { x0: DNW, k: cw / st, off: R.sx, h: H - SB };
   drawSB(g, W, H, sbGeo(W, DNW, steps * cw + 20));
 }
 function drumInput(cv, c, tr, draw) {
